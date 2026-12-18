@@ -13,7 +13,8 @@ services:
     environment:
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-stage-only-jwt-key-not-a-secret-0123456789}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-ZGV2LXN0YWdlLW9ubHktZW5jcnlwdGlvbi1rZXkhISE=}
-      FRONTEND_URL: http://localhost:${MEERKAT_PORT:-7400}
+      # The one origin browsers may use; with HTTPS on, the https address
+      FRONTEND_URL: ${STAGE_URL:-http://localhost:${MEERKAT_PORT:-7400}}
       CARDDAV_ENABLED: "true"
       LOG_LEVEL: ${LOG_LEVEL:-debug}
       SMTP_HOST: mailpit
@@ -57,6 +58,24 @@ services:
     image: axllent/mailpit:v1.27
     ports:
       - "127.0.0.1:${MAILPIT_PORT:-8825}:8025"
+
+  # HTTPS for phones on the local network. Off unless dev/.env turns it on
+  # (`make stage-https` does that). Unlike the other ports, these listen on the LAN.
+  caddy:
+    image: caddy:2.11.9-alpine
+    profiles: [https]
+    environment:
+      STAGE_URL: ${STAGE_URL:-https://localhost:7443}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Holds the CA: a bind mount, so stage-reset does not make phones reinstall it
+      - ./.caddy:/data
+    ports:
+      - "7443:7443"
+      - "7480:7480"
+    depends_on:
+      meerkat:
+        condition: service_healthy
 
   seed:
     image: python:3.13-alpine

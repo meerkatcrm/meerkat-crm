@@ -16,6 +16,9 @@ meerkat.db
 key.pem
 cert.pem
 
+# Dev stage: Caddy's CA and certificates
+dev/.caddy/
+
 # Uploaded files
 backend/static/photos/
 static/photos/

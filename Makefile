@@ -1,4 +1,4 @@
-.PHONY: help install format format-check lint typecheck test precommit build openapi stage-doctor stage-up stage-seed stage-logs stage-down stage-reset
+.PHONY: help install format format-check lint typecheck test precommit build openapi stage-doctor stage-up stage-https stage-seed stage-logs stage-down stage-reset
 
 YARN ?= corepack yarn
 # Base for format-check: only files changed since it are checked, so legacy
@@ -48,6 +48,10 @@ stage-doctor: ## Check that this machine can run the dev stage
 	./dev/doctor.sh
 
 stage-up: ## Build this checkout and start the dev stage
+	$(STAGE) up -d --build --wait
+
+stage-https: ## Turn on HTTPS for phones on the local network, then start the dev stage
+	./dev/https-setup.sh
 	$(STAGE) up -d --build --wait
 
 stage-seed: ## Fill the dev stage with test data and run a contact sync

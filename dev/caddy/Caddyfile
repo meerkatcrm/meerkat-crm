@@ -1,0 +1,20 @@
+# HTTPS for the dev stage, so phones on the same network can reach it.
+# Caddy's own CA signs the certificate; a device trusts it after installing the
+# CA from the plain-HTTP site below. See docs/development/dev-stage.md.
+{
+	skip_install_trust
+}
+
+{$STAGE_URL} {
+	tls internal
+	reverse_proxy meerkat:8080
+}
+
+# Serves only the CA certificate, for installing it on a phone.
+http://:7480 {
+	root * /data/caddy/pki/authorities/local
+	rewrite * /root.crt
+	header Content-Type application/x-x509-ca-cert
+	header Content-Disposition "attachment; filename=meerkat-stage-ca.crt"
+	file_server
+}
