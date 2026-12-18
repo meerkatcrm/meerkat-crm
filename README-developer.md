@@ -27,14 +27,14 @@
 - Rate limiting is IP-based via [backend/middleware/rate_limiter.go](backend/middleware/rate_limiter.go); respect separate auth/general buckets when adding endpoints.
 
 **Docker (All-in-one Image)**
-- The whole app ships as a single container built from the root [Dockerfile](Dockerfile): one Go binary serves the React bundle, `/api`, `/carddav` and `/health`. No nginx, no supervisord, and the container runs as a non-root user (uid 1001).
+- The whole app ships as a single container built from the root [Dockerfile](Dockerfile): one Go binary serves the React bundle, `/api`, `/carddav` and `/health`.
 - Copy `.env.example` to `.env` and configure `JWT_SECRET_KEY`, `FRONTEND_URL`, and optionally `DATA_PATH`/`PHOTOS_PATH` for volume locations.
 - Deploy using the pre-built image from GHCR: `docker compose up -d`. Set `IMAGE_TAG` in `.env` to pin a specific version (default: `latest`).
 - Build and run locally instead: uncomment the `build: .` line in [docker-compose.yml](docker-compose.yml), then `docker compose up -d --build` (or plain `docker build -t meerkat-crm .`).
 - Container defaults (`PORT`, `SQLITE_DB_PATH`, `PROFILE_PHOTO_DIR`, `FRONTEND_DIR`) are set in the root [Dockerfile](Dockerfile); override via `.env` if needed. `PORT` is where the one process listens (8080) and the only port the container publishes.
-- The bundle lives at `FRONTEND_DIR` (`/app/frontend`): `routes.RegisterStaticRoutes` serves its `static/` at `/static` with immutable caching and everything else at the root, falling back to `index.html`. Leave `FRONTEND_DIR` empty to run the API alone behind your own web server.
+- The bundle lives at `FRONTEND_DIR` (`/app/frontend`) and is served by `routes.RegisterStaticRoutes`, which falls back to `index.html` for the SPA's own routes. Leave `FRONTEND_DIR` empty to run the API alone, as in local development.
 - The frontend bundle is built with an empty `REACT_APP_API_URL` so it calls the API on relative paths, same-origin.
-- Because nothing runs as root there is no startup `chown`: whatever uid the container runs as (compose passes `PUID`/`PGID` as `user:`) must own the mounted `data` and `photos` directories. `storage.CheckWritable` probes both before the database opens and stops with the `chown` to run when one is not writable.
+- The container starts as root, [docker/entrypoint.sh](docker/entrypoint.sh) chowns the mounted `data` and `photos` directories to `PUID:PGID` and then runs Meerkat as that user. Started as another user, it skips that step.
 
 **Dev stage**
 - `make stage-up && make stage-seed` runs this checkout's image next to Baikal and Mailpit with test data. See [docs/development/dev-stage.md](docs/development/dev-stage.md).

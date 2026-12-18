@@ -10,11 +10,11 @@ For initial setup see [Getting Started](getting-started.html). This page covers 
 
 ## How the Docker Setup Works
 
-Meerkat CRM runs as a single all-in-one container running one process: a Go binary that serves the React SPA and answers `/api/`, `/carddav/`, `/.well-known/carddav` and `/health` itself. There is no nginx and no process manager in the image, and the container runs as an unprivileged user (UID/GID 1001). Only that one port is published (default `7300`), so the API was never reachable on its own. This same-origin setup is built in, so nothing extra is required.
+Meerkat CRM runs as a single container with one process: a Go binary that serves the React SPA and answers `/api/`, `/carddav/`, `/.well-known/carddav` and `/health` itself. Only that one port is published (default `7300`), and the web app and the API share one origin, so nothing extra is required.
 
-Because nothing in the image runs as root, nothing chowns the two mounted directories: the database directory and the photo directory have to be owned by the container's user on the host ([Getting Started](getting-started.html)), and a named volume takes its ownership from the image instead. Before opening the database Meerkat writes a throwaway file in each of those directories, and opens the database file itself for writing when it already exists, so a directory Docker created as `root:root` stops the start with the `chown` to run instead of failing later as a SQLite permission error in a restart loop.
+The container starts as root only to make the data and photo directories belong to `PUID:PGID` (default `1001:1001`), then runs Meerkat as that user. To run without any root step, start the container as the user you want (`docker run --user`, `user:` in Compose, `runAsUser` in Kubernetes) and make sure that user can write to both directories; `PUID` and `PGID` are then ignored.
 
-The web app is read from the directory `FRONTEND_DIR` names (`/app/frontend`, built into the image): `/static` serves its content-hashed output with `Cache-Control: public, max-age=31536000, immutable`, and every other path is served from that directory with `Cache-Control: no-cache`, falling back to `index.html` so the SPA can own any URL. A `/static` path with no file behind it is a plain 404 with `Cache-Control: no-store` and not the app — the immutable pin applies to files that exist, so a release that supplies a missing asset takes effect without waiting out a cached miss. Leave `FRONTEND_DIR` empty to serve the API alone and host the bundle yourself.
+The web app is read from the directory `FRONTEND_DIR` names (`/app/frontend`, built into the image). Files under `/static` have a content hash in their name and are cached for a year; everything else is revalidated on each load, and unknown paths get `index.html` so the SPA can own any URL. Leave `FRONTEND_DIR` empty to serve the API alone and host the bundle yourself.
 
 You only need an external reverse proxy for TLS termination. Point it at the published port (default `7300`):
 
@@ -113,9 +113,8 @@ font-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self
 base-uri 'self'; form-action 'self'; frame-ancestors 'none'
 ```
 
-Both policies live in `backend/middleware/security_headers.go`, one constant each, and
-`backend/middleware/security_headers_test.go` fails when either drifts. The API policy is set by
-middleware on every response, and the bundle's routes replace it for the files they serve.
+Both policies live in `backend/middleware/security_headers.go`, one constant each. The API policy is
+set on every response, and the web app's replaces it on the files of the bundle.
 
 **HSTS** is sent only when the browser is on HTTPS: the server looks at `X-Forwarded-Proto` (set it
 to `https` in your TLS proxy; only `http` and `https` are accepted) or at a TLS connection it
@@ -131,9 +130,6 @@ add the API origin to the web app's policy, for example `connect-src 'self' http
 and `img-src 'self' data: blob: https://api.example.com`, by editing the `spaCSP` constant in
 `backend/middleware/security_headers.go` and rebuilding the image. Never add
 `'unsafe-inline'` or `'unsafe-eval'` to `script-src`.
-
-**No headerless responses.** Since the server itself is the only thing that answers, every response,
-including the `/.well-known/carddav` redirect and the 404s, goes through the header middleware.
 
 ## Outgoing requests
 
@@ -197,11 +193,9 @@ Meerkat can expose metrics in the Prometheus text format. It is **off by default
 | `METRICS_TOKEN` | If set, scrapers must send `Authorization: Bearer <token>` (compared in constant time) |
 | `METRICS_ADDR` | If set (for example `127.0.0.1:9090` or `:9090` on a private Docker network), `/metrics` is served only on this extra listener and not on the main port |
 
-**Where the endpoint is.** There is one process and one port, so unlike the old split there is no
-proxy in front of the app to keep `/metrics` off the browser port. How to reach them:
+**Where the endpoint is.** How to reach the metrics depends on the layout:
 
-- *Single container* (`docker-compose.yml`, service `meerkat`): with `METRICS_ADDR=:9090`, `/metrics` is served only on that extra listener; scrape `meerkat:9090/metrics` from a container on the same Docker network (9090 is not published to the host, which is what you want). Set `METRICS_TOKEN` too if anything else shares that network.
-- *Without `METRICS_ADDR`*: `/metrics` is on the published port (`PORT`, default 8080, host `7300`), so set `METRICS_TOKEN` or block `/metrics` at your reverse proxy.
+- *Docker image*: the image sets `METRICS_ADDR=:8081`, so `/metrics` is served only on that extra listener and never on the browser port. Scrape `meerkat:8081/metrics` from a container on the same Docker network (port 8081 is not published to the host, which is what you want), or set your own `METRICS_ADDR`.
 - *Without Docker*: `/metrics` is on the backend `PORT`.
 - With `METRICS_ENABLED` unset there is no `/metrics` route at all, and the path answers with
   the web app as any unknown path does.
@@ -232,8 +226,8 @@ scrape_configs:
       type: Bearer
       credentials_file: /etc/prometheus/meerkat-token
     static_configs:
-      # the METRICS_ADDR host and port; without METRICS_ADDR this is meerkat:8080
-      - targets: ["meerkat:9090"]
+      # the Docker image listens on 8081 for metrics (METRICS_ADDR)
+      - targets: ["meerkat:8081"]
 ```
 
 Alert ideas (adapt the thresholds):
