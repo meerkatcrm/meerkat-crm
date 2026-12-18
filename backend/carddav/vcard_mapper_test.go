@@ -543,3 +543,47 @@ func TestContactToVCard_IgnoresStaleNoteInExtra(t *testing.T) {
 		assert.Equal(t, "current", card[vcard.FieldNote][0].Value)
 	}
 }
+
+func TestBirthdayMapping(t *testing.T) {
+	omitYear := vcard.Params{"X-APPLE-OMIT-YEAR": {"1604"}}
+
+	// Import: every form a client may send ends up in the stored format.
+	for _, tc := range []struct {
+		field vcard.Field
+		want  string
+	}{
+		{vcard.Field{Value: "1990-11-24"}, "1990-11-24"},
+		{vcard.Field{Value: "19901124"}, "1990-11-24"},
+		{vcard.Field{Value: "1990-11-24T00:00:00Z"}, "1990-11-24"},
+		{vcard.Field{Value: "--11-24"}, "--11-24"},
+		{vcard.Field{Value: "--1124"}, "--11-24"},
+		{vcard.Field{Value: "1604-11-24", Params: omitYear}, "--11-24"}, // Apple
+		{vcard.Field{Value: "16041124", Params: omitYear}, "--11-24"},
+		{vcard.Field{Value: "1604-11-24"}, "--11-24"}, // parameter dropped by a client
+		{vcard.Field{Value: "1990-13-24"}, ""},
+		{vcard.Field{Value: "24.11.1990"}, ""},
+		{vcard.Field{Value: "next week"}, ""},
+	} {
+		card := vcard.Card{}
+		card.Set(vcard.FieldBirthday, &tc.field)
+		anniversary := tc.field
+		card.Set(vcard.FieldAnniversary, &anniversary)
+		got, _, _, _ := VCardToContact(card, nil)
+		assert.Equal(t, tc.want, got.Birthday, "birthday from %q", tc.field.Value)
+		assert.Equal(t, tc.want, got.Anniversary, "anniversary from %q", tc.field.Value)
+	}
+
+	// Export: a yearless birthday is served the way Apple writes it.
+	for _, tc := range []struct {
+		stored, value, omit string
+	}{
+		{"1990-11-24", "1990-11-24", ""},
+		{"--11-24", "1604-11-24", "1604"},
+	} {
+		field := ContactToVCard(&models.Contact{Firstname: "Ada", Birthday: tc.stored}, "").Get(vcard.FieldBirthday)
+		assert.Equal(t, tc.value, field.Value)
+		assert.Equal(t, tc.omit, field.Params.Get("X-APPLE-OMIT-YEAR"))
+		got, _, _, _ := VCardToContact(vcard.Card{vcard.FieldBirthday: {field}}, nil)
+		assert.Equal(t, tc.stored, got.Birthday, "round trip")
+	}
+}
