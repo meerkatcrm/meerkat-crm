@@ -25,6 +25,7 @@ backend/**/*_test.go
 # never copies them, and demo/Dockerfile bakes them into the demo image.
 data
 photos
+dev
 
 # Environment files / secrets
 **/.env
