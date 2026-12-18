@@ -61,7 +61,7 @@ make stage-https
 
 It adds `STAGE_URL` (your computer's `.local` name, such as `https://my-mac.local:7443`) and `COMPOSE_PROFILES=https` to `dev/.env`, then starts the stage. `make stage-doctor` checks both.
 
-- Ports 7443 and 7480 listen on your whole network, unlike the others. Anyone on it can sign in with the public password, so on a shared network set your own `STAGE_PASSWORD` in `dev/.env` first and run `make stage-reset`.
+- Ports 7443 and 7480 listen on your whole network, unlike the others. Anyone on it can sign in with the public password, so on a shared network set your own `STAGE_PASSWORD` in `dev/.env` first and run `make stage-reset`. The CA download on 7480 is plain HTTP: install it only on a network you trust.
 - Meerkat now accepts sign-ins only at `STAGE_URL`, so use that address on your computer too: <http://localhost:7400> refuses them. To stop the browser warning there, open `dev/.caddy/caddy/pki/authorities/local/root.crt` and trust it (on macOS: Keychain Access, **Always Trust**).
 - `.local` names only resolve on the same network. Guest networks that isolate devices block them; on Linux, `avahi-daemon` must be running.
 
@@ -71,7 +71,7 @@ It adds `STAGE_URL` (your computer's `.local` name, such as `https://my-mac.loca
 2. **Settings → Profile Downloaded → Install.**
 3. **Settings → General → About → Certificate Trust Settings**: turn on **Caddy Local Authority**.
 4. **Settings → Apps → Contacts → Contacts Accounts → Add Account → Other → Add CardDAV Account** (iOS 17 and older: **Settings → Contacts → Accounts**):
-   - Server: `https://<your-mac>.local:7443/carddav/`, with the path. The bare host fails: Meerkat's discovery redirect points to `http://…:8080` behind a proxy.
+   - Server: `<your-mac>.local:7443`
    - User name `dev`, and the stage password.
 5. Under **Settings → Apps → Contacts → Default Account**, keep iCloud, so contacts you add on the phone do not land in the stage.
 
