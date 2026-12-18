@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { EmploymentHistoryEntry, EmploymentHistoryFormData } from '../api/employmentHistory';
 import { getErrorMessage } from '../utils/errorHandler';
 import { useDateFormat } from '../DateFormatProvider';
+import DateField from './DateField';
 
 interface AddEmploymentHistoryDialogProps {
   open: boolean;
@@ -131,22 +132,8 @@ export default function AddEmploymentHistoryDialog({
             fullWidth
           />
           <Box sx={{ display: 'flex', gap: 2 }}>
-            <TextField
-              label={t('employmentHistory.startDate')}
-              placeholder={dateFormats}
-              helperText={dateFormats}
-              value={startDate}
-              onChange={(e) => { setStartDate(e.target.value); setError(''); }}
-              fullWidth
-            />
-            <TextField
-              label={t('employmentHistory.endDate')}
-              placeholder={dateFormats}
-              helperText={t('employmentHistory.endDateHelp')}
-              value={endDate}
-              onChange={(e) => { setEndDate(e.target.value); setError(''); }}
-              fullWidth
-            />
+            <DateField partial label={t('employmentHistory.startDate')} helperText={dateFormats} value={startDate} onChange={(v) => { setStartDate(v); setError(''); }} fullWidth />
+            <DateField partial label={t('employmentHistory.endDate')} helperText={t('employmentHistory.endDateHelp')} value={endDate} onChange={(v) => { setEndDate(v); setError(''); }} fullWidth />
           </Box>
           <TextField
             label={t('employmentHistory.notes')}

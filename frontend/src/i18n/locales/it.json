@@ -488,6 +488,7 @@
     "dateInvalid": "Formato data non valido. Controlla le impostazioni del formato data."
   },
   "common": {
+    "chooseDate": "Scegli data",
     "save": "Salva",
     "saving": "Salvataggio in corso...",
     "cancel": "Annulla",

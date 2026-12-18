@@ -488,6 +488,7 @@
     "dateInvalid": "日期格式无效。请检查您的日期格式设置。"
   },
   "common": {
+    "chooseDate": "选择日期",
     "save": "保存",
     "saving": "正在保存...",
     "cancel": "取消",

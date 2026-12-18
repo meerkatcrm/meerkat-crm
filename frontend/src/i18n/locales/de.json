@@ -488,6 +488,7 @@
     "dateInvalid": "Ungültiges Datumsformat. Überprüfen Sie Ihre Datumsformat-Einstellung."
   },
   "common": {
+    "chooseDate": "Datum auswählen",
     "save": "Speichern",
     "saving": "Speichern...",
     "cancel": "Abbrechen",

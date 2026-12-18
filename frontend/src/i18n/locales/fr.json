@@ -488,6 +488,7 @@
     "dateInvalid": "Format de date invalide. Vérifiez votre paramètre de format de date."
   },
   "common": {
+    "chooseDate": "Choisir une date",
     "save": "Enregistrer",
     "saving": "Enregistrement en cours...",
     "cancel": "Annuler",

@@ -488,6 +488,7 @@
     "dateInvalid": "Formato de fecha inválido. Verifica tu configuración de formato de fecha."
   },
   "common": {
+    "chooseDate": "Elegir fecha",
     "save": "Guardar",
     "saving": "Guardando...",
     "cancel": "Cancelar",
