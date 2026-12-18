@@ -63,6 +63,10 @@ RUN apk add --no-cache \
 
 WORKDIR /app
 
+# Owned by the default PUID:PGID, so a named volume mounted here starts out
+# writable for a container that is started as that user and skips the chown.
+RUN mkdir -p /app/data /app/static/photos && chown -R 1001:1001 /app/data /app/static
+
 COPY --from=backend-builder /app/meerkat /app/meerkat
 COPY --from=frontend-builder /app/build /app/frontend
 COPY docker/entrypoint.sh /app/entrypoint.sh
