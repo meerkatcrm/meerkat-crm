@@ -393,6 +393,9 @@
       "next": "Successivo",
       "position": "{{position}} di {{total}}",
       "gone": "Quel contatto non è più nell'elenco"
+    },
+    "self": {
+      "badge": "Io"
     }
   },
   "noteDialog": {
@@ -524,6 +527,15 @@
   },
   "settings": {
     "title": "Impostazioni",
+    "self": {
+      "title": "Io",
+      "label": "Contatto che ti rappresenta",
+      "placeholder": "Cerca contatti",
+      "description": "Facoltativo. Il contatto scelto riceve un badge «Io» e viene escluso dai suggerimenti di compleanni e di restare in contatto. Svuota il campo per rimuovere il contrassegno.",
+      "saved": "Contatto contrassegnato come te",
+      "cleared": "Nessun contatto è più contrassegnato come te",
+      "error": "Impossibile modificare quale contatto sei tu"
+    },
     "language": {
       "title": "Lingua",
       "label": "Lingua",
@@ -568,6 +580,41 @@
       "exporting": "Esportazione in corso...",
       "success": "I tuoi dati sono stati esportati con successo.",
       "error": "Esportazione dati fallita. Riprova."
+    },
+    "dataImport": {
+      "title": "Importa dati",
+      "description": "Ripristina in questo account un file CSV creato con \"Esporta Dati\", ad esempio un backup o un'esportazione da un altro account o da un'altra istanza di Meerkat. I contatti già presenti restano invariati e nulla viene aggiunto due volte.",
+      "button": "Importa CSV",
+      "dialogIntro": "Scegli un file CSV creato con \"Esporta Dati\". Viene prima controllato; nulla viene salvato finché non confermi.",
+      "chooseFile": "Scegli file",
+      "chooseAnother": "Scegli un altro file",
+      "analyzing": "Controllo del file...",
+      "importing": "Importazione...",
+      "previewIntro": "Ecco cosa farà l'importazione:",
+      "nothingToImport": "Tutto il contenuto di questo file è già nel tuo account.",
+      "nothingImportable": "Nulla di questo file può essere importato. Gli avvisi qui sotto spiegano il motivo.",
+      "success": "Importazione completata.",
+      "importButton": "Importa",
+      "columns": {
+        "toAdd": "Da aggiungere",
+        "added": "Aggiunti",
+        "existing": "Già presenti",
+        "skipped": "Saltati"
+      },
+      "kinds": {
+        "contacts": "Contatti",
+        "relationships": "Relazioni",
+        "activities": "Attività",
+        "notes": "Note",
+        "reminders": "Promemoria"
+      },
+      "existingHint": "\"Già presenti\" significa che nel tuo account esiste un contatto o una voce corrispondente; resta invariato. Foto profilo e immagini non fanno parte dell'esportazione.",
+      "customFieldsAdded": "Nuovi campi personalizzati: {{fields}}",
+      "warnings": "Avvisi: {{count}}",
+      "moreWarnings": "…e altri {{count}}",
+      "notCsv": "Scegli un file CSV.",
+      "tooLarge": "Il file è troppo grande. La dimensione massima è {{size}} MB.",
+      "error": "Importazione non riuscita. Riprova."
     },
     "exportVcf": {
       "title": "Esporta Contatti come VCF",
@@ -916,7 +963,8 @@
       "circleEdge": "Appartenenza a Cerchia"
     },
     "filterByContact": "Centra sul Contatto",
-    "showCircles": "Cerchie"
+    "showCircles": "Cerchie",
+    "centerOnMe": "Centra su di me"
   },
   "employmentHistory": {
     "title": "Storico lavorativo",

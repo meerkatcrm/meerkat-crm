@@ -393,6 +393,9 @@
       "next": "下一个",
       "position": "第 {{position}} 个，共 {{total}} 个",
       "gone": "该联系人已不在列表中"
+    },
+    "self": {
+      "badge": "我"
     }
   },
   "noteDialog": {
@@ -524,6 +527,15 @@
   },
   "settings": {
     "title": "设置",
+    "self": {
+      "title": "我",
+      "label": "代表你的联系人",
+      "placeholder": "搜索联系人",
+      "description": "可选。所选联系人会显示“我”徽章，并且不会出现在生日和保持联系的建议中。清空此字段即可取消标记。",
+      "saved": "已将该联系人标记为你",
+      "cleared": "已不再将任何联系人标记为你",
+      "error": "无法更改代表你的联系人"
+    },
     "language": {
       "title": "语言",
       "label": "语言",
@@ -568,6 +580,41 @@
       "exporting": "正在导出...",
       "success": "您的数据已成功导出。",
       "error": "导出数据失败。请重试。"
+    },
+    "dataImport": {
+      "title": "导入数据",
+      "description": "将“导出数据”生成的 CSV 文件恢复到此账户，例如备份文件，或来自其他账户或其他 Meerkat 实例的导出文件。已有的联系人保持不变，不会重复添加任何内容。",
+      "button": "导入 CSV",
+      "dialogIntro": "选择通过“导出数据”创建的 CSV 文件。系统会先检查文件，在您确认之前不会保存任何内容。",
+      "chooseFile": "选择文件",
+      "chooseAnother": "选择其他文件",
+      "analyzing": "正在检查文件...",
+      "importing": "正在导入...",
+      "previewIntro": "导入将执行以下操作：",
+      "nothingToImport": "此文件中的所有内容都已在您的账户中。",
+      "nothingImportable": "此文件中没有可导入的内容。原因请见下方的警告。",
+      "success": "导入完成。",
+      "importButton": "导入",
+      "columns": {
+        "toAdd": "待添加",
+        "added": "已添加",
+        "existing": "已存在",
+        "skipped": "已跳过"
+      },
+      "kinds": {
+        "contacts": "联系人",
+        "relationships": "关系",
+        "activities": "活动",
+        "notes": "笔记",
+        "reminders": "提醒"
+      },
+      "existingHint": "“已存在”表示您的账户中已有匹配的联系人或条目，它将保持不变。头像和图片不包含在导出文件中。",
+      "customFieldsAdded": "新增自定义字段：{{fields}}",
+      "warnings": "警告：{{count}}",
+      "moreWarnings": "…另有 {{count}} 条",
+      "notCsv": "请选择 CSV 文件。",
+      "tooLarge": "文件过大。最大为 {{size}} MB。",
+      "error": "导入失败，请重试。"
     },
     "exportVcf": {
       "title": "将联系人导出为 VCF",
@@ -916,7 +963,8 @@
       "circleEdge": "圈子成员"
     },
     "filterByContact": "以联系人为中心",
-    "showCircles": "圈子"
+    "showCircles": "圈子",
+    "centerOnMe": "以我为中心"
   },
   "employmentHistory": {
     "title": "工作经历",

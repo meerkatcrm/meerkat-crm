@@ -36,6 +36,9 @@
 - The frontend bundle is built with an empty `REACT_APP_API_URL` so it calls the API on relative paths, same-origin.
 - Because nothing runs as root there is no startup `chown`: whatever uid the container runs as (compose passes `PUID`/`PGID` as `user:`) must own the mounted `data` and `photos` directories. `storage.CheckWritable` probes both before the database opens and stops with the `chown` to run when one is not writable.
 
+**Dev stage**
+- `make stage-up && make stage-seed` runs this checkout's image next to Baikal and Mailpit with test data. See [docs/development/dev-stage.md](docs/development/dev-stage.md).
+
 **Testing**
 - Backend Go tests (`go test ./...` or `make test`) spin up in-memory SQLite in helpers like [backend/controllers/activity_controller_test.go](backend/controllers/activity_controller_test.go); mirror that pattern for new suites.
 - Validation and middleware behavior has dedicated coverage in [backend/middleware/validation_test.go](backend/middleware/validation_test.go) and related files—extend these before touching shared validators.
