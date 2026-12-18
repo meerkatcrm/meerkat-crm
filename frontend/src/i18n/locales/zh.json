@@ -810,6 +810,23 @@
       "disconnectTitle": "断开 CardDAV 服务器？",
       "disconnectConfirm": "您的联系人会保留在 Meerkat 中；只会移除连接及其同步状态。"
     },
+    "birthdayCircleFilter": {
+      "title": "生日筛选",
+      "description": "选择哪些联系人的生日显示在仪表盘的即将到来的生日、每日提醒邮件和生日 Webhook 中。未通过筛选的联系人仍会在其页面上保留生日和年龄。",
+      "loading": "加载中…",
+      "loadError": "无法加载生日筛选。",
+      "saveError": "无法保存生日筛选。",
+      "saveSuccess": "筛选已保存。",
+      "modeAll": "显示所有联系人的生日",
+      "modeInclude": "仅显示这些圈子中联系人的生日",
+      "modeExclude": "显示除这些圈子以外所有联系人的生日",
+      "circlesLabel": "圈子",
+      "circlesRequired": "请至少选择一个圈子。",
+      "noCircles": "暂无圈子",
+      "unusedCircles": "这些圈子中已没有任何联系人：{{circles}}",
+      "allCirclesUnused": "这些圈子中都已没有任何联系人，因此不会显示任何联系人的生日。",
+      "save": "保存筛选"
+    },
     "carddavCircleFilter": {
       "title": "手机同步筛选（内置 CardDAV 服务器）",
       "description": "选择 Meerkat 内置 CardDAV 服务器向您的手机和其他设备显示哪些联系人。未通过筛选的联系人仍保留在 Meerkat 中，并可在此处搜索。",

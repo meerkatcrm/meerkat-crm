@@ -464,7 +464,7 @@ func TestCardDAVCircleFilter(t *testing.T) {
 	_, router := setupRouter()
 	router.GET("/filter", GetCardDAVCircleFilter)
 	router.PATCH("/filter",
-		middleware.ValidateJSONMiddleware(&models.CardDAVCircleFilterInput{}),
+		middleware.ValidateJSONMiddleware(&models.CircleFilterInput{}),
 		UpdateCardDAVCircleFilter)
 
 	get := func() string {
@@ -500,11 +500,27 @@ func TestCardDAVCircleFilter(t *testing.T) {
 	for i := range manyCircles {
 		manyCircles[i] = fmt.Sprintf("Circle %d", i)
 	}
-	tooMany, _ := json.Marshal(models.CardDAVCircleFilterInput{Mode: "include", Circles: manyCircles})
+	tooMany, _ := json.Marshal(models.CircleFilterInput{Mode: "include", Circles: manyCircles})
 	assert.Equal(t, http.StatusBadRequest, patch(string(tooMany)))
-	justEnough, _ := json.Marshal(models.CardDAVCircleFilterInput{Mode: "include", Circles: manyCircles[:200]})
+	justEnough, _ := json.Marshal(models.CircleFilterInput{Mode: "include", Circles: manyCircles[:200]})
 	assert.Equal(t, http.StatusOK, patch(string(justEnough)))
 	assert.Equal(t, http.StatusOK, patch(`{"mode":"include","circles":["Family","Friends"]}`))
+	assert.JSONEq(t, `{"mode":"include","circles":["Family","Friends"]}`, get())
+
+	// The birthday filter is stored apart from the CardDAV one: saving it leaves this one alone.
+	router.GET("/birthday-filter", GetBirthdayCircleFilter)
+	router.PATCH("/birthday-filter",
+		middleware.ValidateJSONMiddleware(&models.CircleFilterInput{}),
+		UpdateBirthdayCircleFilter)
+	req, _ := http.NewRequest("PATCH", "/birthday-filter", bytes.NewBufferString(`{"mode":"exclude","circles":["Kids"]}`))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	assert.Equal(t, http.StatusOK, w.Code)
+	req, _ = http.NewRequest("GET", "/birthday-filter", nil)
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	assert.JSONEq(t, `{"mode":"exclude","circles":["Kids"]}`, w.Body.String())
 	assert.JSONEq(t, `{"mode":"include","circles":["Family","Friends"]}`, get())
 
 	// "all" ignores circles, so any sent along are dropped.

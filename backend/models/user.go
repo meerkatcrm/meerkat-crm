@@ -22,9 +22,12 @@ type User struct {
 	CustomFieldNames         []string   `gorm:"type:text;serializer:json" json:"custom_field_names"`
 	EnabledContactFields     []string   `gorm:"type:text;serializer:json" json:"enabled_contact_fields"`
 	// Limits which contacts the built-in CardDAV server shows this user's devices.
-	// See CardDAVCircleFilterMatches.
-	CardDAVCircleMode      string   `gorm:"column:carddav_circle_mode;default:'all'" json:"carddav_circle_mode"`
-	CardDAVCircles         []string `gorm:"column:carddav_circles;type:text;serializer:json" json:"carddav_circles"`
+	// See CircleFilterMatches.
+	CardDAVCircleMode string   `gorm:"column:carddav_circle_mode;default:'all'" json:"carddav_circle_mode"`
+	CardDAVCircles    []string `gorm:"column:carddav_circles;type:text;serializer:json" json:"carddav_circles"`
+	// Limits which contacts appear in upcoming birthdays. See GetUpcomingBirthdays.
+	BirthdayCircleMode     string   `gorm:"column:birthday_circle_mode;default:'all'" json:"birthday_circle_mode"`
+	BirthdayCircles        []string `gorm:"column:birthday_circles;type:text;serializer:json" json:"birthday_circles"`
 	HideEmptyContactFields bool     `gorm:"default:false" json:"hide_empty_contact_fields"`
 	// The contact that represents this user ("me"), if they marked one. See SetSelfContact.
 	SelfContactID *uint   `gorm:"column:self_contact_id" json:"self_contact_id"`

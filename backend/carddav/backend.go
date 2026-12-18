@@ -467,7 +467,7 @@ type circleFilter struct {
 }
 
 func (f *circleFilter) matches(contact *models.Contact) bool {
-	return models.CardDAVCircleFilterMatches(f.mode, f.circles, contact.Circles)
+	return models.CircleFilterMatches(f.mode, f.circles, contact.Circles)
 }
 
 // loadCircleFilter reads the user's CardDAV circle filter settings

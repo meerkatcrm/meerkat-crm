@@ -166,9 +166,9 @@ type EnabledContactFieldsInput struct {
 	Fields []string `json:"fields" validate:"dive,max=50"`
 }
 
-// CardDAVCircleFilterInput represents the DTO for limiting the built-in CardDAV
-// server to, or hiding from it, a set of circles
-type CardDAVCircleFilterInput struct {
+// CircleFilterInput represents the DTO for one of the user's circle filters:
+// limit something (CardDAV sync, upcoming birthdays) to a set of circles, or hide them from it
+type CircleFilterInput struct {
 	Mode    string   `json:"mode" validate:"required,oneof=all include exclude"`
 	Circles []string `json:"circles" validate:"max=200,dive,max=100"`
 }

@@ -810,6 +810,23 @@
       "disconnectTitle": "Disconnect CardDAV server?",
       "disconnectConfirm": "Your contacts stay in Meerkat; only the connection and its sync state are removed."
     },
+    "birthdayCircleFilter": {
+      "title": "Birthday filter",
+      "description": "Choose whose birthdays appear in upcoming birthdays on the dashboard, in the daily reminder email and in the birthday webhook. Contacts outside the filter keep their birthday and age on their page.",
+      "loading": "Loading…",
+      "loadError": "Failed to load the birthday filter.",
+      "saveError": "Failed to save the birthday filter.",
+      "saveSuccess": "Filter saved.",
+      "modeAll": "Show birthdays of all contacts",
+      "modeInclude": "Only show birthdays of contacts in these circles",
+      "modeExclude": "Show birthdays of all contacts except those in these circles",
+      "circlesLabel": "Circles",
+      "circlesRequired": "Select at least one circle.",
+      "noCircles": "No circles yet",
+      "unusedCircles": "No contact is in these circles any more: {{circles}}",
+      "allCirclesUnused": "No contact is in any of these circles any more, so no contact's birthday would be shown.",
+      "save": "Save filter"
+    },
     "carddavCircleFilter": {
       "title": "Phone sync filter (built-in CardDAV server)",
       "description": "Choose which contacts Meerkat's built-in CardDAV server shows your phone and other devices. Contacts outside the filter stay in Meerkat and remain searchable here.",
