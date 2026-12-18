@@ -160,8 +160,13 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 
 	// GENDER is vCard 4.0, like ANNIVERSARY above; 3.0 clients ignore it. Without
 	// it a two-way sync would strip the value from the remote on the next push.
-	if code := mapGenderToVCard(contact.Gender); code != "" {
-		card.SetValue(vcard.FieldGender, code)
+	if contact.Gender != "" {
+		card.SetGender(mapGenderToVCard(contact.Gender))
+	}
+
+	// PRONOUNS (RFC 9554), carried for the same reason.
+	if contact.Pronouns != "" {
+		card.SetValue(fieldPronouns, contact.Pronouns)
 	}
 
 	// NOTE. One property: clients show a single notes box.
@@ -405,8 +410,11 @@ func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact,
 	}
 
 	// GENDER
-	if gender := card.Value(vcard.FieldGender); gender != "" {
-		contact.Gender = mapGenderFromVCard(gender)
+	if gender := mapGenderFromVCard(card.Gender()); gender != "" {
+		contact.Gender = gender
+	}
+	if pronouns := models.ShortText(card.PreferredValue(fieldPronouns)); pronouns != "" {
+		contact.Pronouns = pronouns
 	}
 
 	// CATEGORIES -> Circles
@@ -465,8 +473,8 @@ func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact,
 // or birthday the client removed is simply absent, and keeping the stored value
 // would serve it straight back (and, with two-way sync, push it to the server).
 //
-// Left alone on purpose: circles, gender and anniversary. Common clients (iOS,
-// Android) have no field for CATEGORIES, GENDER or ANNIVERSARY and may drop them
+// Left alone on purpose: circles, gender, pronouns and anniversary. Common clients (iOS,
+// Android) have no field for CATEGORIES, GENDER, PRONOUNS or ANNIVERSARY and may drop them
 // on save, which must not empty what is core Meerkat data. Names are always
 // present (N or FN) and are overwritten below.
 func clearVCardOwnedFields(contact *models.Contact) {
@@ -847,6 +855,9 @@ func typeTokens(t string) []string {
 // linked to that value via a shared property group (e.g. item1.X-ABLabel).
 const fieldABLabel = "X-ABLabel"
 
+// fieldPronouns is the RFC 9554 property, which go-vcard has no constant for.
+const fieldPronouns = "PRONOUNS"
+
 // standardTypeTokens are the type values we round-trip as a vCard TYPE parameter.
 // Any other (user-defined) label is emitted as a grouped X-ABLabel instead, which
 // is how most CardDAV clients represent custom labels (RFC 2426).
@@ -1005,34 +1016,41 @@ func nonEmpty(values ...string) []string {
 	return out
 }
 
-// mapGenderFromVCard converts vCard gender to internal format
-func mapGenderFromVCard(gender string) string {
-	switch strings.ToUpper(gender) {
-	case "M":
+// mapGenderFromVCard converts a vCard GENDER (sex code and free-text identity) to the
+// stored value. The identity wins: it is the more specific of the two, and the only
+// place a gender outside the built-in ones can live.
+func mapGenderFromVCard(sex vcard.Sex, identity string) string {
+	if identity = models.ShortText(identity); identity != "" {
+		return identity
+	}
+	switch sex {
+	case vcard.SexMale:
 		return "male"
-	case "F":
+	case vcard.SexFemale:
 		return "female"
-	case "O":
+	case vcard.SexOther:
 		return "other"
-	case "N", "U":
+	case vcard.SexNone, vcard.SexUnknown:
 		return "prefer_not_to_say"
 	default:
 		return ""
 	}
 }
 
-func mapGenderToVCard(gender string) string {
+// mapGenderToVCard is the reverse. A gender in the user's own wording is sent as the
+// identity with sex "O", so a client that only reads the code still shows "other".
+func mapGenderToVCard(gender string) (vcard.Sex, string) {
 	switch gender {
 	case "male":
-		return "M"
+		return vcard.SexMale, ""
 	case "female":
-		return "F"
+		return vcard.SexFemale, ""
 	case "other":
-		return "O"
+		return vcard.SexOther, ""
 	case "prefer_not_to_say":
-		return "N"
+		return vcard.SexNone, ""
 	default:
-		return ""
+		return vcard.SexOther, gender
 	}
 }
 
@@ -1079,6 +1097,7 @@ func mappedVCardFields() map[string]bool {
 		vcard.FieldAddress:       true,
 		vcard.FieldBirthday:      true,
 		vcard.FieldGender:        true,
+		fieldPronouns:            true,
 		vcard.FieldCategories:    true,
 		vcard.FieldOrganization:  true,
 		vcard.FieldPhoto:         true,

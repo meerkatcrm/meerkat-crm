@@ -239,7 +239,7 @@ func TestImportData_InvalidValuesAreDroppedNotFatal(t *testing.T) {
 	user := newTestUser(t, db, "owner", false)
 	file := "=== CONTACTS ===\n" +
 		"ID,Firstname,Lastname,Gender,Birthday,Emails\n" +
-		"1,Eve,Adams,robot,not-a-date,work: not-an-email; eve@example.com\n" +
+		"1,Eve,Adams," + strings.Repeat("x", 51) + ",not-a-date,work: not-an-email; eve@example.com\n" +
 		"2,,Nameless,,,\n"
 
 	result := importCSV(t, db, user.ID, "/import", []byte(file))

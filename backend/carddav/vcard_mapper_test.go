@@ -9,6 +9,7 @@ import (
 
 	"github.com/emersion/go-vcard"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // TestVCardRoundTrip verifies that the multi-valued and structured vCard fields
@@ -451,6 +452,21 @@ func TestContactToVCard_ExportsGender(t *testing.T) {
 
 	back, _, _, _ := VCardToContact(card, nil)
 	assert.Equal(t, "female", back.Gender)
+}
+
+// A gender in the user's own wording travels as the GENDER identity, pronouns as
+// PRONOUNS (RFC 9554), and both survive encoding and decoding.
+func TestContactToVCard_CustomGenderAndPronounsRoundTrip(t *testing.T) {
+	card := ContactToVCard(&models.Contact{Firstname: "Sam", Gender: "Non-binary", Pronouns: "they/them"}, "")
+	assert.Equal(t, "O;Non-binary", card.Value(vcard.FieldGender))
+
+	var buf bytes.Buffer
+	require.NoError(t, vcard.NewEncoder(&buf).Encode(card))
+	decoded, err := vcard.NewDecoder(&buf).Decode()
+	require.NoError(t, err)
+	back, _, _, _ := VCardToContact(decoded, nil)
+	assert.Equal(t, "Non-binary", back.Gender)
+	assert.Equal(t, "they/them", back.Pronouns)
 }
 
 // decodeVCF parses raw vCard text the way CardDAV PUTs and VCF imports do, so the

@@ -16,6 +16,7 @@ import { Relationship, IncomingRelationship, isRelationshipEnded, isPartialDateI
 import { useDateFormat } from '../DateFormatProvider';
 import { useConfirm } from './ConfirmDialog';
 import { contactDisplayName } from '../utils/contactName';
+import { genderLabel } from './GenderField';
 
 interface RelationshipListProps {
   relationships: Relationship[];
@@ -45,14 +46,6 @@ export default function RelationshipList({
     navigate(`/contacts/${contactId}`);
   };
 
-  const formatGender = (gender?: string) => {
-    if (!gender) return null;
-    const genderKey = gender.toLowerCase();
-    const translationKey = `contacts.${genderKey}`;
-    const translated = t(translationKey);
-    // If translation returns the key itself, no translation exists - use original
-    return translated === translationKey ? gender : translated;
-  };
 
 
   const formatRelationshipType = (type: string) => {
@@ -146,7 +139,7 @@ export default function RelationshipList({
                   color: "text.secondary"
                 }}>
                   {formatRelationshipType(relationship.type)}
-                  {displayGender && ` · ${formatGender(displayGender)}`}
+                  {displayGender && ` · ${genderLabel(t, displayGender)}`}
                   {displayBirthday && ` · ${t('relationships.birthday')}: ${formatBirthday(displayBirthday)}`}
                   {displayBirthday && calculateAge(displayBirthday) !== null && ` ${t('dashboard.yearsOld', { age: calculateAge(displayBirthday) })}`}
                 </Typography>

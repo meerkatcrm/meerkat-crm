@@ -21,6 +21,7 @@ export interface Contact {
   lastname: string;
   nickname?: string;
   gender?: string;
+  pronouns?: string;
   email?: string;
   phone?: string;
   birthday?: string;

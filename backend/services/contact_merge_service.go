@@ -56,6 +56,7 @@ var mergeScalarFields = []struct {
 	{"middle_name", func(c *models.Contact) *string { return &c.MiddleName }},
 	{"suffix", func(c *models.Contact) *string { return &c.Suffix }},
 	{"gender", func(c *models.Contact) *string { return &c.Gender }},
+	{"pronouns", func(c *models.Contact) *string { return &c.Pronouns }},
 	{"birthday", func(c *models.Contact) *string { return &c.Birthday }},
 	{"anniversary", func(c *models.Contact) *string { return &c.Anniversary }},
 	{"deceased_date", func(c *models.Contact) *string { return &c.DeceasedDate }},

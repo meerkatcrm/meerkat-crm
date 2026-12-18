@@ -199,6 +199,7 @@ var headerToField = map[string]string{
 	"postal code": "address_postal", "zip": "address_postal", "zip code": "address_postal", "postcode": "address_postal",
 	"country": "address_country",
 	"gender":  "gender", "sex": "gender",
+	"pronouns": "pronouns", "pronoun": "pronouns",
 	"organization": "organization", "organization name": "organization", "company": "organization", "employer": "organization",
 	"department": "department", "organization department": "department",
 	"job title": "job_title", "title": "job_title", "organization title": "job_title", "position": "job_title",
@@ -379,6 +380,7 @@ func ContactToPreviewMap(contact *models.Contact) map[string]interface{} {
 	set("anniversary", contact.Anniversary)
 	set("address", contact.Address)
 	set("gender", contact.Gender)
+	set("pronouns", contact.Pronouns)
 	set("organization", contact.Organization)
 	set("department", contact.Department)
 	set("job_title", contact.JobTitle)
@@ -496,20 +498,21 @@ func IsValidPhone(phone string) bool {
 	return len(cleaned) >= 5 && len(cleaned) <= 20
 }
 
-// NormalizeGender converts various gender inputs to valid enum values
+// NormalizeGender maps the spellings of the built-in genders to their stored key and
+// keeps any other value as the user's own wording, cut to the field's limit.
 func NormalizeGender(input string) string {
-	lower := strings.ToLower(strings.TrimSpace(input))
-	switch lower {
+	input = strings.TrimSpace(input)
+	switch strings.ToLower(input) {
 	case "m", "male", "mann", "maennlich", "männlich", "masculin":
 		return "male"
 	case "f", "female", "frau", "weiblich", "feminin", "w":
 		return "female"
 	case "o", "other", "andere", "divers", "d":
 		return "other"
-	case "prefer not to say", "prefer_not_to_say", "keine angabe":
-		return "other"
+	case "prefer not to say", "prefer_not_to_say", "rather not say", "keine angabe":
+		return "prefer_not_to_say"
 	default:
-		return ""
+		return models.ShortText(input)
 	}
 }
 
@@ -813,6 +816,8 @@ func BuildContactFromRow(userID uint, headers []string, row []string, mappings [
 			if v != "" {
 				contact.Gender = NormalizeGender(v)
 			}
+		case "pronouns":
+			contact.Pronouns = models.ShortText(v)
 		case "birthday":
 			if v != "" {
 				contact.Birthday = NormalizeBirthday(v)
@@ -962,6 +967,9 @@ func MergeImportedContact(existing *models.Contact, incoming *models.Contact) {
 	if incoming.Gender != "" {
 		existing.Gender = incoming.Gender
 	}
+	if incoming.Pronouns != "" {
+		existing.Pronouns = incoming.Pronouns
+	}
 	if incoming.WorkInformation != "" {
 		existing.WorkInformation = incoming.WorkInformation
 	}
@@ -1057,6 +1065,7 @@ func CreateMergeNote(db *gorm.DB, userID uint, contactID uint, original *models.
 		"anniversary":         {"Anniversary", original.Anniversary},
 		"address":             {"Address", original.Address},
 		"gender":              {"Gender", original.Gender},
+		"pronouns":            {"Pronouns", original.Pronouns},
 		"organization":        {"Organization", original.Organization},
 		"department":          {"Department", original.Department},
 		"job_title":           {"Job Title", original.JobTitle},

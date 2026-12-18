@@ -334,6 +334,7 @@ func contactFromExportRow(userID uint, row exportRow, customColumns []customColu
 		Lastname:           text("Lastname"),
 		Nickname:           text("Nickname"),
 		Gender:             text("Gender"),
+		Pronouns:           text("Pronouns"),
 		Email:              text("Email"),
 		Phone:              text("Phone"),
 		Birthday:           text("Birthday"),

@@ -25,7 +25,7 @@ import (
 // CONTACT_DETAIL_COLUMNS in frontend/src/ContactDetailPage.tsx must stay in sync;
 // frontend/src/contactColumns.test.ts fails when the two drift apart.
 var contactSelectableFields = []string{
-	"ID", "firstname", "lastname", "nickname", "gender",
+	"ID", "firstname", "lastname", "nickname", "gender", "pronouns",
 	"email", "phone", "birthday", "address", "how_we_met",
 	"food_preference", "work_information", "contact_information", "note",
 	"circles", "photo", "photo_thumbnail", "custom_fields", "archived",
@@ -51,7 +51,8 @@ func applyContactInput(contact *models.Contact, in *models.ContactInput) {
 	contact.Firstname = in.Firstname
 	contact.Lastname = in.Lastname
 	contact.Nickname = in.Nickname
-	contact.Gender = in.Gender
+	contact.Gender = strings.TrimSpace(in.Gender)
+	contact.Pronouns = strings.TrimSpace(in.Pronouns)
 	contact.Email = in.Email
 	contact.Phone = in.Phone
 	contact.Birthday = in.Birthday

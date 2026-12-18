@@ -54,10 +54,12 @@ func MapMonicaContact(mc monica.Contact, now time.Time) MonicaMappedContact {
 		contact.Gender = "male"
 	case "F":
 		contact.Gender = "female"
-	case "O":
-		contact.Gender = "other"
 	default:
+		// Type "O", or none: Monica's own "Rather not say" and any gender the user added.
 		contact.Gender = NormalizeGender(mc.Gender)
+		if contact.Gender == "" && mc.GenderType == "O" {
+			contact.Gender = "other"
+		}
 	}
 
 	contact.CustomFields = map[string]string{}
