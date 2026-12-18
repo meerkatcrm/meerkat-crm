@@ -134,6 +134,21 @@ func TestNoDuplicateFromStaleExtra(t *testing.T) {
 	}
 }
 
+// TestProdIDInExtraNotExported: PRODID names the product that wrote a card, so the
+// ones a contact collected from Apple Contacts and Fastmail are not sent back.
+// Fastmail's Cyrus refuses to store a card that carries two.
+func TestProdIDInExtraNotExported(t *testing.T) {
+	c := &models.Contact{
+		Firstname:  "Met",
+		Lastname:   "Concierge",
+		VCardExtra: `{"properties":{"PRODID":[{"Value":"-//Apple Inc.//macOS 26.5//EN","Params":{},"Group":""},{"Value":"-//CyrusIMAP.org//Cyrus//EN","Params":{},"Group":""}]}}`,
+	}
+
+	if got := ContactToVCard(c, "")["PRODID"]; len(got) != 0 {
+		t.Errorf("expected no PRODID on export, got %v", got)
+	}
+}
+
 // TestLegacyScalarFallback verifies a contact with only the legacy scalar fields
 // still exports valid EMAIL/TEL/ADR entries.
 func TestLegacyScalarFallback(t *testing.T) {
