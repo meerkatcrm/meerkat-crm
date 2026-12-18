@@ -1,6 +1,6 @@
 # Meerkat CRM Docker Compose - All-in-one image
 #
-# Single-container with bundled frontend and backend (+ nginx)
+# One container: the Go binary serves the web app, the API and CardDAV
 #
 # USAGE:
 #   cp .env.example .env && edit .env, then:

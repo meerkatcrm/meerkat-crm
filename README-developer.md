@@ -27,12 +27,14 @@
 - Rate limiting is IP-based via [backend/middleware/rate_limiter.go](backend/middleware/rate_limiter.go); respect separate auth/general buckets when adding endpoints.
 
 **Docker (All-in-one Image)**
-- The whole app ships as a single container built from the root [Dockerfile](Dockerfile): the React bundle and the Go backend served together by nginx (which proxies `/api` same-origin), managed by supervisord.
+- The whole app ships as a single container built from the root [Dockerfile](Dockerfile): one Go binary serves the React bundle, `/api`, `/carddav` and `/health`.
 - Copy `.env.example` to `.env` and configure `JWT_SECRET_KEY`, `FRONTEND_URL`, and optionally `DATA_PATH`/`PHOTOS_PATH` for volume locations.
 - Deploy using the pre-built image from GHCR: `docker compose up -d`. Set `IMAGE_TAG` in `.env` to pin a specific version (default: `latest`).
 - Build and run locally instead: uncomment the `build: .` line in [docker-compose.yml](docker-compose.yml), then `docker compose up -d --build` (or plain `docker build -t meerkat-crm .`).
-- Container defaults (`PORT`, `SQLITE_DB_PATH`, `PROFILE_PHOTO_DIR`) are set in the root [Dockerfile](Dockerfile); override via `.env` if needed. `PORT` is the backend's internal bind port (8081) — nginx listens on 8080, which is what's actually exposed from the container.
-- The frontend bundle is built with an empty `REACT_APP_API_URL` so it calls the API on relative paths; nginx (see [docker/nginx.conf](docker/nginx.conf)) proxies `/api`, `/health`, and `/carddav` to the backend on `127.0.0.1:8081`.
+- Container defaults (`PORT`, `SQLITE_DB_PATH`, `PROFILE_PHOTO_DIR`, `FRONTEND_DIR`) are set in the root [Dockerfile](Dockerfile); override via `.env` if needed. `PORT` is where the one process listens (8080) and the only port the container publishes.
+- The bundle lives at `FRONTEND_DIR` (`/app/frontend`) and is served by `routes.RegisterStaticRoutes`, which falls back to `index.html` for the SPA's own routes. Leave `FRONTEND_DIR` empty to run the API alone, as in local development.
+- The frontend bundle is built with an empty `REACT_APP_API_URL` so it calls the API on relative paths, same-origin.
+- The container starts as root, [docker/entrypoint.sh](docker/entrypoint.sh) chowns the mounted `data` and `photos` directories to `PUID:PGID` and then runs Meerkat as that user. Started as another user, it skips that step.
 
 **Dev stage**
 - `make stage-up && make stage-seed` runs this checkout's image next to Baikal and Mailpit with test data. See [docs/development/dev-stage.md](docs/development/dev-stage.md).

@@ -8,7 +8,7 @@ import (
 
 // apiCSP is the policy for API responses. They are JSON, XML, calendar or file
 // downloads, never pages, so nothing may load or run from them. The SPA gets its own,
-// looser policy from the web server (frontend/security-headers.conf).
+// looser policy from SPAHeaders.
 const apiCSP = "default-src 'none'; frame-ancestors 'none'"
 
 // SecurityHeadersMiddleware sets security headers on every backend response.
@@ -36,4 +36,22 @@ func SecurityHeadersMiddleware(enableHSTS bool) gin.HandlerFunc {
 		}
 		c.Next()
 	}
+}
+
+// spaCSP is the policy for the web app, which the API policy would break:
+//
+//	script-src 'self'          the bundle only, no inline scripts, no eval
+//	style-src 'unsafe-inline'  MUI/emotion injects <style> tags at runtime
+//	img-src data: blob:        avatars and uploaded photo previews
+//	connect-src 'self'         the API is same-origin
+const spaCSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+	"img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; " +
+	"worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+
+// SPAHeaders replaces, on a response that serves the web app, the two headers of
+// SecurityHeadersMiddleware that differ for it. The rest apply unchanged.
+func SPAHeaders(c *gin.Context) {
+	c.Header("Content-Security-Policy", spaCSP)
+	// The app's own files, which no other site has a reason to embed.
+	c.Header("Cross-Origin-Resource-Policy", "same-origin")
 }

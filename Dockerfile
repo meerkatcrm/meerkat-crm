@@ -1,12 +1,12 @@
 # Meerkat CRM - All-in-one image
 #
-# Bundles React frontend and the Go backend into a single container, served by nginx
+# One Go binary serves the React bundle, the API, CardDAV and /health.
 #
 # Build context is the repository root:
 #   docker build -t meerkat-crm .
 
 # =============================================================================
-# Stage 1: Build Go backend (cross-compiled, CGO disabled - pure-Go SQLite)
+# Stage 1: Build the Go backend (cross-compiled, CGO disabled - pure-Go SQLite)
 # =============================================================================
 FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS backend-builder
 
@@ -26,7 +26,7 @@ COPY backend/ .
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -o meerkat .
 
 # =============================================================================
-# Stage 2: Build React frontend (same-origin API, served by nginx)
+# Stage 2: Build the React frontend (same-origin API, served by the Go binary)
 # =============================================================================
 FROM --platform=$BUILDPLATFORM node:22-alpine AS frontend-builder
 
@@ -43,65 +43,48 @@ RUN if [ -f yarn.lock ]; then yarn install --frozen-lockfile; \
 # Copy frontend source code
 COPY frontend/ .
 
-# API is served from the same origin; nginx proxies /api to the backend.
-# Must stay empty so the bundle uses relative URLs
+# The API is same-origin: the binary below answers /api/ itself. Must stay empty so the
+# bundle uses relative URLs.
 ENV REACT_APP_API_URL=""
 
 RUN if [ -f yarn.lock ]; then yarn build; else npm run build; fi
 
 # =============================================================================
-# Stage 3: Runtime - nginx + Go backend under supervisord
+# Stage 3: Runtime - the one process, listening on PORT
 # =============================================================================
-FROM alpine:3.20
+FROM alpine:3.24
 
-# Runtime dependencies. shadow provides usermod/groupmod for PUID/PGID remap.
+# su-exec lets the entrypoint drop from root to PUID:PGID.
 # No sqlite package needed - the backend uses a pure-Go SQLite driver.
 RUN apk add --no-cache \
     ca-certificates \
     tzdata \
-    nginx \
-    supervisor \
-    shadow \
-    libc6-compat
+    su-exec
 
 WORKDIR /app
 
-# Non-root user the backend process runs as
-RUN addgroup -g 1001 -S appgroup && adduser -u 1001 -S appuser -G appgroup
+# Owned by the default PUID:PGID, so a named volume mounted here starts out
+# writable for a container that is started as that user and skips the chown.
+RUN mkdir -p /app/data /app/static/photos && chown -R 1001:1001 /app/data /app/static
 
-# Runtime directories
-RUN mkdir -p /app/data /app/static/photos /var/log/supervisor /run/nginx && \
-    chown -R appuser:appgroup /app/data /app/static/photos
-
-# Copy Go binary and static assets from the backend builder
 COPY --from=backend-builder /app/meerkat /app/meerkat
-COPY --from=backend-builder /app/static/styles.css /app/static/
-
-# Copy frontend build to nginx html directory
-COPY --from=frontend-builder /app/build /usr/share/nginx/html
-
-# Configuration files
-COPY docker/nginx.conf /etc/nginx/http.d/default.conf
-COPY frontend/security-headers.conf /etc/nginx/security-headers.conf
-COPY docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
+COPY --from=frontend-builder /app/build /app/frontend
 COPY docker/entrypoint.sh /app/entrypoint.sh
-RUN chmod +x /app/entrypoint.sh
 
-# Default environment
-# PORT is the backend's internal bind port - nginx listens on 8080 (below) and
-# proxies to it, so it must not collide with nginx's own port.
-ENV PORT=8081
+ENV PORT=8080
 ENV SQLITE_DB_PATH=/app/data/meerkat.db
 ENV PROFILE_PHOTO_DIR=/app/static/photos
+ENV FRONTEND_DIR=/app/frontend
 ENV GIN_MODE=release
+# Keeps /metrics, when METRICS_ENABLED turns it on, off the published port
+ENV METRICS_ADDR=:8081
 
-# nginx listens on 8080 (no root needed to bind)
 EXPOSE 8080
 
-# Health check hits nginx, which proxies /health to the backend
 HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
     CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:8080/health || exit 1
 
-# Entrypoint remaps PUID/PGID + chowns data dirs, then launches supervisord
+# Starts as root only to fix the ownership of the data directories, then runs
+# Meerkat as PUID:PGID (see docker/entrypoint.sh)
 ENTRYPOINT ["/app/entrypoint.sh"]
-CMD ["supervisord", "-c", "/etc/supervisor/conf.d/supervisord.conf"]
+CMD ["/app/meerkat"]

@@ -248,6 +248,11 @@ func main() {
 	// Register all routes from routes.go
 	routes.RegisterRoutes(r, cfg, db, oidcProvider)
 
+	// The web app, when FRONTEND_DIR names a build of it (the Docker image does)
+	if err := routes.RegisterStaticRoutes(r, cfg); err != nil {
+		logger.Fatal().Err(err).Msg("Cannot serve the web app")
+	}
+
 	// Create HTTP server with timeout configuration
 	srv := &http.Server{
 		Addr:         fmt.Sprintf(":%s", cfg.Port),
