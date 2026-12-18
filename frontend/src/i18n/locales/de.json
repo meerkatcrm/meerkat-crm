@@ -813,6 +813,7 @@
     "carddavCircleFilter": {
       "title": "Telefon-Sync-Filter (integrierter CardDAV-Server)",
       "description": "Lege fest, welche Kontakte der integrierte CardDAV-Server von Meerkat deinem Telefon und anderen Geräten zeigt. Kontakte außerhalb des Filters bleiben in Meerkat und sind hier weiterhin durchsuchbar.",
+      "signInHint": "Melde dich auf einem Gerät mit deinem Meerkat-Benutzernamen und Passwort an. Ein API-Token funktioniert ebenfalls als Passwort und ist erforderlich, wenn du dich per SSO anmeldest.",
       "loading": "Wird geladen…",
       "loadError": "Der Telefon-Sync-Filter konnte nicht geladen werden.",
       "saveError": "Der Telefon-Sync-Filter konnte nicht gespeichert werden.",

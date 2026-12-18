@@ -17,6 +17,34 @@ import (
 	"gorm.io/gorm"
 )
 
+// APITokenPrefix starts every API token, which tells one apart from a JWT or a password.
+const APITokenPrefix = "meerkat_"
+
+// apiTokenTouchInterval bounds how often a token's last use is written, so a client that sends
+// many requests in a row (a CardDAV sync) does not cause a write for each of them.
+const apiTokenTouchInterval = time.Minute
+
+// FindAPIToken returns the token with this plaintext value unless it is unknown or revoked.
+// Whether its user still exists is for the caller to check.
+func FindAPIToken(db *gorm.DB, plaintext string) (models.ApiToken, error) {
+	hash := fmt.Sprintf("%x", sha256.Sum256([]byte(plaintext)))
+	var apiToken models.ApiToken
+	err := db.Where("token_hash = ? AND revoked_at IS NULL", hash).First(&apiToken).Error
+	return apiToken, err
+}
+
+// TouchAPIToken records in the background that the token was used at now.
+func TouchAPIToken(db *gorm.DB, apiToken models.ApiToken, now time.Time) {
+	if apiToken.LastUsedAt != nil && now.Sub(*apiToken.LastUsedAt) < apiTokenTouchInterval {
+		return
+	}
+	go func() {
+		if err := db.Model(&models.ApiToken{}).Where("id = ?", apiToken.ID).Update("last_used_at", now).Error; err != nil {
+			logger.Logger.Warn().Err(err).Uint("api_token_id", apiToken.ID).Msg("Failed to update api token last_used_at")
+		}
+	}()
+}
+
 func AuthMiddleware(cfg *config.Config) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var tokenString string
@@ -43,12 +71,10 @@ func AuthMiddleware(cfg *config.Config) gin.HandlerFunc {
 			tokenString = strings.TrimPrefix(authHeader, "Bearer ")
 		}
 
-		// Handle API tokens (meerkat_ prefix)
-		if strings.HasPrefix(tokenString, "meerkat_") {
+		if strings.HasPrefix(tokenString, APITokenPrefix) {
 			db := c.MustGet("db").(*gorm.DB)
-			hash := fmt.Sprintf("%x", sha256.Sum256([]byte(tokenString)))
-			var apiToken models.ApiToken
-			if err := db.Where("token_hash = ? AND revoked_at IS NULL", hash).First(&apiToken).Error; err != nil {
+			apiToken, err := FindAPIToken(db, tokenString)
+			if err != nil {
 				apperrors.AbortWithError(c, apperrors.ErrTokenInvalid())
 				return
 			}
@@ -58,12 +84,7 @@ func AuthMiddleware(cfg *config.Config) gin.HandlerFunc {
 			}
 			c.Set("userID", apiToken.UserID)
 			c.Set("isAPIToken", true)
-			usedAt := RequestNow(c)
-			go func(id uint) {
-				if err := db.Model(&models.ApiToken{}).Where("id = ?", id).Update("last_used_at", usedAt).Error; err != nil {
-					logger.Logger.Warn().Err(err).Uint("api_token_id", id).Msg("Failed to update api token last_used_at")
-				}
-			}(apiToken.ID)
+			TouchAPIToken(db, apiToken, RequestNow(c))
 			c.Next()
 			return
 		}

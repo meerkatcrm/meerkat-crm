@@ -813,6 +813,7 @@
     "carddavCircleFilter": {
       "title": "Filtro di sincronizzazione del telefono (server CardDAV integrato)",
       "description": "Scegli quali contatti il server CardDAV integrato di Meerkat mostra al tuo telefono e agli altri dispositivi. I contatti esclusi dal filtro restano in Meerkat e sono sempre ricercabili qui.",
+      "signInHint": "Per accedere da un dispositivo, usa il tuo nome utente e la tua password di Meerkat. Anche un token API funziona come password ed è necessario se accedi tramite SSO.",
       "loading": "Caricamento…",
       "loadError": "Impossibile caricare il filtro di sincronizzazione del telefono.",
       "saveError": "Impossibile salvare il filtro di sincronizzazione del telefono.",
