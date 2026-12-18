@@ -172,3 +172,28 @@ func TestGetUpcomingBirthdays_ExcludesSelfContact(t *testing.T) {
 	assert.Contains(t, got, "Friend")
 	assert.Contains(t, got, "Kid")
 }
+
+// A contact without a person name shows its organization, or else its email.
+func TestGetUpcomingBirthdays_EmailOnlyContactFallsBackToEmail(t *testing.T) {
+	db, _ := setupRouter()
+
+	user := models.User{Username: "emailonly-user", Password: "password123", Email: "owner@example.com"}
+	require.NoError(t, db.Create(&user).Error)
+
+	today := time.Now()
+	birthday := fmt.Sprintf("2000-%02d-%02d", today.Month(), today.Day())
+	emailOnly := models.Contact{UserID: user.ID, Email: "only@example.com", Birthday: birthday}
+	require.NoError(t, db.Create(&emailOnly).Error)
+	orgOnly := models.Contact{UserID: user.ID, Organization: "Acme Corp", Email: "acme@example.com", Birthday: birthday}
+	require.NoError(t, db.Create(&orgOnly).Error)
+
+	birthdays, err := GetUpcomingBirthdays(db, user.ID, today)
+	require.NoError(t, err)
+	names := make([]string, 0, len(birthdays))
+	for _, b := range birthdays {
+		names = append(names, b.Name)
+	}
+	assert.Contains(t, names, "only@example.com")
+	assert.Contains(t, names, "Acme Corp")
+	assert.NotContains(t, names, "")
+}

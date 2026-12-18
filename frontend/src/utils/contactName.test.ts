@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { contactDisplayName } from './contactName';
+import { contactDisplayName, contactInitial } from './contactName';
 
 const anna = { prefix: 'Dr.', firstname: 'Anna', middle_name: 'Maria', lastname: 'Schmidt', suffix: 'PhD', nickname: 'Annie' };
 
@@ -24,4 +24,17 @@ test('nickname goes in quotes after the first name, only when asked for', () => 
 test('full adds prefix, middle name and suffix', () => {
   expect(contactDisplayName(anna, { full: true })).toBe('Dr. Anna Maria Schmidt PhD');
   expect(contactDisplayName(anna, { full: true, nickname: true })).toBe('Dr. Anna "Annie" Maria Schmidt PhD');
+});
+
+test('falls back to the organization, then the email, when there is no person name', () => {
+  expect(contactDisplayName({ firstname: 'Anna', organization: 'Acme', email: 'a@example.com' })).toBe('Anna');
+  expect(contactDisplayName({ firstname: '  ', organization: ' Acme ', email: 'a@example.com' })).toBe('Acme');
+  expect(contactDisplayName({ email: ' a@example.com ' })).toBe('a@example.com');
+  expect(contactDisplayName({ email: '  ' })).toBe('');
+});
+
+test('the initial follows the same fallbacks', () => {
+  expect(contactInitial(anna)).toBe('A');
+  expect(contactInitial({ email: 'only@example.com' })).toBe('o');
+  expect(contactInitial({})).toBe('');
 });
