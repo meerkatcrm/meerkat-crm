@@ -25,6 +25,12 @@ export default function AddCircleButton({ onAdd }: { onAdd: (contacts: Contact[]
   useEffect(() => {
     onAddRef.current = onAdd;
   });
+  // Closing the dialog unmounts this button; contacts that arrive afterwards must not
+  // land in the dialog's next session.
+  const mounted = useRef(true);
+  useEffect(() => () => {
+    mounted.current = false;
+  }, []);
 
   useEffect(() => {
     getCircles()
@@ -36,11 +42,12 @@ export default function AddCircleButton({ onAdd }: { onAdd: (contacts: Contact[]
     setAnchor(null);
     setLoading(true);
     try {
-      onAddRef.current(await getCircleContacts(circle));
+      const contacts = await getCircleContacts(circle);
+      if (mounted.current) onAddRef.current(contacts);
     } catch (err) {
       handleFetchError(err, 'loading circle contacts');
     } finally {
-      setLoading(false);
+      if (mounted.current) setLoading(false);
     }
   };
 

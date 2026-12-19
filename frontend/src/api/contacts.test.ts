@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
-import { updateContact, type Contact } from './contacts';
+import { getCircleContacts, updateContact, type Contact } from './contacts';
 
 const fetchMock = vi.fn();
 
@@ -30,5 +30,34 @@ describe('updateContact', () => {
     expect(String(url)).toMatch(/\/contacts\/1$/);
     expect(init?.method).toBe('PUT');
     expect(JSON.parse(String(init?.body))).toEqual({ firstname: 'Erin', nickname: 'E' });
+  });
+});
+
+describe('getCircleContacts', () => {
+  const page = (count: number, total: number) =>
+    new Response(JSON.stringify({ contacts: Array.from({ length: count }, (_, i) => ({ ID: i })), total }), { status: 200 });
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  test('walks the pages until it has every contact of the circle', async () => {
+    fetchMock.mockResolvedValueOnce(page(100, 120)).mockResolvedValueOnce(page(20, 120));
+
+    expect(await getCircleContacts('Crowd')).toHaveLength(120);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(String(fetchMock.mock.calls[1][0])).toContain('page=2');
+  });
+
+  test('stops at an empty page when the total promises more than the server returns', async () => {
+    fetchMock.mockResolvedValueOnce(page(100, 250)).mockImplementation(async () => page(0, 250));
+
+    expect(await getCircleContacts('Crowd')).toHaveLength(100);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

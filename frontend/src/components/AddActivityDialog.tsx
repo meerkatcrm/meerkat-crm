@@ -72,7 +72,8 @@ export default function AddActivityDialog({
       try {
         const preselected = await getContact(preselectedContactId, ['ID', 'firstname', 'lastname', 'nickname']);
         if (!cancelled) {
-          setSelectedContacts([preselected]);
+          // Merged, not replaced: a circle may have been added while this was loading.
+          setSelectedContacts((prev) => addContacts([preselected], prev));
         }
       } catch (err) {
         console.error('Failed to load preselected contact:', err);
