@@ -94,7 +94,6 @@
   },
   "contacts": {
     "title": "Contatti",
-    "search": "Cerca Contatti",
     "filterByCircle": "Filtra per Cerchia",
     "allCircles": "Tutte le Cerchie",
     "filteredMessage": "{{count}} di {{total}} contatti in '{{circle}}'",
@@ -509,6 +508,22 @@
     "copy": "Copia",
     "copied": "Copiato!",
     "done": "Fatto, l'ho salvato"
+  },
+  "search": {
+    "placeholder": "Cerca contatti, note, attività",
+    "contacts": "Contatti",
+    "notes": "Note",
+    "activities": "Attività",
+    "searching": "Ricerca in corso…",
+    "noResults": "Nessun risultato per “{{query}}”",
+    "showAll": "Mostra tutti i risultati per “{{query}}”",
+    "submit": "Cerca",
+    "clear": "Cancella la ricerca",
+    "resultsFor": "Risultati della ricerca per “{{query}}”",
+    "allGroups": "Tutti i risultati",
+    "showAllCount": "Mostra tutti i {{count}}",
+    "tooShort": "Digita almeno 2 caratteri per cercare.",
+    "showInContactList": "Mostra nell'elenco dei contatti"
   },
   "trash": {
     "title": "Cestino",

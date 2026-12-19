@@ -292,6 +292,7 @@ func RegisterOperations(public, protected, admin huma.API) {
 	controllers.RegisterNoteOperations(protected)
 	controllers.RegisterTrashOperations(protected)
 	controllers.RegisterIcsFeedOperations(protected)
+	controllers.RegisterSearchOperations(protected)
 	controllers.RegisterDeviceAuthOperations(public, protected)
 	controllers.RegisterBackupOperations(admin)
 }

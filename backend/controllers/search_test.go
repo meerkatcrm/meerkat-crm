@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"meerkat/api"
 	"meerkat/models"
 
 	"github.com/gin-gonic/gin"
@@ -59,6 +60,7 @@ func searchRouter(t *testing.T) (*gorm.DB, *gin.Engine, models.User) {
 	router.GET("/contacts", GetContacts)
 	router.GET("/activities", GetActivities)
 	mountNotes(router)
+	RegisterSearchOperations(api.Mount(router, &router.RouterGroup, api.NewSpec()))
 	return db, router, user
 }
 
@@ -223,4 +225,117 @@ func TestNoteAndActivitySearch(t *testing.T) {
 func TestLikeSearchTermsAreCapped(t *testing.T) {
 	long := strings.Repeat("山", 300)
 	assert.Equal(t, "%"+strings.Repeat("山", maxSearchRunes)+"%", searchArg(long).Value)
+}
+
+// markedText is the text of a result with the matches in brackets.
+func markedText(segments any) string {
+	var b strings.Builder
+	list, _ := segments.([]any) // null when there is nothing to show
+	for _, s := range list {
+		seg := s.(map[string]any)
+		if seg["match"] == true {
+			b.WriteString("[" + seg["text"].(string) + "]")
+		} else {
+			b.WriteString(seg["text"].(string))
+		}
+	}
+	return b.String()
+}
+
+func searchItems(out map[string]any, group string) []map[string]any {
+	var items []map[string]any
+	for _, i := range out[group].(map[string]any)["items"].([]any) {
+		items = append(items, i.(map[string]any))
+	}
+	return items
+}
+
+func TestGlobalSearchFindsContactsNotesAndActivities(t *testing.T) {
+	db, r, u := searchRouter(t)
+	day := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
+	zoe := models.Contact{UserID: u.ID, Firstname: "Zoë", Lastname: "Müller", Nickname: "Zed"}
+	mail := models.Contact{UserID: u.ID, Firstname: "Bob", Emails: []models.ContactEmail{{Value: "bob@zoetrope.example"}}}
+	old := models.Contact{UserID: u.ID, Firstname: "Zoe", Lastname: "Old", Archived: true}
+	require.NoError(t, db.Create(&zoe).Error)
+	require.NoError(t, db.Create(&mail).Error)
+	require.NoError(t, db.Create(&old).Error)
+	require.NoError(t, db.Create(&[]models.Note{
+		{UserID: u.ID, Date: day, Content: "Journal: saw a zoetrope"},
+		{UserID: u.ID, Date: day.AddDate(0, 0, 1), ContactID: &zoe.ID, Content: strings.Repeat("filler ", 40) + "Zoe likes tea"},
+	}).Error)
+	require.NoError(t, db.Create(&models.Activity{UserID: u.ID, Date: day, Title: "Dinner", Description: "At Zoe's place", Contacts: []models.Contact{zoe}}).Error)
+	require.NoError(t, db.Create(&models.Activity{UserID: u.ID, Date: day, Title: "Zoetrope show"}).Error)
+
+	out := getJSON(t, r, "/search", url.Values{"q": {" zoe "}})
+
+	contacts := searchItems(out, "contacts")
+	require.Len(t, contacts, 3)
+	assert.Equal(t, `[Zoë] "Zed" Müller`, markedText(contacts[0]["name"]))
+	assert.Equal(t, "Bob", markedText(contacts[1]["name"]))
+	assert.Equal(t, "bob@[zoe]trope.example", markedText(contacts[1]["detail"]), "the value that matched when the name did not")
+	assert.Equal(t, true, contacts[2]["archived"], "archived contacts come last")
+
+	notes := searchItems(out, "notes")
+	require.Len(t, notes, 2)
+	assert.Equal(t, `Zoë "Zed" Müller`, notes[0]["contact_name"], "newest first")
+	assert.EqualValues(t, zoe.ID, notes[0]["contact_id"])
+	assert.Contains(t, markedText(notes[0]["snippet"]), "[Zoe] likes tea")
+	assert.True(t, strings.HasPrefix(markedText(notes[0]["snippet"]), "…"), "a long note is cut around the match")
+	assert.Nil(t, notes[1]["contact_id"])
+
+	activities := searchItems(out, "activities")
+	require.Len(t, activities, 2)
+	assert.Equal(t, "[Zoe]trope show", markedText(activities[0]["title"]))
+	assert.Equal(t, "At [Zoe]'s place", markedText(activities[1]["snippet"]))
+	assert.Equal(t, []any{`Zoë "Zed" Müller`}, activities[1]["contacts"])
+}
+
+func TestGlobalSearchPagesOneGroup(t *testing.T) {
+	db, r, u := searchRouter(t)
+	for i := range 3 {
+		require.NoError(t, db.Create(&models.Note{UserID: u.ID, Date: time.Date(2026, 1, 1+i, 0, 0, 0, 0, time.UTC), Content: "tea " + string(rune('a'+i))}).Error)
+	}
+
+	out := getJSON(t, r, "/search", url.Values{"q": {"tea"}, "type": {"notes"}, "limit": {"2"}, "page": {"2"}})
+
+	assert.EqualValues(t, 3, out["notes"].(map[string]any)["total"])
+	notes := searchItems(out, "notes")
+	require.Len(t, notes, 1)
+	assert.Equal(t, "[tea] a", markedText(notes[0]["snippet"]), "the oldest is on the last page")
+	assert.NotContains(t, out, "contacts", "only the group that was asked for")
+	assert.NotContains(t, out, "activities")
+}
+
+func TestGlobalSearchLeavesOutOtherUsersAndTheTrash(t *testing.T) {
+	db, r, u := searchRouter(t)
+	other := models.User{Username: "other", Email: "other@example.com", Password: "x"}
+	require.NoError(t, db.Create(&other).Error)
+	theirs := models.Contact{UserID: other.ID, Firstname: "Tealeaf"}
+	trashed := models.Contact{UserID: u.ID, Firstname: "Teagan"}
+	require.NoError(t, db.Create(&theirs).Error)
+	require.NoError(t, db.Create(&trashed).Error)
+	require.NoError(t, db.Create(&[]models.Note{
+		{UserID: other.ID, Date: time.Now(), Content: "tea with them"},
+		{UserID: u.ID, Date: time.Now(), ContactID: &trashed.ID, Content: "tea in the trash"},
+	}).Error)
+	require.NoError(t, db.Create(&models.Activity{UserID: other.ID, Date: time.Now(), Title: "Tea party"}).Error)
+	require.NoError(t, db.Delete(&trashed).Error)
+
+	// The index, and the substring search that digits and unspaced scripts use
+	for _, term := range []string{"tea", "茶"} {
+		out := getJSON(t, r, "/search", url.Values{"q": {term}})
+		for _, group := range []string{"contacts", "notes", "activities"} {
+			assert.EqualValues(t, 0, out[group].(map[string]any)["total"], term+" "+group)
+			assert.Empty(t, searchItems(out, group), term+" "+group)
+		}
+	}
+}
+
+func TestGlobalSearchNeedsATerm(t *testing.T) {
+	_, r, _ := searchRouter(t)
+	for _, q := range []string{"", "   "} {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest("GET", "/search?"+url.Values{"q": {q}}.Encode(), nil))
+		assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+	}
 }

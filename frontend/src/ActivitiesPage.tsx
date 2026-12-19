@@ -1,6 +1,6 @@
 import { useState, useMemo, ChangeEvent, MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import {
   Box,
   Typography,
@@ -46,7 +46,9 @@ const ActivitiesPage: React.FC = () => {
   const { showError } = useSnackbar();
   const { formatDate, parseDateInput, autoFormatDateInput } = useDateFormat();
 
-  const [searchInput, setSearchInput] = useState('');
+  // The global search links here with the term to filter by
+  const [searchParams] = useSearchParams();
+  const [searchInput, setSearchInput] = useState(() => searchParams.get('search') ?? '');
   const debouncedSearch = useDebouncedValue(searchInput, 400);
   const [page, setPage] = useState(1);
   const [fromDateInput, setFromDateInput] = useState('');

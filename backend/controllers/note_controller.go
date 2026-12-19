@@ -189,6 +189,17 @@ type listNotesInput struct {
 	ToDate   string `query:"toDate" doc:"Last day, inclusive, YYYY-MM-DD; ignored when not a date"`
 }
 
+// applyNoteSearch filters a notes query by a free-text term in the content; "" filters nothing.
+func applyNoteSearch(query *gorm.DB, term string) *gorm.DB {
+	if match, ok := ftsMatch(term); ok {
+		return query.Where("notes.id IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH ?)", match)
+	}
+	if search := strings.ToLower(strings.TrimSpace(term)); search != "" {
+		return query.Where(likeAny("LOWER(notes.content)"), searchArg(search))
+	}
+	return query
+}
+
 func listUnassignedNotes(ctx context.Context, in *listNotesInput) (*out[NotePage], error) {
 	r, err := requestOf(ctx)
 	if err != nil {
@@ -203,11 +214,7 @@ func listUnassignedNotes(ctx context.Context, in *listNotesInput) (*out[NotePage
 	if to, err := time.Parse("2006-01-02", in.ToDate); err == nil {
 		query = query.Where("notes.date < ?", to.AddDate(0, 0, 1)) // through the whole last day
 	}
-	if match, ok := ftsMatch(in.Search); ok {
-		query = query.Where("notes.id IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH ?)", match)
-	} else if search := strings.ToLower(strings.TrimSpace(in.Search)); search != "" {
-		query = query.Where(likeAny("LOWER(content)"), searchArg(search))
-	}
+	query = applyNoteSearch(query, in.Search)
 
 	var total int64
 	if err := query.Session(&gorm.Session{}).Count(&total).Error; err != nil {

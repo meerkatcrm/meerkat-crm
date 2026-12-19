@@ -125,7 +125,8 @@ func applyContactSearch(query *gorm.DB, userID uint, searchTerm, match string) *
 		// An inner join on a subquery that runs once: a LEFT JOIN or an OR would run the
 		// MATCH again for every contact (2 s instead of 2 ms on 20,000 contacts).
 		return query.Joins("JOIN (SELECT hit_id, MIN(hit_rank) AS hit_rank FROM ("+
-			"SELECT rowid AS hit_id, rank AS hit_rank FROM contacts_fts WHERE contacts_fts MATCH @match"+
+			// bm25 with the three name columns weighted: a match in a name comes before one in an address or number
+			"SELECT rowid AS hit_id, bm25(contacts_fts, 10.0, 10.0, 10.0) AS hit_rank FROM contacts_fts WHERE contacts_fts MATCH @match"+
 			" UNION ALL SELECT contact_id, NULL FROM relationships WHERE "+unlinkedRelationship+likeAny("relationships.name")+
 			") GROUP BY hit_id) AS hits ON hits.hit_id = contacts.id",
 			append(args, sql.Named("match", match))...)
@@ -141,6 +142,21 @@ func applyContactSearch(query *gorm.DB, userID uint, searchTerm, match string) *
 			" OR "+relationshipMatch,
 		args...,
 	)
+}
+
+// orderContactHits orders a query filtered by applyContactSearch: contacts that are not
+// archived first, then the best match (the index rank, or for a substring search, names
+// that start with the term).
+func orderContactHits(query *gorm.DB, searchTerm, match string) *gorm.DB {
+	if match != "" {
+		return query.Order("contacts.archived, hits.hit_rank IS NULL, hits.hit_rank, contacts.id DESC")
+	}
+	prefix := strings.TrimPrefix(searchArg(searchTerm).Value.(string), "%")
+	return query.Order(clause.OrderBy{Expression: clause.Expr{
+		SQL:                `contacts.archived, (firstname LIKE ? ESCAPE '\' OR lastname LIKE ? ESCAPE '\') DESC, contacts.id DESC`,
+		Vars:               []any{prefix, prefix},
+		WithoutParentheses: true,
+	}})
 }
 
 func GetContacts(c *gin.Context) {
@@ -211,15 +227,8 @@ func GetContacts(c *gin.Context) {
 	}
 	// A search lists the best match first, unless the caller asked for an order: the index
 	// rank, or for a substring search, names that start with the term
-	if match != "" && c.Query("sort") == "" {
-		query = query.Order("hits.hit_rank IS NULL, hits.hit_rank, contacts.id DESC")
-	} else if searchTerm != "" && c.Query("sort") == "" {
-		prefix := strings.TrimPrefix(searchArg(searchTerm).Value.(string), "%")
-		query = query.Order(clause.OrderBy{Expression: clause.Expr{
-			SQL:                `(firstname LIKE ? ESCAPE '\' OR lastname LIKE ? ESCAPE '\') DESC, contacts.id DESC`,
-			Vars:               []any{prefix, prefix},
-			WithoutParentheses: true,
-		}})
+	if searchTerm != "" && c.Query("sort") == "" {
+		query = orderContactHits(query, searchTerm, match)
 	} else if sortField == "random" {
 		query = query.Order("RANDOM()")
 	} else if sortField == "id" {

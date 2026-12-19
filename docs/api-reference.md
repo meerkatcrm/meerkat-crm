@@ -165,6 +165,12 @@ Creating a contact with these fields, `PUT /contacts/:id`, importing, or a CardD
 | `PUT` | `/notes/:id` | Update a note |
 | `DELETE` | `/notes/:id` | Delete a note |
 
+### Search
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/search?q=` | Search contacts, notes and activities at once. The answer has a group per kind (`contacts`, `notes`, `activities`), each with its `total` and one page of `items`; `type` answers one group only, `page` and `limit` (default 25, at most 100) page through it. `q` matches as `search` on `/contacts` does. Contacts match by name, e-mail address and phone number, best match first and archived ones last; notes (of every contact, and unassigned) and activities match by their text, newest first. Contacts in the trash and their notes are not found. Matched text comes as segments (`{"text": "Zoë", "match": true}`), never as HTML: `name` and `detail` of a contact, `snippet` of a note, `title` and `snippet` of an activity |
+
 ### Activities
 
 | Method | Path | Description |
