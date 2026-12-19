@@ -97,7 +97,7 @@ test('an end date after the date is saved with the activity; one before it is re
   expect(onSave.mock.calls[0][0]).toMatchObject({ date: '2026-07-10', end_date: '2026-07-14T00:00:00.000Z' });
 });
 
-test('the end date is not judged while the date is still being typed', () => {
+test('the end date is not judged while either date is still being typed', () => {
   mocked.getContacts.mockResolvedValue({ contacts: [], total: 0, page: 1, limit: 100 });
   render(
     <I18nextProvider i18n={i18n}>
@@ -107,7 +107,12 @@ test('the end date is not judged while the date is still being typed', () => {
     </I18nextProvider>
   );
   const endDateError = 'The end date must be a valid date on or after the date';
-  fireEvent.change(screen.getByRole('textbox', { name: /^End date/ }), { target: { value: '05.01.2020' } });
+  const endDate = screen.getByRole('textbox', { name: /^End date/ });
+  fireEvent.change(endDate, { target: { value: '05.0' } });
+  expect(screen.queryByText(endDateError)).not.toBeInTheDocument();
+  fireEvent.blur(endDate);
+  expect(screen.getByText(endDateError)).toBeInTheDocument();
+  fireEvent.change(endDate, { target: { value: '05.01.2020' } });
   expect(screen.getByText(endDateError)).toBeInTheDocument();
 
   fireEvent.change(screen.getByRole('textbox', { name: /^Date/ }), { target: { value: '01.0' } });
