@@ -45,7 +45,7 @@ func BuildICSFeed(db *gorm.DB, userID uint) (string, error) {
 	}
 
 	var reminders []models.Reminder
-	if err := db.Preload("Contact").Where("user_id = ? AND completed = ?", userID, false).
+	if err := db.Preload("Contact", "user_id = ?", userID).Where("user_id = ? AND completed = ?", userID, false).
 		Order("id ASC").Find(&reminders).Error; err != nil {
 		return "", fmt.Errorf("failed to load reminders: %w", err)
 	}
