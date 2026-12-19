@@ -105,10 +105,10 @@ func (s *server) put(uid, body string, headers ...string) *httptest.ResponseReco
 	return w
 }
 
-// go-webdav answers 201 for an update too, where RFC 4918 expects 204; any success will do.
+// 201 would tell the client that it created a contact.
 func assertUpdated(t *testing.T, w *httptest.ResponseRecorder) {
 	t.Helper()
-	require.True(t, w.Code >= 200 && w.Code < 300, "update answered %d", w.Code)
+	require.Equal(t, http.StatusNoContent, w.Code)
 }
 
 func (s *server) get(uid string) *httptest.ResponseRecorder {
@@ -137,6 +137,24 @@ func TestAClientCreatesAndUpdatesAContactWithPut(t *testing.T) {
 	assert.Contains(t, s.get("new-uid").Body.String(), "Colt")
 	assert.NotEqual(t, etag, updated.Header().Get("ETag"), "a change gives a new ETag")
 	assert.Equal(t, 1, strings.Count(s.addressBook(), "new-uid.vcf"), "the update did not create a second contact")
+}
+
+// macOS Contacts reads the privileges of the home set and saves every edit as a
+// new card when write is missing there.
+func TestTheHomeSetGrantsWriteToItsOwner(t *testing.T) {
+	s := newServer(t)
+
+	req := httptest.NewRequest("PROPFIND", "/carddav/addressbooks/alice/", strings.NewReader(
+		`<propfind xmlns="DAV:"><prop><current-user-privilege-set/><resourcetype/></prop></propfind>`))
+	req.SetBasicAuth("alice", alicePassword)
+	req.Header.Set("Depth", "1")
+	req.Header.Set("Content-Type", "application/xml")
+	w := httptest.NewRecorder()
+	s.router.ServeHTTP(w, req)
+
+	home, _, _ := strings.Cut(w.Body.String(), "</response>")
+	require.Contains(t, home, "<privilege><write/></privilege>")
+	require.NotContains(t, home, "404 Not Found")
 }
 
 func TestAStalePutIsRefusedAndKeepsTheServerVersion(t *testing.T) {
