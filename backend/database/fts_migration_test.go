@@ -101,3 +101,56 @@ func TestSearchIndexTriggersSurviveAllMigrations(t *testing.T) {
 		}
 	}
 }
+
+func TestMigration49_IndexesEveryTextFieldOfAContact(t *testing.T) {
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "test.db"))
+	require.NoError(t, err)
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	m := newMigrator(t, db)
+	require.NoError(t, m.Migrate(48))
+	exec := func(q string) {
+		t.Helper()
+		_, err := db.Exec(q)
+		require.NoError(t, err, q)
+	}
+	exec("INSERT INTO users (id, username, email, password) VALUES (1, 'u', 'u@example.com', 'x')")
+	exec(`INSERT INTO contacts (id, user_id, firstname, lastname, emails, phones, organization, job_title, note, addresses, circles, custom_fields) VALUES
+		(1, 1, 'Zoë', 'Müller', '[{"type":"home","value":"zoe@work.example"}]', '[{"value":"+41 79 555 0101"}]', 'Acme Wölfe', 'Gärtnerin', 'Likes orchids',
+			'[{"street":"Hauptstrasse 5","city":"Zürich","country":"Schweiz"}]', '["Family","Chor"]', '{"Allergy":"Peanuts"}')`)
+
+	// Up: existing rows are indexed. A row whose text is not the expected JSON is still saved.
+	require.NoError(t, m.Migrate(49))
+	exec(`INSERT INTO contacts (id, user_id, firstname, lastname, emails, phones, organization, job_title, note, addresses, circles, custom_fields) VALUES
+		(2, 1, 'Bob', NULL, 'not json', '{"value":"x"}', NULL, NULL, '', '["just text"]', '{"a":1}', '[1,2]')`)
+	for _, match := range []string{"zoe", "work*", "555", "acme", "wolfe", "gartnerin", "orchid*", "hauptstrasse", "zurich", "schweiz", "chor", "peanuts", "bob"} {
+		assert.Equal(t, 1, ftsCount(t, db, "contacts_fts", match), "MATCH %q", match)
+	}
+	assert.Equal(t, 0, ftsCount(t, db, "contacts_fts", "{firstname lastname nickname email phone emails phones} : acme"), "the contact list's columns do not hold the new text")
+	assert.Equal(t, 0, ftsCount(t, db, "contacts_fts", "allergy"), "the names of custom fields are not text of the contact")
+
+	// Triggers
+	exec(`INSERT INTO contacts (id, user_id, firstname, department) VALUES (3, 1, 'Carol', 'Forschung')`)
+	assert.Equal(t, 1, ftsCount(t, db, "contacts_fts", "forschung"))
+	exec(`UPDATE contacts SET department = '', how_we_met = 'Tanzkurs', custom_fields = '{"Pet":"Dackel"}', urls = '[{"value":"https://garten.example"}]', impps = '[{"type":"signal","value":"karolchen"}]' WHERE id = 3`)
+	assert.Equal(t, 1, ftsCount(t, db, "contacts_fts", "garten"))
+	assert.Equal(t, 1, ftsCount(t, db, "contacts_fts", "karolchen"))
+	assert.Equal(t, 0, ftsCount(t, db, "contacts_fts", "forschung"))
+	assert.Equal(t, 1, ftsCount(t, db, "contacts_fts", "tanzkurs"))
+	assert.Equal(t, 1, ftsCount(t, db, "contacts_fts", "dackel"))
+	exec("UPDATE contacts SET archived = 1 WHERE id = 3")
+	assert.Equal(t, 1, ftsCount(t, db, "contacts_fts", "dackel"), "an unrelated update keeps the row indexed")
+	exec("DELETE FROM contacts WHERE id = 3")
+	assert.Equal(t, 0, ftsCount(t, db, "contacts_fts", "carol"))
+
+	// Down: the narrow index again, filled and kept in sync (migration 41 cannot read the odd row)
+	exec("DELETE FROM contacts WHERE id = 2")
+	require.NoError(t, m.Migrate(48))
+	assert.Equal(t, 1, ftsCount(t, db, "contacts_fts", "zoe"))
+	assert.Equal(t, 0, ftsCount(t, db, "contacts_fts", "acme"))
+	exec(`INSERT INTO contacts (id, user_id, firstname) VALUES (4, 1, 'Dora')`)
+	assert.Equal(t, 1, ftsCount(t, db, "contacts_fts", "dora"))
+	var n int
+	require.NoError(t, db.QueryRow("SELECT count(*) FROM sqlite_master WHERE name = 'contacts_search'").Scan(&n))
+	assert.Zero(t, n)
+}

@@ -344,3 +344,42 @@ func TestGlobalSearchNeedsATerm(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
 	}
 }
+
+func TestGlobalSearchFindsAContactByAnyOfItsText(t *testing.T) {
+	db, r, u := searchRouter(t)
+	require.NoError(t, db.Create(&models.Contact{
+		UserID: u.ID, Firstname: "Ada", Organization: "Wölfe & Söhne", JobTitle: "Gärtnerin",
+		Addresses:    []models.ContactAddress{{Street: "Hauptstrasse 5", City: "Zürich"}},
+		URLs:         []models.ContactURL{{Value: "https://blumen.example/ada"}},
+		IMPPs:        []models.ContactIMPP{{Type: "signal", Value: "adagarten"}},
+		Circles:      []string{"Chor"},
+		Note:         strings.Repeat("filler ", 40) + "collects orchids",
+		CustomFields: map[string]string{"Allergy": "Peanuts", "Pet": "Dackel 山田"},
+	}).Error)
+
+	for term, want := range map[string][2]string{
+		"wolfe":   {"organization", "[Wölfe] & Söhne"},
+		"gart":    {"job_title", "[Gärt]nerin"},
+		"zurich":  {"addresses", "Hauptstrasse 5, [Zürich]"},
+		"chor":    {"circles", "[Chor]"},
+		"blumen":  {"urls", "https://[blumen].example/ada"},
+		"adagart": {"impps", "[adagart]en"},
+		"peanuts": {"custom_field", "[Peanuts]"},
+		"山田":      {"custom_field", "Dackel [山田]"}, // a substring search
+	} {
+		contacts := searchItems(getJSON(t, r, "/search", url.Values{"q": {term}}), "contacts")
+		require.Len(t, contacts, 1, term)
+		assert.Equal(t, "Ada", markedText(contacts[0]["name"]), term)
+		assert.Equal(t, want[0], contacts[0]["detail_field"], term)
+		assert.Equal(t, want[1], markedText(contacts[0]["detail"]), term)
+	}
+	contacts := searchItems(getJSON(t, r, "/search", url.Values{"q": {"peanuts"}}), "contacts")
+	assert.Equal(t, "Allergy", contacts[0]["detail_name"])
+	contacts = searchItems(getJSON(t, r, "/search", url.Values{"q": {"orchid"}}), "contacts")
+	assert.True(t, strings.HasPrefix(markedText(contacts[0]["detail"]), "…"), "a long note is cut around the match")
+
+	// The contact list and the pickers keep to names, e-mail addresses and phone numbers
+	for _, term := range []string{"wolfe", "zurich", "山田"} {
+		assert.Empty(t, contactField(getJSON(t, r, "/contacts", url.Values{"search": {term}}), "firstname"), term)
+	}
+}
