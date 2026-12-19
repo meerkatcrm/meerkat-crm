@@ -161,6 +161,34 @@ func main() {
 			logger.Info().Int64("deliveries", n).Msg("Purged old webhook deliveries")
 		}
 	}))
+	if cfg.BackupEnabled {
+		// On the wall clock, not clk: FAKE_NOW must not date a real file.
+		backupTask := func() {
+			b, err := services.RunBackup(db, cfg.BackupDir, cfg.ProfilePhotoDir, cfg.BackupRetentionCount, time.Now())
+			if b.ID == 0 {
+				metrics.JobDone(services.JobBackup, err)
+				logger.Error().Err(err).Msg("Scheduled backup failed")
+				return
+			}
+			// The backup exists: old ones that could not be deleted are a warning, not a failed run.
+			metrics.JobDone(services.JobBackup, nil)
+			if err != nil {
+				logger.Warn().Err(err).Msg("Failed to delete old backups")
+			}
+			logger.Info().Str("backup", b.Name).Int64("bytes", b.Size).Msg("Scheduled backup created")
+		}
+		// Singleton: a backup still running a day later is not followed by a second one.
+		schedule(s.Every(1).Day().At(cfg.BackupTime).SingletonMode().Do(backupTask))
+		logger.Info().Str("time", cfg.BackupTime).Str("timezone", cfg.ReminderTimezone).Str("dir", cfg.BackupDir).
+			Int("kept", cfg.BackupRetentionCount).Msg("Daily backups are on (BACKUP_ENABLED): they need about that many times the size of the data")
+		// The server was off at that time yesterday, or this is its first start with
+		// backups. Not just before the daily run: see BackupDue.
+		if due, err := services.BackupDue(cfg.BackupDir, cfg.BackupTime, cfg.GetReminderLocation(), time.Now()); err != nil {
+			logger.Warn().Err(err).Str("dir", cfg.BackupDir).Msg("Cannot read the backup directory: no backup is made up for now")
+		} else if due {
+			go backupTask()
+		}
+	}
 	schedule(s.Every(10).Minutes().Do(controllers.CleanupImportSessions))
 	// Sync calendar subscriptions regularly (rate-limited via job lock).
 	// Interval jobs also run once when the scheduler starts, so unlike the daily

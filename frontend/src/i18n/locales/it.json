@@ -14,6 +14,7 @@
     "settings": "Impostazioni",
     "profile": "Profilo",
     "users": "Utenti",
+    "backups": "Backup",
     "apiTokens": "Token API",
     "integrations": "Integrazioni",
     "data": "Dati",
@@ -507,6 +508,22 @@
     "emptyConfirm_one": "Eliminare definitivamente il contatto nel cestino? L'operazione non può essere annullata.",
     "emptyConfirm_other": "Eliminare definitivamente tutti i {{count}} contatti nel cestino? L'operazione non può essere annullata.",
     "emptied": "Il cestino è stato svuotato."
+  },
+  "backups": {
+    "title": "Backup",
+    "warning": "Ogni backup contiene i dati di tutti gli utenti di questo server (contatti, note, promemoria, account e hash delle password) e tutte le foto. Conservalo in un luogo sicuro.",
+    "scheduleOn": "Ogni giorno alle {{time}} ({{timezone}}) viene creato un backup.",
+    "scheduleOff": "Nessun backup viene creato automaticamente (BACKUP_ENABLED).",
+    "kept_one": "Viene conservato solo il backup più recente.",
+    "kept_other": "Vengono conservati i {{count}} backup più recenti.",
+    "location": "Sono salvati sul server in {{directory}}.",
+    "empty": "Non ci sono ancora backup.",
+    "create": "Crea backup ora",
+    "created": "Backup creato",
+    "download": "Scarica",
+    "delete": "Elimina",
+    "deleteConfirm": "Eliminare il backup del {{date}}? L’operazione non può essere annullata.",
+    "deleted": "Backup eliminato"
   },
   "common": {
     "chooseDate": "Scegli data",

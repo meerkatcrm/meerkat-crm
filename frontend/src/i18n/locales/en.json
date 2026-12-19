@@ -14,6 +14,7 @@
     "settings": "Settings",
     "profile": "Profile",
     "users": "Users",
+    "backups": "Backups",
     "apiTokens": "API Tokens",
     "integrations": "Integrations",
     "data": "Data",
@@ -507,6 +508,22 @@
     "emptyConfirm_one": "Delete the contact in the trash for good? This cannot be undone.",
     "emptyConfirm_other": "Delete all {{count}} contacts in the trash for good? This cannot be undone.",
     "emptied": "The trash was emptied."
+  },
+  "backups": {
+    "title": "Backups",
+    "warning": "Each backup contains the data of all users on this server (contacts, notes, reminders, accounts and password hashes) and all photos. Keep it somewhere safe.",
+    "scheduleOn": "A backup is made every day at {{time}} ({{timezone}}).",
+    "scheduleOff": "No backup is made automatically (BACKUP_ENABLED).",
+    "kept_one": "Only the most recent backup is kept.",
+    "kept_other": "The {{count}} most recent backups are kept.",
+    "location": "They are stored on the server in {{directory}}.",
+    "empty": "There are no backups yet.",
+    "create": "Back up now",
+    "created": "Backup created",
+    "download": "Download",
+    "delete": "Delete",
+    "deleteConfirm": "Delete the backup of {{date}}? This cannot be undone.",
+    "deleted": "Backup deleted"
   },
   "common": {
     "chooseDate": "Choose date",

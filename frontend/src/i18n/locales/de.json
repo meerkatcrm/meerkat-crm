@@ -14,6 +14,7 @@
     "settings": "Einstellungen",
     "profile": "Profil",
     "users": "Benutzer",
+    "backups": "Backups",
     "apiTokens": "API-Tokens",
     "integrations": "Integration",
     "data": "Daten",
@@ -507,6 +508,22 @@
     "emptyConfirm_one": "Den Kontakt im Papierkorb endgültig löschen? Das kann nicht rückgängig gemacht werden.",
     "emptyConfirm_other": "Alle {{count}} Kontakte im Papierkorb endgültig löschen? Das kann nicht rückgängig gemacht werden.",
     "emptied": "Der Papierkorb wurde geleert."
+  },
+  "backups": {
+    "title": "Backups",
+    "warning": "Jedes Backup enthält die Daten aller Benutzer dieses Servers (Kontakte, Notizen, Erinnerungen, Konten und Passwort-Hashes) sowie alle Fotos. Bewahren Sie es an einem sicheren Ort auf.",
+    "scheduleOn": "Jeden Tag um {{time}} Uhr ({{timezone}}) wird ein Backup erstellt.",
+    "scheduleOff": "Es wird kein Backup automatisch erstellt (BACKUP_ENABLED).",
+    "kept_one": "Nur das neueste Backup bleibt erhalten.",
+    "kept_other": "Die {{count}} neuesten Backups bleiben erhalten.",
+    "location": "Sie liegen auf dem Server in {{directory}}.",
+    "empty": "Es gibt noch keine Backups.",
+    "create": "Jetzt sichern",
+    "created": "Backup erstellt",
+    "download": "Herunterladen",
+    "delete": "Löschen",
+    "deleteConfirm": "Das Backup vom {{date}} löschen? Das kann nicht rückgängig gemacht werden.",
+    "deleted": "Backup gelöscht"
   },
   "common": {
     "chooseDate": "Datum auswählen",

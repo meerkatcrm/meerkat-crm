@@ -62,6 +62,10 @@ type Config struct {
 	CalDAVSyncIntervalHours  int    // Interval in hours for the scheduled calendar sync job
 	CalDAVBlockPrivateURLs   bool   // Block calendar sync requests to private/loopback addresses (useful for cloud deployments)
 	CardDAVSyncIntervalHours int    // Interval in hours for the scheduled CardDAV contact sync job
+	BackupEnabled            bool   // Whether the daily backup runs
+	BackupTime               string // Time of day of the daily backup (HH:MM, in ReminderTimezone)
+	BackupRetentionCount     int    // How many backups are kept
+	BackupDir                string // Where the backups are stored
 	TrashRetentionDays       int    // Days a deleted contact stays in the trash before it is deleted for good; 0 keeps it until deleted by hand
 	CardDAVBlockPrivateURLs  bool   // Block contact sync requests to private/loopback addresses (defaults to CALDAV_BLOCK_PRIVATE_URLS)
 	MonicaBlockPrivateURLs   bool   // Block Monica import requests to private/loopback addresses (useful for cloud deployments)
@@ -136,6 +140,14 @@ func LoadConfig() *Config {
 		cfg.CalDAVSyncIntervalHours = 1
 	}
 
+	cfg.BackupEnabled = getBoolEnv("BACKUP_ENABLED", true)
+	cfg.BackupTime = getEnv("BACKUP_TIME", "02:30")
+	cfg.BackupRetentionCount = getIntEnv("BACKUP_RETENTION_COUNT", 7)
+	if cfg.BackupRetentionCount < 1 {
+		log.Println("WARN: BACKUP_RETENTION_COUNT must be at least 1, using 7")
+		cfg.BackupRetentionCount = 7
+	}
+	cfg.BackupDir = getEnv("BACKUP_DIR", filepath.Join(filepath.Dir(cfg.DBPath), "backups"))
 	cfg.TrashRetentionDays = getIntEnv("TRASH_RETENTION_DAYS", 30)
 	if cfg.TrashRetentionDays < 0 {
 		log.Println("WARN: TRASH_RETENTION_DAYS must not be negative, using 0 (the trash is never emptied automatically)")
@@ -354,6 +366,13 @@ func (c *Config) Validate() []ValidationError {
 		errors = append(errors, ValidationError{
 			Field:   "REMINDER_TIME",
 			Message: fmt.Sprintf("Invalid time format '%s'. Must be in HH:MM format (e.g., 12:00).", c.ReminderTime),
+		})
+	}
+
+	if c.BackupEnabled && !timePattern.MatchString(c.BackupTime) {
+		errors = append(errors, ValidationError{
+			Field:   "BACKUP_TIME",
+			Message: fmt.Sprintf("Invalid time format '%s'. Must be in HH:MM format (e.g., 02:30).", c.BackupTime),
 		})
 	}
 
