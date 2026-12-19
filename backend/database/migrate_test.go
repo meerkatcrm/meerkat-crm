@@ -283,7 +283,7 @@ func TestMigration34_MovesVCardNoteIntoColumn(t *testing.T) {
 	assert.Equal(t, `["phones"]`, fields(3).String)
 }
 
-func TestMigration44_MovesVCardPronounsIntoColumn(t *testing.T) {
+func TestMigration45_MovesVCardPronounsIntoColumn(t *testing.T) {
 	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "test.db"))
 	require.NoError(t, err)
 	defer db.Close()
@@ -299,7 +299,7 @@ func TestMigration44_MovesVCardPronounsIntoColumn(t *testing.T) {
 		(3, 1, 'broken_extra', 'not json')`)
 	require.NoError(t, err)
 
-	require.NoError(t, m.Migrate(44))
+	require.NoError(t, m.Migrate(45))
 	var pronouns, extra string
 	require.NoError(t, db.QueryRow(`SELECT pronouns, vcard_extra FROM contacts WHERE id = 1`).Scan(&pronouns, &extra))
 	assert.Equal(t, "they/them", pronouns)
