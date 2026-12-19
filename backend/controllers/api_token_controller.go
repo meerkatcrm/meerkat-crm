@@ -58,11 +58,21 @@ func CreateApiToken(c *gin.Context) {
 		return
 	}
 
+	created, appErr := newAPIToken(db, userID, input.Name)
+	if appErr != nil {
+		apperrors.AbortWithError(c, appErr)
+		return
+	}
+	c.JSON(http.StatusCreated, created)
+}
+
+// newAPIToken stores a new API token for the user and returns it with its plaintext,
+// which exists only in this return value.
+func newAPIToken(db *gorm.DB, userID uint, name string) (*models.ApiTokenCreateResponse, *apperrors.AppError) {
 	// Generate 32 random bytes → base64url → prepend "meerkat_"
 	rawBytes := make([]byte, 32)
 	if _, err := rand.Read(rawBytes); err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrInternal("token generation failed"))
-		return
+		return nil, apperrors.ErrInternal("token generation failed")
 	}
 	plaintext := "meerkat_" + base64.RawURLEncoding.EncodeToString(rawBytes)
 
@@ -70,15 +80,14 @@ func CreateApiToken(c *gin.Context) {
 
 	token := models.ApiToken{
 		UserID:    userID,
-		Name:      input.Name,
+		Name:      name,
 		TokenHash: hash,
 	}
 	if err := db.Create(&token).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("insert").WithError(err))
-		return
+		return nil, apperrors.ErrDatabase("insert").WithError(err)
 	}
 
-	c.JSON(http.StatusCreated, models.ApiTokenCreateResponse{
+	return &models.ApiTokenCreateResponse{
 		ApiTokenResponse: models.ApiTokenResponse{
 			ID:         token.ID,
 			Name:       token.Name,
@@ -87,7 +96,7 @@ func CreateApiToken(c *gin.Context) {
 			RevokedAt:  token.RevokedAt,
 		},
 		Token: plaintext,
-	})
+	}, nil
 }
 
 func RevokeApiToken(c *gin.Context) {

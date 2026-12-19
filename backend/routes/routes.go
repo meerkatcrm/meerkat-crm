@@ -30,6 +30,8 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 	v1 := router.Group("/api/v1")
 	v1.Use(middleware.NumericIDParamsMiddleware())
 	{
+		spec := api.NewSpec()
+
 		// Which sign-in methods are offered (public, for the login page)
 		v1.GET("/auth/config", controllers.AuthConfigHandler(cfg))
 
@@ -53,6 +55,10 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			controllers.RequestPasswordReset(c, cfg)
 		})
 		v1.POST("/password-reset/confirm", middleware.AuthRateLimitMiddleware(), middleware.ValidateJSONMiddleware(&models.PasswordResetConfirmInput{}), controllers.ConfirmPasswordReset)
+
+		// Public huma operations, rate limited like the other public routes
+		public := v1.Group("/")
+		public.Use(middleware.AuthRateLimitMiddleware())
 
 		// Protected routes (authentication required, general rate limiting)
 		protected := v1.Group("/")
@@ -145,8 +151,8 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			// Image proxy route (for fetching images from external URLs)
 			protected.GET("/proxy/image", middleware.ImageProxyRateLimitMiddleware(), controllers.ProxyImage)
 
-			// Note routes: huma operations (see package api)
-			RegisterOperations(api.Mount(router, protected, api.NewSpec()))
+			// Huma operations (see package api): notes, device authorization
+			RegisterOperations(api.Mount(router, public, spec), api.Mount(router, protected, spec))
 
 			// Note and activity image routes (one optional image each)
 			for path, item := range map[string]controllers.ImageItem{"notes": controllers.NoteImages, "activities": controllers.ActivityImages} {
@@ -267,12 +273,13 @@ func registerCardDAVRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB) 
 	}
 }
 
-// RegisterOperations adds the huma operations of the authenticated group to
-// protected. cmd/openapi calls it too, without a database: the handlers are only
-// described, never run.
-func RegisterOperations(protected huma.API) {
+// RegisterOperations adds the huma operations: to public those that need no login,
+// to protected those of the authenticated group. cmd/openapi calls it too, without a
+// database: the handlers are only described, never run.
+func RegisterOperations(public, protected huma.API) {
 	controllers.RegisterNoteOperations(protected)
 	controllers.RegisterTrashOperations(protected)
+	controllers.RegisterDeviceAuthOperations(public, protected)
 }
 
 // OpenAPISpec returns the OpenAPI document of every huma operation, as committed
@@ -280,7 +287,8 @@ func RegisterOperations(protected huma.API) {
 func OpenAPISpec() ([]byte, error) {
 	engine := gin.New()
 	spec := api.NewSpec()
-	RegisterOperations(api.Mount(engine, engine.Group("/api/v1"), spec))
+	group := engine.Group("/api/v1")
+	RegisterOperations(api.Mount(engine, group, spec), api.Mount(engine, group, spec))
 	doc, err := json.MarshalIndent(spec, "", "  ") // sorted keys, so the output is stable
 	if err != nil {
 		return nil, err

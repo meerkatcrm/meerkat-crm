@@ -112,3 +112,28 @@ test.describe('Authentication', () => {
     });
   });
 });
+
+test.describe('Device sign-in for native apps', () => {
+  test('a signed-out user lands on the approval page after login, and the app gets its token once', async ({ page, request }) => {
+    const started = await (await request.post('/api/v1/device-auth', { data: { name: 'E2E phone' } })).json();
+
+    const link = new URL(started.verification_uri_complete);
+    await page.goto(link.pathname + link.search);
+    await page.getByLabel(/username or email/i).fill(TEST_USER.username);
+    await page.getByLabel(/password/i).fill(TEST_USER.password);
+    await page.getByRole('button', { name: /login/i }).click();
+
+    // Back on the approval page, not the dashboard, with the code still in place.
+    await expect(page.getByText('E2E phone')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(started.user_code)).toBeVisible();
+    await page.getByRole('button', { name: 'Approve' }).click();
+    await expect(page.getByText(/approved/i)).toBeVisible();
+
+    const poll = await request.post('/api/v1/device-auth/token', { data: { device_code: started.device_code } });
+    expect(poll.status()).toBe(200);
+    expect((await poll.json()).token).toMatch(/^meerkat_/);
+    const again = await request.post('/api/v1/device-auth/token', { data: { device_code: started.device_code } });
+    expect(again.status()).toBe(400);
+  });
+});
+

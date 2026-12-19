@@ -65,6 +65,8 @@ test('adding a circle adds its contacts without duplicating one already selected
   await screen.findByText('Ben Braun');
   expect(mocked.getCircleContacts).toHaveBeenCalledWith('Friends');
 
+  // Save is held until the circle has finished loading, a moment after the chip shows.
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(onSave).toHaveBeenCalled());
   expect(onSave.mock.calls[0][0].contact_ids).toEqual([7, 8]);

@@ -233,6 +233,66 @@ Creating a contact with these fields, `PUT /contacts/:id`, importing, or a CardD
 
 Response includes `token` (the `meerkat_…` plaintext value) only on creation. Subsequent list responses omit it.
 
+### Sign-in for native apps
+
+An app can get an API token without the user pasting one, and without ever seeing a password. The flow follows OAuth 2.0 Device Authorization ([RFC 8628](https://www.rfc-editor.org/rfc/rfc8628)) and works the same for password and SSO accounts. It is not a general OAuth server: there is no client registration, no scopes and no refresh token. The result is an ordinary API token, which the user can revoke under **Settings → Integrations**.
+
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/device-auth` | Start a sign-in (no authentication) |
+| `POST` | `/device-auth/token` | Poll for the API token (no authentication) |
+| `GET` | `/device-auth/request?user_code=…` | Look up a pending sign-in (used by the approval page) |
+| `POST` | `/device-auth/approve` | Approve a pending sign-in, body `{ "user_code": "…" }` (used by the approval page) |
+| `POST` | `/device-auth/deny` | Deny a pending sign-in, body `{ "user_code": "…" }` (used by the approval page) |
+
+**1. Start.** The app sends the name the token should get. The user sees this name when they approve, so name the app and the device.
+
+```http
+POST /api/v1/device-auth
+Content-Type: application/json
+
+{ "name": "Meerkat for iPhone" }
+```
+
+```json
+{
+  "device_code": "pZ3s…43 characters…",
+  "user_code": "BCDF-GHJK",
+  "verification_uri": "https://crm.example.com/device",
+  "verification_uri_complete": "https://crm.example.com/device?user_code=BCDF-GHJK",
+  "expires_in": 600,
+  "interval": 5
+}
+```
+
+**2. Ask the user.** Open `verification_uri_complete` in the browser (or show it as a QR code), or show `verification_uri` and the `user_code` for the user to type. Show the `user_code` in the app either way: the approval page asks the user to compare it. The user signs in as usual, sees the token name, and approves or denies. Keep the `device_code` secret.
+
+**3. Poll.** Every `interval` seconds, until `expires_in` has passed:
+
+```http
+POST /api/v1/device-auth/token
+Content-Type: application/json
+
+{ "device_code": "pZ3s…" }
+```
+
+After approval the answer is `200` with the token, exactly once:
+
+```json
+{ "id": 7, "name": "Meerkat for iPhone", "created_at": "2026-01-15T10:30:00Z", "token": "meerkat_…" }
+```
+
+Until then the answer is `400` in the usual [error format](#error-responses), with one of RFC 8628's codes in `error.code`:
+
+| `error.code` | Meaning | What the app does |
+|---|---|---|
+| `authorization_pending` | The user has not decided yet | Keep polling |
+| `slow_down` | Polled again before `interval` seconds had passed | Wait longer, keep polling |
+| `access_denied` | The user denied the sign-in | Stop |
+| `expired_token` | The request expired, its token was already fetched, or the `device_code` is unknown | Stop; start again if the user wants to |
+
+Both endpoints are rate limited per IP address like login; a `429` means the same as `slow_down`. The verification URLs are built from `FRONTEND_URL`, so set it to the address users open in their browser.
+
 ### Admin
 
 | Method | Path | Description |

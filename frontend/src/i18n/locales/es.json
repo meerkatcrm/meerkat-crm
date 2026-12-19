@@ -1179,5 +1179,20 @@
     "detailsTitle": "Detalles del error (solo en desarrollo)",
     "error": "Error:",
     "componentStack": "Pila de componentes:"
+  },
+  "deviceAuth": {
+    "title": "Iniciar sesión en una aplicación",
+    "enterCode": "Introduce el código que muestra la aplicación.",
+    "code": "Código",
+    "notFound": "Este código no es válido o ha caducado. Vuelve a iniciar sesión desde la aplicación.",
+    "request": "Esta aplicación quiere iniciar sesión en tu cuenta de Meerkat CRM:",
+    "checkCode": "La aplicación debería mostrar el código {{code}}.",
+    "warning": "Al aprobar, la aplicación obtiene acceso completo a tu cuenta: puede leer, modificar y eliminar todos tus datos. Aprueba solo si acabas de iniciar tú mismo este inicio de sesión, en una aplicación de confianza. El nombre de arriba lo ha elegido la aplicación y no está verificado.",
+    "approve": "Aprobar",
+    "deny": "Denegar",
+    "failed": "No ha funcionado. Puede que la solicitud haya caducado; vuelve a iniciar sesión desde la aplicación.",
+    "approved": "Aprobado. Vuelve a la aplicación: iniciará sesión en unos segundos. Puedes revocar su acceso en cualquier momento en los tokens de API.",
+    "denied": "Denegado. La aplicación no obtiene acceso a tu cuenta.",
+    "manage": "Gestionar tokens de API"
   }
 }
