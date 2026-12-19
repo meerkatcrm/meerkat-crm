@@ -18,7 +18,7 @@ test('shows which app asks, warns about full access, and approves only on click'
   vi.stubGlobal('fetch', fetchMock);
 
   render(
-    <MemoryRouter initialEntries={['/device?user_code=bcdf-ghjk']}>
+    <MemoryRouter initialEntries={['/device?user_code=bcdfghjk']}>
       <DeviceAuthPage />
     </MemoryRouter>
   );
@@ -32,5 +32,5 @@ test('shows which app asks, warns about full access, and approves only on click'
   expect(await screen.findByText(/^Approved\./)).toBeInTheDocument();
   const [url, init] = fetchMock.mock.calls[1];
   expect(url).toMatch(/\/device-auth\/approve$/);
-  expect(init).toMatchObject({ method: 'POST', body: JSON.stringify({ user_code: 'bcdf-ghjk' }) });
+  expect(init).toMatchObject({ method: 'POST', body: JSON.stringify({ user_code: 'bcdfghjk' }) });
 });

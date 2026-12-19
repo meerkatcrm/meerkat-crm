@@ -10,6 +10,9 @@ type State =
   | { step: 'confirm'; name: string; error?: boolean }
   | { step: 'approve' | 'deny' };
 
+// The app shows the code as BCDF-GHJK; the user may have typed it in any case, without the dash.
+const asShownInApp = (code: string) => code.toUpperCase().replace(/[^A-Z]/g, '').replace(/^(.{4})(.+)$/, '$1-$2');
+
 // Where a signed-in user approves a native app's sign-in. The app sent them here with a
 // short code; approving lets the app fetch an API token for this account.
 export default function DeviceAuthPage() {
@@ -83,7 +86,7 @@ export default function DeviceAuthPage() {
             <>
               <Typography>{t('deviceAuth.request')}</Typography>
               <Typography variant="h6" component="p" sx={{ overflowWrap: 'anywhere' }}>{state.name}</Typography>
-              <Typography color="text.secondary">{t('deviceAuth.checkCode', { code: userCode.toUpperCase() })}</Typography>
+              <Typography color="text.secondary">{t('deviceAuth.checkCode', { code: asShownInApp(userCode) })}</Typography>
               <Alert severity="warning">{t('deviceAuth.warning')}</Alert>
               {state.error && <Alert severity="error">{t('deviceAuth.failed')}</Alert>}
               <Stack direction="row" spacing={2} sx={{ justifyContent: 'flex-end' }}>
