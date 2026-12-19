@@ -17,11 +17,26 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// activityEndDate is the end date to store for the input. ok is false, and the request
+// is answered, when the end date is before the date.
+func activityEndDate(c *gin.Context, input *models.ActivityInput) (endDate *time.Time, ok bool) {
+	endDate, ok = models.ActivityEndDate(input.Date, input.EndDate)
+	if !ok {
+		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("end_date", "must not be before date"))
+	}
+	return endDate, ok
+}
+
 func CreateActivity(c *gin.Context) {
 	// Get validated input from validation middleware
 	activityInput, err := middleware.GetValidated[models.ActivityInput](c)
 	if err != nil {
 		apperrors.AbortWithError(c, err)
+		return
+	}
+
+	endDate, ok := activityEndDate(c, activityInput)
+	if !ok {
 		return
 	}
 
@@ -51,6 +66,7 @@ func CreateActivity(c *gin.Context) {
 		UserID:      userID,
 		Title:       activityInput.Title,
 		Date:        activityInput.Date,
+		EndDate:     endDate,
 		Description: activityInput.Description,
 		Location:    activityInput.Location,
 	}
@@ -122,7 +138,8 @@ func GetActivities(c *gin.Context) {
 	// Apply date filters
 	if fromDateStr != "" {
 		if fromDate, err := time.Parse("2006-01-02", fromDateStr); err == nil {
-			baseQuery = baseQuery.Where("activities.date >= ?", fromDate)
+			// An activity over several days matches on any of them.
+			baseQuery = baseQuery.Where("COALESCE(activities.end_date, activities.date) >= ?", fromDate)
 		}
 	}
 	if toDateStr != "" {
@@ -213,6 +230,9 @@ func UpdateActivity(c *gin.Context) {
 	activity.Description = activityInput.Description
 	activity.Location = activityInput.Location
 	activity.Date = activityInput.Date
+	if activity.EndDate, ok = activityEndDate(c, activityInput); !ok {
+		return
+	}
 
 	// Update contacts association if contact_ids are provided
 	if activityInput.ContactIDs != nil {

@@ -659,6 +659,9 @@ func (imp *dataImporter) importActivities(s *exportSection) error {
 			imp.result.warn("Activity %q (row %d) was skipped: its date is missing or invalid", activity.Title, n)
 			return nil
 		}
+		if end, ok := parseExportTime(row.get("End Date")); ok {
+			activity.EndDate, _ = models.ActivityEndDate(date, &end)
+		}
 		if problems := middleware.ValidateStruct(&activity); len(problems) > 0 {
 			count.Skipped++
 			imp.result.warn("Activity %q (row %d) was skipped: %s", activity.Title, n, problems[0].Message)

@@ -7,6 +7,7 @@ interface DateFormatContextValue {
   dateFormat: DateFormat;
   setDateFormat: (format: DateFormat) => void;
   formatDate: (dateString: string) => string;
+  formatDateRange: (start: string, end?: string | null) => string;
   formatInstantDate: (dateString: string) => string;
   formatDateTime: (dateString: string) => string;
   formatBirthday: (birthday: string, includeAge?: boolean) => string;
@@ -181,6 +182,28 @@ export function formatDateWithFormat(dateString: string, format: DateFormat): st
 }
 
 const pad = (value: number) => String(value).padStart(2, '0');
+
+/**
+ * Format a date range, leaving out the month and year that start and end share (EU and US styles).
+ * Without an end, or with an end on the start day, it is a single date.
+ */
+export function formatDateRangeWithFormat(start: string, end: string | null | undefined, format: DateFormat): string {
+  const from = new Date(start);
+  const to = end ? new Date(end) : null;
+  if (!end || !to || isNaN(from.getTime()) || isNaN(to.getTime())) return formatDateWithFormat(start, format);
+
+  const [y1, m1, d1] = [from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate()];
+  const [y2, m2, d2] = [to.getUTCFullYear(), to.getUTCMonth(), to.getUTCDate()];
+  if (y1 === y2 && m1 === m2 && d1 === d2) return formatDateWithFormat(start, format);
+  if (format === 'iso' || y1 !== y2) return `${formatDateWithFormat(start, format)} – ${formatDateWithFormat(end, format)}`;
+
+  const two = (n: number) => String(n).padStart(2, '0');
+  const [day1, day2, month1, month2] = [two(d1), two(d2), two(m1 + 1), two(m2 + 1)];
+  if (format === 'eu') {
+    return m1 === m2 ? `${day1}.–${day2}.${month1}.${y1}` : `${day1}.${month1}.–${day2}.${month2}.${y1}`;
+  }
+  return m1 === m2 ? `${month1}/${day1}–${day2}/${y1}` : `${month1}/${day1}–${month2}/${day2}/${y1}`;
+}
 
 /**
  * Format a real instant (e.g. a created-at timestamp) as the calendar day it falls on
@@ -566,6 +589,11 @@ export function DateFormatProvider({ children }: { children: ReactNode }) {
     [dateFormat]
   );
 
+  const formatDateRange = useCallback(
+    (start: string, end?: string | null) => formatDateRangeWithFormat(start, end, dateFormat),
+    [dateFormat]
+  );
+
   const formatInstantDate = useCallback(
     (dateString: string) => formatInstantDateWithFormat(dateString, dateFormat),
     [dateFormat]
@@ -647,6 +675,7 @@ export function DateFormatProvider({ children }: { children: ReactNode }) {
       dateFormat,
       setDateFormat,
       formatDate,
+      formatDateRange,
       formatInstantDate,
       formatDateTime,
       formatBirthday,
@@ -661,7 +690,7 @@ export function DateFormatProvider({ children }: { children: ReactNode }) {
       getDateFnsFormat,
       calculateAge,
     }),
-    [dateFormat, formatDate, formatInstantDate, formatDateTime, formatBirthday, formatBirthdayForInput, parseBirthdayInput, autoFormatBirthdayInput, parseDateInput, parsePartialDateInput, autoFormatDateInput, getBirthdayPlaceholder, getDatePlaceholder, getDateFnsFormat, calculateAge]
+    [dateFormat, formatDate, formatDateRange, formatInstantDate, formatDateTime, formatBirthday, formatBirthdayForInput, parseBirthdayInput, autoFormatBirthdayInput, parseDateInput, parsePartialDateInput, autoFormatDateInput, getBirthdayPlaceholder, getDatePlaceholder, getDateFnsFormat, calculateAge]
   );
 
   return (

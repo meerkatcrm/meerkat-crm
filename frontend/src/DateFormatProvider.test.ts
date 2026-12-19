@@ -4,6 +4,7 @@ import {
   calculateAgeAtDate,
   DateFormat,
   formatDateWithFormat,
+  formatDateRangeWithFormat,
   formatDateTimeWithFormat,
   formatInstantDateWithFormat,
   parseDateInputWithFormat,
@@ -34,6 +35,28 @@ describe('formatDateWithFormat', () => {
 
   test('returns unparseable input unchanged', () => {
     expect(formatDateWithFormat('not-a-date', 'eu')).toBe('not-a-date');
+  });
+});
+
+describe('formatDateRangeWithFormat', () => {
+  const start = '2026-07-10T00:00:00Z';
+
+  test('is a single date without an end, or with an end on the same day', () => {
+    expect(formatDateRangeWithFormat(start, null, 'eu')).toBe('10.07.2026');
+    expect(formatDateRangeWithFormat(start, undefined, 'us')).toBe('07/10/2026');
+    expect(formatDateRangeWithFormat(start, '2026-07-10T00:00:00Z', 'iso')).toBe('2026-07-10');
+  });
+
+  test('leaves out the month and year that both days share', () => {
+    expect(formatDateRangeWithFormat(start, '2026-07-14T00:00:00Z', 'eu')).toBe('10.–14.07.2026');
+    expect(formatDateRangeWithFormat(start, '2026-08-02T00:00:00Z', 'eu')).toBe('10.07.–02.08.2026');
+    expect(formatDateRangeWithFormat(start, '2026-07-14T00:00:00Z', 'us')).toBe('07/10–14/2026');
+    expect(formatDateRangeWithFormat(start, '2026-08-02T00:00:00Z', 'us')).toBe('07/10–08/02/2026');
+  });
+
+  test('writes both dates in full across years and in the ISO format', () => {
+    expect(formatDateRangeWithFormat('2026-12-30T00:00:00Z', '2027-01-02T00:00:00Z', 'eu')).toBe('30.12.2026 – 02.01.2027');
+    expect(formatDateRangeWithFormat(start, '2026-07-14T00:00:00Z', 'iso')).toBe('2026-07-10 – 2026-07-14');
   });
 });
 

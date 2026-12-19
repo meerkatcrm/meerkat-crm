@@ -444,6 +444,11 @@
             "format": "date-time",
             "type": "string"
           },
+          "end_date": {
+            "description": "The last day, when the activity spans several days",
+            "format": "date-time",
+            "type": "string"
+          },
           "id": {
             "format": "int64",
             "minimum": 0,

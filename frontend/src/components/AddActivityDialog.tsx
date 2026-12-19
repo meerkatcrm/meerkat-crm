@@ -15,7 +15,8 @@ import { useTranslation } from 'react-i18next';
 import { Contact, getContact } from '../api/contacts';
 import { useContactSearch } from '../hooks/useContactSearch';
 import { useDateFormat } from '../DateFormatProvider';
-import DateField from './DateField';
+import ActivityDateFields from './ActivityDateFields';
+import { endDateToSend } from '../utils/activityDates';
 import { todayISO } from '../utils/today';
 import { contactDisplayName } from '../utils/contactName';
 import ImageAttachmentField from './ImageAttachmentField';
@@ -29,6 +30,7 @@ interface AddActivityDialogProps {
     description: string;
     location: string;
     date: string;
+    end_date: string | null;
     contact_ids: number[];
   }, image?: File) => Promise<void>;
   preselectedContactId?: number;
@@ -46,6 +48,7 @@ export default function AddActivityDialog({
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState('');
   const [date, setDate] = useState(formatDate(todayISO()));
+  const [endDate, setEndDate] = useState('');
   const [selectedContacts, setSelectedContacts] = useState<Contact[]>([]);
   const [image, setImage] = useState<File | null>();
   const [error, setError] = useState('');
@@ -102,6 +105,11 @@ export default function AddActivityDialog({
       setError(t('activityDialog.dateError'));
       return;
     }
+    const parsedEndDate = endDateToSend(parsedDate, parseDateInput(endDate));
+    if (parsedEndDate === undefined) {
+      setError(t('activityDialog.endDateError'));
+      return;
+    }
 
     setSaving(true);
     try {
@@ -110,6 +118,7 @@ export default function AddActivityDialog({
         description,
         location,
         date: parsedDate,
+        end_date: parsedEndDate,
         contact_ids: selectedContacts.map((c) => c.ID),
       }, image ?? undefined);
       handleClose();
@@ -125,6 +134,7 @@ export default function AddActivityDialog({
     setDescription('');
     setLocation('');
     setDate(formatDate(todayISO()));
+    setEndDate('');
     setSelectedContacts([]);
     setSearchInput('');
     setImage(undefined);
@@ -172,7 +182,15 @@ export default function AddActivityDialog({
             fullWidth
           />
           
-          <DateField label={t('activityDialog.date')} value={date} onChange={setDate} fullWidth required />
+          <ActivityDateFields
+            date={date}
+            endDate={endDate}
+            onChange={(next) => {
+              setDate(next.date);
+              setEndDate(next.endDate);
+            }}
+            required
+          />
           
           <Autocomplete
             multiple

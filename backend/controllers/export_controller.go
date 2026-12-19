@@ -217,6 +217,7 @@ func ExportData(c *gin.Context) {
 		// Appended last so existing column positions stay stable for consumers. Lets a
 		// re-import link activities to the right contacts when two share a name.
 		"Contact IDs",
+		"End Date",
 	}
 	if err := writer.Write(activityHeaders); err != nil {
 		log.Error().Err(err).Msg("Failed to write activity headers")
@@ -231,6 +232,10 @@ func ExportData(c *gin.Context) {
 			contactNames[i] = fmt.Sprintf("%s %s", contact.Firstname, contact.Lastname)
 			contactIDs[i] = strconv.FormatUint(uint64(contact.ID), 10)
 		}
+		endDate := ""
+		if activity.EndDate != nil {
+			endDate = activity.EndDate.Format(time.RFC3339)
+		}
 		record := []string{
 			fmt.Sprintf("%d", activity.ID),
 			activity.Title,
@@ -241,6 +246,7 @@ func ExportData(c *gin.Context) {
 			activity.CreatedAt.Format(time.RFC3339),
 			activity.UpdatedAt.Format(time.RFC3339),
 			strings.Join(contactIDs, "; "),
+			endDate,
 		}
 		if err := writer.Write(record); err != nil {
 			log.Error().Err(err).Msg("Failed to write activity record")

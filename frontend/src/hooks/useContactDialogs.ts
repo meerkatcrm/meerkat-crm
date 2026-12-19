@@ -36,6 +36,7 @@ export function useContactDialogs(
     description: string;
     location: string;
     date: string;
+    end_date: string | null;
     contact_ids: number[];
   }, image?: File) => {
     try {
@@ -44,6 +45,7 @@ export function useContactDialogs(
         description: activity.description,
         location: activity.location,
         date: new Date(activity.date).toISOString(),
+        end_date: activity.end_date,
         contact_ids: activity.contact_ids
       });
       if (image) await uploadItemImage('activities', created.ID, image).catch((err) => handleError(err, { operation: 'uploading image' }, notifier));

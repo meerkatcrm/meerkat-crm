@@ -420,6 +420,8 @@
     "location": "Ort",
     "locationPlaceholder": "Wo?",
     "date": "Datum",
+    "endDate": "Enddatum (optional)",
+    "endDateError": "Das Enddatum muss ein gültiges Datum sein und darf nicht vor dem Datum liegen",
     "contacts": "Kontakte",
     "selectContacts": "Kontakte auswählen...",
     "addCircle": "Kreis hinzufügen",

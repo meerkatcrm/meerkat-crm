@@ -544,3 +544,24 @@ func TestImportData_OlderExportInfersEmailSent(t *testing.T) {
 	assert.False(t, moved.EmailSent)
 	assert.True(t, sent.EmailSent)
 }
+
+func TestImportData_ActivityEndDateSurvivesExportAndImport(t *testing.T) {
+	db := newTestDB(t)
+	source := newTestUser(t, db, "source", false)
+	target := newTestUser(t, db, "target", false)
+	end := time.Date(2026, 7, 14, 0, 0, 0, 0, time.UTC)
+	require.NoError(t, db.Create(&models.Activity{UserID: source.ID, Title: "Trip",
+		Date: time.Date(2026, 7, 10, 0, 0, 0, 0, time.UTC), EndDate: &end}).Error)
+	require.NoError(t, db.Create(&models.Activity{UserID: source.ID, Title: "Lunch",
+		Date: time.Date(2026, 7, 11, 0, 0, 0, 0, time.UTC)}).Error)
+
+	result := importCSV(t, db, target.ID, "/import", exportCSV(t, db, source.ID))
+	assert.Equal(t, models.DataImportCount{Created: 2}, result.Activities)
+
+	var trip, lunch models.Activity
+	require.NoError(t, db.Where("user_id = ? AND title = ?", target.ID, "Trip").First(&trip).Error)
+	require.NoError(t, db.Where("user_id = ? AND title = ?", target.ID, "Lunch").First(&lunch).Error)
+	require.NotNil(t, trip.EndDate)
+	assert.True(t, trip.EndDate.Equal(end))
+	assert.Nil(t, lunch.EndDate)
+}

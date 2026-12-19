@@ -557,3 +557,41 @@ func TestSyncAllCalendarsRecordsErrorsPerSubscription(t *testing.T) {
 	assert.Equal(t, models.CalendarSyncStatusSuccess, refreshedBroken.LastSyncStatus)
 	assert.Empty(t, refreshedBroken.LastSyncError)
 }
+
+func TestLastDay(t *testing.T) {
+	at := func(day, hour int) time.Time { return time.Date(2026, 7, day, hour, 0, 0, 0, time.UTC) }
+	day := func(d int) *time.Time { v := at(d, 0); return &v }
+
+	assert.Nil(t, lastDay(at(10, 9), 0), "no end")
+	assert.Nil(t, lastDay(at(10, 9), 2*time.Hour), "ends the same day")
+	assert.Nil(t, lastDay(at(10, 0), 24*time.Hour), "an all-day event of one day ends at the next midnight")
+	assert.Equal(t, day(12), lastDay(at(10, 0), 3*24*time.Hour), "an all-day event of three days")
+	assert.Equal(t, day(11), lastDay(at(10, 22), 4*time.Hour), "a night out ends on the next day")
+}
+
+func TestCalendarSyncImportsMultiDayEventsAsRanges(t *testing.T) {
+	db := setupCalendarSyncTestDB(t)
+	cfg := calendarTestConfig()
+	user := createCalendarTestUser(t, db)
+
+	start := time.Now().UTC().Truncate(24 * time.Hour)
+	date := func(daysFromNow int) string { return start.AddDate(0, 0, daysFromNow).Format("20060102") }
+	events := "BEGIN:VEVENT\nUID:trip\nSUMMARY:Trip\nDTSTART;VALUE=DATE:" + date(1) + "\nDTEND;VALUE=DATE:" + date(4) + "\nEND:VEVENT\n" +
+		"BEGIN:VEVENT\nUID:lunch\nSUMMARY:Lunch\nDTSTART;VALUE=DATE:" + date(1) + "\nDTEND;VALUE=DATE:" + date(2) + "\nEND:VEVENT\n"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/calendar")
+		fmt.Fprint(w, "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Test//EN\n"+events+"END:VCALENDAR\n")
+	}))
+	defer server.Close()
+
+	sub := newTestSubscription(t, db, cfg, user.ID, server.URL+"/cal.ics", "", "")
+	_, err := NewCalendarSyncService(false).SyncSubscription(context.Background(), db, cfg, sub, clock.Real())
+	require.NoError(t, err)
+
+	var trip, lunch models.Activity
+	require.NoError(t, db.Where("title = ?", "Trip").First(&trip).Error)
+	require.NoError(t, db.Where("title = ?", "Lunch").First(&lunch).Error)
+	require.NotNil(t, trip.EndDate)
+	assert.True(t, trip.EndDate.Equal(start.AddDate(0, 0, 3)), "DTEND is exclusive: the last day is the one before it")
+	assert.Nil(t, lunch.EndDate)
+}
