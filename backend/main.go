@@ -181,7 +181,8 @@ func main() {
 		schedule(s.Every(1).Day().At(cfg.BackupTime).SingletonMode().Do(backupTask))
 		logger.Info().Str("time", cfg.BackupTime).Str("timezone", cfg.ReminderTimezone).Str("dir", cfg.BackupDir).
 			Int("kept", cfg.BackupRetentionCount).Msg("Daily backups are on (BACKUP_ENABLED): they need about that many times the size of the data")
-		// The server was off at that time yesterday, or this is its first start with backups.
+		// The server was off at that time yesterday, or this is its first start with
+		// backups. Not just before the daily run: see BackupDue.
 		if due, err := services.BackupDue(cfg.BackupDir, cfg.BackupTime, cfg.GetReminderLocation(), time.Now()); err != nil {
 			logger.Warn().Err(err).Str("dir", cfg.BackupDir).Msg("Cannot read the backup directory: no backup is made up for now")
 		} else if due {

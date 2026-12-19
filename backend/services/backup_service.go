@@ -327,9 +327,14 @@ func RunBackup(db *gorm.DB, backupDir, photoDir string, keep int, now time.Time)
 	return b, nil
 }
 
+// backupDueSoon is how close the next daily run may be for a missed one not to be
+// made up: the two would be the same backup twice.
+const backupDueSoon = time.Hour
+
 // BackupDue reports whether the daily run was missed, because the server was off
 // at that time: there is no backup, or the newest was made before the last time
-// the clock in loc showed dailyAt ("02:30").
+// the clock in loc showed dailyAt ("02:30"). It is not due when the next daily
+// run is less than an hour away.
 func BackupDue(backupDir, dailyAt string, loc *time.Location, now time.Time) (bool, error) {
 	at, err := time.Parse("15:04", dailyAt)
 	if err != nil {
@@ -343,6 +348,9 @@ func BackupDue(backupDir, dailyAt string, loc *time.Location, now time.Time) (bo
 	last := time.Date(now.Year(), now.Month(), now.Day(), at.Hour(), at.Minute(), 0, 0, loc)
 	if last.After(now) {
 		last = last.AddDate(0, 0, -1)
+	}
+	if last.AddDate(0, 0, 1).Sub(now) < backupDueSoon {
+		return false, nil
 	}
 	return len(backups) == 0 || backups[0].CreatedAt.Before(last), nil
 }

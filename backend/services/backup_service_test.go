@@ -304,6 +304,10 @@ func TestBackupDue(t *testing.T) {
 	}
 	morning := time.Date(2030, 1, 3, 8, 0, 0, 0, time.UTC)
 	assert.True(t, due(morning), "no backup yet")
+	// Ten seconds before the daily run the missed one is not made up: it would be
+	// the same backup twice. An hour and a half before, it is.
+	assert.False(t, due(time.Date(2030, 1, 3, 1, 29, 50, 0, time.UTC)))
+	assert.True(t, due(time.Date(2030, 1, 3, 0, 0, 0, 0, time.UTC)))
 
 	// Made yesterday morning, less than a day ago: tonight's run was still missed.
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "meerkat-backup-20300102-090000.tar.gz"), []byte("x"), 0o600))
