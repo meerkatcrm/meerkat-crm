@@ -28,6 +28,8 @@ const (
 	photoDir    contextKey = "photoDir"
 	// circleFilterKey holds the request's *lazyCircleFilter
 	circleFilterKey contextKey = "circleFilter"
+	// putReplacedKey holds a *bool that PutAddressObject sets when it replaced a contact
+	putReplacedKey contextKey = "putReplaced"
 )
 
 // Backend implements the carddav.Backend interface
@@ -407,6 +409,9 @@ func (b *Backend) PutAddressObject(ctx context.Context, urlPath string, card vca
 		RemoveContactPhotoFile(b.getPhotoDir(ctx), oldPhoto, oldThumbnail)
 	}
 
+	if replaced, ok := ctx.Value(putReplacedKey).(*bool); ok {
+		*replaced = !isNew
+	}
 	return b.contactToAddressObject(ctx, updatedContact), nil
 }
 
