@@ -831,6 +831,7 @@
     "carddavCircleFilter": {
       "title": "Phone sync filter (built-in CardDAV server)",
       "description": "Choose which contacts Meerkat's built-in CardDAV server shows your phone and other devices. Contacts outside the filter stay in Meerkat and remain searchable here.",
+      "signInHint": "To sign in from a device, use your Meerkat username and password. An API token works as the password too, and is required if you sign in with SSO.",
       "loading": "Loading…",
       "loadError": "Failed to load the phone sync filter.",
       "saveError": "Failed to save the phone sync filter.",

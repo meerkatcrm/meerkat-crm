@@ -19,6 +19,8 @@ Enable CardDAV by setting the `CARDDAV_ENABLED` environment variable to `true`. 
 
 ## Connecting Your Phone
 
+Sign in with your Meerkat CRM username or email and your password. An API token (created under **Settings** > **Integrations**) works in place of the password, and is required for accounts that sign in through SSO, since they have no password. Revoking the token stops the device from syncing.
+
 ### iOS
 
 1. Open **Settings** > **Contacts** > **Accounts** > **Add Account** > **Other**.
@@ -26,7 +28,7 @@ Enable CardDAV by setting the `CARDDAV_ENABLED` environment variable to `true`. 
 3. Enter the following:
    - **Server**: Your Meerkat CRM URL (e.g., `meerkat.example.com`)
    - **User Name**: Your Meerkat CRM username or email
-   - **Password**: Your Meerkat CRM password
+   - **Password**: Your Meerkat CRM password or an API token
 4. Tap **Next**. iOS will automatically discover the CardDAV endpoint.
 5. Your contacts will begin syncing.
 
@@ -40,7 +42,7 @@ Android does not include a native CardDAV client. You will need a third-party ap
 4. Enter:
    - **Base URL**: Your Meerkat CRM URL followed by `/carddav/` (e.g., `https://meerkat.example.com/carddav/`)
    - **User name**: Your Meerkat CRM username or email
-   - **Password**: Your Meerkat CRM password
+   - **Password**: Your Meerkat CRM password or an API token
 5. DAVx5 will detect the address book. Select it and sync.
 6. Your Meerkat CRM contacts will appear in your phone's Contacts app.
 

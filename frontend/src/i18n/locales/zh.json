@@ -831,6 +831,7 @@
     "carddavCircleFilter": {
       "title": "手机同步筛选（内置 CardDAV 服务器）",
       "description": "选择 Meerkat 内置 CardDAV 服务器向您的手机和其他设备显示哪些联系人。未通过筛选的联系人仍保留在 Meerkat 中，并可在此处搜索。",
+      "signInHint": "在设备上登录时，请使用您的 Meerkat 用户名和密码。API 令牌也可以用作密码；如果您通过 SSO 登录，则必须使用 API 令牌。",
       "loading": "加载中…",
       "loadError": "无法加载手机同步筛选。",
       "saveError": "无法保存手机同步筛选。",

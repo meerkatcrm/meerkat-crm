@@ -102,6 +102,11 @@ export default function CardDAVCircleFilterSettings() {
           }}>
             {t('settings.carddavCircleFilter.description')}
           </Typography>
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
+            {t('settings.carddavCircleFilter.signInHint')}
+          </Typography>
 
           {error && <Alert severity="error" sx={{ py: 0 }}>{error}</Alert>}
           {success && <Alert severity="success" sx={{ py: 0 }}>{success}</Alert>}
