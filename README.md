@@ -98,7 +98,6 @@ All other settings are optional, see [`.env.example`](.env.example) for e-mail n
 
 ## Community projects
 - [Helm chart](https://github.com/stone/helm-charts) to deploy Meerkat CRM on Kubernetes, also listed on [Artifact Hub](https://artifacthub.io/packages/helm/stone/meerkat-crm)
-- [Meerkat-iOS](https://github.com/LeoKlaus/Meerkat-iOS), a native iOS client (early beta)
 
 These projects are maintained by their authors, not by the Meerkat CRM project, and are not official.
 
