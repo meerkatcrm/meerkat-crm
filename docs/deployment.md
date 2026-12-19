@@ -31,6 +31,10 @@ server {
 }
 ```
 
+## Kubernetes
+
+There is no official Helm chart. A community chart is available at [stone/helm-charts](https://github.com/stone/helm-charts) ([Artifact Hub](https://artifacthub.io/packages/helm/stone/meerkat-crm)). It is maintained by its author, not by the Meerkat CRM project.
+
 ## Production Environment
 
 Set these variables in `.env` when running over HTTPS:
