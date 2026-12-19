@@ -24,6 +24,7 @@ func backupRouter(t *testing.T) (send func(method, path, auth string) (int, stri
 	cfg := testConfig()
 	cfg.BackupDir = filepath.Join(t.TempDir(), "backups")
 	cfg.BackupRetentionCount = 2
+	cfg.BackupEnabled, cfg.BackupTime, cfg.ReminderTimezone = true, "03:15", "Europe/Berlin"
 	cfg.ProfilePhotoDir = t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(cfg.ProfilePhotoDir, "a.jpg"), []byte("photo"), 0o600))
 	router, db := newRouter(t, cfg, nil)
@@ -51,7 +52,7 @@ func TestBackups_AdministratorMakesListsDownloadsAndDeletes(t *testing.T) {
 
 	code, body, _ := send("GET", "", admin)
 	require.Equal(t, http.StatusOK, code, body)
-	assert.JSONEq(t, fmt.Sprintf(`{"backups":[],"enabled":false,"time":"","timezone":"","retention_count":2,"directory":%q}`, dir), body)
+	assert.JSONEq(t, fmt.Sprintf(`{"backups":[],"enabled":true,"time":"03:15","timezone":"Europe/Berlin","retention_count":2,"directory":%q}`, dir), body)
 
 	type backup struct {
 		ID   uint64 `json:"id"`

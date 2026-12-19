@@ -118,7 +118,9 @@ func deleteBackup(ctx context.Context, in *backupIDInput) (*out[MessageBody], er
 // liftWriteDeadline lets the answer take as long as it needs: making or sending a
 // backup with many photos outlasts the server's write timeout.
 func liftWriteDeadline(c *gin.Context) {
-	_ = http.NewResponseController(c.Writer).SetWriteDeadline(time.Time{})
+	if err := http.NewResponseController(c.Writer).SetWriteDeadline(time.Time{}); err != nil {
+		logger.FromContext(c).Warn().Err(err).Msg("Cannot lift the write timeout: a long backup request may be cut off")
+	}
 }
 
 // DownloadBackup sends a backup file. It is a plain Gin handler, as it answers

@@ -166,11 +166,15 @@ func TestCreateBackupFollowsASymlinkedPhotoDir(t *testing.T) {
 
 func TestCopyExactlyPadsAFileThatShrank(t *testing.T) {
 	var out bytes.Buffer
-	require.NoError(t, copyExactly(&out, strings.NewReader("abc"), 5))
+	padded, err := copyExactly(&out, strings.NewReader("abc"), 5)
+	require.NoError(t, err)
+	assert.EqualValues(t, 2, padded)
 	assert.Equal(t, []byte("abc\x00\x00"), out.Bytes())
 
 	out.Reset()
-	require.NoError(t, copyExactly(&out, strings.NewReader("abcdef"), 4))
+	padded, err = copyExactly(&out, strings.NewReader("abcdef"), 4)
+	require.NoError(t, err)
+	assert.Zero(t, padded)
 	assert.Equal(t, "abcd", out.String(), "a file that grew is cut at the promised size")
 }
 

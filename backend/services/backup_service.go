@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"meerkat/logger"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -171,18 +172,24 @@ func addFileToTar(tw *tar.Writer, path, name string, now time.Time) error {
 	if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o600, Size: info.Size(), ModTime: now.UTC()}); err != nil {
 		return err
 	}
-	return copyExactly(tw, f, info.Size())
+	padded, err := copyExactly(tw, f, info.Size())
+	if padded > 0 {
+		logger.Warn().Str("file", name).Int64("bytes", padded).Msg("File shrank while it was backed up: its end in the backup is zeros")
+	}
+	return err
 }
 
 // copyExactly writes size bytes to w: those of r, then zeros if r ends early. The
 // tar header has already promised the size, and a photo that is replaced by a
-// shorter one while it is read must not fail the whole backup.
-func copyExactly(w io.Writer, r io.Reader, size int64) error {
+// shorter one while it is read must not fail the whole backup. It returns how
+// many zeros it wrote.
+func copyExactly(w io.Writer, r io.Reader, size int64) (padded int64, err error) {
 	n, err := io.CopyN(w, r, size)
 	if errors.Is(err, io.EOF) {
-		_, err = w.Write(make([]byte, size-n))
+		padded = size - n
+		_, err = w.Write(make([]byte, padded))
 	}
-	return err
+	return padded, err
 }
 
 // addPhotosToTar adds the regular files under photoDir as "photos/<relative path>".
@@ -333,7 +340,8 @@ const backupDueSoon = time.Hour
 
 // BackupDue reports whether the daily run was missed, because the server was off
 // at that time: there is no backup, or the newest was made before the last time
-// the clock in loc showed dailyAt ("02:30"). It is not due when the next daily
+// the clock in loc showed dailyAt ("02:30"). Any backup since then counts, one
+// made by hand included: the data is covered. It is not due when the next daily
 // run is less than an hour away.
 func BackupDue(backupDir, dailyAt string, loc *time.Location, now time.Time) (bool, error) {
 	at, err := time.Parse("15:04", dailyAt)
