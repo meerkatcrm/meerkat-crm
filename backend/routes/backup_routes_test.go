@@ -53,11 +53,12 @@ func TestBackups_AdministratorMakesListsDownloadsAndDeletes(t *testing.T) {
 	require.Equal(t, http.StatusOK, code, body)
 	assert.JSONEq(t, fmt.Sprintf(`{"backups":[],"enabled":false,"time":"","timezone":"","retention_count":2,"directory":%q}`, dir), body)
 
-	var made struct {
+	type backup struct {
 		ID   uint64 `json:"id"`
 		Name string `json:"name"`
 		Size int64  `json:"size"`
 	}
+	var made, second, third backup
 	code, body, _ = send("POST", "", admin)
 	require.Equal(t, http.StatusCreated, code, body)
 	require.NoError(t, json.Unmarshal([]byte(body), &made))
@@ -77,9 +78,10 @@ func TestBackups_AdministratorMakesListsDownloadsAndDeletes(t *testing.T) {
 	assert.Equal(t, "no-store", header.Get("Cache-Control"))
 
 	// Two more: the retention count of two deletes the first.
-	for range 2 {
+	for _, next := range []*backup{&second, &third} {
 		code, body, _ = send("POST", "", admin)
 		require.Equal(t, http.StatusCreated, code, body)
+		require.NoError(t, json.Unmarshal([]byte(body), next))
 	}
 	assert.NoFileExists(t, filepath.Join(dir, made.Name))
 	code, _, _ = send("GET", fmt.Sprintf("/%d/download", made.ID), admin)
@@ -87,11 +89,12 @@ func TestBackups_AdministratorMakesListsDownloadsAndDeletes(t *testing.T) {
 	code, _, _ = send("DELETE", fmt.Sprintf("/%d", made.ID), admin)
 	assert.Equal(t, http.StatusNotFound, code)
 
-	code, body, _ = send("DELETE", fmt.Sprintf("/%d", made.ID+1), admin)
+	code, body, _ = send("DELETE", fmt.Sprintf("/%d", second.ID), admin)
 	assert.Equal(t, http.StatusOK, code, body)
 	left, err := os.ReadDir(dir)
 	require.NoError(t, err)
-	assert.Len(t, left, 1)
+	require.Len(t, left, 1)
+	assert.Equal(t, third.Name, left[0].Name())
 }
 
 // An administrator's API token must not reach the backups: they hold every user's

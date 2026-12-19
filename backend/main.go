@@ -179,6 +179,8 @@ func main() {
 		}
 		// Singleton: a backup still running a day later is not followed by a second one.
 		schedule(s.Every(1).Day().At(cfg.BackupTime).SingletonMode().Do(backupTask))
+		logger.Info().Str("time", cfg.BackupTime).Str("timezone", cfg.ReminderTimezone).Str("dir", cfg.BackupDir).
+			Int("kept", cfg.BackupRetentionCount).Msg("Daily backups are on (BACKUP_ENABLED): they need about that many times the size of the data")
 		// The server was off at that time yesterday, or this is its first start with backups.
 		if services.BackupDue(cfg.BackupDir, time.Now()) {
 			go backupTask()
