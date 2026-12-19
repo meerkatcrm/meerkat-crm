@@ -507,6 +507,10 @@ func TestImportSession_ConfirmCSVActions(t *testing.T) {
 	assert.Equal(t, 1, result.Updated)
 	assert.Equal(t, 2, result.Skipped, "a row with no action is skipped")
 	assert.Empty(t, result.Errors)
+	assert.Equal(t, []models.SkippedRow{
+		{Row: 3, Name: "Skipped Person", Reason: models.SkipReasonSkipped},
+		{Row: 4, Name: "Unmentioned Person", Reason: models.SkipReasonSkipped},
+	}, result.SkippedRows)
 
 	var added models.Contact
 	require.NoError(t, db.Where("firstname = ?", "Added").First(&added).Error)
@@ -577,6 +581,10 @@ func TestImportSession_UpdateOfVanishedContactReportsARowError(t *testing.T) {
 		assert.Equal(t, 1, result.Skipped)
 		require.Len(t, result.Errors, 1)
 		assert.Contains(t, result.Errors[0], "Row 1")
+		require.Len(t, result.SkippedRows, 1)
+		failed := result.SkippedRows[0]
+		assert.Equal(t, models.SkippedRow{Row: 1, Name: "Jane", Reason: models.SkipReasonFailed, Detail: failed.Detail}, failed)
+		assert.Equal(t, "Row 1: "+failed.Detail, result.Errors[0], "the error is the row's detail, so a client can tell them apart from other errors")
 	})
 
 	t.Run("confirm VCF", func(t *testing.T) {
@@ -918,4 +926,21 @@ func TestImportSession_ConfirmVCFAssignsCircles(t *testing.T) {
 	var stored models.Contact
 	require.NoError(t, db.Where("user_id = ? AND vcard_uid = ?", importOwner, "circle-uid").First(&stored).Error)
 	assert.Equal(t, []string{"Imported"}, stored.Circles)
+}
+
+func TestImportResult_SkipRowNamesAnInvalidRowWhateverItsAction(t *testing.T) {
+	result := models.ImportResult{}
+	invalid := models.ImportRowPreview{
+		RowIndex:         4,
+		ParsedContact:    map[string]interface{}{"lastname": "Doe"},
+		ValidationErrors: []string{"firstname is required", "email is invalid"},
+	}
+
+	result.SkipRow(&invalid)
+
+	assert.Equal(t, 1, result.Skipped)
+	assert.Equal(t, []models.SkippedRow{{
+		Row: 5, Name: "Doe", Reason: models.SkipReasonInvalid,
+		Detail: "firstname is required; email is invalid",
+	}}, result.SkippedRows)
 }

@@ -203,7 +203,10 @@
         "toSkip": "{{count}} para omitir",
         "errors": "{{count}} con errores",
         "assignCircles": "Añadir todos los contactos importados a círculos",
-        "assignCirclesHelp": "Los contactos añadidos o actualizados se unen a estos círculos, además de los círculos del archivo. Escribe un nombre nuevo para crear un círculo."
+        "assignCirclesHelp": "Los contactos añadidos o actualizados se unen a estos círculos, además de los círculos del archivo. Escribe un nombre nuevo para crear un círculo.",
+        "showing": "{{shown}} de {{total}} filas",
+        "filterHint": "Haga clic en un número para ver solo esas filas.",
+        "setAll": "Acción para todas las filas mostradas"
       },
       "result": {
         "title": "Importación Completa",
@@ -212,6 +215,14 @@
         "updated": "{{count}} contactos actualizados",
         "skipped": "{{count}} filas omitidas",
         "errors": "Errores",
+        "skippedRows": "Filas omitidas",
+        "name": "Nombre",
+        "reason": "Motivo",
+        "reasons": {
+          "skipped": "Omitida en la revisión",
+          "invalid": "No válida",
+          "failed": "Error"
+        },
         "done": "Listo"
       },
       "errors": {

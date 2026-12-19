@@ -203,7 +203,10 @@
         "toSkip": "{{count}} da saltare",
         "errors": "{{count}} con errori",
         "assignCircles": "Aggiungi tutti i contatti importati a cerchie",
-        "assignCirclesHelp": "I contatti aggiunti o aggiornati entrano in queste cerchie, oltre a quelle presenti nel file. Digita un nuovo nome per creare una cerchia."
+        "assignCirclesHelp": "I contatti aggiunti o aggiornati entrano in queste cerchie, oltre a quelle presenti nel file. Digita un nuovo nome per creare una cerchia.",
+        "showing": "{{shown}} di {{total}} righe",
+        "filterHint": "Fai clic su un numero per vedere solo quelle righe.",
+        "setAll": "Azione per tutte le righe mostrate"
       },
       "result": {
         "title": "Importazione Completata",
@@ -212,6 +215,14 @@
         "updated": "{{count}} contatti aggiornati",
         "skipped": "{{count}} righe saltate",
         "errors": "Errori",
+        "skippedRows": "Righe saltate",
+        "name": "Nome",
+        "reason": "Motivo",
+        "reasons": {
+          "skipped": "Saltata nella revisione",
+          "invalid": "Non valida",
+          "failed": "Non riuscita"
+        },
         "done": "Fatto"
       },
       "errors": {

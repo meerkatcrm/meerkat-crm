@@ -1,6 +1,10 @@
 package models
 
-import "time"
+import (
+	"fmt"
+	"strings"
+	"time"
+)
 
 // ImportableContactFields defines the valid target fields for import
 var ImportableContactFields = []string{
@@ -88,6 +92,53 @@ type ImportResult struct {
 	Updated        int      `json:"updated"`
 	Skipped        int      `json:"skipped"`
 	Errors         []string `json:"errors"`
+	// SkippedRows lists every row counted in Skipped, so the result can say which.
+	SkippedRows []SkippedRow `json:"skipped_rows,omitempty"`
+}
+
+// The reasons a row was not imported.
+const (
+	SkipReasonSkipped = "skipped" // chosen in the preview
+	SkipReasonInvalid = "invalid" // failed validation
+	SkipReasonFailed  = "failed"  // could not be saved
+)
+
+// SkippedRow names a row that was not imported and why.
+type SkippedRow struct {
+	Row    int    `json:"row"` // 1-based, as the preview shows it
+	Name   string `json:"name"`
+	Reason string `json:"reason"`
+	Detail string `json:"detail,omitempty"`
+}
+
+// SkipRow counts a row the import did not apply. A row that failed validation is
+// invalid whatever action was chosen for it.
+func (r *ImportResult) SkipRow(preview *ImportRowPreview) {
+	if len(preview.ValidationErrors) > 0 {
+		r.skip(preview, SkipReasonInvalid, strings.Join(preview.ValidationErrors, "; "))
+		return
+	}
+	r.skip(preview, SkipReasonSkipped, "")
+}
+
+// FailRow counts a row that could not be applied, as an error and a skipped row.
+func (r *ImportResult) FailRow(preview *ImportRowPreview, detail string) {
+	r.Errors = append(r.Errors, fmt.Sprintf("Row %d: %s", preview.RowIndex+1, detail))
+	r.skip(preview, SkipReasonFailed, detail)
+}
+
+func (r *ImportResult) skip(preview *ImportRowPreview, reason, detail string) {
+	name := func(key string) string {
+		v, _ := preview.ParsedContact[key].(string)
+		return v
+	}
+	r.Skipped++
+	r.SkippedRows = append(r.SkippedRows, SkippedRow{
+		Row:    preview.RowIndex + 1,
+		Name:   strings.TrimSpace(name("firstname") + " " + name("lastname")),
+		Reason: reason,
+		Detail: detail,
+	})
 }
 
 // ImportSession stores temporary import data server-side (not persisted to DB)

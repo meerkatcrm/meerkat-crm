@@ -61,6 +61,16 @@ export interface ImportResult {
   updated: number;
   skipped: number;
   errors: string[];
+  /** One entry per skipped row. */
+  skipped_rows?: SkippedRow[];
+}
+
+export interface SkippedRow {
+  /** 1-based, as the preview shows it */
+  row: number;
+  name: string;
+  reason: 'skipped' | 'invalid' | 'failed';
+  detail?: string;
 }
 
 // Contact fields that can be imported (mirrors backend models.ImportableContactFields)
