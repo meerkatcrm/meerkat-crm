@@ -141,10 +141,15 @@ func main() {
 	schedule(s.Every(1).Hour().Do(func() {
 		if fakeClock {
 			// Purges delete for good by age: a clock set into the future would erase real data
-			logger.Warn().Msg("FAKE_NOW is set: skipping the outbox purge jobs")
+			logger.Warn().Msg("FAKE_NOW is set: skipping the purge jobs (trash, outbox)")
 			return
 		}
 		now := clk.Now()
+		if n, err := services.PurgeExpiredTrash(db, cfg.TrashRetentionDays, cfg.ProfilePhotoDir, now); err != nil {
+			logger.Error().Err(err).Msg("Error purging the trash")
+		} else if n > 0 {
+			logger.Info().Int("contacts", n).Msg("Deleted expired contacts in the trash for good")
+		}
 		if n, err := services.PurgeEmailOutbox(db, now); err != nil {
 			logger.Error().Err(err).Msg("Error purging the email outbox")
 		} else if n > 0 {

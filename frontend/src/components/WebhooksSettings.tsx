@@ -53,6 +53,7 @@ const SUPPORTED_EVENTS = [
   'contact.created',
   'contact.updated',
   'contact.deleted',
+  'contact.restored',
   'note.created',
   'note.updated',
   'note.deleted',

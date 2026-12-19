@@ -270,6 +270,7 @@ func registerCardDAVRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB) 
 // described, never run.
 func RegisterOperations(protected huma.API) {
 	controllers.RegisterNoteOperations(protected)
+	controllers.RegisterTrashOperations(protected)
 }
 
 // OpenAPISpec returns the OpenAPI document of every huma operation, as committed

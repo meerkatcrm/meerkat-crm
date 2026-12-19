@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"database/sql"
 	"errors"
-	"meerkat/carddav"
 	apperrors "meerkat/errors"
 	"meerkat/logger"
 	"meerkat/middleware"
@@ -451,13 +450,8 @@ func DeleteContact(c *gin.Context) {
 		return
 	}
 
-	// The contact's notes go with it, so their images must too.
-	var noteImages []string
-	if err := db.Model(&models.Note{}).Where("contact_id = ? AND user_id = ? AND image <> ''", contact.ID, userID).Pluck("image", &noteImages).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("find").WithError(err))
-		return
-	}
-
+	// The contact goes to the trash. Its photo and its notes' images stay on disk
+	// until it is purged from there (services.PurgeTrashedContact).
 	err := db.Transaction(func(tx *gorm.DB) error {
 		return models.DeleteContactCascade(tx, userID, contact.ID)
 	})
@@ -465,13 +459,6 @@ func DeleteContact(c *gin.Context) {
 	if err != nil {
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to delete contact and associated data").WithError(err))
 		return
-	}
-
-	// Cleanup profile photos after successful database transaction
-	// This is done outside the transaction since file deletion cannot be rolled back
-	deleteContactPhotos(c, contact)
-	for _, image := range noteImages {
-		carddav.RemoveContactPhotoFile(currentConfig(c).ProfilePhotoDir, image)
 	}
 
 	go services.TriggerWebhooks(db, currentConfig(c), userID, "contact.deleted", gin.H{"id": contact.ID}, middleware.RequestClock(c))

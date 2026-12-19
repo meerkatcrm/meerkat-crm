@@ -372,7 +372,7 @@
     "female": "女",
     "other": "其他",
     "deleteContact": "删除联系人",
-    "confirmDeleteContact": "确定要删除 {{name}} 吗？此操作无法撤销，并且会同时删除与该联系人相关的所有笔记、活动和提醒。",
+    "confirmDeleteContact": "确定要删除 {{name}} 吗？该联系人及其笔记和提醒将移入回收站，可以从那里恢复。",
     "deleteContactError": "删除联系人失败。请重试。",
     "updateError": "更新联系人失败。请检查输入后重试。",
     "firstNameRequired": "名为必填项",
@@ -486,6 +486,24 @@
       "yearly": "每年"
     },
     "dateInvalid": "日期格式无效。请检查您的日期格式设置。"
+  },
+  "trash": {
+    "title": "回收站",
+    "description_one": "已删除的联系人会在此保留 {{count}} 天，之后将被永久删除。",
+    "description_other": "已删除的联系人会在此保留 {{count}} 天，之后将被永久删除。",
+    "descriptionKept": "已删除的联系人会保留在此，直到您将其永久删除。",
+    "empty": "回收站是空的。",
+    "deletedOn": "删除于 {{date}}",
+    "purgedOn": "将于 {{date}} 永久删除",
+    "restore": "恢复",
+    "restored": "已恢复 {{name}}。",
+    "purge": "永久删除",
+    "purgeConfirm": "要永久删除 {{name}} 吗？该联系人的笔记、提醒、关系和照片将一并删除。此操作无法撤销。",
+    "purged": "已永久删除 {{name}}。",
+    "emptyButton": "清空回收站",
+    "emptyConfirm_one": "要永久删除回收站中的联系人吗？此操作无法撤销。",
+    "emptyConfirm_other": "要永久删除回收站中的全部 {{count}} 位联系人吗？此操作无法撤销。",
+    "emptied": "回收站已清空。"
   },
   "common": {
     "chooseDate": "选择日期",
@@ -875,6 +893,7 @@
         "contact.created": "联系人已创建",
         "contact.updated": "联系人已更新",
         "contact.deleted": "联系人已删除",
+        "contact.restored": "联系人已恢复",
         "note.created": "笔记已创建",
         "note.updated": "笔记已更新",
         "note.deleted": "笔记已删除",

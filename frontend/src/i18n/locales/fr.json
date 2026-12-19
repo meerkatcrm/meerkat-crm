@@ -372,7 +372,7 @@
     "female": "Femme",
     "other": "Autre",
     "deleteContact": "Supprimer le contact",
-    "confirmDeleteContact": "Êtes-vous sûr de vouloir supprimer {{name}} ? Cette action est irréversible et supprimera également toutes les notes, activités et rappels associés à ce contact.",
+    "confirmDeleteContact": "Voulez-vous vraiment supprimer {{name}} ? Le contact est placé dans la corbeille avec ses notes et ses rappels, et peut y être restauré.",
     "deleteContactError": "Échec de la suppression du contact. Veuillez réessayer.",
     "updateError": "Échec de la mise à jour du contact. Veuillez vérifier votre saisie et réessayer.",
     "firstNameRequired": "Le prénom est requis",
@@ -486,6 +486,24 @@
       "yearly": "Annuel"
     },
     "dateInvalid": "Format de date invalide. Vérifiez votre paramètre de format de date."
+  },
+  "trash": {
+    "title": "Corbeille",
+    "description_one": "Les contacts supprimés restent ici {{count}} jour, puis sont supprimés définitivement.",
+    "description_other": "Les contacts supprimés restent ici {{count}} jours, puis sont supprimés définitivement.",
+    "descriptionKept": "Les contacts supprimés restent ici jusqu'à ce que vous les supprimiez définitivement.",
+    "empty": "La corbeille est vide.",
+    "deletedOn": "Supprimé le {{date}}",
+    "purgedOn": "suppression définitive le {{date}}",
+    "restore": "Restaurer",
+    "restored": "{{name}} a été restauré.",
+    "purge": "Supprimer définitivement",
+    "purgeConfirm": "Supprimer définitivement {{name}} ? Les notes, rappels, relations et photos de ce contact seront supprimés avec lui. Cette action est irréversible.",
+    "purged": "{{name}} a été supprimé définitivement.",
+    "emptyButton": "Vider la corbeille",
+    "emptyConfirm_one": "Supprimer définitivement le contact de la corbeille ? Cette action est irréversible.",
+    "emptyConfirm_other": "Supprimer définitivement les {{count}} contacts de la corbeille ? Cette action est irréversible.",
+    "emptied": "La corbeille a été vidée."
   },
   "common": {
     "chooseDate": "Choisir une date",
@@ -875,6 +893,7 @@
         "contact.created": "Contact créé",
         "contact.updated": "Contact mis à jour",
         "contact.deleted": "Contact supprimé",
+        "contact.restored": "Contact restauré",
         "note.created": "Note créée",
         "note.updated": "Note mise à jour",
         "note.deleted": "Note supprimée",

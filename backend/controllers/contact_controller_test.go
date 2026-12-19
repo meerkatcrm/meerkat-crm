@@ -729,7 +729,7 @@ func TestGetCircles(t *testing.T) {
 	assert.ElementsMatch(t, []string{"Friends", "Family", "Work"}, responseBody)
 }
 
-func TestDeleteContactCleansUpPhotos(t *testing.T) {
+func TestDeleteContactKeepsPhotosForTheTrash(t *testing.T) {
 	db, router := setupRouter()
 
 	var user models.User
@@ -785,11 +785,11 @@ func TestDeleteContactCleansUpPhotos(t *testing.T) {
 	json.Unmarshal(w.Body.Bytes(), &respBody)
 	assert.Equal(t, "Contact deleted", respBody["message"])
 
-	// Verify photo files are deleted
+	// The contact is in the trash: its files stay until it is purged from there.
 	_, err = os.Stat(photoPath)
-	assert.True(t, os.IsNotExist(err), "Photo file should be deleted")
+	assert.NoError(t, err, "Photo file should be kept")
 	_, err = os.Stat(thumbnailPath)
-	assert.True(t, os.IsNotExist(err), "Thumbnail file should be deleted")
+	assert.NoError(t, err, "Thumbnail file should be kept")
 }
 
 func TestDeleteContactWithNoPhotos(t *testing.T) {

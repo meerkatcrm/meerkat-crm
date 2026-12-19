@@ -372,7 +372,7 @@
     "female": "Female",
     "other": "Other",
     "deleteContact": "Delete Contact",
-    "confirmDeleteContact": "Are you sure you want to delete {{name}}? This action cannot be undone and will also delete all notes, activities, and reminders associated with this contact.",
+    "confirmDeleteContact": "Are you sure you want to delete {{name}}? The contact moves to the trash with its notes and reminders, and can be restored from there.",
     "deleteContactError": "Failed to delete contact. Please try again.",
     "updateError": "Failed to update contact. Please check your input and try again.",
     "firstNameRequired": "First name is required",
@@ -486,6 +486,24 @@
       "yearly": "Yearly"
     },
     "dateInvalid": "Invalid date format. Check your date format setting."
+  },
+  "trash": {
+    "title": "Trash",
+    "description_one": "Deleted contacts stay here for {{count}} day and are then deleted for good.",
+    "description_other": "Deleted contacts stay here for {{count}} days and are then deleted for good.",
+    "descriptionKept": "Deleted contacts stay here until you delete them for good.",
+    "empty": "The trash is empty.",
+    "deletedOn": "Deleted on {{date}}",
+    "purgedOn": "deleted for good on {{date}}",
+    "restore": "Restore",
+    "restored": "{{name}} was restored.",
+    "purge": "Delete for good",
+    "purgeConfirm": "Delete {{name}} for good? The notes, reminders, relationships and photos of this contact are deleted with it. This cannot be undone.",
+    "purged": "{{name}} was deleted for good.",
+    "emptyButton": "Empty trash",
+    "emptyConfirm_one": "Delete the contact in the trash for good? This cannot be undone.",
+    "emptyConfirm_other": "Delete all {{count}} contacts in the trash for good? This cannot be undone.",
+    "emptied": "The trash was emptied."
   },
   "common": {
     "chooseDate": "Choose date",
@@ -875,6 +893,7 @@
         "contact.created": "Contact Created",
         "contact.updated": "Contact Updated",
         "contact.deleted": "Contact Deleted",
+        "contact.restored": "Contact Restored",
         "note.created": "Note Created",
         "note.updated": "Note Updated",
         "note.deleted": "Note Deleted",

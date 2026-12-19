@@ -33,6 +33,7 @@ func newContactSyncDB(t *testing.T) *gorm.DB {
 		&models.User{}, &models.Contact{}, &models.JobExecution{},
 		&models.CardDAVConnection{}, &models.CardDAVContactLink{}, &models.EmploymentHistory{},
 		&models.Reminder{}, &models.Note{}, &models.Relationship{}, &models.Activity{},
+		&models.ReminderCompletion{}, &models.ContactDuplicateDismissal{},
 	))
 	return db
 }
@@ -500,6 +501,46 @@ func TestContactSyncPullOnlyKeepsLocalTombstone(t *testing.T) {
 		err := env.db.Where("vcard_uid = ?", "uid-pia").First(&local).Error
 		assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
 		assert.Zero(t, env.remote.methodCount(http.MethodDelete))
+	})
+}
+
+// Purging a contact from the trash leaves its link behind, without a contact.
+func TestContactSyncPurgedContactIsNotImportedAgain(t *testing.T) {
+	purge := func(t *testing.T, env *contactSyncEnv, uid string) {
+		var local models.Contact
+		require.NoError(t, env.db.Where("vcard_uid = ?", uid).First(&local).Error)
+		require.NoError(t, env.db.Transaction(func(tx *gorm.DB) error {
+			return models.DeleteContactCascade(tx, local.UserID, local.ID)
+		}))
+		require.NoError(t, PurgeTrashedContact(env.db, local.UserID, local.ID, t.TempDir()))
+	}
+	contacts := func(t *testing.T, env *contactSyncEnv) (n int64) {
+		require.NoError(t, env.db.Unscoped().Model(&models.Contact{}).Count(&n).Error)
+		return n
+	}
+
+	runContactSync(t, models.CardDAVDirectionPull, func(t *testing.T, env *contactSyncEnv) {
+		env.remote.putContact(t, "uid-pat", "Pat", "Remote", "pat@example.com")
+		env.sync(t)
+		purge(t, env, "uid-pat")
+
+		env.sync(t)
+		assert.Zero(t, contacts(t, env), "an unchanged remote contact stays purged")
+
+		env.remote.putContact(t, "uid-pat", "Pat", "Edited", "pat@example.com")
+		env.sync(t)
+		assert.Zero(t, contacts(t, env), "pull-only never brings a purged contact back")
+		assert.Zero(t, env.remote.methodCount(http.MethodDelete))
+	})
+
+	runContactSync(t, models.CardDAVDirectionTwoWay, func(t *testing.T, env *contactSyncEnv) {
+		env.remote.putContact(t, "uid-pat", "Pat", "Remote", "pat@example.com")
+		env.sync(t)
+		purge(t, env, "uid-pat")
+
+		stats := env.sync(t)
+		assert.Equal(t, 1, stats.PushedDeleted, "the purge reaches the server")
+		assert.Zero(t, contacts(t, env))
 	})
 }
 

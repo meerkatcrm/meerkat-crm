@@ -450,14 +450,10 @@ func (b *Backend) DeleteAddressObject(ctx context.Context, urlPath string) error
 		return webdav.NewHTTPError(http.StatusNotFound, fmt.Errorf("contact not found"))
 	}
 
-	if err := db.Transaction(func(tx *gorm.DB) error {
+	// To the trash: the photo file stays until the contact is purged from there.
+	return db.Transaction(func(tx *gorm.DB) error {
 		return models.DeleteContactCascade(tx, userID, contact.ID)
-	}); err != nil {
-		return err
-	}
-	// File deletion cannot be rolled back, so it waits for the commit.
-	RemoveContactPhotoFiles(b.getPhotoDir(ctx), contact)
-	return nil
+	})
 }
 
 // circleFilter is the user's choice of which contacts CardDAV clients see
