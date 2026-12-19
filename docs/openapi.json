@@ -427,6 +427,242 @@
         ],
         "type": "object"
       },
+      "SearchActivity": {
+        "additionalProperties": false,
+        "properties": {
+          "contacts": {
+            "description": "The names of the contacts that took part",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "date": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "snippet": {
+            "description": "The description or location around the first match",
+            "items": {
+              "$ref": "#/components/schemas/SearchSegment"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "title": {
+            "items": {
+              "$ref": "#/components/schemas/SearchSegment"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "date",
+          "snippet",
+          "contacts"
+        ],
+        "type": "object"
+      },
+      "SearchContact": {
+        "additionalProperties": false,
+        "properties": {
+          "archived": {
+            "type": "boolean"
+          },
+          "detail": {
+            "description": "The e-mail address, phone number or name of a relationship that matched, when the name did not",
+            "items": {
+              "$ref": "#/components/schemas/SearchSegment"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "description": "The name with the match marked",
+            "items": {
+              "$ref": "#/components/schemas/SearchSegment"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "detail",
+          "archived"
+        ],
+        "type": "object"
+      },
+      "SearchGroupSearchActivity": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SearchActivity"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "items"
+        ],
+        "type": "object"
+      },
+      "SearchGroupSearchContact": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SearchContact"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "items"
+        ],
+        "type": "object"
+      },
+      "SearchGroupSearchNote": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SearchNote"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "items"
+        ],
+        "type": "object"
+      },
+      "SearchNote": {
+        "additionalProperties": false,
+        "properties": {
+          "contact_id": {
+            "description": "Null for a note without a contact",
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "contact_name": {
+            "type": "string"
+          },
+          "date": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "snippet": {
+            "description": "The content around the first match",
+            "items": {
+              "$ref": "#/components/schemas/SearchSegment"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "contact_id",
+          "contact_name",
+          "date",
+          "snippet"
+        ],
+        "type": "object"
+      },
+      "SearchResults": {
+        "additionalProperties": false,
+        "properties": {
+          "activities": {
+            "$ref": "#/components/schemas/SearchGroupSearchActivity"
+          },
+          "contacts": {
+            "$ref": "#/components/schemas/SearchGroupSearchContact"
+          },
+          "notes": {
+            "$ref": "#/components/schemas/SearchGroupSearchNote"
+          }
+        },
+        "type": "object"
+      },
+      "SearchSegment": {
+        "additionalProperties": false,
+        "properties": {
+          "match": {
+            "description": "The searched text was found here",
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "match"
+        ],
+        "type": "object"
+      },
       "Trash": {
         "additionalProperties": false,
         "properties": {
@@ -1258,6 +1494,87 @@
         "summary": "Replace a note's content, date and contact",
         "tags": [
           "notes"
+        ]
+      }
+    },
+    "/search": {
+      "get": {
+        "description": "Without type the answer has the three groups, each with its total and one page of results. With type only that group is answered. Contacts are found by name, e-mail address and phone number, best match first; notes and activities by their text, newest first. Contacts in the trash and their notes are never found. The matched text comes as segments, never as HTML.",
+        "operationId": "search",
+        "parameters": [
+          {
+            "description": "What to search for; the first 200 characters count. Each word matches the start of a word; case and accents are ignored. Digits-only text, and scripts written without spaces (Chinese, Japanese, Korean, Thai, Lao, Khmer, Myanmar, Tibetan), match anywhere",
+            "explode": false,
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "description": "What to search for; the first 200 characters count. Each word matches the start of a word; case and accents are ignored. Digits-only text, and scripts written without spaces (Chinese, Japanese, Korean, Thai, Lao, Khmer, Myanmar, Tibetan), match anywhere",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only this group",
+            "explode": false,
+            "in": "query",
+            "name": "type",
+            "schema": {
+              "description": "Only this group",
+              "enum": [
+                "contacts",
+                "notes",
+                "activities",
+                ""
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page number, from 1 (default 1)",
+            "explode": false,
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "description": "Page number, from 1 (default 1)",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Results per group, 1 to 100 (default 25)",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "Results per group, 1 to 100 (default 25)",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResults"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Search contacts, notes and activities at once",
+        "tags": [
+          "search"
         ]
       }
     },

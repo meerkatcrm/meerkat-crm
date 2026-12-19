@@ -94,7 +94,6 @@
   },
   "contacts": {
     "title": "Contacts",
-    "search": "Search Contacts",
     "filterByCircle": "Filter by Circle",
     "allCircles": "All Circles",
     "filteredMessage": "{{count}} out of {{total}} contacts in '{{circle}}'",
@@ -509,6 +508,22 @@
     "copy": "Copy",
     "copied": "Copied!",
     "done": "Done, I saved it"
+  },
+  "search": {
+    "placeholder": "Search contacts, notes, activities",
+    "contacts": "Contacts",
+    "notes": "Notes",
+    "activities": "Activities",
+    "searching": "Searching…",
+    "noResults": "No results for “{{query}}”",
+    "showAll": "Show all results for “{{query}}”",
+    "submit": "Search",
+    "clear": "Clear search",
+    "resultsFor": "Search results for “{{query}}”",
+    "allGroups": "All results",
+    "showAllCount": "Show all {{count}}",
+    "tooShort": "Type at least 2 characters to search.",
+    "showInContactList": "Show in the contact list"
   },
   "trash": {
     "title": "Trash",

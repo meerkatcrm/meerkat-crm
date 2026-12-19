@@ -201,6 +201,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search contacts, notes and activities at once
+         * @description Without type the answer has the three groups, each with its total and one page of results. With type only that group is answered. Contacts are found by name, e-mail address and phone number, best match first; notes and activities by their text, newest first. Contacts in the trash and their notes are never found. The matched text comes as segments, never as HTML.
+         */
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/trash/contacts": {
         parameters: {
             query?: never;
@@ -411,6 +431,65 @@ export interface components {
         NoteSaved: {
             message: string;
             note: components["schemas"]["Note"];
+        };
+        SearchActivity: {
+            /** @description The names of the contacts that took part */
+            contacts: string[] | null;
+            /** Format: date-time */
+            date: string;
+            /** Format: int64 */
+            id: number;
+            /** @description The description or location around the first match */
+            snippet: components["schemas"]["SearchSegment"][] | null;
+            title: components["schemas"]["SearchSegment"][] | null;
+        };
+        SearchContact: {
+            archived: boolean;
+            /** @description The e-mail address, phone number or name of a relationship that matched, when the name did not */
+            detail: components["schemas"]["SearchSegment"][] | null;
+            /** Format: int64 */
+            id: number;
+            /** @description The name with the match marked */
+            name: components["schemas"]["SearchSegment"][] | null;
+        };
+        SearchGroupSearchActivity: {
+            items: components["schemas"]["SearchActivity"][] | null;
+            /** Format: int64 */
+            total: number;
+        };
+        SearchGroupSearchContact: {
+            items: components["schemas"]["SearchContact"][] | null;
+            /** Format: int64 */
+            total: number;
+        };
+        SearchGroupSearchNote: {
+            items: components["schemas"]["SearchNote"][] | null;
+            /** Format: int64 */
+            total: number;
+        };
+        SearchNote: {
+            /**
+             * Format: int64
+             * @description Null for a note without a contact
+             */
+            contact_id: number | null;
+            contact_name: string;
+            /** Format: date-time */
+            date: string;
+            /** Format: int64 */
+            id: number;
+            /** @description The content around the first match */
+            snippet: components["schemas"]["SearchSegment"][] | null;
+        };
+        SearchResults: {
+            activities?: components["schemas"]["SearchGroupSearchActivity"];
+            contacts?: components["schemas"]["SearchGroupSearchContact"];
+            notes?: components["schemas"]["SearchGroupSearchNote"];
+        };
+        SearchSegment: {
+            /** @description The searched text was found here */
+            match: boolean;
+            text: string;
         };
         Trash: {
             contacts: components["schemas"]["TrashedContact"][];
@@ -1009,6 +1088,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    search: {
+        parameters: {
+            query: {
+                /** @description What to search for; the first 200 characters count. Each word matches the start of a word; case and accents are ignored. Digits-only text, and scripts written without spaces (Chinese, Japanese, Korean, Thai, Lao, Khmer, Myanmar, Tibetan), match anywhere */
+                q: string;
+                /** @description Only this group */
+                type?: "contacts" | "notes" | "activities" | "";
+                /** @description Page number, from 1 (default 1) */
+                page?: string;
+                /** @description Results per group, 1 to 100 (default 25) */
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResults"];
                 };
             };
             /** @description Error */

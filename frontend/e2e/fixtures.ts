@@ -63,8 +63,8 @@ export async function waitForLoading(page: Page): Promise<void> {
 }
 
 /**
- * Submits a search on the contacts list. It doesn't wait for results, so follow
- * it with an auto-waiting assertion on the contact you expect.
+ * Submits a search in the header, which opens the page of all results. It doesn't
+ * wait for them, so follow it with an auto-waiting assertion on the contact you expect.
  */
 export async function searchContact(page: Page, query: string): Promise<void> {
   const searchInput = page.locator('input[placeholder*="earch"]').first();

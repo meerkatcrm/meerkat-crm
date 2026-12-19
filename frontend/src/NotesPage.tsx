@@ -1,4 +1,5 @@
-import { useState, useMemo, ChangeEvent, MouseEvent } from 'react';
+import { useEffect, useState, useMemo, ChangeEvent, MouseEvent } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Box,
@@ -41,7 +42,16 @@ const NotesPage: React.FC = () => {
   const { t } = useTranslation();
   const { showError } = useSnackbar();
   const { formatDate, parseDateInput, autoFormatDateInput } = useDateFormat();
-  const [searchInput, setSearchInput] = useState('');
+  // The global search links here with the term to filter by, also while this page is open.
+  // Every navigation here sets the filter to what the address says, none included.
+  const [searchParams] = useSearchParams();
+  const urlSearch = searchParams.get('search') ?? '';
+  const [searchInput, setSearchInput] = useState(urlSearch);
+  const navigation = useLocation().key;
+  useEffect(() => {
+    setSearchInput(urlSearch);
+    setPage(1);
+  }, [urlSearch, navigation]);
   const debouncedSearch = useDebouncedValue(searchInput, 400);
   const [page, setPage] = useState(1);
   const [fromDateInput, setFromDateInput] = useState('');

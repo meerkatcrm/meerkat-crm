@@ -94,7 +94,6 @@
   },
   "contacts": {
     "title": "Contacts",
-    "search": "Rechercher des contacts",
     "filterByCircle": "Filtrer par cercle",
     "allCircles": "Tous les cercles",
     "filteredMessage": "{{count}} sur {{total}} contacts dans '{{circle}}'",
@@ -509,6 +508,22 @@
     "copy": "Copier",
     "copied": "Copié !",
     "done": "Terminé, je l'ai enregistrée"
+  },
+  "search": {
+    "placeholder": "Rechercher des contacts, notes, activités",
+    "contacts": "Contacts",
+    "notes": "Notes",
+    "activities": "Activités",
+    "searching": "Recherche en cours…",
+    "noResults": "Aucun résultat pour « {{query}} »",
+    "showAll": "Afficher tous les résultats pour « {{query}} »",
+    "submit": "Rechercher",
+    "clear": "Effacer la recherche",
+    "resultsFor": "Résultats de la recherche pour « {{query}} »",
+    "allGroups": "Tous les résultats",
+    "showAllCount": "Afficher les {{count}}",
+    "tooShort": "Saisissez au moins 2 caractères pour rechercher.",
+    "showInContactList": "Afficher dans la liste des contacts"
   },
   "trash": {
     "title": "Corbeille",

@@ -16,7 +16,7 @@ You can add **custom fields** through the settings menu. These will appear on ev
 
 **Profile pictures** are stored downsized to 400x400px as files together with 48x48px thumbnail files. You upload pictures directly or enter an image URL and have the backend pull it in from the web. Currently JPEG, PNG and HEIC up to 10 MB are supported file formats.
 
-You can **archive** contacts to hide them from default search results and the dashboard. Archiving permanently deletes all active reminders for that contact. Notes, activities and relationships are preserved. Archived contacts are still synced via CardDAV (as often you might have phone contacts that you want to keep but do not want them to show up in Meerkat CRM).
+You can **archive** contacts to hide them from the contact list and the dashboard; the search in the header still finds them, marked as archived and listed last. Archiving permanently deletes all active reminders for that contact. Notes, activities and relationships are preserved. Archived contacts are still synced via CardDAV (as often you might have phone contacts that you want to keep but do not want them to show up in Meerkat CRM).
 
 
 ## Activities
@@ -26,6 +26,8 @@ Use Activities to document events or interactions with one or more contacts (eg.
 Activities appear on each linked contact's detail page in the **Timeline** tab, most recent activities show first.
 
 The global **Activities** page lists every activity across all contacts and offers searching and a date range filter.
+
+The **search box in the header** looks through contacts (name, e-mail addresses, phone numbers), the notes of all contacts and the journal, and activities (title, description, location) at once. It suggests the best matches while you type, with the matching text marked; Enter opens a page with all results, group by group. A contact opens its page, a note the contact it belongs to, and a journal note or an activity its list, filtered by what you typed. Contacts in the trash and their notes are not found.
 
 Searching contacts, activities and notes ignores case and accents and matches the start of each word you type, so `zoe mül` finds `Zoë Müller`, but `ller` does not. The names of people stored only as a relationship (a child without a contact of their own) are matched anywhere, and find the contact they belong to. Phone numbers (`795550` finds `+41795550101`, as long as you type only the number) and text in scripts written without spaces between words (Chinese, Japanese, Korean, Thai, Lao, Khmer, Myanmar, Tibetan) are matched anywhere. While searching, the contact list offers **Best match** as its order. Search terms are cut at 200 characters and 32 words.
 

@@ -94,7 +94,6 @@
   },
   "contacts": {
     "title": "Contactos",
-    "search": "Buscar Contactos",
     "filterByCircle": "Filtrar por Círculo",
     "allCircles": "Todos los Círculos",
     "filteredMessage": "{{count}} de {{total}} contactos en '{{circle}}'",
@@ -509,6 +508,22 @@
     "copy": "Copiar",
     "copied": "¡Copiado!",
     "done": "Listo, la he guardado"
+  },
+  "search": {
+    "placeholder": "Buscar contactos, notas, actividades",
+    "contacts": "Contactos",
+    "notes": "Notas",
+    "activities": "Actividades",
+    "searching": "Buscando…",
+    "noResults": "Sin resultados para «{{query}}»",
+    "showAll": "Mostrar todos los resultados de «{{query}}»",
+    "submit": "Buscar",
+    "clear": "Borrar la búsqueda",
+    "resultsFor": "Resultados de la búsqueda de «{{query}}»",
+    "allGroups": "Todos los resultados",
+    "showAllCount": "Mostrar los {{count}}",
+    "tooShort": "Escribe al menos 2 caracteres para buscar.",
+    "showInContactList": "Mostrar en la lista de contactos"
   },
   "trash": {
     "title": "Papelera",
