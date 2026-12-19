@@ -101,11 +101,13 @@ export default function CircleFilterSettings({ filter, icon }: { filter: CircleF
           }}>
             {t('description')}
           </Typography>
-          <Typography variant="body2" sx={{
-            color: "text.secondary"
-          }}>
-            {t('settings.carddavCircleFilter.signInHint')}
-          </Typography>
+          {filter === 'carddav' && (
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
+              {t('signInHint')}
+            </Typography>
+          )}
 
           {error && <Alert severity="error" sx={{ py: 0 }}>{error}</Alert>}
           {success && <Alert severity="success" sx={{ py: 0 }}>{success}</Alert>}
