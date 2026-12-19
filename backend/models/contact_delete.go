@@ -96,7 +96,9 @@ func RestoreContactCascade(tx *gorm.DB, userID, contactID uint) (*Contact, error
 	// UpdateColumns skips the Contact hooks and leaves updated_at alone.
 	updates := map[string]any{"deleted_at": nil}
 	if strings.HasSuffix(contact.VCardUID, fmt.Sprintf("-deleted-%d", contact.ID)) {
-		// ReleaseDeletedVCardUID gave its UID to a newer contact.
+		// ReleaseDeletedVCardUID gave its UID to a newer contact. Told by the suffix
+		// it appends: a UID that ends this way by itself would get a new one too,
+		// which is as unlikely as it is harmless next to keeping a made-up UID.
 		updates["vcard_uid"] = uuid.New().String()
 	}
 	if err := tx.Unscoped().Model(&Contact{}).Where("id = ? AND user_id = ?", contactID, userID).UpdateColumns(updates).Error; err != nil {

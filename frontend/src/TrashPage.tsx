@@ -42,8 +42,9 @@ export default function TrashPage() {
     } catch (err) {
       showError(getErrorMessage(err));
     } finally {
-      setBusy(false);
+      // Still busy while the list reloads: its buttons act on rows that may be gone.
       await refetch();
+      setBusy(false);
     }
   };
 
