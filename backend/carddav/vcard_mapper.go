@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -148,12 +149,24 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 		card.Add(vcard.FieldIMPP, &vcard.Field{Value: im.Value, Params: params})
 	}
 
-	// BDAY (birthday) - vCard 3.0 uses YYYY-MM-DD; store as-is (--MM-DD is also accepted)
-	if contact.Birthday != "" {
+	// BDAY. vCard 3.0 has no yearless date, and iOS misreads the 4.0 form
+	// "--MM-DD" in a 3.0 card as a date in year 2 and writes that back. A yearless
+	// birthday is therefore served the way Apple writes it, in the placeholder year
+	// 1604 with X-APPLE-OMIT-YEAR. That is a valid 3.0 date for every client, and
+	// one that ignores the parameter still round-trips: 1604 is read back as "no
+	// year" (see normalizeBirthday).
+	if md, ok := strings.CutPrefix(contact.Birthday, "--"); ok {
+		card.Set(vcard.FieldBirthday, &vcard.Field{
+			Value:  appleOmitYear + "-" + md,
+			Params: vcard.Params{"X-APPLE-OMIT-YEAR": {appleOmitYear}},
+		})
+	} else if contact.Birthday != "" {
 		card.SetValue(vcard.FieldBirthday, contact.Birthday)
 	}
 
-	// ANNIVERSARY
+	// ANNIVERSARY, a vCard 4.0 property. A yearless one stays "--MM-DD", unlike BDAY
+	// above: Apple's parser ignores ANNIVERSARY altogether, so it cannot misread it,
+	// and the 4.0 clients that do read it understand the 4.0 form.
 	if contact.Anniversary != "" {
 		card.SetValue(vcard.FieldAnniversary, contact.Anniversary)
 	}
@@ -400,7 +413,7 @@ func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact,
 	}
 
 	// BDAY
-	if bday := card.Value(vcard.FieldBirthday); bday != "" {
+	if bday := card.Get(vcard.FieldBirthday); bday != nil {
 		contact.Birthday = normalizeBirthday(bday)
 	}
 
@@ -434,9 +447,11 @@ func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact,
 		contact.Role = role
 	}
 
-	// ANNIVERSARY
-	if anniv := card.Value(vcard.FieldAnniversary); anniv != "" {
-		contact.Anniversary = normalizeBirthday(anniv)
+	// ANNIVERSARY. A value that is not a date keeps the stored anniversary, as a
+	// missing one does (see clearVCardOwnedFields); a bad BDAY clears the birthday,
+	// as a missing BDAY does.
+	if anniv := normalizeBirthday(card.Get(vcard.FieldAnniversary)); anniv != "" {
+		contact.Anniversary = anniv
 	}
 
 	// NOTE
@@ -1036,28 +1051,32 @@ func mapGenderToVCard(gender string) string {
 	}
 }
 
-// normalizeBirthday ensures birthday is in YYYY-MM-DD or --MM-DD format for storage
-func normalizeBirthday(bday string) string {
-	// Already in correct format (YYYY-MM-DD)
-	if len(bday) == 10 && bday[4] == '-' && bday[7] == '-' {
-		return bday
-	}
-	// Already in correct format (--MM-DD)
-	if len(bday) == 7 && bday[0] == '-' && bday[1] == '-' && bday[4] == '-' {
-		return bday
-	}
+// appleOmitYear is the placeholder year Apple clients put on a date that has
+// none, flagged with the X-APPLE-OMIT-YEAR parameter.
+const appleOmitYear = "1604"
 
-	// Handle YYYYMMDD format (vCard 3.0)
-	if len(bday) == 8 && bday[0] != '-' {
-		return bday[:4] + "-" + bday[4:6] + "-" + bday[6:]
-	}
+// vcardDateRe matches a vCard date with or without separators and with or
+// without a year: YYYY-MM-DD, YYYYMMDD, --MM-DD, --MMDD. A time part is ignored.
+var vcardDateRe = regexp.MustCompile(`^(\d{4}|--)-?(0[1-9]|1[0-2])-?(0[1-9]|[12]\d|3[01])(T|$)`)
 
-	// Handle --MMDD format (vCard 4.0 without year) -> convert to --MM-DD
-	if len(bday) == 6 && bday[0] == '-' && bday[1] == '-' {
-		return bday[:4] + "-" + bday[4:] // --0612 -> --06-12
+// normalizeBirthday converts a BDAY or ANNIVERSARY field to the stored format,
+// YYYY-MM-DD or --MM-DD. A value that is not a date yields "" rather than being
+// stored as is. The year is dropped when the client flags it with
+// X-APPLE-OMIT-YEAR, and for 1604 even without the flag, as Apple clients do,
+// so that a client which drops the parameter cannot turn "no year" into 1604.
+func normalizeBirthday(f *vcard.Field) string {
+	if f == nil {
+		return ""
 	}
-
-	return bday
+	m := vcardDateRe.FindStringSubmatch(strings.TrimSpace(f.Value))
+	if m == nil {
+		return ""
+	}
+	year := m[1] + "-"
+	if m[1] == "--" || m[1] == appleOmitYear || f.Params.Get("X-APPLE-OMIT-YEAR") != "" {
+		year = "--"
+	}
+	return year + m[2] + "-" + m[3]
 }
 
 // mappedVCardFields lists the vCard property names that map to dedicated Contact
