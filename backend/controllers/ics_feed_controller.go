@@ -159,8 +159,8 @@ func ServeIcsFeed(c *gin.Context) {
 	}
 
 	// Stamp the fetch, unless it was stamped within the last minute. A failure only
-	// costs the timestamp.
-	now := middleware.RequestNow(c)
+	// costs the timestamp. In UTC: SQLite compares the stored times as text.
+	now := middleware.RequestNow(c).UTC()
 	if err := db.Model(&models.IcsFeed{}).
 		Where("id = ? AND (last_fetched_at IS NULL OR last_fetched_at < ?)", feed.ID, now.Add(-icsFetchedThrottle)).
 		UpdateColumn("last_fetched_at", now).Error; err != nil {
