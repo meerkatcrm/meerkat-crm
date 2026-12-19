@@ -117,9 +117,9 @@ func removeStaleTempDirs(backupDir string) {
 }
 
 // ensurePrivateDir creates dir with mode 0700, or tightens an existing one to
-// 0700: it holds every user's data, whatever mode it was created with. A
-// directory that someone else owns (a share, a mount) keeps its mode; the
-// archives in it are 0600 either way.
+// 0700: it holds every user's data, whatever mode it was created with. Where
+// the server may not change the mode (a share or mount that someone else owns),
+// the directory keeps it; the archives in it are 0600 either way.
 func ensurePrivateDir(dir string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
@@ -310,7 +310,10 @@ func RunBackup(db *gorm.DB, backupDir, photoDir string, keep int, now time.Time)
 
 // BackupDue reports whether the newest backup is older than a day, or there is
 // none: the daily run was missed, because the server was off at that time.
-func BackupDue(backupDir string, now time.Time) bool {
+func BackupDue(backupDir string, now time.Time) (bool, error) {
 	backups, err := ListBackups(backupDir)
-	return err == nil && (len(backups) == 0 || now.Sub(backups[0].CreatedAt) > 24*time.Hour)
+	if err != nil {
+		return false, err
+	}
+	return len(backups) == 0 || now.Sub(backups[0].CreatedAt) > 24*time.Hour, nil
 }

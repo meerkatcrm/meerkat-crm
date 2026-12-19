@@ -264,11 +264,22 @@ func TestDeleteBackup(t *testing.T) {
 func TestBackupDue(t *testing.T) {
 	dir := t.TempDir()
 	now := time.Date(2030, 1, 3, 12, 0, 0, 0, time.UTC)
-	assert.True(t, BackupDue(dir, now), "no backup yet")
+	due := func() bool {
+		d, err := BackupDue(dir, now)
+		require.NoError(t, err)
+		return d
+	}
+	assert.True(t, due(), "no backup yet")
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "meerkat-backup-20300102-110000.tar.gz"), []byte("x"), 0o600))
-	assert.True(t, BackupDue(dir, now), "the newest is older than a day")
+	assert.True(t, due(), "the newest is older than a day")
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "meerkat-backup-20300102-130000.tar.gz"), []byte("x"), 0o600))
-	assert.False(t, BackupDue(dir, now))
+	assert.False(t, due())
+
+	// A directory that cannot be listed is an error, not "nothing is due".
+	file := filepath.Join(dir, "notes.txt")
+	require.NoError(t, os.WriteFile(file, []byte("x"), 0o600))
+	_, err := BackupDue(file, now)
+	assert.Error(t, err)
 }
 
 func TestCreateBackupRemovesStaleTempDirs(t *testing.T) {

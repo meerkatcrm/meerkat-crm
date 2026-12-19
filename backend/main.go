@@ -182,7 +182,9 @@ func main() {
 		logger.Info().Str("time", cfg.BackupTime).Str("timezone", cfg.ReminderTimezone).Str("dir", cfg.BackupDir).
 			Int("kept", cfg.BackupRetentionCount).Msg("Daily backups are on (BACKUP_ENABLED): they need about that many times the size of the data")
 		// The server was off at that time yesterday, or this is its first start with backups.
-		if services.BackupDue(cfg.BackupDir, time.Now()) {
+		if due, err := services.BackupDue(cfg.BackupDir, time.Now()); err != nil {
+			logger.Warn().Err(err).Str("dir", cfg.BackupDir).Msg("Cannot read the backup directory: no backup is made up for now")
+		} else if due {
 			go backupTask()
 		}
 	}
