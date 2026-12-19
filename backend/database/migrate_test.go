@@ -308,4 +308,8 @@ func TestMigration44_MovesVCardPronounsIntoColumn(t *testing.T) {
 	assert.Equal(t, "", pronouns)
 	require.NoError(t, db.QueryRow(`SELECT pronouns FROM contacts WHERE id = 3`).Scan(&pronouns))
 	assert.Equal(t, "", pronouns)
+
+	require.NoError(t, m.Migrate(42))
+	require.NoError(t, db.QueryRow(`SELECT vcard_extra FROM contacts WHERE id = 1`).Scan(&extra))
+	assert.JSONEq(t, `{"properties":{"X-KEEP":[{"Value":"k","Params":{},"Group":""}],"PRONOUNS":[{"Value":"they/them"}]}}`, extra)
 }
