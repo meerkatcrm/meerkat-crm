@@ -234,35 +234,32 @@ func UpdateActivity(c *gin.Context) {
 		return
 	}
 
-	// Update contacts association if contact_ids are provided
-	if activityInput.ContactIDs != nil {
-		// Fetch the new contacts from the database
-		var contacts []models.Contact
-		if len(activityInput.ContactIDs) > 0 {
-			if err := db.Where("user_id = ? AND id IN ?", userID, activityInput.ContactIDs).Find(&contacts).Error; err != nil {
-				logger.FromContext(c).Error().Err(err).Uints("contact_ids", activityInput.ContactIDs).Msg("Error finding contacts with IDs")
-				apperrors.AbortWithError(c, apperrors.ErrNotFound("One or more contacts"))
-				return
-			}
-
-			if len(contacts) != len(activityInput.ContactIDs) {
-				apperrors.AbortWithError(c, apperrors.ErrNotFound("One or more contacts"))
-				return
-			}
+	// Fetch the new participants if contact_ids are provided
+	var contacts []models.Contact
+	if len(activityInput.ContactIDs) > 0 {
+		if err := db.Where("user_id = ? AND id IN ?", userID, activityInput.ContactIDs).Find(&contacts).Error; err != nil {
+			logger.FromContext(c).Error().Err(err).Uints("contact_ids", activityInput.ContactIDs).Msg("Error finding contacts with IDs")
+			apperrors.AbortWithError(c, apperrors.ErrNotFound("One or more contacts"))
+			return
 		}
 
-		// Replace the existing contacts association
-		if err := db.Model(&activity).Association("Contacts").Replace(contacts); err != nil {
-			logger.FromContext(c).Error().Err(err).Msg("Error updating contacts association")
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to update contacts association").WithError(err))
+		if len(contacts) != len(activityInput.ContactIDs) {
+			apperrors.AbortWithError(c, apperrors.ErrNotFound("One or more contacts"))
 			return
 		}
 	}
 
-	// Save the activity
-	// The association was replaced above; saving it again would re-run every
-	// participant's Contact hooks.
-	if err := db.Omit(clause.Associations).Save(&activity).Error; err != nil {
+	// The participants and the activity change together or not at all.
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		if activityInput.ContactIDs != nil {
+			if err := tx.Model(&activity).Association("Contacts").Replace(contacts); err != nil {
+				return err
+			}
+		}
+		// The association was replaced above; saving it again would re-run every
+		// participant's Contact hooks.
+		return tx.Omit(clause.Associations).Save(&activity).Error
+	}); err != nil {
 		logger.FromContext(c).Error().Err(err).Msg("Error saving activity")
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to save activity").WithError(err))
 		return
