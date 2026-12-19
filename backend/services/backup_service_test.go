@@ -263,22 +263,30 @@ func TestDeleteBackup(t *testing.T) {
 
 func TestBackupDue(t *testing.T) {
 	dir := t.TempDir()
-	now := time.Date(2030, 1, 3, 12, 0, 0, 0, time.UTC)
-	due := func() bool {
-		d, err := BackupDue(dir, now)
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	require.NoError(t, err)
+	// The daily run is at 02:30 in Berlin, which is 01:30 UTC in January.
+	due := func(now time.Time) bool {
+		d, err := BackupDue(dir, "02:30", berlin, now)
 		require.NoError(t, err)
 		return d
 	}
-	assert.True(t, due(), "no backup yet")
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "meerkat-backup-20300102-110000.tar.gz"), []byte("x"), 0o600))
-	assert.True(t, due(), "the newest is older than a day")
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "meerkat-backup-20300102-130000.tar.gz"), []byte("x"), 0o600))
-	assert.False(t, due())
+	morning := time.Date(2030, 1, 3, 8, 0, 0, 0, time.UTC)
+	assert.True(t, due(morning), "no backup yet")
+
+	// Made yesterday morning, less than a day ago: tonight's run was still missed.
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "meerkat-backup-20300102-090000.tar.gz"), []byte("x"), 0o600))
+	assert.True(t, due(morning))
+	assert.False(t, due(time.Date(2030, 1, 3, 1, 29, 0, 0, time.UTC)), "tonight's run is still to come")
+
+	// Made tonight at 02:30 Berlin time.
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "meerkat-backup-20300103-013000.tar.gz"), []byte("x"), 0o600))
+	assert.False(t, due(morning))
 
 	// A directory that cannot be listed is an error, not "nothing is due".
 	file := filepath.Join(dir, "notes.txt")
 	require.NoError(t, os.WriteFile(file, []byte("x"), 0o600))
-	_, err := BackupDue(file, now)
+	_, err = BackupDue(file, "02:30", berlin, morning)
 	assert.Error(t, err)
 }
 

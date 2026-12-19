@@ -308,12 +308,22 @@ func RunBackup(db *gorm.DB, backupDir, photoDir string, keep int, now time.Time)
 	return b, nil
 }
 
-// BackupDue reports whether the newest backup is older than a day, or there is
-// none: the daily run was missed, because the server was off at that time.
-func BackupDue(backupDir string, now time.Time) (bool, error) {
+// BackupDue reports whether the daily run was missed, because the server was off
+// at that time: there is no backup, or the newest was made before the last time
+// the clock in loc showed dailyAt ("02:30").
+func BackupDue(backupDir, dailyAt string, loc *time.Location, now time.Time) (bool, error) {
+	at, err := time.Parse("15:04", dailyAt)
+	if err != nil {
+		return false, err
+	}
 	backups, err := ListBackups(backupDir)
 	if err != nil {
 		return false, err
 	}
-	return len(backups) == 0 || now.Sub(backups[0].CreatedAt) > 24*time.Hour, nil
+	now = now.In(loc)
+	last := time.Date(now.Year(), now.Month(), now.Day(), at.Hour(), at.Minute(), 0, 0, loc)
+	if last.After(now) {
+		last = last.AddDate(0, 0, -1)
+	}
+	return len(backups) == 0 || backups[0].CreatedAt.Before(last), nil
 }
