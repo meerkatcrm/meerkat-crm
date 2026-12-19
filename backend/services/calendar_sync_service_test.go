@@ -566,7 +566,8 @@ func TestLastDay(t *testing.T) {
 	assert.Nil(t, lastDay(at(10, 9), 2*time.Hour), "ends the same day")
 	assert.Nil(t, lastDay(at(10, 0), 24*time.Hour), "an all-day event of one day ends at the next midnight")
 	assert.Equal(t, day(12), lastDay(at(10, 0), 3*24*time.Hour), "an all-day event of three days")
-	assert.Equal(t, day(11), lastDay(at(10, 22), 4*time.Hour), "a night out ends on the next day")
+	assert.Nil(t, lastDay(at(10, 22), 4*time.Hour), "an evening that ends after midnight is still one day")
+	assert.Equal(t, day(12), lastDay(at(10, 18), 42*time.Hour), "Friday evening to Sunday noon")
 }
 
 func TestCalendarSyncImportsMultiDayEventsAsRanges(t *testing.T) {

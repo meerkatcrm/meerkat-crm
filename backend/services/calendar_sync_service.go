@@ -473,11 +473,12 @@ func extractEvents(cal *ical.Calendar, windowStart, windowEnd time.Time) []calen
 	return events
 }
 
-// lastDay is the last day an event of the given length covers, or nil when it stays within
-// its first day. The end of an event is exclusive, so one ending at midnight does not cover
-// the day that starts there.
+// lastDay is the last day an event of the given length covers, or nil for an event of one
+// day. An event shorter than a day is one too, even past midnight: an evening out is not a
+// trip. The end of an event is exclusive, so one ending at midnight does not cover the day
+// that starts there.
 func lastDay(start time.Time, length time.Duration) *time.Time {
-	if length <= 0 {
+	if length < 24*time.Hour {
 		return nil
 	}
 	end := start.Add(length - time.Second)
