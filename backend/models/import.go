@@ -109,25 +109,37 @@ type SkippedRow struct {
 	Name   string `json:"name"`
 	Reason string `json:"reason"`
 	Detail string `json:"detail,omitempty"`
+	// Error is this row's entry in ImportResult.Errors, when it has one, so a client
+	// can tell the errors of skipped rows from the others without parsing them.
+	Error string `json:"error,omitempty"`
 }
 
 // SkipRow counts a row the import did not apply. A row that failed validation is
 // invalid whatever action was chosen for it.
 func (r *ImportResult) SkipRow(preview *ImportRowPreview) {
 	if len(preview.ValidationErrors) > 0 {
-		r.skip(preview, SkipReasonInvalid, strings.Join(preview.ValidationErrors, "; "))
+		r.skip(preview, SkipReasonInvalid, strings.Join(preview.ValidationErrors, "; "), "")
 		return
 	}
-	r.skip(preview, SkipReasonSkipped, "")
+	r.skip(preview, SkipReasonSkipped, "", "")
+}
+
+// RejectInvalidRow counts a row that failed validation but was asked to be imported,
+// as an error and a skipped row.
+func (r *ImportResult) RejectInvalidRow(preview *ImportRowPreview) {
+	detail := strings.Join(preview.ValidationErrors, "; ")
+	r.skip(preview, SkipReasonInvalid, detail, fmt.Sprintf("Row %d: Failed validation: %s", preview.RowIndex+1, detail))
 }
 
 // FailRow counts a row that could not be applied, as an error and a skipped row.
 func (r *ImportResult) FailRow(preview *ImportRowPreview, detail string) {
-	r.Errors = append(r.Errors, fmt.Sprintf("Row %d: %s", preview.RowIndex+1, detail))
-	r.skip(preview, SkipReasonFailed, detail)
+	r.skip(preview, SkipReasonFailed, detail, fmt.Sprintf("Row %d: %s", preview.RowIndex+1, detail))
 }
 
-func (r *ImportResult) skip(preview *ImportRowPreview, reason, detail string) {
+func (r *ImportResult) skip(preview *ImportRowPreview, reason, detail, errorEntry string) {
+	if errorEntry != "" {
+		r.Errors = append(r.Errors, errorEntry)
+	}
 	name := func(key string) string {
 		v, _ := preview.ParsedContact[key].(string)
 		return v
@@ -138,6 +150,7 @@ func (r *ImportResult) skip(preview *ImportRowPreview, reason, detail string) {
 		Name:   strings.TrimSpace(name("firstname") + " " + name("lastname")),
 		Reason: reason,
 		Detail: detail,
+		Error:  errorEntry,
 	})
 }
 

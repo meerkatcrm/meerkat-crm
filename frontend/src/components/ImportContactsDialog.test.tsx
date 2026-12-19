@@ -511,9 +511,9 @@ test('the result lists each skipped row with its reason; other errors stay below
       'Row 1: The contact was imported, but its photo could not be saved',
     ],
     skipped_rows: [
-      { row: 2, name: 'Ben Doe', reason: 'failed', detail: 'Failed to create contact: disk full' },
+      { row: 2, name: 'Ben Doe', reason: 'failed', detail: 'Failed to create contact: disk full', error: 'Row 2: Failed to create contact: disk full' },
       { row: 3, name: '', reason: 'skipped' },
-      { row: 4, name: 'Dora Doe', reason: 'invalid', detail: 'Invalid email format' },
+      { row: 4, name: 'Dora Doe', reason: 'invalid', detail: 'Invalid email format', error: 'Row 4: Failed validation: Invalid email format' },
     ],
   }));
   renderDialog();

@@ -71,6 +71,8 @@ export interface SkippedRow {
   name: string;
   reason: 'skipped' | 'invalid' | 'failed';
   detail?: string;
+  /** This row's entry in ImportResult.errors, when it has one. */
+  error?: string;
 }
 
 // Contact fields that can be imported (mirrors backend models.ImportableContactFields)

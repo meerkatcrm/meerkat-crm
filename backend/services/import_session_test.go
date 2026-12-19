@@ -583,8 +583,9 @@ func TestImportSession_UpdateOfVanishedContactReportsARowError(t *testing.T) {
 		assert.Contains(t, result.Errors[0], "Row 1")
 		require.Len(t, result.SkippedRows, 1)
 		failed := result.SkippedRows[0]
-		assert.Equal(t, models.SkippedRow{Row: 1, Name: "Jane", Reason: models.SkipReasonFailed, Detail: failed.Detail}, failed)
-		assert.Equal(t, "Row 1: "+failed.Detail, result.Errors[0], "the error is the row's detail, so a client can tell them apart from other errors")
+		assert.Equal(t, models.SkippedRow{Row: 1, Name: "Jane", Reason: models.SkipReasonFailed, Detail: failed.Detail, Error: result.Errors[0]}, failed,
+			"the row names its entry in the errors, so a client can tell it from the other errors")
+		assert.NotEmpty(t, failed.Detail)
 	})
 
 	t.Run("confirm VCF", func(t *testing.T) {
@@ -942,5 +943,17 @@ func TestImportResult_SkipRowNamesAnInvalidRowWhateverItsAction(t *testing.T) {
 	assert.Equal(t, []models.SkippedRow{{
 		Row: 5, Name: "Doe", Reason: models.SkipReasonInvalid,
 		Detail: "firstname is required; email is invalid",
+	}}, result.SkippedRows)
+}
+
+func TestImportResult_RejectInvalidRowLinksTheRowToItsError(t *testing.T) {
+	result := models.ImportResult{}
+	invalid := models.ImportRowPreview{RowIndex: 3, ParsedContact: map[string]interface{}{"firstname": "Dora"}, ValidationErrors: []string{"Invalid email format"}}
+
+	result.RejectInvalidRow(&invalid)
+
+	assert.Equal(t, []string{"Row 4: Failed validation: Invalid email format"}, result.Errors)
+	assert.Equal(t, []models.SkippedRow{{
+		Row: 4, Name: "Dora", Reason: models.SkipReasonInvalid, Detail: "Invalid email format", Error: result.Errors[0],
 	}}, result.SkippedRows)
 }

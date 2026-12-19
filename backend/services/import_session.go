@@ -217,8 +217,7 @@ func rejectInvalidRow(result *models.ImportResult, preview models.ImportRowPrevi
 	if len(preview.ValidationErrors) == 0 {
 		return false
 	}
-	result.Errors = append(result.Errors, fmt.Sprintf("Row %d: Failed validation: %s", preview.RowIndex+1, strings.Join(preview.ValidationErrors, "; ")))
-	result.SkipRow(&preview)
+	result.RejectInvalidRow(&preview)
 	return true
 }
 

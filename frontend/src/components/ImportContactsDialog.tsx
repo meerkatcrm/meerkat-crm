@@ -181,6 +181,7 @@ export default function ImportContactsDialog({
         });
         setRowActions(initialActions);
         setFilter(null);
+        setSort({ key: 'row', direction: 'asc' });
 
         setStep('preview');
         setActiveStep(1); // VCF skips mapping, so preview is step 1
@@ -261,6 +262,7 @@ export default function ImportContactsDialog({
       });
       setRowActions(initialActions);
       setFilter(null);
+      setSort({ key: 'row', direction: 'asc' });
 
       setStep('preview');
       setActiveStep(2);
@@ -706,9 +708,7 @@ export default function ImportContactsDialog({
     const skippedRows = importResult.skipped_rows ?? [];
     // The error of a row that failed is shown with the row; the rest (a photo that
     // could not be loaded for an imported contact) are listed below.
-    const rowErrors = new Set(
-      skippedRows.map((r) => `Row ${r.row}: ${r.reason === 'invalid' ? 'Failed validation: ' : ''}${r.detail}`)
-    );
+    const rowErrors = new Set(skippedRows.map((r) => r.error));
     const otherErrors = importResult.errors.filter((e) => !rowErrors.has(e));
 
     return (
