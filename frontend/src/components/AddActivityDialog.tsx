@@ -19,6 +19,7 @@ import DateField from './DateField';
 import { todayISO } from '../utils/today';
 import { contactDisplayName } from '../utils/contactName';
 import ImageAttachmentField from './ImageAttachmentField';
+import AddCircleButton, { addContacts } from './AddCircleButton';
 
 interface AddActivityDialogProps {
   open: boolean;
@@ -211,6 +212,7 @@ export default function AddActivityDialog({
               ))
             }
           />
+          <AddCircleButton onAdd={(added) => setSelectedContacts((prev) => addContacts(prev, added))} />
 
           <ImageAttachmentField type="activities" value={image} onChange={setImage} />
         </Box>

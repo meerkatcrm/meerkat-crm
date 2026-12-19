@@ -14,6 +14,7 @@ const ben = { ID: 2, firstname: 'Ben', lastname: '' } as contactsApi.Contact;
 
 beforeEach(() => {
   vi.resetAllMocks();
+  api.getCircles.mockResolvedValue([]);
   i18n.changeLanguage('en');
 });
 afterEach(cleanup);

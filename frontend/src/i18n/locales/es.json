@@ -422,6 +422,7 @@
     "date": "Fecha",
     "contacts": "Contactos",
     "selectContacts": "Seleccionar contactos...",
+    "addCircle": "Agregar círculo",
     "cancel": "Cancelar",
     "save": "Guardar",
     "required": "El título y la fecha son obligatorios",

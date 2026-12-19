@@ -422,6 +422,7 @@
     "date": "Datum",
     "contacts": "Kontakte",
     "selectContacts": "Kontakte auswählen...",
+    "addCircle": "Kreis hinzufügen",
     "cancel": "Abbrechen",
     "save": "Speichern",
     "required": "Titel und Datum sind erforderlich",
