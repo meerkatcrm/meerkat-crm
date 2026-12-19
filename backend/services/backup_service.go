@@ -104,7 +104,8 @@ func CreateBackup(db *gorm.DB, backupDir, photoDir string, now time.Time) (Backu
 
 // removeStaleTempDirs deletes ".tmp-*" work directories left behind by a crash
 // during an earlier backup; each may hold a full copy of the database. The
-// caller holds backupMu, so none of them is in use.
+// caller holds backupMu, so none of them is in use by this process; Meerkat runs
+// as one process per data directory.
 func removeStaleTempDirs(backupDir string) {
 	entries, err := os.ReadDir(backupDir)
 	if err != nil {

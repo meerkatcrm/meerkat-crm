@@ -280,7 +280,7 @@ Database migrations run automatically on startup.
 Meerkat backs itself up every day at 02:30 (`BACKUP_TIME`, in `REMINDER_TIMEZONE`). Each backup is
 one file, `meerkat-backup-<date>-<time>.tar.gz` (UTC), holding a consistent copy of the database as
 `meerkat.db` and the photo directory as `photos/`. The 7 most recent are kept
-(`BACKUP_RETENTION_COUNT`). If the server was off at that time, the backup is made at the next start.
+(`BACKUP_RETENTION_COUNT`; a value below 1 counts as 7, there is no "keep all"). If the server was off at that time, the backup is made at the next start.
 `BACKUP_ENABLED=false` switches the daily backup off.
 
 - **Where they are.** In `BACKUP_DIR`, by default a `backups` directory next to the database file,
