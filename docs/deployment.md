@@ -212,7 +212,7 @@ If your own reverse proxy forwards everything to the backend, set a token or use
 | `meerkat_http_request_duration_seconds{method,route}` | histogram | Latency |
 | `meerkat_job_last_success_timestamp_seconds{job}` | gauge | When the job last completed a run. Jobs: `reminders`, `calendar-sync`, `contact-sync` (the ones kept in `job_executions`). Missing until the first run after upgrading to this version has completed; a run that failed or was cut short never sets it |
 | `meerkat_job_running{job}` | gauge | 1 while the job holds its lock. A process that died mid-run leaves the lock until the next run takes it over (after 5 minutes), so it can stay 1 for a while |
-| `meerkat_job_runs_total{job,result}` | counter | Runs since the process started, same job names. `result` is `success`, `failure`, or `skipped` (turned away by the rate limit or another instance's lock; the sync jobs count `success` when they ran, per-connection errors are in their own status and logs) |
+| `meerkat_job_runs_total{job,result}` | counter | Runs since the process started, same job names and `backup` (the daily backup, which has no lock and so only this metric). `result` is `success`, `failure`, or `skipped` (turned away by the rate limit or another instance's lock; the sync jobs count `success` when they ran, per-connection errors are in their own status and logs) |
 | `meerkat_webhook_deliveries_total{result}` | counter | Webhook delivery attempts (every retry counts) |
 | `meerkat_emails_total{result}` | counter | Emails where at least one channel succeeded (`success`) or all failed (`failure`) |
 | `meerkat_outbox_pending{kind}` | gauge | Webhook deliveries and emails waiting for a try or retry (`kind` is `webhook` or `email`) |

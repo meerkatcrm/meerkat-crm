@@ -173,7 +173,8 @@ func main() {
 				logger.Info().Str("backup", b.Name).Int64("bytes", b.Size).Msg("Scheduled backup created")
 			}
 		}
-		schedule(s.Every(1).Day().At(cfg.BackupTime).Do(backupTask))
+		// Singleton: a backup still running a day later is not followed by a second one.
+		schedule(s.Every(1).Day().At(cfg.BackupTime).SingletonMode().Do(backupTask))
 		// The server was off at that time yesterday, or this is its first start with backups.
 		if services.BackupDue(cfg.BackupDir, time.Now()) {
 			go backupTask()
