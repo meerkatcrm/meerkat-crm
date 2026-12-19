@@ -420,6 +420,7 @@
     "date": "Date",
     "contacts": "Contacts",
     "selectContacts": "Sélectionnez des contacts...",
+    "addCircle": "Ajouter un cercle",
     "cancel": "Annuler",
     "save": "Enregistrer",
     "required": "Le titre et la date sont requis",

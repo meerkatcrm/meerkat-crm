@@ -10,7 +10,10 @@ vi.mock('../api/contacts');
 const mocked = vi.mocked(contactsApi);
 const anna = { ID: 7, firstname: 'Anna', lastname: 'Schmidt' } as contactsApi.Contact;
 
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocked.getCircles.mockResolvedValue([]);
+});
 afterEach(cleanup);
 
 test('saving waits for the preselected contact, so the activity is not stored without it', async () => {
@@ -38,4 +41,31 @@ test('saving waits for the preselected contact, so the activity is not stored wi
 
   await waitFor(() => expect(onSave).toHaveBeenCalled());
   expect(onSave.mock.calls[0][0].contact_ids).toEqual([7]);
+});
+
+test('adding a circle adds its contacts without duplicating one already selected', async () => {
+  const ben = { ID: 8, firstname: 'Ben', lastname: 'Braun' } as contactsApi.Contact;
+  mocked.getContact.mockResolvedValue(anna);
+  mocked.getContacts.mockResolvedValue({ contacts: [], total: 0, page: 1, limit: 100 });
+  mocked.getCircles.mockResolvedValue(['Friends']);
+  mocked.getCircleContacts.mockResolvedValue([anna, ben]);
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  render(
+    <I18nextProvider i18n={i18n}>
+      <DateFormatProvider>
+        <AddActivityDialog open onClose={vi.fn()} onSave={onSave} preselectedContactId={7} />
+      </DateFormatProvider>
+    </I18nextProvider>
+  );
+  fireEvent.change(screen.getByRole('textbox', { name: /^Title/ }), { target: { value: 'Dinner' } });
+  await screen.findByText('Anna Schmidt');
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Add circle' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Friends' }));
+  await screen.findByText('Ben Braun');
+  expect(mocked.getCircleContacts).toHaveBeenCalledWith('Friends');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(onSave).toHaveBeenCalled());
+  expect(onSave.mock.calls[0][0].contact_ids).toEqual([7, 8]);
 });

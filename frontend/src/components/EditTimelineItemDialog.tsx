@@ -18,6 +18,7 @@ import DateField from './DateField';
 import { contactDisplayName } from '../utils/contactName';
 import { ImageChange } from '../api/itemImages';
 import ImageAttachmentField from './ImageAttachmentField';
+import AddCircleButton, { addContacts } from './AddCircleButton';
 
 type TimelineContact = { ID: number; firstname: string; lastname: string; nickname?: string };
 
@@ -157,6 +158,9 @@ export default function EditTimelineItemDialog({
                   />
                 ))
               }
+            />
+            <AddCircleButton
+              onAdd={(added) => onChange({ ...values, activityContacts: addContacts<TimelineContact>(selectedContacts, added) })}
             />
             <ImageAttachmentField
               type="activities"
