@@ -145,6 +145,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ics-feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the user has a calendar feed, and when it was last fetched */
+        get: operations["get-ics-feed"];
+        put?: never;
+        /** Create the calendar feed, or give it a new URL (the old one stops working) */
+        post: operations["create-ics-feed"];
+        /** Revoke the calendar feed */
+        delete: operations["delete-ics-feed"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notes": {
         parameters: {
             query?: never;
@@ -334,6 +353,21 @@ export interface components {
                 [key: string]: unknown;
             };
             message: string;
+        };
+        IcsFeed: {
+            /** Format: date-time */
+            created_at: string | null;
+            enabled: boolean;
+            /**
+             * Format: date-time
+             * @description When a calendar app last read the feed, to the minute.
+             */
+            last_fetched_at: string | null;
+        };
+        IcsFeedCreated: {
+            feed: components["schemas"]["IcsFeed"];
+            /** @description Path of the feed on this server. It holds the secret token. */
+            path: string;
         };
         MessageBody: {
             message: string;
@@ -718,6 +752,93 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeviceAuthToken"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-ics-feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IcsFeed"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "create-ics-feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IcsFeedCreated"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "delete-ics-feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBody"];
                 };
             };
             /** @description Error */

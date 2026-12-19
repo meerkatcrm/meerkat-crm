@@ -158,6 +158,7 @@ func (e *isolationEnv) seed(t *testing.T) {
 	create(&models.ContactDuplicateDismissal{UserID: b, ContactAID: contact.ID, ContactBID: other.ID})
 	// A sign-in B approved and the app has not fetched yet; body() sends its user code.
 	create(&models.DeviceAuthRequest{UserID: &b, DeviceCodeHash: "b-hash", UserCode: bUserCode, Name: "BSecretApp", Status: models.DeviceAuthApproved, CreatedAt: now, ExpiresAt: now.Add(time.Hour)})
+	create(&models.IcsFeed{UserID: b, TokenHash: "b-feed-hash"})
 
 	e.ids = map[string]uint{
 		"contacts": contact.ID, "activities": activity.ID, "notes": note.ID,
@@ -312,6 +313,11 @@ func (e *isolationEnv) targets(route string) (out []target, ok bool) {
 			{"/carddav/addressbooks/b/contacts/b-uid.vcf", true},
 			{"/carddav/addressbooks/b/contacts/", true},
 		}, true
+	}
+	if route == middleware.IcsFeedRoute {
+		// The token in the path is the feed's only credential, and A does not have B's
+		// (only its hash is stored): a token of the right shape must find nothing.
+		return []target{{"/ics/" + strings.Repeat("A", 43) + ".ics", true}}, true
 	}
 	segments := strings.Split(route, "/")
 	aimed := false

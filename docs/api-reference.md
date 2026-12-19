@@ -233,6 +233,18 @@ Creating a contact with these fields, `PUT /contacts/:id`, importing, or a CardD
 
 Response includes `token` (the `meerkat_…` plaintext value) only on creation. Subsequent list responses omit it.
 
+### Calendar feed (ICS)
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/ics-feed` | Whether the user has a feed: `enabled`, `created_at`, `last_fetched_at` |
+| `POST` | `/ics-feed` | Create the feed, or give it a new URL (the old one stops working) |
+| `DELETE` | `/ics-feed` | Revoke the feed |
+
+`POST /ics-feed` answers `201` with `feed` and `path`, the path of the feed on the server (`/ics/<token>.ics`, outside `/api/v1`). Only a hash of the token is stored, so the path is returned this once.
+
+`GET /ics/<token>.ics` is the feed itself: the user's birthdays and open reminders as `text/calendar`. It takes no other credentials, answers `404` to every unknown token, and supports `If-None-Match`.
+
 ### Sign-in for native apps
 
 An app can get an API token without the user pasting one, and without ever seeing a password. The flow follows OAuth 2.0 Device Authorization ([RFC 8628](https://www.rfc-editor.org/rfc/rfc8628)) and works the same for password and SSO accounts. It is not a general OAuth server: there is no client registration, no scopes and no refresh token. The result is an ordinary API token, which the user can revoke under **Settings → Integrations**.

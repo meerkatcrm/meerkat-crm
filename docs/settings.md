@@ -27,6 +27,20 @@ Define custom fields that appear on all your contacts for tracking information t
 
 
 
+## Calendar Feed (ICS)
+
+Under **Settings › Data** you can publish your birthdays and reminders as a calendar feed and subscribe to it from any calendar app (Google Calendar, Apple Calendar, Thunderbird, Outlook, ...). Changes in Meerkat show up the next time your calendar app refreshes the subscription, typically within a few hours.
+
+1. Click **Create feed URL** and copy the URL. It is shown only once, because Meerkat stores just a hash of its secret token.
+2. Add the URL to your calendar app as a subscription ("add calendar from URL").
+
+The feed contains the birthdays the dashboard would list (repeating every year; archived and deceased contacts, your own contact and contacts outside your birthday filter are left out) and your open reminders (recurring reminders repeat at the same interval). It does not contain notes, activities or other contact details. The card shows when a calendar app last fetched the feed.
+
+Anyone who has the URL can read the feed, without logging in. Keep it private. Meerkat does not write the URL to its own logs, but a reverse proxy in front of it records the full request path, token included, so protect those logs too. **New URL** replaces the secret and stops the old URL at once (give your calendar apps the new one); **Revoke feed** switches the feed off. The instance must be reachable from your calendar app, since the app fetches the feed itself.
+
+Reminders are exported with their next date. A reminder set to recur from completion moves forward when you complete it, but the calendar repeats it at the fixed interval from that date, so the two can drift apart after a late completion. Monthly, quarterly and six-monthly reminders that start on the 29th to 31st fall on the last day of shorter months. A birthday on 29 February falls on 28 February in other years.
+
+
 ## Export and Import Data
 
 **Export Data** (Settings › Data) downloads everything in your account as one CSV file: contacts, relationships, activities, notes and reminders, including custom fields. **Export Contacts as VCF** downloads your contacts as vCards, with profile photos, for use in other contact apps.

@@ -40,6 +40,8 @@ var publicRoutes = map[string]bool{
 	"POST /api/v1/device-auth":             true,
 	"POST /api/v1/device-auth/token":       true,
 	"GET /.well-known/carddav":             true,
+	"GET /ics/:file":                       true,
+	"HEAD /ics/:file":                      true,
 }
 
 var routeParam = regexp.MustCompile(`:[^/]+`)

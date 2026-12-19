@@ -491,6 +491,25 @@
     },
     "dateInvalid": "Formato de fecha inválido. Verifica tu configuración de formato de fecha."
   },
+  "icsFeed": {
+    "title": "Feed de calendario (ICS)",
+    "description": "Suscríbete a tus cumpleaños y recordatorios desde cualquier aplicación de calendario. Cualquiera que tenga la URL del feed puede leerlos, así que mantenla en privado.",
+    "inactive": "Aún no hay feed de calendario.",
+    "active": "Feed activo desde el {{date}}.",
+    "lastFetched": "Última consulta: {{date}}.",
+    "neverFetched": "Aún no se ha consultado.",
+    "create": "Crear URL del feed",
+    "replace": "Nueva URL",
+    "revoke": "Revocar feed",
+    "replaceConfirm": "La URL actual deja de funcionar de inmediato. Los calendarios suscritos a ella necesitan la nueva URL.",
+    "revokeConfirm": "La URL del feed deja de funcionar de inmediato. Puedes crear una nueva más adelante.",
+    "revoked": "Feed de calendario revocado",
+    "urlTitle": "URL del feed de calendario",
+    "urlWarning": "Esta URL no se volverá a mostrar. Cópiala ahora y añádela a tu aplicación de calendario como suscripción.",
+    "copy": "Copiar",
+    "copied": "¡Copiado!",
+    "done": "Listo, la he guardado"
+  },
   "trash": {
     "title": "Papelera",
     "description_one": "Los contactos eliminados permanecen aquí {{count}} día y después se eliminan definitivamente.",

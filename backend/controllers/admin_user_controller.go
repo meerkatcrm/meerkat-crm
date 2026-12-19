@@ -335,6 +335,7 @@ func DeleteUser(c *gin.Context) {
 			&models.CardDAVSync{},
 			&models.ContactDuplicateDismissal{},
 			&models.DeviceAuthRequest{},
+			&models.IcsFeed{},
 		} {
 			if err := tx.Unscoped().Where("user_id = ?", userID).Delete(model).Error; err != nil {
 				return err

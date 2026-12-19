@@ -7,12 +7,19 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// IcsFeedRoute is the route of the public calendar feed.
+const IcsFeedRoute = logger.IcsFeedRoute
+
+// HasSecretPath reports whether the path of the request holds a credential, so
+// that gin's access log, which prints the path as it is, leaves the request out.
+func HasSecretPath(c *gin.Context) bool { return logger.RequestPath(c) != c.Request.URL.Path }
+
 // LoggingMiddleware logs HTTP requests with structured logging
 func LoggingMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// Start timer
 		start := time.Now()
-		path := c.Request.URL.Path
+		path := logger.RequestPath(c)
 		query := c.Request.URL.RawQuery
 
 		// Process request

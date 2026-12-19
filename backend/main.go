@@ -204,7 +204,10 @@ func main() {
 	schedule(s.Every(cfg.CardDAVSyncIntervalHours).Hours().Do(contactSyncTask))
 	go s.StartBlocking()
 
-	r := gin.Default()
+	// gin.Default(), except that gin's access log leaves out requests whose path
+	// holds a secret; LoggingMiddleware logs those without it.
+	r := gin.New()
+	r.Use(gin.LoggerWithConfig(gin.LoggerConfig{Skip: middleware.HasSecretPath}), gin.Recovery())
 	if cfg.MetricsEnabled {
 		// Early, so rejected requests are counted too
 		r.Use(metrics.DefaultHTTP().Middleware())

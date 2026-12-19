@@ -491,6 +491,25 @@
     },
     "dateInvalid": "Format de date invalide. Vérifiez votre paramètre de format de date."
   },
+  "icsFeed": {
+    "title": "Flux de calendrier (ICS)",
+    "description": "Abonnez-vous à vos anniversaires et rappels depuis n'importe quelle application de calendrier. Toute personne qui possède l'URL du flux peut les lire : gardez-la privée.",
+    "inactive": "Pas encore de flux de calendrier.",
+    "active": "Flux actif depuis le {{date}}.",
+    "lastFetched": "Dernière consultation : {{date}}.",
+    "neverFetched": "Pas encore consulté.",
+    "create": "Créer l'URL du flux",
+    "replace": "Nouvelle URL",
+    "revoke": "Révoquer le flux",
+    "replaceConfirm": "L'URL actuelle cesse de fonctionner immédiatement. Les calendriers qui y sont abonnés ont besoin de la nouvelle URL.",
+    "revokeConfirm": "L'URL du flux cesse de fonctionner immédiatement. Vous pourrez en créer une nouvelle plus tard.",
+    "revoked": "Flux de calendrier révoqué",
+    "urlTitle": "URL du flux de calendrier",
+    "urlWarning": "Cette URL ne sera plus affichée. Copiez-la maintenant et ajoutez-la à votre application de calendrier comme abonnement.",
+    "copy": "Copier",
+    "copied": "Copié !",
+    "done": "Terminé, je l'ai enregistrée"
+  },
   "trash": {
     "title": "Corbeille",
     "description_one": "Les contacts supprimés restent ici {{count}} jour, puis sont supprimés définitivement.",

@@ -36,5 +36,10 @@
       "debtYouOwe": "债务（从 Monica 导入）：我欠 {{amount}}",
       "debtTheyOwe": "债务（从 Monica 导入）：欠我 {{amount}}"
     }
+  },
+  "ics": {
+    "calendarName": "Meerkat CRM",
+    "birthday": "{{name}}的生日",
+    "contact": "联系人：{{name}}"
   }
 }

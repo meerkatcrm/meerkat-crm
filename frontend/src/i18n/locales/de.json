@@ -491,6 +491,25 @@
     },
     "dateInvalid": "Ungültiges Datumsformat. Überprüfen Sie Ihre Datumsformat-Einstellung."
   },
+  "icsFeed": {
+    "title": "Kalender-Feed (ICS)",
+    "description": "Abonnieren Sie Ihre Geburtstage und Erinnerungen in jeder Kalender-App. Wer die Feed-URL kennt, kann sie lesen – halten Sie sie daher geheim.",
+    "inactive": "Noch kein Kalender-Feed.",
+    "active": "Feed aktiv seit {{date}}.",
+    "lastFetched": "Zuletzt abgerufen: {{date}}.",
+    "neverFetched": "Noch nicht abgerufen.",
+    "create": "Feed-URL erstellen",
+    "replace": "Neue URL",
+    "revoke": "Feed widerrufen",
+    "replaceConfirm": "Die aktuelle URL funktioniert sofort nicht mehr. Kalender, die sie abonniert haben, brauchen die neue URL.",
+    "revokeConfirm": "Die Feed-URL funktioniert sofort nicht mehr. Sie können später eine neue erstellen.",
+    "revoked": "Kalender-Feed widerrufen",
+    "urlTitle": "URL des Kalender-Feeds",
+    "urlWarning": "Diese URL wird nicht noch einmal angezeigt. Kopieren Sie sie jetzt und fügen Sie sie in Ihrer Kalender-App als Abonnement hinzu.",
+    "copy": "Kopieren",
+    "copied": "Kopiert!",
+    "done": "Fertig, ich habe sie gespeichert"
+  },
   "trash": {
     "title": "Papierkorb",
     "description_one": "Gelöschte Kontakte bleiben {{count}} Tag hier und werden dann endgültig gelöscht.",

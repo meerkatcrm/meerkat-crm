@@ -491,6 +491,25 @@
     },
     "dateInvalid": "Formato data non valido. Controlla le impostazioni del formato data."
   },
+  "icsFeed": {
+    "title": "Feed del calendario (ICS)",
+    "description": "Abbonati ai tuoi compleanni e promemoria da qualsiasi app di calendario. Chiunque abbia l'URL del feed può leggerli, quindi tienilo privato.",
+    "inactive": "Nessun feed del calendario.",
+    "active": "Feed attivo dal {{date}}.",
+    "lastFetched": "Ultima lettura: {{date}}.",
+    "neverFetched": "Non ancora letto.",
+    "create": "Crea URL del feed",
+    "replace": "Nuovo URL",
+    "revoke": "Revoca feed",
+    "replaceConfirm": "L'URL attuale smette subito di funzionare. I calendari che lo usano hanno bisogno del nuovo URL.",
+    "revokeConfirm": "L'URL del feed smette subito di funzionare. Potrai crearne uno nuovo in seguito.",
+    "revoked": "Feed del calendario revocato",
+    "urlTitle": "URL del feed del calendario",
+    "urlWarning": "Questo URL non verrà più mostrato. Copialo ora e aggiungilo alla tua app di calendario come abbonamento.",
+    "copy": "Copia",
+    "copied": "Copiato!",
+    "done": "Fatto, l'ho salvato"
+  },
   "trash": {
     "title": "Cestino",
     "description_one": "I contatti eliminati restano qui per {{count}} giorno, poi vengono eliminati definitivamente.",
