@@ -17,7 +17,10 @@ interface ActivityDateFieldsProps {
 export default function ActivityDateFields({ date, endDate, onChange, dateError, required }: ActivityDateFieldsProps) {
   const { t } = useTranslation();
   const { parseDateInput } = useDateFormat();
-  const endDateInvalid = endDateToSend(parseDateInput(date), parseDateInput(endDate)) === undefined;
+  const firstDay = parseDateInput(date);
+  const lastDay = parseDateInput(endDate);
+  // While the date itself cannot be read, there is no day to measure the end date against.
+  const endDateInvalid = lastDay === null || (firstDay !== null && endDateToSend(firstDay, lastDay) === undefined);
 
   return (
     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 2 }}>
