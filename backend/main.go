@@ -188,6 +188,8 @@ func main() {
 		} else if due {
 			go backupTask()
 		}
+	} else {
+		logger.Info().Msg("Daily backups are off: set BACKUP_ENABLED=true to back up the database and photos every day")
 	}
 	schedule(s.Every(10).Minutes().Do(controllers.CleanupImportSessions))
 	// Sync calendar subscriptions regularly (rate-limited via job lock).

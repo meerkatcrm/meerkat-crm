@@ -277,11 +277,13 @@ Database migrations run automatically on startup.
 
 ## Backups
 
-Meerkat backs itself up every day at 02:30 (`BACKUP_TIME`, in `REMINDER_TIMEZONE`). Each backup is
-one file, `meerkat-backup-<date>-<time>.tar.gz` (UTC), holding a consistent copy of the database as
+With `BACKUP_ENABLED=true` Meerkat backs itself up every day at 02:30 (`BACKUP_TIME`, in
+`REMINDER_TIMEZONE`). This is off by default, because the backups need several times the size of
+your data on the same disk: check the free space before you switch it on. Each backup is one file, `meerkat-backup-<date>-<time>.tar.gz` (UTC), holding a consistent copy of the database as
 `meerkat.db` and the photo directory as `photos/`. The 7 most recent are kept
 (`BACKUP_RETENTION_COUNT`; a value below 1 counts as 7, there is no "keep all"). If the server was off at that time, the backup is made at the next start.
-`BACKUP_ENABLED=false` switches the daily backup off.
+An administrator can make, download and delete backups under **Settings → Backups** whether or not
+the daily backup is on.
 
 - **Where they are.** In `BACKUP_DIR`, by default a `backups` directory next to the database file,
   which is inside the data volume of the Docker setup. That is the same disk as the data: copy the

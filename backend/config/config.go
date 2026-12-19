@@ -140,7 +140,7 @@ func LoadConfig() *Config {
 		cfg.CalDAVSyncIntervalHours = 1
 	}
 
-	cfg.BackupEnabled = getBoolEnv("BACKUP_ENABLED", true)
+	cfg.BackupEnabled = getBoolEnv("BACKUP_ENABLED", false) // off unless asked for: the backups take several times the size of the data
 	cfg.BackupTime = getEnv("BACKUP_TIME", "02:30")
 	cfg.BackupRetentionCount = getIntEnv("BACKUP_RETENTION_COUNT", 7)
 	if cfg.BackupRetentionCount < 1 {
