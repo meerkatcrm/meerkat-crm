@@ -164,7 +164,9 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 		card.SetValue(vcard.FieldBirthday, contact.Birthday)
 	}
 
-	// ANNIVERSARY
+	// ANNIVERSARY, a vCard 4.0 property. A yearless one stays "--MM-DD", unlike BDAY
+	// above: Apple's parser ignores ANNIVERSARY altogether, so it cannot misread it,
+	// and the 4.0 clients that do read it understand the 4.0 form.
 	if contact.Anniversary != "" {
 		card.SetValue(vcard.FieldAnniversary, contact.Anniversary)
 	}
@@ -445,7 +447,9 @@ func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact,
 		contact.Role = role
 	}
 
-	// ANNIVERSARY
+	// ANNIVERSARY. A value that is not a date keeps the stored anniversary, as a
+	// missing one does (see clearVCardOwnedFields); a bad BDAY clears the birthday,
+	// as a missing BDAY does.
 	if anniv := normalizeBirthday(card.Get(vcard.FieldAnniversary)); anniv != "" {
 		contact.Anniversary = anniv
 	}

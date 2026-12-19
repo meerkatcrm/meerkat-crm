@@ -9,6 +9,7 @@ import (
 
 	"github.com/emersion/go-vcard"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // TestVCardRoundTrip verifies that the multi-valued and structured vCard fields
@@ -580,10 +581,15 @@ func TestBirthdayMapping(t *testing.T) {
 		{"1990-11-24", "1990-11-24", ""},
 		{"--11-24", "1604-11-24", "1604"},
 	} {
-		field := ContactToVCard(&models.Contact{Firstname: "Ada", Birthday: tc.stored}, "").Get(vcard.FieldBirthday)
+		// Through the encoder and decoder, so the line clients see is what is tested.
+		var buf bytes.Buffer
+		require.NoError(t, vcard.NewEncoder(&buf).Encode(ContactToVCard(&models.Contact{Firstname: "Ada", Birthday: tc.stored}, "")))
+		card, err := vcard.NewDecoder(&buf).Decode()
+		require.NoError(t, err)
+		field := card.Get(vcard.FieldBirthday)
 		assert.Equal(t, tc.value, field.Value)
 		assert.Equal(t, tc.omit, field.Params.Get("X-APPLE-OMIT-YEAR"))
-		got, _, _, _ := VCardToContact(vcard.Card{vcard.FieldBirthday: {field}}, nil)
+		got, _, _, _ := VCardToContact(card, nil)
 		assert.Equal(t, tc.stored, got.Birthday, "round trip")
 	}
 }
