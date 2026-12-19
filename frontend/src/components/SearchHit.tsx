@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { components } from '../types/generated/api';
 import { SearchGroupName, SearchResults, SearchSegment } from '../api/search';
 import { useDateFormat } from '../DateFormatProvider';
+import { CONTACT_FIELDS } from '../contactFields';
 
 type Schemas = components['schemas'];
 
@@ -57,13 +58,24 @@ export function SearchHitText({ hit }: { hit: SearchHit }) {
   let primary: SearchSegment[] | null;
   let secondary: React.ReactNode[];
   switch (hit.group) {
-    case 'contacts':
+    case 'contacts': {
       primary = hit.item.name;
+      // Which field the text is from, where that is not plain to see
+      const field = hit.item.detail_field;
+      const labelKey =
+        field === 'circles' ? 'contacts.circles' : CONTACT_FIELDS.find((f) => f.key === field && !['emails', 'phones'].includes(field))?.labelKey;
+      const label = field === 'custom_field' ? hit.item.detail_name : labelKey && t(labelKey);
       secondary = [
-        hit.item.detail?.length ? <Marked segments={hit.item.detail} /> : null,
+        hit.item.detail?.length ? (
+          <>
+            {label && `${label}: `}
+            <Marked segments={hit.item.detail} />
+          </>
+        ) : null,
         hit.item.archived ? t('contacts.archived') : null,
       ];
       break;
+    }
     case 'notes':
       primary = hit.item.snippet;
       secondary = [formatDate(hit.item.date), hit.item.contact_name];

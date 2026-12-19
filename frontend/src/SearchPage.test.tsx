@@ -17,7 +17,7 @@ const note = (id: number, contactId: number | null = null) => ({
   snippet: [{ text: `note ${id} about `, match: false }, { text: 'tea', match: true }],
 });
 const overview = {
-  contacts: { total: 1, items: [{ id: 4, name: [{ text: 'Tea', match: true }, { text: 'gan', match: false }], detail: null, archived: true }] },
+  contacts: { total: 1, items: [{ id: 4, name: [{ text: 'Tea', match: true }, { text: 'gan', match: false }], detail: null, detail_field: '', detail_name: '', archived: true }] },
   notes: { total: 40, items: [note(1, 4), note(2)] },
   activities: { total: 0, items: [] },
 };
@@ -60,6 +60,27 @@ test('shows the first results of every group that has some', async () => {
   expect(href('note 1')).toBe('/contacts/4');
   expect(href('note 2')).toBe('/notes?search=tea');
   expect(href('Show all 40')).toBe('/search?q=tea&tab=notes');
+});
+
+test('says which field of a contact matched', async () => {
+  const contact = (id: number, field: string, name: string) => ({
+    id,
+    name: [{ text: `Contact ${id}`, match: false }],
+    detail: [{ text: 'tea', match: true }],
+    detail_field: field,
+    detail_name: name,
+    archived: false,
+  });
+  api.search.mockResolvedValue({
+    contacts: { total: 4, items: [contact(1, 'organization', ''), contact(2, 'custom_field', 'Likes'), contact(3, 'emails', ''), contact(4, 'circles', '')] },
+  });
+  renderPage('/search?q=tea&tab=contacts');
+
+  const row = async (id: number) => (await screen.findByText(`Contact ${id}`)).closest('li')?.textContent;
+  expect(await row(1)).toBe('Contact 1Organization: tea');
+  expect(await row(2)).toBe('Contact 2Likes: tea');
+  expect(await row(3)).toBe('Contact 3tea');
+  expect(await row(4)).toBe('Contact 4Circles: tea');
 });
 
 test('one group is paged', async () => {

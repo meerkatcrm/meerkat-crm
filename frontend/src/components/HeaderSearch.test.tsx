@@ -10,7 +10,7 @@ const api = vi.hoisted(() => ({ search: vi.fn() }));
 vi.mock('../api/search', async (original) => ({ ...(await original<typeof import('../api/search')>()), ...api }));
 
 const results = {
-  contacts: { total: 7, items: [{ id: 4, name: [{ text: 'Zoë', match: true }, { text: ' Müller', match: false }], detail: null, archived: false }] },
+  contacts: { total: 7, items: [{ id: 4, name: [{ text: 'Zoë', match: true }, { text: ' Müller', match: false }], detail: null, detail_field: '', detail_name: '', archived: false }] },
   notes: {
     total: 2,
     items: [

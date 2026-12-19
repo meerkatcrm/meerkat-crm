@@ -2,10 +2,12 @@ package controllers
 
 import (
 	"context"
+	"maps"
 	"meerkat/api"
 	apperrors "meerkat/errors"
 	"meerkat/models"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,7 +21,7 @@ func RegisterSearchOperations(a huma.API) {
 		OperationID: "search", Method: http.MethodGet, Path: "/search",
 		Summary: "Search contacts, notes and activities at once", Tags: []string{"search"},
 		Description: "Without type the answer has the three groups, each with its total and one page of results. " +
-			"With type only that group is answered. Contacts are found by name, e-mail address and phone number, best match first; " +
+			"With type only that group is answered. Contacts are found by any of their text (names, e-mail addresses, phone numbers, organization, addresses, circles, custom fields and so on), best match first; " +
 			"notes and activities by their text, newest first. Contacts in the trash and their notes are never found. " +
 			"The matched text comes as segments, never as HTML.",
 	}, search)
@@ -34,10 +36,12 @@ type searchInput struct {
 }
 
 type SearchContact struct {
-	ID       uint            `json:"id"`
-	Name     []SearchSegment `json:"name" doc:"The name with the match marked"`
-	Detail   []SearchSegment `json:"detail" doc:"The e-mail address, phone number or name of a relationship that matched, when the name did not"`
-	Archived bool            `json:"archived"`
+	ID          uint            `json:"id"`
+	Name        []SearchSegment `json:"name" doc:"The name with the match marked"`
+	Detail      []SearchSegment `json:"detail" doc:"The text that matched, when the name did not"`
+	DetailField string          `json:"detail_field" enum:"emails,phones,organization,job_title,department,role,middle_name,addresses,circles,how_we_met,food_preference,work_information,contact_information,note,custom_field,relationship," doc:"Which field detail is from; empty without a detail"`
+	DetailName  string          `json:"detail_name" doc:"The name of the custom field that matched, otherwise empty"`
+	Archived    bool            `json:"archived"`
 }
 
 type SearchNote struct {
@@ -115,7 +119,7 @@ func (s searcher) counted(query *gorm.DB) (int64, *gorm.DB, error) {
 }
 
 func (s searcher) contacts() (*SearchGroup[SearchContact], error) {
-	query := applyContactSearch(s.db.Model(&models.Contact{}).Where("contacts.user_id = ?", s.userID), s.userID, s.term, s.match)
+	query := applyContactSearch(s.db.Model(&models.Contact{}).Where("contacts.user_id = ?", s.userID), s.userID, s.term, s.match, true)
 	total, page, err := s.counted(query)
 	if err != nil {
 		return nil, err
@@ -124,32 +128,24 @@ func (s searcher) contacts() (*SearchGroup[SearchContact], error) {
 	// The people without a contact of their own, whose names applyContactSearch also looks at
 	if err := orderContactHits(page, s.term, s.match).
 		Preload("Relationships", "relationships.user_id = ? AND relationships.related_contact_id IS NULL", s.userID).
-		Select("contacts.id", "firstname", "lastname", "nickname", "archived", "email", "phone", "emails", "phones").
+		Omit("photo", "photo_thumbnail", "vcard_extra").
 		Find(&contacts).Error; err != nil {
 		return nil, err
 	}
 	group := &SearchGroup[SearchContact]{Total: total, Items: make([]SearchContact, len(contacts))}
 	for i, c := range contacts {
 		hit := SearchContact{ID: c.ID, Archived: c.Archived, Name: s.mark(contactName(c))}
-		if !hasMatch(hit.Name) {
-			values := []string{c.Email, c.Phone}
-			for _, e := range c.Emails {
-				values = append(values, e.Value)
+		for _, text := range contactTexts(c) {
+			if hasMatch(hit.Name) {
+				break
 			}
-			for _, p := range c.Phones {
-				values = append(values, p.Value)
+			segs := s.excerpt(text.value)
+			if text.field == "relationship" {
+				segs = highlight(text.value, s.term, true) // these names match anywhere, whatever the search
 			}
-			for _, v := range values {
-				if segs := s.mark(v); hasMatch(segs) {
-					hit.Detail = segs
-					break
-				}
-			}
-			// A relationship's name matches anywhere, whatever kind of search this is
-			for _, rel := range c.Relationships {
-				if segs := highlight(rel.Name, s.term, true); hit.Detail == nil && hasMatch(segs) {
-					hit.Detail = segs
-				}
+			if hasMatch(segs) {
+				hit.Detail, hit.DetailField, hit.DetailName = segs, text.field, text.name
+				break
 			}
 		}
 		group.Items[i] = hit
@@ -209,6 +205,46 @@ func (s searcher) activities() (*SearchGroup[SearchActivity], error) {
 		group.Items[i] = hit
 	}
 	return group, nil
+}
+
+// contactText is one searchable text of a contact; name is set for a custom field.
+type contactText struct{ field, name, value string }
+
+// contactTexts lists what a contact is found by besides its name, in the order a result
+// looks for the text that matched. field is the key the web app labels the field by.
+func contactTexts(c models.Contact) []contactText {
+	texts := []contactText{{field: "emails", value: c.Email}, {field: "phones", value: c.Phone}}
+	add := func(field, value string) { texts = append(texts, contactText{field: field, value: value}) }
+	for _, e := range c.Emails {
+		add("emails", e.Value)
+	}
+	for _, p := range c.Phones {
+		add("phones", p.Value)
+	}
+	add("organization", c.Organization)
+	add("job_title", c.JobTitle)
+	add("department", c.Department)
+	add("role", c.Role)
+	add("middle_name", c.MiddleName)
+	for _, a := range c.Addresses {
+		add("addresses", models.FormatAddress(a))
+	}
+	add("addresses", c.Address)
+	for _, circle := range c.Circles {
+		add("circles", circle)
+	}
+	add("how_we_met", c.HowWeMet)
+	add("food_preference", c.FoodPreference)
+	add("work_information", c.WorkInformation)
+	add("contact_information", c.ContactInformation)
+	add("note", c.Note)
+	for _, name := range slices.Sorted(maps.Keys(c.CustomFields)) {
+		texts = append(texts, contactText{field: "custom_field", name: name, value: c.CustomFields[name]})
+	}
+	for _, rel := range c.Relationships {
+		add("relationship", rel.Name)
+	}
+	return texts
 }
 
 // contactName is the name as the header search shows it: first name, "nickname", last name.
