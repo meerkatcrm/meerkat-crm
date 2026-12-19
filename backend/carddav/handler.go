@@ -3,6 +3,7 @@ package carddav
 import (
 	"bytes"
 	"context"
+	"meerkat/logger"
 	"net/http"
 	"strings"
 	"sync"
@@ -111,6 +112,9 @@ func (w *homeSetWriter) flush() {
 		home = strings.Replace(home, notFound, "", 1)
 		home = strings.Replace(home, nothingElse, "", 1)
 		body = home + granted + "</response>" + books
+	} else if strings.Contains(home, "current-user-privilege-set") {
+		// Asked for, but not in the form above: go-webdav writes it differently now.
+		logger.Warn().Msg("CardDAV: could not grant privileges on the address book home set; macOS Contacts will treat contacts as read-only")
 	}
 	_, _ = w.ResponseWriter.Write([]byte(body))
 }
