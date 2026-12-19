@@ -12,9 +12,13 @@ export function addContacts<T extends { ID: number }>(selected: T[], added: T[])
 
 /**
  * Shortcut for a multi-contact picker: pick a circle and get all its contacts.
- * Renders nothing while the user has no circles.
+ * Renders nothing while the user has no circles. `onLoadingChange` tells the caller when
+ * contacts are on their way, so it can hold its Save until they are in.
  */
-export default function AddCircleButton({ onAdd }: { onAdd: (contacts: Contact[]) => void }) {
+export default function AddCircleButton({ onAdd, onLoadingChange }: {
+  onAdd: (contacts: Contact[]) => void;
+  onLoadingChange?: (loading: boolean) => void;
+}) {
   const { t } = useTranslation();
   const [circles, setCircles] = useState<string[]>([]);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -22,9 +26,15 @@ export default function AddCircleButton({ onAdd }: { onAdd: (contacts: Contact[]
   // The contacts arrive after a request; by then the caller may have re-rendered
   // with a newer selection, so the latest callback is the one to call.
   const onAddRef = useRef(onAdd);
+  const onLoadingChangeRef = useRef(onLoadingChange);
   useEffect(() => {
     onAddRef.current = onAdd;
+    onLoadingChangeRef.current = onLoadingChange;
   });
+  useEffect(() => {
+    onLoadingChangeRef.current?.(loading);
+    return () => onLoadingChangeRef.current?.(false);
+  }, [loading]);
   // Closing the dialog unmounts this button; contacts that arrive afterwards must not
   // land in the dialog's next session.
   const mounted = useRef(true);
