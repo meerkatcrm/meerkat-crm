@@ -139,7 +139,7 @@ func GetActivities(c *gin.Context) {
 	if fromDateStr != "" {
 		if fromDate, err := time.Parse("2006-01-02", fromDateStr); err == nil {
 			// An activity over several days matches on any of them.
-			baseQuery = baseQuery.Where("COALESCE(activities.end_date, activities.date) >= ?", fromDate)
+			baseQuery = baseQuery.Where("(activities.date >= ? OR activities.end_date >= ?)", fromDate, fromDate)
 		}
 	}
 	if toDateStr != "" {

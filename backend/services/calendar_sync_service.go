@@ -541,7 +541,13 @@ func extractAttendeeEmails(props ical.Props) []string {
 func filterEventsByWindow(events []calendarEvent, start, end time.Time) []calendarEvent {
 	filtered := events[:0]
 	for _, event := range events {
-		if event.Date.Before(start) || event.Date.After(end) {
+		// An event over several days counts until its last day is over, so a trip that
+		// began before the window and is still running is kept.
+		last := event.Date
+		if event.EndDate != nil {
+			last = event.EndDate.AddDate(0, 0, 1)
+		}
+		if last.Before(start) || event.Date.After(end) {
 			continue
 		}
 		filtered = append(filtered, event)

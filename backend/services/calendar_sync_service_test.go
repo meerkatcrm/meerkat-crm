@@ -596,3 +596,24 @@ func TestCalendarSyncImportsMultiDayEventsAsRanges(t *testing.T) {
 	assert.True(t, trip.EndDate.Equal(start.AddDate(0, 0, 3)), "DTEND is exclusive: the last day is the one before it")
 	assert.Nil(t, lunch.EndDate)
 }
+
+func TestFilterEventsByWindowKeepsAMultiDayEventThatReachesIntoTheWindow(t *testing.T) {
+	day := func(d int) time.Time { return time.Date(2026, 7, d, 0, 0, 0, 0, time.UTC) }
+	until := func(d int) *time.Time { v := day(d); return &v }
+	events := []calendarEvent{
+		{UID: "ended before", Date: day(1), EndDate: until(4)},
+		{UID: "ends on the first day", Date: day(1), EndDate: until(10)},
+		{UID: "still running", Date: day(2), EndDate: until(12)},
+		{UID: "single day before", Date: day(9)},
+		{UID: "inside", Date: day(11)},
+		{UID: "starts after", Date: day(21), EndDate: until(25)},
+	}
+
+	kept := filterEventsByWindow(events, day(10).Add(12*time.Hour), day(20))
+
+	uids := []string{}
+	for _, e := range kept {
+		uids = append(uids, e.UID)
+	}
+	assert.Equal(t, []string{"ends on the first day", "still running", "inside"}, uids)
+}
