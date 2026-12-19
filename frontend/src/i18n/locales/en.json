@@ -1139,5 +1139,20 @@
     "detailsTitle": "Error Details (Development Only)",
     "error": "Error:",
     "componentStack": "Component Stack:"
+  },
+  "deviceAuth": {
+    "title": "Sign in to an app",
+    "enterCode": "Enter the code the app is showing you.",
+    "code": "Code",
+    "notFound": "This code is not valid or has expired. Start the sign-in again in the app.",
+    "request": "This app is asking to sign in to your Meerkat CRM account:",
+    "checkCode": "The app should be showing the code {{code}}.",
+    "warning": "Approving gives the app full access to your account: it can read, change and delete all your data. Approve only if you started this sign-in yourself, just now, in an app you trust. The name above was chosen by the app and is not verified.",
+    "approve": "Approve",
+    "deny": "Deny",
+    "failed": "That did not work. The request may have expired; start the sign-in again in the app.",
+    "approved": "Approved. Go back to the app: it signs in within a few seconds. You can revoke its access at any time under API tokens.",
+    "denied": "Denied. The app gets no access to your account.",
+    "manage": "Manage API tokens"
   }
 }

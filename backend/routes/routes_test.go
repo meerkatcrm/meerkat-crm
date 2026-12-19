@@ -37,6 +37,8 @@ var publicRoutes = map[string]bool{
 	"POST /api/v1/check-password-strength": true,
 	"POST /api/v1/password-reset/request":  true,
 	"POST /api/v1/password-reset/confirm":  true,
+	"POST /api/v1/device-auth":             true,
+	"POST /api/v1/device-auth/token":       true,
 	"GET /.well-known/carddav":             true,
 }
 

@@ -22,6 +22,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/device-auth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a native app's sign-in. Needs no authentication */
+        post: operations["start-device-auth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/device-auth/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a pending sign-in: the app gets an API token for your account */
+        post: operations["approve-device-auth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/device-auth/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deny a pending sign-in */
+        post: operations["deny-device-auth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/device-auth/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Look up a pending sign-in by its user code */
+        get: operations["get-device-auth-request"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/device-auth/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fetch the API token of an approved sign-in, once. Needs no authentication
+         * @description Until then it answers 400 with the error code authorization_pending, slow_down (polled faster than the interval), access_denied, or expired_token (expired, already used or unknown).
+         */
+        post: operations["poll-device-auth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notes": {
         parameters: {
             query?: never;
@@ -65,6 +153,56 @@ export interface components {
     schemas: {
         ContactNotes: {
             notes: components["schemas"]["Note"][];
+        };
+        DeviceAuthPending: {
+            /** @description The token name the app asked for. The app chose it: nothing verifies it. */
+            name: string;
+        };
+        DeviceAuthPollBody: {
+            device_code: string;
+        } & {
+            [key: string]: unknown;
+        };
+        DeviceAuthStartBody: {
+            /** @description Name of the API token to create, shown to the user when they approve. Typically the app and device, such as "Meerkat for iPhone". */
+            name: string;
+        } & {
+            [key: string]: unknown;
+        };
+        DeviceAuthStarted: {
+            /** @description Secret the app polls with. Never show it to the user. */
+            device_code: string;
+            /**
+             * Format: int64
+             * @description Seconds until the request expires.
+             */
+            expires_in: number;
+            /**
+             * Format: int64
+             * @description Minimum seconds between polls.
+             */
+            interval: number;
+            /** @description Code the user types at verification_uri. */
+            user_code: string;
+            /** @description Page the user opens in a browser. */
+            verification_uri: string;
+            /** @description The same page with the user code filled in, for a link or QR code. */
+            verification_uri_complete: string;
+        };
+        DeviceAuthToken: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** @description The API token. Send it as Authorization: Bearer <token>. It is shown only here. */
+            token: string;
+        };
+        DeviceAuthUserCodeBody: {
+            /** @description Case and separators are ignored. */
+            user_code: string;
+        } & {
+            [key: string]: unknown;
         };
         Error: {
             error: components["schemas"]["ErrorDetail"];
@@ -183,6 +321,169 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NoteSaved"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "start-device-auth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceAuthStartBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceAuthStarted"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "approve-device-auth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceAuthUserCodeBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "deny-device-auth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceAuthUserCodeBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-device-auth-request": {
+        parameters: {
+            query: {
+                user_code: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceAuthPending"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "poll-device-auth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceAuthPollBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceAuthToken"];
                 };
             };
             /** @description Error */
