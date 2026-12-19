@@ -565,3 +565,23 @@ func TestImportData_ActivityEndDateSurvivesExportAndImport(t *testing.T) {
 	assert.True(t, trip.EndDate.Equal(end))
 	assert.Nil(t, lunch.EndDate)
 }
+
+func TestImportData_ActivityWithUnusableEndDateIsImportedWithoutIt(t *testing.T) {
+	db := newTestDB(t)
+	user := newTestUser(t, db, "owner", false)
+	file := "=== CONTACTS ===\nID,Firstname\n1,Ann\n\n=== ACTIVITIES ===\n" +
+		"ID,Title,Description,Location,Date,Contact Names,Created At,Updated At,Contact IDs,End Date\n" +
+		"1,Trip,,,2026-07-10T00:00:00Z,,,,,2026-07-08T00:00:00Z\n" +
+		"2,Fair,,,2026-07-10T00:00:00Z,,,,,soon\n" +
+		"3,Lunch,,,2026-07-10T00:00:00Z,,,,,\n"
+
+	result := importCSV(t, db, user.ID, "/import", []byte(file))
+	assert.Equal(t, models.DataImportCount{Created: 3}, result.Activities)
+	require.Len(t, result.Warnings, 2)
+	assert.Contains(t, result.Warnings[0], `Activity "Trip" (row 1): its end date is invalid or before its date`)
+	assert.Contains(t, result.Warnings[1], `Activity "Fair" (row 2)`)
+
+	var withEnd int64
+	require.NoError(t, db.Model(&models.Activity{}).Where("end_date IS NOT NULL").Count(&withEnd).Error)
+	assert.Zero(t, withEnd)
+}
