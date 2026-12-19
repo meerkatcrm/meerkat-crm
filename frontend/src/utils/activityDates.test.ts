@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { endDateToSend } from './activityDates';
 
-vi.mock('./today', () => ({ todayISO: () => '2026-07-10' }));
+// Half past midnight on the 11th in UTC+2: the day an empty date is saved as is still the 10th.
+vi.mock('./now', () => ({ now: () => new Date('2026-07-11T00:30:00+02:00') }));
 
 describe('endDateToSend', () => {
   it('sends a later day as the end date', () => {
@@ -18,7 +19,7 @@ describe('endDateToSend', () => {
     expect(endDateToSend('2026-07-10', '2026-07-09')).toBeUndefined();
   });
 
-  it('measures against today when the date is empty', () => {
+  it('measures against the day an empty date is saved as', () => {
     expect(endDateToSend('', '2026-07-12')).toBe('2026-07-12T00:00:00.000Z');
     expect(endDateToSend('', '2026-07-09')).toBeUndefined();
   });

@@ -1,4 +1,4 @@
-import { todayISO } from './today';
+import { now } from './now';
 
 /**
  * The end_date to send for an activity. Both arguments are what parseDateInput returned
@@ -7,7 +7,8 @@ import { todayISO } from './today';
  */
 export function endDateToSend(date: string | null, endDate: string | null): string | null | undefined {
   if (endDate === null) return undefined;
-  const firstDay = date || todayISO(); // an activity saved without a date is saved as today
+  // An activity saved without a date gets now().toISOString(): measure against that day.
+  const firstDay = date || now().toISOString().slice(0, 10);
   if (!endDate || endDate === firstDay) return null;
   return endDate > firstDay ? new Date(endDate).toISOString() : undefined;
 }
