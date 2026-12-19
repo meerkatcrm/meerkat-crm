@@ -171,22 +171,41 @@ func addFileToTar(tw *tar.Writer, path, name string, now time.Time) error {
 	if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o600, Size: info.Size(), ModTime: now.UTC()}); err != nil {
 		return err
 	}
-	_, err = io.CopyN(tw, f, info.Size())
+	return copyExactly(tw, f, info.Size())
+}
+
+// copyExactly writes size bytes to w: those of r, then zeros if r ends early. The
+// tar header has already promised the size, and a photo that is replaced by a
+// shorter one while it is read must not fail the whole backup.
+func copyExactly(w io.Writer, r io.Reader, size int64) error {
+	n, err := io.CopyN(w, r, size)
+	if errors.Is(err, io.EOF) {
+		_, err = w.Write(make([]byte, size-n))
+	}
 	return err
 }
 
 // addPhotosToTar adds the regular files under photoDir as "photos/<relative path>".
-// Symlinks are skipped (they could point outside the directory) and so is the
-// backup directory itself when it lives inside the photo directory.
+// Symlinks inside it are skipped (they could point outside the directory) and so
+// is the backup directory itself when it lives inside the photo directory. The
+// photo directory may itself be a symlink: the walk would not follow it, so it
+// is resolved first.
 func addPhotosToTar(tw *tar.Writer, photoDir, backupDir string, now time.Time) error {
-	root, err := filepath.Abs(photoDir)
+	root, err := filepath.EvalSymlinks(photoDir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err == nil {
+		root, err = filepath.Abs(root)
+	}
 	if err != nil {
 		return err
 	}
-	if _, err := os.Stat(root); errors.Is(err, fs.ErrNotExist) {
-		return nil
+	skip := backupDir
+	if resolved, err := filepath.EvalSymlinks(backupDir); err == nil {
+		skip = resolved
 	}
-	skip, _ := filepath.Abs(backupDir)
+	skip, _ = filepath.Abs(skip)
 	return filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if errors.Is(err, fs.ErrNotExist) {

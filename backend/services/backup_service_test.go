@@ -2,11 +2,13 @@ package services
 
 import (
 	"archive/tar"
+	"bytes"
 	"compress/gzip"
 	"io"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -141,6 +143,35 @@ func TestCreateBackupSkipsBackupDirInsidePhotoDir(t *testing.T) {
 	for name := range readBackup(t, filepath.Join(dir, b.Name)) {
 		assert.NotContains(t, name, "backups", "earlier backups must not be nested")
 	}
+}
+
+func TestCreateBackupFollowsASymlinkedPhotoDir(t *testing.T) {
+	db, _ := newWALDB(t)
+	real := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(real, "a.jpg"), []byte("photo-a"), 0o600))
+	// The backups live inside the photos, reached through the link as well.
+	link := filepath.Join(t.TempDir(), "photos")
+	require.NoError(t, os.Symlink(real, link))
+	dir := filepath.Join(link, "backups")
+
+	_, err := CreateBackup(db, dir, link, time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC))
+	require.NoError(t, err)
+	b, err := CreateBackup(db, dir, link, time.Date(2030, 1, 2, 0, 0, 0, 0, time.UTC))
+	require.NoError(t, err)
+
+	files := readBackup(t, filepath.Join(dir, b.Name))
+	assert.Equal(t, []byte("photo-a"), files["photos/a.jpg"])
+	assert.Len(t, files, 2, "the database and the photo, not the earlier backup")
+}
+
+func TestCopyExactlyPadsAFileThatShrank(t *testing.T) {
+	var out bytes.Buffer
+	require.NoError(t, copyExactly(&out, strings.NewReader("abc"), 5))
+	assert.Equal(t, []byte("abc\x00\x00"), out.Bytes())
+
+	out.Reset()
+	require.NoError(t, copyExactly(&out, strings.NewReader("abcdef"), 4))
+	assert.Equal(t, "abcd", out.String(), "a file that grew is cut at the promised size")
 }
 
 func TestCreateBackupSameSecondDoesNotOverwrite(t *testing.T) {
