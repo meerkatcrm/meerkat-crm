@@ -19,6 +19,7 @@ import CustomFieldsSettings from './components/CustomFieldsSettings';
 import ContactFieldSettings from './components/ContactFieldSettings';
 import CalendarSyncSettings from './components/CalendarSyncSettings';
 import ContactSyncSettings from './components/ContactSyncSettings';
+import IcsFeedSettings from './components/IcsFeedSettings';
 import PhoneIphoneIcon from '@mui/icons-material/PhoneIphone';
 import CircleFilterSettings from './components/CircleFilterSettings';
 import MonicaImportDialog from './components/MonicaImportDialog';
@@ -80,6 +81,8 @@ export default function DataSettingsPage() {
       <CustomFieldsSettings key={customFieldsVersion} />
 
       <CalendarSyncSettings />
+
+      <IcsFeedSettings />
 
       <ContactSyncSettings />
 

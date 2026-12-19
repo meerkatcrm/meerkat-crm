@@ -490,6 +490,25 @@
     },
     "dateInvalid": "Invalid date format. Check your date format setting."
   },
+  "icsFeed": {
+    "title": "Calendar feed (ICS)",
+    "description": "Subscribe to your birthdays and reminders from any calendar app. Anyone who has the feed URL can read them, so keep it private.",
+    "inactive": "No calendar feed yet.",
+    "active": "Feed active since {{date}}.",
+    "lastFetched": "Last fetched: {{date}}.",
+    "neverFetched": "Not fetched yet.",
+    "create": "Create feed URL",
+    "replace": "New URL",
+    "revoke": "Revoke feed",
+    "replaceConfirm": "The current URL stops working at once. Calendars subscribed to it need the new URL.",
+    "revokeConfirm": "The feed URL stops working at once. You can create a new one later.",
+    "revoked": "Calendar feed revoked",
+    "urlTitle": "Calendar feed URL",
+    "urlWarning": "This URL is not shown again. Copy it now and add it to your calendar app as a subscription.",
+    "copy": "Copy",
+    "copied": "Copied!",
+    "done": "Done, I saved it"
+  },
   "trash": {
     "title": "Trash",
     "description_one": "Deleted contacts stay here for {{count}} day and are then deleted for good.",

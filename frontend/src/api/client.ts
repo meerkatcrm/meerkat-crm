@@ -2,7 +2,7 @@
 // Uses httpOnly cookies for authentication (credentials: 'include')
 import { extractDetailMessage } from './errorHandling';
 
-const API_SERVER_URL = import.meta.env.REACT_APP_API_URL || '';
+export const API_SERVER_URL = import.meta.env.REACT_APP_API_URL || '';
 export const API_BASE_URL = `${API_SERVER_URL}/api/v1`;
 
 // Default request timeout in milliseconds (30 seconds)

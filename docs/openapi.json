@@ -177,6 +177,52 @@
         ],
         "type": "object"
       },
+      "IcsFeed": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "last_fetched_at": {
+            "description": "When a calendar app last read the feed, to the minute.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "created_at",
+          "last_fetched_at"
+        ],
+        "type": "object"
+      },
+      "IcsFeedCreated": {
+        "additionalProperties": false,
+        "properties": {
+          "feed": {
+            "$ref": "#/components/schemas/IcsFeed"
+          },
+          "path": {
+            "description": "Path of the feed on this server. It holds the secret token.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "feed",
+          "path"
+        ],
+        "type": "object"
+      },
       "MessageBody": {
         "additionalProperties": false,
         "properties": {
@@ -691,6 +737,95 @@
         "summary": "Fetch the API token of an approved sign-in, once. Needs no authentication",
         "tags": [
           "device-auth"
+        ]
+      }
+    },
+    "/ics-feed": {
+      "delete": {
+        "operationId": "delete-ics-feed",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Revoke the calendar feed",
+        "tags": [
+          "calendar feed"
+        ]
+      },
+      "get": {
+        "operationId": "get-ics-feed",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IcsFeed"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Whether the user has a calendar feed, and when it was last fetched",
+        "tags": [
+          "calendar feed"
+        ]
+      },
+      "post": {
+        "operationId": "create-ics-feed",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IcsFeedCreated"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Create the calendar feed, or give it a new URL (the old one stops working)",
+        "tags": [
+          "calendar feed"
         ]
       }
     },

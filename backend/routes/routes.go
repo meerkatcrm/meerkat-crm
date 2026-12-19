@@ -26,6 +26,12 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 	// Health check endpoint (no versioning, standard practice)
 	router.GET("/health", controllers.HealthCheck)
 
+	// Calendar feed (ICS). Public on purpose: calendar apps cannot send cookies or
+	// headers, so the unguessable token in the path is the only credential. Outside
+	// /api/v1, whose path parameters are all row ids.
+	router.GET(middleware.IcsFeedRoute, middleware.APIRateLimitMiddleware(), controllers.ServeIcsFeed)
+	router.HEAD(middleware.IcsFeedRoute, middleware.APIRateLimitMiddleware(), controllers.ServeIcsFeed)
+
 	// API v1 routes
 	v1 := router.Group("/api/v1")
 	v1.Use(middleware.NumericIDParamsMiddleware())
@@ -279,6 +285,7 @@ func registerCardDAVRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB) 
 func RegisterOperations(public, protected huma.API) {
 	controllers.RegisterNoteOperations(protected)
 	controllers.RegisterTrashOperations(protected)
+	controllers.RegisterIcsFeedOperations(protected)
 	controllers.RegisterDeviceAuthOperations(public, protected)
 }
 

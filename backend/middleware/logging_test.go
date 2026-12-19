@@ -99,3 +99,32 @@ func TestLoggingMiddleware_IncludesHandlerErrors(t *testing.T) {
 	assert.Equal(t, "error", entry["level"])
 	assert.Contains(t, entry["error"], "database is on fire")
 }
+
+// The calendar feed's path holds its secret token: neither log may show it.
+func TestLogsLeaveOutTheIcsFeedToken(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	orig, level := logger.Logger, zerolog.GlobalLevel()
+	t.Cleanup(func() {
+		logger.Logger = orig
+		zerolog.SetGlobalLevel(level)
+	})
+	var app, access bytes.Buffer
+	logger.Logger = zerolog.New(&app)
+	zerolog.SetGlobalLevel(zerolog.DebugLevel)
+
+	r := gin.New()
+	r.Use(gin.LoggerWithConfig(gin.LoggerConfig{Output: &access, Skip: HasSecretPath}), LoggingMiddleware())
+	r.GET(IcsFeedRoute, func(c *gin.Context) { c.Status(http.StatusOK) })
+	r.GET("/other/:id", func(c *gin.Context) { c.Status(http.StatusOK) })
+
+	// The POST matches no route: the path alone must be enough to keep it out.
+	for _, method := range []string{http.MethodGet, http.MethodPost} {
+		r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(method, "/ics/SECRETTOKEN.ics", nil))
+	}
+	assert.NotContains(t, app.String()+access.String(), "SECRETTOKEN")
+	assert.Contains(t, app.String(), IcsFeedRoute)
+
+	r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/other/42", nil))
+	assert.Contains(t, app.String(), "/other/42")
+	assert.Contains(t, access.String(), "/other/42")
+}

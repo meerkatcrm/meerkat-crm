@@ -490,6 +490,25 @@
     },
     "dateInvalid": "日期格式无效。请检查您的日期格式设置。"
   },
+  "icsFeed": {
+    "title": "日历订阅（ICS）",
+    "description": "在任何日历应用中订阅您的生日和提醒。任何拥有订阅链接的人都能读取这些内容，请妥善保管。",
+    "inactive": "尚未创建日历订阅。",
+    "active": "订阅自 {{date}} 起生效。",
+    "lastFetched": "上次读取：{{date}}。",
+    "neverFetched": "尚未被读取。",
+    "create": "创建订阅链接",
+    "replace": "更换链接",
+    "revoke": "撤销订阅",
+    "replaceConfirm": "当前链接将立即失效。已订阅的日历需要改用新链接。",
+    "revokeConfirm": "订阅链接将立即失效。您以后可以重新创建。",
+    "revoked": "日历订阅已撤销",
+    "urlTitle": "日历订阅链接",
+    "urlWarning": "此链接不会再次显示。请立即复制，并在日历应用中添加为订阅。",
+    "copy": "复制",
+    "copied": "已复制！",
+    "done": "完成，我已保存"
+  },
   "trash": {
     "title": "回收站",
     "description_one": "已删除的联系人会在此保留 {{count}} 天，之后将被永久删除。",

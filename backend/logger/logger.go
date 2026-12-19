@@ -103,7 +103,7 @@ func FromContext(c *gin.Context) *zerolog.Logger {
 	// Add request info
 	l = l.With().
 		Str("method", c.Request.Method).
-		Str("path", c.Request.URL.Path).
+		Str("path", RequestPath(c)).
 		Str("ip", c.ClientIP()).
 		Logger()
 

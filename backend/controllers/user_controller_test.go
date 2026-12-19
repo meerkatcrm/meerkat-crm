@@ -685,7 +685,7 @@ func TestDeleteUser_RemovesAPITokens(t *testing.T) {
 	db, _ := setupRouter()
 	db.AutoMigrate(&models.ApiToken{}, &models.Webhook{}, &models.WebhookDelivery{}, &models.CalendarEventLink{},
 		&models.CalendarSubscription{}, &models.CardDAVContactLink{}, &models.CardDAVConnection{}, &models.CardDAVSync{},
-		&models.ContactDuplicateDismissal{}, &models.ReminderCompletion{}, &models.DeviceAuthRequest{})
+		&models.ContactDuplicateDismissal{}, &models.ReminderCompletion{}, &models.DeviceAuthRequest{}, &models.IcsFeed{})
 	admin := models.User{Username: "tokenadmin", Email: "tokenadmin@example.com", Password: "x", IsAdmin: true}
 	target := models.User{Username: "tokentarget", Email: "tokentarget@example.com", Password: "x"}
 	db.Create(&admin)
