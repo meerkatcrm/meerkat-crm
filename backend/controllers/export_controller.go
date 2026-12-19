@@ -470,14 +470,14 @@ var filenameUnsafeChars = regexp.MustCompile(`[^a-z0-9]+`)
 func contactVCardDisposition(firstname, lastname string) string {
 	header := "attachment; filename=" + contactFilenameSlug(firstname, lastname) + ".vcf"
 
-	// Control characters and path separators have no place in a file name, and a
-	// direction override would let it display as another name. Joiners stay: Persian
-	// and Indic names need them.
+	// Control characters and the characters a file system refuses (Windows is the
+	// strictest) have no place in a file name, and a direction override would let it
+	// display as another name. Joiners stay: Persian and Indic names need them.
 	name := strings.Map(func(r rune) rune {
 		switch {
 		case unicode.Is(unicode.Bidi_Control, r):
 			return -1
-		case unicode.IsControl(r), r == '/', r == '\\':
+		case unicode.IsControl(r), strings.ContainsRune(`/\<>:"|?*`, r):
 			return ' '
 		}
 		return r
