@@ -372,7 +372,7 @@
     "female": "Femenino",
     "other": "Otro",
     "deleteContact": "Eliminar Contacto",
-    "confirmDeleteContact": "¿Estás seguro de que quieres eliminar a {{name}}? Esta acción no se puede deshacer y también eliminará todas las notas, actividades y recordatorios asociados con este contacto.",
+    "confirmDeleteContact": "¿Seguro que quieres eliminar a {{name}}? El contacto pasa a la papelera con sus notas y recordatorios, y se puede restaurar desde allí.",
     "deleteContactError": "Error al eliminar el contacto. Inténtalo de nuevo.",
     "updateError": "Error al actualizar el contacto. Verifica tu entrada e inténtalo de nuevo.",
     "firstNameRequired": "El nombre es obligatorio",
@@ -486,6 +486,24 @@
       "yearly": "Anual"
     },
     "dateInvalid": "Formato de fecha inválido. Verifica tu configuración de formato de fecha."
+  },
+  "trash": {
+    "title": "Papelera",
+    "description_one": "Los contactos eliminados permanecen aquí {{count}} día y después se eliminan definitivamente.",
+    "description_other": "Los contactos eliminados permanecen aquí {{count}} días y después se eliminan definitivamente.",
+    "descriptionKept": "Los contactos eliminados permanecen aquí hasta que los elimines definitivamente.",
+    "empty": "La papelera está vacía.",
+    "deletedOn": "Eliminado el {{date}}",
+    "purgedOn": "se eliminará definitivamente el {{date}}",
+    "restore": "Restaurar",
+    "restored": "{{name}} se ha restaurado.",
+    "purge": "Eliminar definitivamente",
+    "purgeConfirm": "¿Eliminar definitivamente a {{name}}? Las notas, recordatorios, relaciones y fotos de este contacto se eliminarán con él. Esta acción no se puede deshacer.",
+    "purged": "{{name}} se ha eliminado definitivamente.",
+    "emptyButton": "Vaciar papelera",
+    "emptyConfirm_one": "¿Eliminar definitivamente el contacto de la papelera? Esta acción no se puede deshacer.",
+    "emptyConfirm_other": "¿Eliminar definitivamente los {{count}} contactos de la papelera? Esta acción no se puede deshacer.",
+    "emptied": "La papelera se ha vaciado."
   },
   "common": {
     "chooseDate": "Elegir fecha",
@@ -875,6 +893,7 @@
         "contact.created": "Contacto Creado",
         "contact.updated": "Contacto Actualizado",
         "contact.deleted": "Contacto Eliminado",
+        "contact.restored": "Contacto Restaurado",
         "note.created": "Nota Creada",
         "note.updated": "Nota Actualizada",
         "note.deleted": "Nota Eliminada",

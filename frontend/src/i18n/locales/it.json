@@ -372,7 +372,7 @@
     "female": "Femmina",
     "other": "Altro",
     "deleteContact": "Elimina Contatto",
-    "confirmDeleteContact": "Sei sicuro di voler eliminare {{name}}? Questa azione non può essere annullata ed eliminerà anche tutte le note, attività e promemoria associati a questo contatto.",
+    "confirmDeleteContact": "Vuoi davvero eliminare {{name}}? Il contatto viene spostato nel cestino con le sue note e i suoi promemoria e può essere ripristinato da lì.",
     "deleteContactError": "Impossibile eliminare il contatto. Riprova.",
     "updateError": "Impossibile aggiornare il contatto. Controlla i dati inseriti e riprova.",
     "firstNameRequired": "Il nome è obbligatorio",
@@ -486,6 +486,24 @@
       "yearly": "Annuale"
     },
     "dateInvalid": "Formato data non valido. Controlla le impostazioni del formato data."
+  },
+  "trash": {
+    "title": "Cestino",
+    "description_one": "I contatti eliminati restano qui per {{count}} giorno, poi vengono eliminati definitivamente.",
+    "description_other": "I contatti eliminati restano qui per {{count}} giorni, poi vengono eliminati definitivamente.",
+    "descriptionKept": "I contatti eliminati restano qui finché non li elimini definitivamente.",
+    "empty": "Il cestino è vuoto.",
+    "deletedOn": "Eliminato il {{date}}",
+    "purgedOn": "eliminazione definitiva il {{date}}",
+    "restore": "Ripristina",
+    "restored": "{{name}} è stato ripristinato.",
+    "purge": "Elimina definitivamente",
+    "purgeConfirm": "Eliminare definitivamente {{name}}? Note, promemoria, relazioni e foto di questo contatto verranno eliminati con esso. L'operazione non può essere annullata.",
+    "purged": "{{name}} è stato eliminato definitivamente.",
+    "emptyButton": "Svuota cestino",
+    "emptyConfirm_one": "Eliminare definitivamente il contatto nel cestino? L'operazione non può essere annullata.",
+    "emptyConfirm_other": "Eliminare definitivamente tutti i {{count}} contatti nel cestino? L'operazione non può essere annullata.",
+    "emptied": "Il cestino è stato svuotato."
   },
   "common": {
     "chooseDate": "Scegli data",
@@ -875,6 +893,7 @@
         "contact.created": "Contatto creato",
         "contact.updated": "Contatto aggiornato",
         "contact.deleted": "Contatto eliminato",
+        "contact.restored": "Contatto ripristinato",
         "note.created": "Nota creata",
         "note.updated": "Nota aggiornata",
         "note.deleted": "Nota eliminata",

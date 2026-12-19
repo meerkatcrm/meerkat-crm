@@ -62,6 +62,7 @@ type Config struct {
 	CalDAVSyncIntervalHours  int    // Interval in hours for the scheduled calendar sync job
 	CalDAVBlockPrivateURLs   bool   // Block calendar sync requests to private/loopback addresses (useful for cloud deployments)
 	CardDAVSyncIntervalHours int    // Interval in hours for the scheduled CardDAV contact sync job
+	TrashRetentionDays       int    // Days a deleted contact stays in the trash before it is deleted for good; 0 keeps it until deleted by hand
 	CardDAVBlockPrivateURLs  bool   // Block contact sync requests to private/loopback addresses (defaults to CALDAV_BLOCK_PRIVATE_URLS)
 	MonicaBlockPrivateURLs   bool   // Block Monica import requests to private/loopback addresses (useful for cloud deployments)
 	MetricsEnabled           bool   // Serve Prometheus metrics (off by default)
@@ -133,6 +134,12 @@ func LoadConfig() *Config {
 	if cfg.CalDAVSyncIntervalHours < 1 {
 		log.Println("WARN: CALDAV_SYNC_INTERVAL_HOURS must be at least 1, using 1")
 		cfg.CalDAVSyncIntervalHours = 1
+	}
+
+	cfg.TrashRetentionDays = getIntEnv("TRASH_RETENTION_DAYS", 30)
+	if cfg.TrashRetentionDays < 0 {
+		log.Println("WARN: TRASH_RETENTION_DAYS must not be negative, using 0 (the trash is never emptied automatically)")
+		cfg.TrashRetentionDays = 0
 	}
 
 	cfg.CardDAVSyncIntervalHours = getIntEnv("CARDDAV_SYNC_INTERVAL_HOURS", 6)

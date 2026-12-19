@@ -48,9 +48,10 @@ func TestDeletePathsWithForeignKeysEnforced(t *testing.T) {
 	require.NoError(t, db.Create(&models.Relationship{UserID: victim.ID, ContactID: b.ID, RelatedContactID: &d.ID, Name: "Sibling", Type: "family"}).Error)
 	_, err = services.MergeContacts(db, victim.ID, c.ID, d.ID, nil)
 	require.NoError(t, err)
-	var source models.Contact
-	require.NoError(t, db.Unscoped().First(&source, d.ID).Error, "the merge source is soft-deleted, which the relationships -> contacts exemption relies on")
-	require.True(t, source.DeletedAt.Valid)
+	// The merge source is deleted for good, which the foreign keys of its rows must allow.
+	var sources int64
+	require.NoError(t, db.Unscoped().Model(&models.Contact{}).Where("id = ?", d.ID).Count(&sources).Error)
+	require.Zero(t, sources)
 
 	// User delete hard-deletes the user row, which every user_id foreign key references.
 	adminRouter := routerAs(db, admin.ID, cfg)

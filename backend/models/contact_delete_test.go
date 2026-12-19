@@ -1,6 +1,8 @@
 package models
 
 import (
+	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -9,7 +11,7 @@ import (
 
 func TestDeleteContactCascade(t *testing.T) {
 	db := setupTestDB(t)
-	if err := db.AutoMigrate(&Reminder{}, &Note{}, &Relationship{}, &Activity{}, &User{}); err != nil {
+	if err := db.AutoMigrate(&Reminder{}, &ReminderCompletion{}, &Note{}, &Relationship{}, &Activity{}, &User{}, &ContactDuplicateDismissal{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 
@@ -35,6 +37,8 @@ func TestDeleteContactCascade(t *testing.T) {
 		&Reminder{UserID: 1, ContactID: &gone.ID, Message: "call", RemindAt: time.Now(), Recurrence: "once"},
 		&Reminder{UserID: 1, ContactID: &kept.ID, Message: "write", RemindAt: time.Now(), Recurrence: "once"},
 		&Note{UserID: 1, ContactID: &gone.ID, Content: "note", Date: time.Now()},
+		&ReminderCompletion{UserID: 1, ContactID: gone.ID, Message: "called", CompletedAt: time.Now()},
+		&ContactDuplicateDismissal{UserID: 1, ContactAID: gone.ID, ContactBID: kept.ID},
 		&EmploymentHistory{UserID: 1, ContactID: gone.ID, Organization: "Acme"},
 		&Relationship{UserID: 1, ContactID: gone.ID, Name: "Kid", Type: "child"},
 		&Relationship{UserID: 1, ContactID: kept.ID, Name: "Gone", Type: "friend", RelatedContactID: &gone.ID},
@@ -68,7 +72,6 @@ func TestDeleteContactCascade(t *testing.T) {
 		"employment history":  count(t, db, &EmploymentHistory{}, "contact_id = ?", gone.ID),
 		"own relationships":   count(t, db, &Relationship{}, "contact_id = ?", gone.ID),
 		"incoming link":       count(t, db, &Relationship{}, "related_contact_id = ?", gone.ID),
-		"activity membership": countRaw(t, db, "SELECT COUNT(*) FROM activity_contacts WHERE contact_id = ?", gone.ID),
 		"self contact mark":   count(t, db, &User{}, "id = 1 AND self_contact_id IS NOT NULL"),
 	} {
 		if got != 0 {
@@ -76,6 +79,7 @@ func TestDeleteContactCascade(t *testing.T) {
 		}
 	}
 	for name, got := range map[string]int64{
+		"activity membership, kept for a restore": countRaw(t, db, "SELECT COUNT(*) FROM activity_contacts WHERE contact_id = ?", gone.ID),
 		"other contact":                count(t, db, &Contact{}, "id = ?", kept.ID),
 		"other contact's reminder":     count(t, db, &Reminder{}, "contact_id = ?", kept.ID),
 		"incoming relationship itself": count(t, db, &Relationship{}, "contact_id = ? AND name = ?", kept.ID, "Gone"),
@@ -86,6 +90,92 @@ func TestDeleteContactCascade(t *testing.T) {
 		if got != 1 {
 			t.Errorf("%s: want 1 row, got %d", name, got)
 		}
+	}
+
+	// A note deleted long before the contact stays deleted when the contact comes back.
+	old := Note{UserID: 1, ContactID: &gone.ID, Content: "old", Date: time.Now()}
+	if err := db.Create(&old).Error; err != nil {
+		t.Fatalf("seed old note: %v", err)
+	}
+	if err := db.Model(&old).UpdateColumn("deleted_at", time.Now().Add(-time.Hour)).Error; err != nil {
+		t.Fatalf("delete old note: %v", err)
+	}
+
+	// Restore: only the owner's, and only a contact that is in the trash.
+	for name, args := range map[string][2]uint{"other user": {2, gone.ID}, "live contact": {1, kept.ID}} {
+		err := db.Transaction(func(tx *gorm.DB) error {
+			_, err := RestoreContactCascade(tx, args[0], args[1])
+			return err
+		})
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			t.Fatalf("restore as %s: want not found, got %v", name, err)
+		}
+	}
+	var restored *Contact
+	if err := db.Transaction(func(tx *gorm.DB) (err error) {
+		restored, err = RestoreContactCascade(tx, 1, gone.ID)
+		return err
+	}); err != nil {
+		t.Fatalf("restore: %v", err)
+	}
+	if restored.Firstname != "Gone" || restored.DeletedAt.Valid {
+		t.Fatalf("restored contact: %+v", restored)
+	}
+	for name, got := range map[string]int64{
+		"contact":             count(t, db, &Contact{}, "id = ?", gone.ID),
+		"reminders":           count(t, db, &Reminder{}, "contact_id = ?", gone.ID),
+		"notes":               count(t, db, &Note{}, "contact_id = ?", gone.ID),
+		"employment history":  count(t, db, &EmploymentHistory{}, "contact_id = ?", gone.ID),
+		"own relationships":   count(t, db, &Relationship{}, "contact_id = ?", gone.ID),
+		"activity membership": countRaw(t, db, "SELECT COUNT(*) FROM activity_contacts WHERE contact_id = ?", gone.ID),
+	} {
+		if got != 1 {
+			t.Errorf("after restore, %s: want 1 row, got %d", name, got)
+		}
+	}
+
+	// Hard delete: the wrong owner removes nothing, the owner removes every row.
+	if err := db.Transaction(func(tx *gorm.DB) error { return HardDeleteContact(tx, 2, gone.ID) }); err != nil {
+		t.Fatalf("hard delete as other user: %v", err)
+	}
+	if n := count(t, db, &Note{}, "contact_id = ?", gone.ID); n != 1 {
+		t.Fatalf("another user's hard delete removed notes")
+	}
+	if err := db.Transaction(func(tx *gorm.DB) error { return HardDeleteContact(tx, 1, gone.ID) }); err != nil {
+		t.Fatalf("hard delete: %v", err)
+	}
+	for _, table := range []string{"contacts WHERE id", "reminders WHERE contact_id", "reminder_completions WHERE contact_id", "notes WHERE contact_id",
+		"employment_histories WHERE contact_id", "relationships WHERE contact_id", "activity_contacts WHERE contact_id", "contact_duplicate_dismissals WHERE contact_a_id"} {
+		if n := countRaw(t, db, "SELECT COUNT(*) FROM "+table+" = ?", gone.ID); n != 0 {
+			t.Errorf("after hard delete, %s: %d rows left", table, n)
+		}
+	}
+	if n := count(t, db, &Contact{}, "id = ?", kept.ID); n != 1 {
+		t.Errorf("hard delete removed another contact")
+	}
+}
+
+func TestRestoreContactCascadeReplacesAReleasedVCardUID(t *testing.T) {
+	db := setupTestDB(t)
+	if err := db.AutoMigrate(&Reminder{}, &Note{}, &Relationship{}); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	old := Contact{UserID: 1, Firstname: "Old", VCardUID: "uid-1"}
+	if err := db.Create(&old).Error; err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if err := db.Delete(&old).Error; err != nil {
+		t.Fatalf("delete: %v", err)
+	}
+	if err := ReleaseDeletedVCardUID(db, 1, "uid-1"); err != nil {
+		t.Fatalf("release: %v", err)
+	}
+	restored, err := RestoreContactCascade(db, 1, old.ID)
+	if err != nil {
+		t.Fatalf("restore: %v", err)
+	}
+	if restored.VCardUID == "" || strings.Contains(restored.VCardUID, "uid-1") {
+		t.Errorf("restored contact kept the released UID: %q", restored.VCardUID)
 	}
 }
 

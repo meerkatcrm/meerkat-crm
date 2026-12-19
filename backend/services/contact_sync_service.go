@@ -884,26 +884,27 @@ func (r *contactSyncRun) applyRemoteChange(obj *remoteObject, link *models.CardD
 	}
 
 	switch {
+	case (contact == nil || contact.DeletedAt.Valid) && !r.pushEnabled():
+		// Pull-only: the local deletion is a local-side decision that the
+		// server never learns about; never resurrect the contact. A link
+		// without a contact is one purged from the trash.
+		link.RemoteETag = obj.ETag
+		r.saveLink(link)
+		r.stats.Skipped++
 	case contact == nil:
-		// Link points at a vanished row; recreate from remote.
+		// Edit beats delete, and the contact was purged from the trash: recreate from remote.
 		r.pullCreate(obj, link)
 	case contact.DeletedAt.Valid:
-		if !r.pushEnabled() {
-			// Pull-only: the local deletion is a local-side decision that the
-			// server never learns about; never resurrect the contact.
-			link.RemoteETag = obj.ETag
-			r.saveLink(link)
-			r.stats.Skipped++
-			return
-		}
-		// Edit beats delete: restore the contact with the remote data.
-		// UpdateColumn skips the Contact hooks, which would run on a model
-		// without a primary key here.
-		if err := r.db.Unscoped().Model(&models.Contact{}).Where("id = ?", contact.ID).UpdateColumn("deleted_at", nil).Error; err != nil {
+		// Edit beats delete: take the contact out of the trash, with the remote data.
+		var restored *models.Contact
+		if err := r.db.Transaction(func(tx *gorm.DB) (err error) {
+			restored, err = models.RestoreContactCascade(tx, r.conn.UserID, contact.ID)
+			return err
+		}); err != nil {
 			r.recordItemError(err, "Failed to restore deleted contact", map[string]string{"path": obj.Path})
 			return
 		}
-		contact.DeletedAt = gorm.DeletedAt{}
+		*contact = *restored
 		r.pullUpdate(obj, link, contact)
 	case r.localChanged(contact, link):
 		// Both sides moved since the recorded merge base: a real conflict.
@@ -1151,7 +1152,7 @@ func (r *contactSyncRun) reconcileRemoteDeletions() {
 			r.pushContact(contact, link, false)
 		default:
 			// Pull is necessarily enabled here: the case above covers every
-			// push-only path. Deleted remotely, so soft-delete locally.
+			// push-only path. Deleted remotely, so it goes to the trash locally.
 			if err := r.db.Transaction(func(tx *gorm.DB) error {
 				if err := models.DeleteContactCascade(tx, contact.UserID, contact.ID); err != nil {
 					return err
@@ -1161,7 +1162,6 @@ func (r *contactSyncRun) reconcileRemoteDeletions() {
 				r.recordItemError(err, "Failed to delete contact removed on server", map[string]string{"path": link.RemotePath})
 				continue
 			}
-			mcarddav.RemoveContactPhotoFiles(r.cfg.ProfilePhotoDir, *contact)
 			r.markLinkDropped(link)
 			r.stats.PulledDeleted++
 		}
