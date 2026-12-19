@@ -14,6 +14,7 @@
     "settings": "设置",
     "profile": "个人资料",
     "users": "用户",
+    "backups": "备份",
     "apiTokens": "API 令牌",
     "integrations": "集成",
     "data": "数据",
@@ -507,6 +508,22 @@
     "emptyConfirm_one": "要永久删除回收站中的联系人吗？此操作无法撤销。",
     "emptyConfirm_other": "要永久删除回收站中的全部 {{count}} 位联系人吗？此操作无法撤销。",
     "emptied": "回收站已清空。"
+  },
+  "backups": {
+    "title": "备份",
+    "warning": "每个备份都包含此服务器上所有用户的数据（联系人、笔记、提醒、账户和密码哈希）以及所有照片。请将其保存在安全的地方。",
+    "scheduleOn": "每天 {{time}}（{{timezone}}）自动创建一个备份。",
+    "scheduleOff": "不会自动创建备份（BACKUP_ENABLED）。",
+    "kept_one": "仅保留最新的备份。",
+    "kept_other": "保留最新的 {{count}} 个备份。",
+    "location": "备份存放在服务器的 {{directory}} 中。",
+    "empty": "还没有备份。",
+    "create": "立即备份",
+    "created": "备份已创建",
+    "download": "下载",
+    "delete": "删除",
+    "deleteConfirm": "要删除 {{date}} 的备份吗？此操作无法撤销。",
+    "deleted": "备份已删除"
   },
   "common": {
     "chooseDate": "选择日期",

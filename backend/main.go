@@ -161,6 +161,24 @@ func main() {
 			logger.Info().Int64("deliveries", n).Msg("Purged old webhook deliveries")
 		}
 	}))
+	if cfg.BackupEnabled {
+		// On the wall clock, not clk: FAKE_NOW must not date a real file.
+		backupTask := func() {
+			b, err := services.RunBackup(db, cfg.BackupDir, cfg.ProfilePhotoDir, cfg.BackupRetentionCount, time.Now())
+			metrics.JobDone(services.JobBackup, err)
+			if err != nil {
+				logger.Error().Err(err).Msg("Scheduled backup failed")
+			}
+			if b.ID != 0 {
+				logger.Info().Str("backup", b.Name).Int64("bytes", b.Size).Msg("Scheduled backup created")
+			}
+		}
+		schedule(s.Every(1).Day().At(cfg.BackupTime).Do(backupTask))
+		// The server was off at that time yesterday, or this is its first start with backups.
+		if services.BackupDue(cfg.BackupDir, time.Now()) {
+			go backupTask()
+		}
+	}
 	schedule(s.Every(10).Minutes().Do(controllers.CleanupImportSessions))
 	// Sync calendar subscriptions regularly (rate-limited via job lock).
 	// Interval jobs also run once when the scheduler starts, so unlike the daily

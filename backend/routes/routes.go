@@ -145,8 +145,13 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			// Image proxy route (for fetching images from external URLs)
 			protected.GET("/proxy/image", middleware.ImageProxyRateLimitMiddleware(), controllers.ProxyImage)
 
-			// Note routes: huma operations (see package api)
-			RegisterOperations(api.Mount(router, protected, api.NewSpec()))
+			// huma operations (see package api). The administrators' ones get the same
+			// checks as the admin routes below, on a group of its own so that their
+			// paths in the spec start at /admin.
+			adminOps := v1.Group("/")
+			adminOps.Use(middleware.APIRateLimitMiddleware(), middleware.AuthMiddleware(cfg), middleware.AdminMiddleware())
+			spec := api.NewSpec()
+			RegisterOperations(api.Mount(router, protected, spec), api.Mount(router, adminOps, spec))
 
 			// Note and activity image routes (one optional image each)
 			for path, item := range map[string]controllers.ImageItem{"notes": controllers.NoteImages, "activities": controllers.ActivityImages} {
@@ -229,6 +234,7 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			admin.GET("/users/:id", controllers.GetUser)
 			admin.PATCH("/users/:id", middleware.ValidateJSONMiddleware(&models.AdminUserUpdateInput{}), controllers.UpdateUser)
 			admin.DELETE("/users/:id", controllers.DeleteUser)
+			admin.GET("/backups/:id/download", controllers.DownloadBackup)
 			admin.POST("/trigger-reminders", func(c *gin.Context) {
 				controllers.TriggerReminders(c, *cfg)
 			})
@@ -267,12 +273,13 @@ func registerCardDAVRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB) 
 	}
 }
 
-// RegisterOperations adds the huma operations of the authenticated group to
-// protected. cmd/openapi calls it too, without a database: the handlers are only
-// described, never run.
-func RegisterOperations(protected huma.API) {
+// RegisterOperations adds the huma operations: those of every signed-in user to
+// protected, those of administrators to admin. cmd/openapi calls it too, without
+// a database: the handlers are only described, never run.
+func RegisterOperations(protected, admin huma.API) {
 	controllers.RegisterNoteOperations(protected)
 	controllers.RegisterTrashOperations(protected)
+	controllers.RegisterBackupOperations(admin)
 }
 
 // OpenAPISpec returns the OpenAPI document of every huma operation, as committed
@@ -280,7 +287,8 @@ func RegisterOperations(protected huma.API) {
 func OpenAPISpec() ([]byte, error) {
 	engine := gin.New()
 	spec := api.NewSpec()
-	RegisterOperations(api.Mount(engine, engine.Group("/api/v1"), spec))
+	group := engine.Group("/api/v1")
+	RegisterOperations(api.Mount(engine, group, spec), api.Mount(engine, group, spec))
 	doc, err := json.MarshalIndent(spec, "", "  ") // sorted keys, so the output is stable
 	if err != nil {
 		return nil, err

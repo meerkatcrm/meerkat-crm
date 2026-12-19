@@ -14,6 +14,7 @@
     "settings": "Configuración",
     "profile": "Perfil",
     "users": "Usuarios",
+    "backups": "Copias de seguridad",
     "apiTokens": "Tokens API",
     "integrations": "Integraciones",
     "data": "Datos",
@@ -507,6 +508,22 @@
     "emptyConfirm_one": "¿Eliminar definitivamente el contacto de la papelera? Esta acción no se puede deshacer.",
     "emptyConfirm_other": "¿Eliminar definitivamente los {{count}} contactos de la papelera? Esta acción no se puede deshacer.",
     "emptied": "La papelera se ha vaciado."
+  },
+  "backups": {
+    "title": "Copias de seguridad",
+    "warning": "Cada copia contiene los datos de todos los usuarios de este servidor (contactos, notas, recordatorios, cuentas y hashes de contraseñas) y todas las fotos. Guárdala en un lugar seguro.",
+    "scheduleOn": "Se crea una copia cada día a las {{time}} ({{timezone}}).",
+    "scheduleOff": "No se crea ninguna copia automáticamente (BACKUP_ENABLED).",
+    "kept_one": "Solo se conserva la copia más reciente.",
+    "kept_other": "Se conservan las {{count}} copias más recientes.",
+    "location": "Se guardan en el servidor en {{directory}}.",
+    "empty": "Todavía no hay copias de seguridad.",
+    "create": "Crear copia ahora",
+    "created": "Copia creada",
+    "download": "Descargar",
+    "delete": "Eliminar",
+    "deleteConfirm": "¿Eliminar la copia del {{date}}? Esta acción no se puede deshacer.",
+    "deleted": "Copia eliminada"
   },
   "common": {
     "chooseDate": "Elegir fecha",

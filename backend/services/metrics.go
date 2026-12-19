@@ -15,6 +15,7 @@ const (
 	JobReminders    = "reminders"
 	JobCalendarSync = "calendar-sync"
 	JobContactSync  = "contact-sync"
+	JobBackup       = "backup"
 )
 
 // jobMetricName maps the names used in the job_executions table to the scheduler's job

@@ -67,4 +67,4 @@ To get started you need to register a user. The first user will automatically re
 
 ## Backup
 
-Make regular backups of your data by copying the database file in your data directory as well as the contents of the photo directory to a separate device.
+Meerkat saves a backup of the database and the photos every day into the `backups` directory of your data directory, and keeps the 7 most recent. Copy that directory to a separate device regularly. An administrator can also make and download backups under **Settings → Backups**. See [Backups](deployment.md#backups) for the settings and for restoring one.

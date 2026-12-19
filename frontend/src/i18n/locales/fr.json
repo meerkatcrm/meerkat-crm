@@ -14,6 +14,7 @@
     "settings": "Paramètres",
     "profile": "Profil",
     "users": "Utilisateurs",
+    "backups": "Sauvegardes",
     "apiTokens": "Jetons API",
     "integrations": "Intégrations",
     "data": "Données",
@@ -507,6 +508,22 @@
     "emptyConfirm_one": "Supprimer définitivement le contact de la corbeille ? Cette action est irréversible.",
     "emptyConfirm_other": "Supprimer définitivement les {{count}} contacts de la corbeille ? Cette action est irréversible.",
     "emptied": "La corbeille a été vidée."
+  },
+  "backups": {
+    "title": "Sauvegardes",
+    "warning": "Chaque sauvegarde contient les données de tous les utilisateurs de ce serveur (contacts, notes, rappels, comptes et hachages de mots de passe) ainsi que toutes les photos. Conservez-la en lieu sûr.",
+    "scheduleOn": "Une sauvegarde est créée chaque jour à {{time}} ({{timezone}}).",
+    "scheduleOff": "Aucune sauvegarde n’est créée automatiquement (BACKUP_ENABLED).",
+    "kept_one": "Seule la sauvegarde la plus récente est conservée.",
+    "kept_other": "Les {{count}} sauvegardes les plus récentes sont conservées.",
+    "location": "Elles sont stockées sur le serveur dans {{directory}}.",
+    "empty": "Aucune sauvegarde pour le moment.",
+    "create": "Sauvegarder maintenant",
+    "created": "Sauvegarde créée",
+    "download": "Télécharger",
+    "delete": "Supprimer",
+    "deleteConfirm": "Supprimer la sauvegarde du {{date}} ? Cette action est irréversible.",
+    "deleted": "Sauvegarde supprimée"
   },
   "common": {
     "chooseDate": "Choisir une date",

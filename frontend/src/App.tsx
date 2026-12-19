@@ -42,6 +42,7 @@ import HubIcon from '@mui/icons-material/Hub';
 import SettingsIcon from '@mui/icons-material/Settings';
 import PeopleIcon from '@mui/icons-material/People';
 import TokenIcon from '@mui/icons-material/Token';
+import BackupIcon from '@mui/icons-material/Backup';
 import StorageIcon from '@mui/icons-material/Storage';
 import LogoutIcon from '@mui/icons-material/Logout';
 import ExpandLess from '@mui/icons-material/ExpandLess';
@@ -52,6 +53,7 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 const ContactsPage = lazy(() => import('./ContactsPage'));
 const DuplicatesPage = lazy(() => import('./DuplicatesPage'));
 const TrashPage = lazy(() => import('./TrashPage'));
+const BackupsPage = lazy(() => import('./BackupsPage'));
 const ContactDetailPage = lazy(() => import('./ContactDetailPage'));
 const ActivitiesPage = lazy(() => import('./ActivitiesPage'));
 const NotesPage = lazy(() => import('./NotesPage'));
@@ -187,6 +189,7 @@ function AppContent({ token, setToken }: { token: string | null; setToken: (toke
     ];
     if (userIsAdmin) {
       items.push({ text: t('nav.users'), icon: <PeopleIcon />, path: '/users' });
+      items.push({ text: t('nav.backups'), icon: <BackupIcon />, path: '/backups' });
     }
     return items;
   }, [t, userIsAdmin]);
@@ -203,7 +206,7 @@ function AppContent({ token, setToken }: { token: string | null; setToken: (toke
     setSettingsFlyoutAnchor(null);
   };
 
-  const isSettingsActive = location.pathname.startsWith('/settings') || location.pathname.startsWith('/users') || location.pathname.startsWith('/api-tokens');
+  const isSettingsActive = location.pathname.startsWith('/settings') || location.pathname.startsWith('/users') || location.pathname.startsWith('/backups') || location.pathname.startsWith('/api-tokens');
 
   // Check if current path matches the nav item (handle exact match for "/" and prefix match for others)
   const isActiveRoute = (path: string) => {
@@ -573,6 +576,7 @@ function AppContent({ token, setToken }: { token: string | null; setToken: (toke
           <Route path="/settings/data" element={<LazyPage><DataSettingsPage /></LazyPage>} />
           <Route path="/network" element={<LazyPage><NetworkPage /></LazyPage>} />
           <Route path="/users" element={<LazyPage><UsersPage /></LazyPage>} />
+          <Route path="/backups" element={<LazyPage><BackupsPage /></LazyPage>} />
           <Route path="/api-tokens" element={<LazyPage><ApiTokensPage /></LazyPage>} />
           <Route path="/" element={<LazyPage><DashboardPage /></LazyPage>} />
           <Route path="/login" element={<Navigate to="/" replace />} />

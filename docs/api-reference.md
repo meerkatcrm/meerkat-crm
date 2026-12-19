@@ -241,6 +241,12 @@ Response includes `token` (the `meerkat_…` plaintext value) only on creation. 
 | `GET` | `/admin/users/:id` | Get a user |
 | `PATCH` | `/admin/users/:id` | Update a user (e.g. set admin flag) |
 | `DELETE` | `/admin/users/:id` | Delete a user |
+| `GET` | `/admin/backups` | List the server's backups and the backup settings |
+| `POST` | `/admin/backups` | Make a backup now |
+| `GET` | `/admin/backups/:id/download` | Download a backup (`.tar.gz`) |
+| `DELETE` | `/admin/backups/:id` | Delete a backup |
+
+The backup routes refuse API tokens: a backup holds every user's data.
 
 ### Health
 

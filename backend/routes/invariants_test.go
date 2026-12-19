@@ -161,6 +161,7 @@ func (e *isolationEnv) seed(t *testing.T) {
 		"reminders": reminder.ID, "reminder-completions": completion.ID,
 		"api-tokens": token.ID, "webhooks": webhook.ID, "calendars": calendar.ID, "users": b,
 		"carddav-connection": connection.ID, // only sent in the body
+		"backups":            1,             // no row of B's: a backup is the server's, and A is no administrator
 	}
 }
 

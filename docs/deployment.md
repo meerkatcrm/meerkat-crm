@@ -277,11 +277,29 @@ Database migrations run automatically on startup.
 
 ## Backups
 
-Back up the SQLite database file and photo directory:
+Meerkat backs itself up every day at 02:30 (`BACKUP_TIME`, in `REMINDER_TIMEZONE`). Each backup is
+one file, `meerkat-backup-<date>-<time>.tar.gz` (UTC), holding a consistent copy of the database as
+`meerkat.db` and the photo directory as `photos/`. The 7 most recent are kept
+(`BACKUP_RETENTION_COUNT`). If the server was off at that time, the backup is made at the next start.
+`BACKUP_ENABLED=false` switches the daily backup off.
+
+- **Where they are.** In `BACKUP_DIR`, by default a `backups` directory next to the database file,
+  which is inside the data volume of the Docker setup. That is the same disk as the data: copy the
+  directory to another machine regularly, for example with `rsync`.
+- **How much room they take.** About `BACKUP_RETENTION_COUNT` times the size of your database and
+  photos; photos barely compress.
+- **Who can reach them.** An administrator can list, make, download and delete backups under
+  **Settings → Backups**. A backup holds every user's data, password hashes included, so API tokens
+  are refused there, and the files are readable by the server's user only.
+- **What is not in them.** Your `.env`, and with it the `ENCRYPTION_KEY`: keep those with the backups.
+
+To restore, stop Meerkat, unpack the backup, and put its files back in place:
 
 ```sh
-cp /path/to/data/meerkat.db /backups/meerkat-$(date +%F).db
-rsync -a /path/to/photos/ /backups/photos/
+tar -xzf meerkat-backup-20261219-013000.tar.gz
+cp meerkat.db /path/to/data/meerkat.db
+rm -f /path/to/data/meerkat.db-wal /path/to/data/meerkat.db-shm
+rsync -a --delete photos/ /path/to/photos/
 ```
 
-The database can be copied while the app is running (SQLite WAL mode).
+Then start Meerkat again. A backup made by an older version is migrated on startup.
