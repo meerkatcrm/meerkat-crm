@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -148,20 +149,37 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 		card.Add(vcard.FieldIMPP, &vcard.Field{Value: im.Value, Params: params})
 	}
 
-	// BDAY (birthday) - vCard 3.0 uses YYYY-MM-DD; store as-is (--MM-DD is also accepted)
-	if contact.Birthday != "" {
+	// BDAY. vCard 3.0 has no yearless date, and iOS misreads the 4.0 form
+	// "--MM-DD" in a 3.0 card as a date in year 2 and writes that back. A yearless
+	// birthday is therefore served the way Apple writes it, in the placeholder year
+	// 1604 with X-APPLE-OMIT-YEAR. That is a valid 3.0 date for every client, and
+	// one that ignores the parameter still round-trips: 1604 is read back as "no
+	// year" (see normalizeBirthday).
+	if md, ok := strings.CutPrefix(contact.Birthday, "--"); ok {
+		card.Set(vcard.FieldBirthday, &vcard.Field{
+			Value:  appleOmitYear + "-" + md,
+			Params: vcard.Params{"X-APPLE-OMIT-YEAR": {appleOmitYear}},
+		})
+	} else if contact.Birthday != "" {
 		card.SetValue(vcard.FieldBirthday, contact.Birthday)
 	}
 
-	// ANNIVERSARY
+	// ANNIVERSARY, a vCard 4.0 property. A yearless one stays "--MM-DD", unlike BDAY
+	// above: Apple's parser ignores ANNIVERSARY altogether, so it cannot misread it,
+	// and the 4.0 clients that do read it understand the 4.0 form.
 	if contact.Anniversary != "" {
 		card.SetValue(vcard.FieldAnniversary, contact.Anniversary)
 	}
 
 	// GENDER is vCard 4.0, like ANNIVERSARY above; 3.0 clients ignore it. Without
 	// it a two-way sync would strip the value from the remote on the next push.
-	if code := mapGenderToVCard(contact.Gender); code != "" {
-		card.SetValue(vcard.FieldGender, code)
+	if contact.Gender != "" {
+		card.SetGender(mapGenderToVCard(contact.Gender))
+	}
+
+	// PRONOUNS (RFC 9554), carried for the same reason.
+	if contact.Pronouns != "" {
+		card.SetValue(fieldPronouns, contact.Pronouns)
 	}
 
 	// NOTE. One property: clients show a single notes box.
@@ -400,13 +418,16 @@ func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact,
 	}
 
 	// BDAY
-	if bday := card.Value(vcard.FieldBirthday); bday != "" {
+	if bday := card.Get(vcard.FieldBirthday); bday != nil {
 		contact.Birthday = normalizeBirthday(bday)
 	}
 
 	// GENDER
-	if gender := card.Value(vcard.FieldGender); gender != "" {
-		contact.Gender = mapGenderFromVCard(gender)
+	if gender := mapGenderFromVCard(card.Gender()); gender != "" {
+		contact.Gender = gender
+	}
+	if pronouns := models.ShortText(card.PreferredValue(fieldPronouns)); pronouns != "" {
+		contact.Pronouns = pronouns
 	}
 
 	// CATEGORIES -> Circles
@@ -434,9 +455,11 @@ func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact,
 		contact.Role = role
 	}
 
-	// ANNIVERSARY
-	if anniv := card.Value(vcard.FieldAnniversary); anniv != "" {
-		contact.Anniversary = normalizeBirthday(anniv)
+	// ANNIVERSARY. A value that is not a date keeps the stored anniversary, as a
+	// missing one does (see clearVCardOwnedFields); a bad BDAY clears the birthday,
+	// as a missing BDAY does.
+	if anniv := normalizeBirthday(card.Get(vcard.FieldAnniversary)); anniv != "" {
+		contact.Anniversary = anniv
 	}
 
 	// NOTE
@@ -465,8 +488,8 @@ func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact,
 // or birthday the client removed is simply absent, and keeping the stored value
 // would serve it straight back (and, with two-way sync, push it to the server).
 //
-// Left alone on purpose: circles, gender and anniversary. Common clients (iOS,
-// Android) have no field for CATEGORIES, GENDER or ANNIVERSARY and may drop them
+// Left alone on purpose: circles, gender, pronouns and anniversary. Common clients (iOS,
+// Android) have no field for CATEGORIES, GENDER, PRONOUNS or ANNIVERSARY and may drop them
 // on save, which must not empty what is core Meerkat data. Names are always
 // present (N or FN) and are overwritten below.
 func clearVCardOwnedFields(contact *models.Contact) {
@@ -847,6 +870,9 @@ func typeTokens(t string) []string {
 // linked to that value via a shared property group (e.g. item1.X-ABLabel).
 const fieldABLabel = "X-ABLabel"
 
+// fieldPronouns is the RFC 9554 property, which go-vcard has no constant for.
+const fieldPronouns = "PRONOUNS"
+
 // standardTypeTokens are the type values we round-trip as a vCard TYPE parameter.
 // Any other (user-defined) label is emitted as a grouped X-ABLabel instead, which
 // is how most CardDAV clients represent custom labels (RFC 2426).
@@ -1005,59 +1031,70 @@ func nonEmpty(values ...string) []string {
 	return out
 }
 
-// mapGenderFromVCard converts vCard gender to internal format
-func mapGenderFromVCard(gender string) string {
-	switch strings.ToUpper(gender) {
-	case "M":
+// mapGenderFromVCard converts a vCard GENDER (sex code and free-text identity) to the
+// stored value. The identity wins: it is the more specific of the two, and the only
+// place a gender outside the built-in ones can live.
+func mapGenderFromVCard(sex vcard.Sex, identity string) string {
+	if identity = models.ShortText(identity); identity != "" {
+		return identity
+	}
+	switch sex {
+	case vcard.SexMale:
 		return "male"
-	case "F":
+	case vcard.SexFemale:
 		return "female"
-	case "O":
+	case vcard.SexOther:
 		return "other"
-	case "N", "U":
+	case vcard.SexNone, vcard.SexUnknown:
 		return "prefer_not_to_say"
 	default:
 		return ""
 	}
 }
 
-func mapGenderToVCard(gender string) string {
+// mapGenderToVCard is the reverse. A gender in the user's own wording is sent as the
+// identity with sex "O", so a client that only reads the code still shows "other".
+func mapGenderToVCard(gender string) (vcard.Sex, string) {
 	switch gender {
 	case "male":
-		return "M"
+		return vcard.SexMale, ""
 	case "female":
-		return "F"
+		return vcard.SexFemale, ""
 	case "other":
-		return "O"
+		return vcard.SexOther, ""
 	case "prefer_not_to_say":
-		return "N"
+		return vcard.SexNone, ""
 	default:
-		return ""
+		return vcard.SexOther, gender
 	}
 }
 
-// normalizeBirthday ensures birthday is in YYYY-MM-DD or --MM-DD format for storage
-func normalizeBirthday(bday string) string {
-	// Already in correct format (YYYY-MM-DD)
-	if len(bday) == 10 && bday[4] == '-' && bday[7] == '-' {
-		return bday
-	}
-	// Already in correct format (--MM-DD)
-	if len(bday) == 7 && bday[0] == '-' && bday[1] == '-' && bday[4] == '-' {
-		return bday
-	}
+// appleOmitYear is the placeholder year Apple clients put on a date that has
+// none, flagged with the X-APPLE-OMIT-YEAR parameter.
+const appleOmitYear = "1604"
 
-	// Handle YYYYMMDD format (vCard 3.0)
-	if len(bday) == 8 && bday[0] != '-' {
-		return bday[:4] + "-" + bday[4:6] + "-" + bday[6:]
-	}
+// vcardDateRe matches a vCard date with or without separators and with or
+// without a year: YYYY-MM-DD, YYYYMMDD, --MM-DD, --MMDD. A time part is ignored.
+var vcardDateRe = regexp.MustCompile(`^(\d{4}|--)-?(0[1-9]|1[0-2])-?(0[1-9]|[12]\d|3[01])(T|$)`)
 
-	// Handle --MMDD format (vCard 4.0 without year) -> convert to --MM-DD
-	if len(bday) == 6 && bday[0] == '-' && bday[1] == '-' {
-		return bday[:4] + "-" + bday[4:] // --0612 -> --06-12
+// normalizeBirthday converts a BDAY or ANNIVERSARY field to the stored format,
+// YYYY-MM-DD or --MM-DD. A value that is not a date yields "" rather than being
+// stored as is. The year is dropped when the client flags it with
+// X-APPLE-OMIT-YEAR, and for 1604 even without the flag, as Apple clients do,
+// so that a client which drops the parameter cannot turn "no year" into 1604.
+func normalizeBirthday(f *vcard.Field) string {
+	if f == nil {
+		return ""
 	}
-
-	return bday
+	m := vcardDateRe.FindStringSubmatch(strings.TrimSpace(f.Value))
+	if m == nil {
+		return ""
+	}
+	year := m[1] + "-"
+	if m[1] == "--" || m[1] == appleOmitYear || f.Params.Get("X-APPLE-OMIT-YEAR") != "" {
+		year = "--"
+	}
+	return year + m[2] + "-" + m[3]
 }
 
 // mappedVCardFields lists the vCard property names that map to dedicated Contact
@@ -1079,6 +1116,7 @@ func mappedVCardFields() map[string]bool {
 		vcard.FieldAddress:       true,
 		vcard.FieldBirthday:      true,
 		vcard.FieldGender:        true,
+		fieldPronouns:            true,
 		vcard.FieldCategories:    true,
 		vcard.FieldOrganization:  true,
 		vcard.FieldPhoto:         true,

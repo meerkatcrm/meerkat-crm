@@ -19,7 +19,8 @@ import CustomFieldsSettings from './components/CustomFieldsSettings';
 import ContactFieldSettings from './components/ContactFieldSettings';
 import CalendarSyncSettings from './components/CalendarSyncSettings';
 import ContactSyncSettings from './components/ContactSyncSettings';
-import CardDAVCircleFilterSettings from './components/CardDAVCircleFilterSettings';
+import PhoneIphoneIcon from '@mui/icons-material/PhoneIphone';
+import CircleFilterSettings from './components/CircleFilterSettings';
 import MonicaImportDialog from './components/MonicaImportDialog';
 import ImportDataDialog from './components/ImportDataDialog';
 
@@ -82,7 +83,7 @@ export default function DataSettingsPage() {
 
       <ContactSyncSettings />
 
-      <CardDAVCircleFilterSettings />
+      <CircleFilterSettings filter="carddav" icon={<PhoneIphoneIcon fontSize="inherit" />} />
 
       <Card sx={{ mb: 2 }}>
         <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>

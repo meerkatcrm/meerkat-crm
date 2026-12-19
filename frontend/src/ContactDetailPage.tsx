@@ -80,7 +80,7 @@ interface ContactWithRelations extends Contact {
 }
 
 export const CONTACT_DETAIL_COLUMNS = [
-  'ID', 'firstname', 'lastname', 'nickname', 'gender',
+  'ID', 'firstname', 'lastname', 'nickname', 'gender', 'pronouns',
   'email', 'phone', 'birthday', 'address', 'how_we_met',
   'food_preference', 'work_information', 'contact_information', 'note',
   'circles', 'photo', 'custom_fields', 'archived',
@@ -130,7 +130,8 @@ function ContactDetail() {
     lastname: '',
     suffix: '',
     nickname: '',
-    gender: ''
+    gender: '',
+    pronouns: ''
   });
 
   // Circle editing state
@@ -585,14 +586,15 @@ function ContactDetail() {
       lastname: contact.lastname || '',
       suffix: contact.suffix || '',
       nickname: contact.nickname || '',
-      gender: contact.gender ? contact.gender.toLowerCase() : ''
+      gender: contact.gender || '',
+      pronouns: contact.pronouns || ''
     });
     setEditingProfile(true);
   };
 
   const handleCancelEditProfile = () => {
     setEditingProfile(false);
-    setProfileValues({ prefix: '', firstname: '', middle_name: '', lastname: '', suffix: '', nickname: '', gender: '' });
+    setProfileValues({ prefix: '', firstname: '', middle_name: '', lastname: '', suffix: '', nickname: '', gender: '', pronouns: '' });
   };
 
   const handleSaveProfile = async () => {
@@ -610,7 +612,8 @@ function ContactDetail() {
         lastname: profileValues.lastname.trim(),
         suffix: profileValues.suffix.trim(),
         nickname: profileValues.nickname.trim(),
-        gender: profileValues.gender
+        gender: profileValues.gender.trim(),
+        pronouns: profileValues.pronouns.trim()
       });
       setContact(updatedContact);
       setEditingProfile(false);

@@ -21,6 +21,7 @@ export interface Contact {
   lastname: string;
   nickname?: string;
   gender?: string;
+  pronouns?: string;
   email?: string;
   phone?: string;
   birthday?: string;
@@ -104,6 +105,18 @@ export async function getContacts(
   queryParams.append('fields', 'ID,firstname,lastname,nickname,circles,photo_thumbnail,archived,organization,email');
 
   return apiJson(`/contacts?${queryParams.toString()}`);
+}
+
+// Every contact of a circle (archived ones excluded, like the list). The backend
+// caps a page at 100 contacts, so this walks the pages.
+export async function getCircleContacts(circle: string): Promise<Contact[]> {
+  const contacts: Contact[] = [];
+  for (let page = 1; ; page++) {
+    const response = await getContacts({ circle, page, limit: 100 });
+    const batch = response.contacts || [];
+    contacts.push(...batch);
+    if (batch.length === 0 || contacts.length >= response.total) return contacts;
+  }
 }
 
 // Get single contact

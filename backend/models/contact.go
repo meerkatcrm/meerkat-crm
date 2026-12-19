@@ -49,6 +49,16 @@ type ContactAddress struct {
 // or CSV import is cut to it, since rejecting it would fail the whole sync or import.
 const MaxNoteLength = 5000
 
+// ShortText trims s and cuts it to the validation limit of Contact.Gender and
+// Contact.Pronouns, for text arriving from a vCard or an import.
+func ShortText(s string) string {
+	s = strings.TrimSpace(s)
+	if r := []rune(s); len(r) > 50 {
+		s = strings.TrimSpace(string(r[:50]))
+	}
+	return s
+}
+
 // ThumbnailURL is where a contact's thumbnail is served ("" when there is none). The
 // version in the query is the file's unique name, so the URL changes with the picture and
 // can be cached for good.
@@ -66,7 +76,8 @@ type Contact struct {
 	Firstname           string              `gorm:"type:text not null COLLATE NOCASE" json:"firstname" validate:"required,min=1,max=100"`
 	Lastname            string              `gorm:"type:text COLLATE NOCASE" json:"lastname" validate:"max=100"`
 	Nickname            string              `gorm:"type:text COLLATE NOCASE" json:"nickname" validate:"max=50"`
-	Gender              string              `json:"gender" validate:"omitempty,oneof=male female other prefer_not_to_say"`
+	Gender              string              `json:"gender" validate:"max=50"`   // male, female, other, prefer_not_to_say, or the user's own wording
+	Pronouns            string              `json:"pronouns" validate:"max=50"` // Free text, e.g. "she/her"
 	Email               string              `gorm:"type:text COLLATE NOCASE" json:"email" validate:"omitempty,email"`
 	Phone               string              `json:"phone" validate:"omitempty,phone"`
 	Birthday            string              `json:"birthday" validate:"omitempty,birthday"`

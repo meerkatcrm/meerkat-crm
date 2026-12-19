@@ -141,9 +141,6 @@ func TestItemImage_DeletingTheItemRemovesItsImage(t *testing.T) {
 		"activity": func(f itemImageFixture) (string, string) {
 			return fmt.Sprintf("/activities/%d/image", f.activity.ID), fmt.Sprintf("/activities/%d", f.activity.ID)
 		},
-		"contact of the note": func(f itemImageFixture) (string, string) {
-			return fmt.Sprintf("/notes/%d/image", f.note.ID), fmt.Sprintf("/contacts/%d", f.contact.ID)
-		},
 	}
 	for name, paths := range cases {
 		t.Run(name, func(t *testing.T) {

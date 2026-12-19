@@ -56,6 +56,7 @@ var mergeScalarFields = []struct {
 	{"middle_name", func(c *models.Contact) *string { return &c.MiddleName }},
 	{"suffix", func(c *models.Contact) *string { return &c.Suffix }},
 	{"gender", func(c *models.Contact) *string { return &c.Gender }},
+	{"pronouns", func(c *models.Contact) *string { return &c.Pronouns }},
 	{"birthday", func(c *models.Contact) *string { return &c.Birthday }},
 	{"anniversary", func(c *models.Contact) *string { return &c.Anniversary }},
 	{"deceased_date", func(c *models.Contact) *string { return &c.DeceasedDate }},
@@ -320,7 +321,9 @@ func MergeContacts(db *gorm.DB, userID, targetID, sourceID uint, resolutions map
 			Update("self_contact_id", targetID).Error; err != nil {
 			return err
 		}
-		if err := tx.Delete(source).Error; err != nil {
+		// For good, not to the trash: everything of the source now belongs to the
+		// target, and a restored source could share the target's photo file.
+		if err := models.HardDeleteContact(tx, userID, sourceID); err != nil {
 			return err
 		}
 		// Reload: the recompute saved its own copy of the four derived fields.

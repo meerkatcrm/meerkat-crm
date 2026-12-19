@@ -308,6 +308,80 @@
           "note"
         ],
         "type": "object"
+      },
+      "Trash": {
+        "additionalProperties": false,
+        "properties": {
+          "contacts": {
+            "items": {
+              "$ref": "#/components/schemas/TrashedContact"
+            },
+            "type": "array"
+          },
+          "retention_days": {
+            "description": "Days a contact stays in the trash (TRASH_RETENTION_DAYS); 0 keeps it until it is deleted by hand.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "contacts",
+          "retention_days"
+        ],
+        "type": "object"
+      },
+      "TrashEmptied": {
+        "additionalProperties": false,
+        "properties": {
+          "purged": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "purged"
+        ],
+        "type": "object"
+      },
+      "TrashedContact": {
+        "additionalProperties": false,
+        "properties": {
+          "ID": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "deleted_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "firstname": {
+            "type": "string"
+          },
+          "lastname": {
+            "type": "string"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "purge_at": {
+            "description": "When it is deleted for good; null when the trash is never emptied automatically.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "ID",
+          "firstname",
+          "lastname",
+          "nickname",
+          "deleted_at",
+          "purge_at"
+        ],
+        "type": "object"
       }
     }
   },
@@ -874,6 +948,152 @@
         "summary": "Replace a note's content, date and contact",
         "tags": [
           "notes"
+        ]
+      }
+    },
+    "/trash/contacts": {
+      "delete": {
+        "operationId": "empty-trash",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrashEmptied"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Delete every contact in the trash for good",
+        "tags": [
+          "trash"
+        ]
+      },
+      "get": {
+        "operationId": "list-trash",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trash"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List the deleted contacts, newest deletion first",
+        "tags": [
+          "trash"
+        ]
+      }
+    },
+    "/trash/contacts/{id}": {
+      "delete": {
+        "operationId": "purge-contact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Delete a contact in the trash for good",
+        "tags": [
+          "trash"
+        ]
+      }
+    },
+    "/trash/contacts/{id}/restore": {
+      "post": {
+        "operationId": "restore-contact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Restore a deleted contact with its notes, reminders, relationships and employment history",
+        "tags": [
+          "trash"
         ]
       }
     }

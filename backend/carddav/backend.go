@@ -28,6 +28,8 @@ const (
 	photoDir    contextKey = "photoDir"
 	// circleFilterKey holds the request's *lazyCircleFilter
 	circleFilterKey contextKey = "circleFilter"
+	// putReplacedKey holds a *bool that PutAddressObject sets when it replaced a contact
+	putReplacedKey contextKey = "putReplaced"
 )
 
 // Backend implements the carddav.Backend interface
@@ -407,6 +409,9 @@ func (b *Backend) PutAddressObject(ctx context.Context, urlPath string, card vca
 		RemoveContactPhotoFile(b.getPhotoDir(ctx), oldPhoto, oldThumbnail)
 	}
 
+	if replaced, ok := ctx.Value(putReplacedKey).(*bool); ok {
+		*replaced = !isNew
+	}
 	return b.contactToAddressObject(ctx, updatedContact), nil
 }
 
@@ -450,14 +455,10 @@ func (b *Backend) DeleteAddressObject(ctx context.Context, urlPath string) error
 		return webdav.NewHTTPError(http.StatusNotFound, fmt.Errorf("contact not found"))
 	}
 
-	if err := db.Transaction(func(tx *gorm.DB) error {
+	// To the trash: the photo file stays until the contact is purged from there.
+	return db.Transaction(func(tx *gorm.DB) error {
 		return models.DeleteContactCascade(tx, userID, contact.ID)
-	}); err != nil {
-		return err
-	}
-	// File deletion cannot be rolled back, so it waits for the commit.
-	RemoveContactPhotoFiles(b.getPhotoDir(ctx), contact)
-	return nil
+	})
 }
 
 // circleFilter is the user's choice of which contacts CardDAV clients see
@@ -467,7 +468,7 @@ type circleFilter struct {
 }
 
 func (f *circleFilter) matches(contact *models.Contact) bool {
-	return models.CardDAVCircleFilterMatches(f.mode, f.circles, contact.Circles)
+	return models.CircleFilterMatches(f.mode, f.circles, contact.Circles)
 }
 
 // loadCircleFilter reads the user's CardDAV circle filter settings

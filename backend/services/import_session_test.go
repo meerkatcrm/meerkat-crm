@@ -31,6 +31,7 @@ func newImportSessionTestDB(t *testing.T) *gorm.DB {
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, db.AutoMigrate(
 		&models.User{}, &models.Contact{}, &models.Note{}, &models.EmploymentHistory{},
+		&models.Reminder{}, &models.Relationship{},
 	))
 	// Recreate the partial unique index the real migration adds, since
 	// AutoMigrate doesn't run raw-SQL migrations.
@@ -79,8 +80,12 @@ func TestVCFReimport_AfterDelete_RestoresContact(t *testing.T) {
 	var created models.Contact
 	require.NoError(t, db.Where("user_id = ? AND vcard_uid = ?", userID, uid).First(&created).Error)
 
-	// 2. Soft-delete the contact, like DeleteContact does.
-	require.NoError(t, db.Delete(&created).Error)
+	// 2. Move the contact to the trash, like DeleteContact does. It has a photo and a note.
+	require.NoError(t, db.Model(&created).Update("photo", "photo.jpg").Error)
+	require.NoError(t, db.Create(&models.Note{UserID: userID, ContactID: &created.ID, Content: "kept", Date: time.Now()}).Error)
+	require.NoError(t, db.Transaction(func(tx *gorm.DB) error {
+		return models.DeleteContactCascade(tx, userID, created.ID)
+	}))
 
 	var stillPresent models.Contact
 	require.NoError(t, db.Unscoped().Where("user_id = ? AND vcard_uid = ?", userID, uid).First(&stillPresent).Error)
@@ -109,6 +114,10 @@ func TestVCFReimport_AfterDelete_RestoresContact(t *testing.T) {
 	require.NoError(t, db.Where("user_id = ? AND vcard_uid = ?", userID, uid).First(&restored).Error)
 	assert.False(t, restored.DeletedAt.Valid)
 	assert.Equal(t, created.ID, restored.ID)
+	assert.Equal(t, "photo.jpg", restored.Photo, "the photo file is still there, so the contact keeps it")
+	var notes int64
+	require.NoError(t, db.Model(&models.Note{}).Where("contact_id = ? AND content = ?", created.ID, "kept").Count(&notes).Error)
+	assert.EqualValues(t, 1, notes, "what was deleted with the contact comes back with it")
 
 	var count int64
 	require.NoError(t, db.Unscoped().Model(&models.Contact{}).Where("user_id = ? AND vcard_uid = ?", userID, uid).Count(&count).Error)
@@ -587,7 +596,7 @@ func TestImportSession_ConfirmRestoresSoftDeletedMatch(t *testing.T) {
 	log := zerolog.Nop()
 	mgr := NewImportSessionManager()
 
-	deleted := models.Contact{UserID: importOwner, Firstname: "Jane", Lastname: "Doe", Photo: "stale.jpg", PhotoThumbnailFile: "stale_thumb.jpg"}
+	deleted := models.Contact{UserID: importOwner, Firstname: "Jane", Lastname: "Doe", Photo: "kept.jpg", PhotoThumbnailFile: "kept_thumb.jpg"}
 	require.NoError(t, db.Create(&deleted).Error)
 	require.NoError(t, db.Delete(&deleted).Error)
 
@@ -606,8 +615,8 @@ func TestImportSession_ConfirmRestoresSoftDeletedMatch(t *testing.T) {
 	var restored models.Contact
 	require.NoError(t, db.First(&restored, deleted.ID).Error)
 	assert.Equal(t, "Janet", restored.Firstname)
-	assert.Empty(t, restored.Photo, "the file behind a deleted contact's photo may be gone")
-	assert.Empty(t, restored.PhotoThumbnailFile)
+	assert.Equal(t, "kept.jpg", restored.Photo, "a contact in the trash keeps its photo file, so it keeps the photo")
+	assert.Equal(t, "kept_thumb.jpg", restored.PhotoThumbnailFile)
 	assert.Equal(t, deleted.ID, contacts[0].Contact.ID, "later photo processing needs the row's contact ID")
 }
 

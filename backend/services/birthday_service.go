@@ -33,6 +33,13 @@ func GetUpcomingBirthdays(db *gorm.DB, userID uint, now time.Time) ([]models.Bir
 	// Use first day of next month to avoid overflow when current day doesn't exist in next month
 	nextMonth := time.Date(now.Year(), now.Month()+1, 1, 0, 0, 0, 0, now.Location()).Format("01")
 
+	// The user's birthday filter: contacts outside it keep their birthday but are not
+	// listed. Name-only relationship birthdays are not contacts and are never filtered.
+	var user models.User
+	if err := db.Select("id", "birthday_circle_mode", "birthday_circles").First(&user, userID).Error; err != nil {
+		return nil, fmt.Errorf("failed to retrieve birthday filter: %w", err)
+	}
+
 	var birthdays []models.Birthday
 
 	// Query upcoming contact birthdays
@@ -57,6 +64,9 @@ func GetUpcomingBirthdays(db *gorm.DB, userID uint, now time.Time) ([]models.Bir
 
 	// Convert contacts to Birthday DTOs
 	for _, contact := range contacts {
+		if !models.CircleFilterMatches(user.BirthdayCircleMode, user.BirthdayCircles, contact.Circles) {
+			continue
+		}
 		name := contactBirthdayName(contact)
 
 		birthdays = append(birthdays, models.Birthday{

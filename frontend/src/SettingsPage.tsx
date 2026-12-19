@@ -29,6 +29,8 @@ import { updateLanguage, updateDateFormat } from './api/users';
 import { ThemePreference, useThemePreference } from './AppThemeProvider';
 import { DateFormat, useDateFormat } from './DateFormatProvider';
 import SelfContactSettings from './components/SelfContactSettings';
+import CircleFilterSettings from './components/CircleFilterSettings';
+import CakeIcon from '@mui/icons-material/Cake';
 
 export default function SettingsPage() {
   const { t, i18n } = useTranslation();
@@ -152,6 +154,8 @@ export default function SettingsPage() {
       </Card>
 
       <SelfContactSettings />
+
+      <CircleFilterSettings filter="birthday" icon={<CakeIcon fontSize="inherit" />} />
 
       <Card sx={{ mb: 2 }}>
         <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>

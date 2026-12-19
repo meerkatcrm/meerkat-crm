@@ -74,7 +74,9 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			protected.PATCH("/users/enabled-contact-fields", middleware.ValidateJSONMiddleware(&models.EnabledContactFieldsInput{}), controllers.UpdateEnabledContactFields)
 			protected.PATCH("/users/contact-field-display", middleware.ValidateJSONMiddleware(&models.ContactFieldDisplayInput{}), controllers.UpdateContactFieldDisplay)
 			protected.GET("/users/carddav-circle-filter", controllers.GetCardDAVCircleFilter)
-			protected.PATCH("/users/carddav-circle-filter", middleware.ValidateJSONMiddleware(&models.CardDAVCircleFilterInput{}), controllers.UpdateCardDAVCircleFilter)
+			protected.PATCH("/users/carddav-circle-filter", middleware.ValidateJSONMiddleware(&models.CircleFilterInput{}), controllers.UpdateCardDAVCircleFilter)
+			protected.GET("/users/birthday-circle-filter", controllers.GetBirthdayCircleFilter)
+			protected.PATCH("/users/birthday-circle-filter", middleware.ValidateJSONMiddleware(&models.CircleFilterInput{}), controllers.UpdateBirthdayCircleFilter)
 			protected.GET("/users/me", controllers.GetCurrentUser)
 			protected.PUT("/users/self-contact", middleware.ValidateJSONMiddleware(&models.SelfContactInput{}), controllers.SetSelfContact)
 			protected.DELETE("/users/self-contact", controllers.ClearSelfContact)
@@ -276,6 +278,7 @@ func registerCardDAVRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB) 
 // database: the handlers are only described, never run.
 func RegisterOperations(public, protected huma.API) {
 	controllers.RegisterNoteOperations(protected)
+	controllers.RegisterTrashOperations(protected)
 	controllers.RegisterDeviceAuthOperations(public, protected)
 }
 

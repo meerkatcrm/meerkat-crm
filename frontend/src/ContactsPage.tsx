@@ -33,6 +33,7 @@ import EditIcon from '@mui/icons-material/Edit';
 import PersonAddIcon from '@mui/icons-material/PersonAdd';
 import FileUploadIcon from '@mui/icons-material/FileUpload';
 import CallMergeIcon from '@mui/icons-material/CallMerge';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import { ContactListSkeleton } from './components/LoadingSkeletons';
 import { contactDisplayName, contactInitial } from './utils/contactName';
 import { thumbnailSrc } from './utils/thumbnail';
@@ -330,6 +331,14 @@ export default function ContactsPage() {
             sx={{ whiteSpace: 'nowrap' }}
           >
             {t('contacts.duplicates.button')}
+          </Button>
+          <Button
+            variant="outlined"
+            startIcon={<DeleteOutlineIcon />}
+            onClick={() => navigate('/contacts/trash')}
+            sx={{ whiteSpace: 'nowrap' }}
+          >
+            {t('trash.title')}
           </Button>
           <Button
             variant="outlined"

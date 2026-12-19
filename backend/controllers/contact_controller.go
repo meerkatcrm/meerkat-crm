@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"database/sql"
 	"errors"
-	"meerkat/carddav"
 	apperrors "meerkat/errors"
 	"meerkat/logger"
 	"meerkat/middleware"
@@ -25,7 +24,7 @@ import (
 // CONTACT_DETAIL_COLUMNS in frontend/src/ContactDetailPage.tsx must stay in sync;
 // frontend/src/contactColumns.test.ts fails when the two drift apart.
 var contactSelectableFields = []string{
-	"ID", "firstname", "lastname", "nickname", "gender",
+	"ID", "firstname", "lastname", "nickname", "gender", "pronouns",
 	"email", "phone", "birthday", "address", "how_we_met",
 	"food_preference", "work_information", "contact_information", "note",
 	"circles", "photo", "photo_thumbnail", "custom_fields", "archived",
@@ -51,7 +50,8 @@ func applyContactInput(contact *models.Contact, in *models.ContactInput) {
 	contact.Firstname = in.Firstname
 	contact.Lastname = in.Lastname
 	contact.Nickname = in.Nickname
-	contact.Gender = in.Gender
+	contact.Gender = strings.TrimSpace(in.Gender)
+	contact.Pronouns = strings.TrimSpace(in.Pronouns)
 	contact.Email = in.Email
 	contact.Phone = in.Phone
 	contact.Birthday = in.Birthday
@@ -451,13 +451,8 @@ func DeleteContact(c *gin.Context) {
 		return
 	}
 
-	// The contact's notes go with it, so their images must too.
-	var noteImages []string
-	if err := db.Model(&models.Note{}).Where("contact_id = ? AND user_id = ? AND image <> ''", contact.ID, userID).Pluck("image", &noteImages).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("find").WithError(err))
-		return
-	}
-
+	// The contact goes to the trash. Its photo and its notes' images stay on disk
+	// until it is purged from there (services.PurgeTrashedContact).
 	err := db.Transaction(func(tx *gorm.DB) error {
 		return models.DeleteContactCascade(tx, userID, contact.ID)
 	})
@@ -465,13 +460,6 @@ func DeleteContact(c *gin.Context) {
 	if err != nil {
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to delete contact and associated data").WithError(err))
 		return
-	}
-
-	// Cleanup profile photos after successful database transaction
-	// This is done outside the transaction since file deletion cannot be rolled back
-	deleteContactPhotos(c, contact)
-	for _, image := range noteImages {
-		carddav.RemoveContactPhotoFile(currentConfig(c).ProfilePhotoDir, image)
 	}
 
 	go services.TriggerWebhooks(db, currentConfig(c), userID, "contact.deleted", gin.H{"id": contact.ID}, middleware.RequestClock(c))

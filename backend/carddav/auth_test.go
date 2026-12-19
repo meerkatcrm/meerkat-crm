@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"testing"
+	"time"
 
 	"meerkat/middleware"
 	"meerkat/models"
@@ -208,23 +209,60 @@ func TestBasicAuth_EmptyIdentifierDoesNotMatchAccountWithoutEmail(t *testing.T) 
 	assertChallenged(t, f, f.request("", ""))
 }
 
-// CardDAV authenticates with the account password only. API tokens are for the REST API, so
-// one must not open the contact store, either as the Basic password or as a bearer token.
-func TestBasicAuth_APITokenIsNotACredential(t *testing.T) {
-	f := newAuthFixture(t)
-	user := f.seedUser(t, "token_owner", "token_owner@example.com")
-	const plaintext = "mcrm_plaintext-token"
+// seedToken stores an API token for the user and returns its plaintext value.
+func (f *authFixture) seedToken(t *testing.T, user models.User, name string) string {
+	t.Helper()
+	plaintext := middleware.APITokenPrefix + name
 	hash := fmt.Sprintf("%x", sha256.Sum256([]byte(plaintext)))
-	require.NoError(t, f.db.Create(&models.ApiToken{UserID: user.ID, Name: "phone", TokenHash: hash}).Error)
+	require.NoError(t, f.db.Create(&models.ApiToken{UserID: user.ID, Name: name, TokenHash: hash}).Error)
+	return plaintext
+}
 
-	t.Run("as Basic password", func(t *testing.T) {
-		assertChallenged(t, f, f.request("token_owner", plaintext))
+// An account created through SSO has no password, so one of its API tokens stands in for it.
+func TestBasicAuth_APITokenAsPassword(t *testing.T) {
+	f := newAuthFixture(t)
+	subject, provider := "sub-2", "https://idp.example.com"
+	owner := models.User{Username: "token_owner", Email: "token_owner@example.com", OIDCSubject: &subject, OIDCProvider: &provider}
+	require.NoError(t, f.db.Create(&owner).Error)
+	forgetLimiterState(t, "token_owner", "token_owner@example.com")
+	f.seedUser(t, "token_other", "token_other@example.com")
+	token := f.seedToken(t, owner, "phone")
+	limiter := middleware.GetAccountRateLimiter()
+
+	t.Run("valid token", func(t *testing.T) {
+		rec := f.request("Token_Owner@example.com", token)
+
+		assert.Equal(t, http.StatusNoContent, rec.Code)
+		assert.Equal(t, owner.ID, f.userID)
+		// The write happens in the background.
+		assert.Eventually(t, func() bool {
+			var stored models.ApiToken
+			return f.db.First(&stored, "user_id = ?", owner.ID).Error == nil && stored.LastUsedAt != nil
+		}, time.Second, 10*time.Millisecond)
+	})
+
+	t.Run("another user's token", func(t *testing.T) {
+		assertChallenged(t, f, f.request("token_other", token))
+		assert.Equal(t, 1, limiter.GetFailedAttempts("token_other"))
+		// The account password still works.
+		assert.Equal(t, http.StatusNoContent, f.request("token_other", authTestPassword).Code)
+	})
+
+	t.Run("unknown token", func(t *testing.T) {
+		assertChallenged(t, f, f.request("token_owner", middleware.APITokenPrefix+"guess"))
+		assert.Equal(t, 1, limiter.GetFailedAttempts("token_owner"))
+	})
+
+	t.Run("revoked token", func(t *testing.T) {
+		require.NoError(t, f.db.Model(&models.ApiToken{}).Where("user_id = ?", owner.ID).Update("revoked_at", time.Now()).Error)
+
+		assertChallenged(t, f, f.request("token_owner", token))
 	})
 
 	t.Run("as bearer token", func(t *testing.T) {
 		f.reached = false
 		req := httptest.NewRequest(http.MethodGet, "/carddav", nil)
-		req.Header.Set("Authorization", "Bearer "+plaintext)
+		req.Header.Set("Authorization", "Bearer "+f.seedToken(t, owner, "bearer"))
 		rec := httptest.NewRecorder()
 		f.router.ServeHTTP(rec, req)
 
@@ -243,6 +281,7 @@ func TestBasicAuth_LocksAccountAfterRepeatedFailures(t *testing.T) {
 	// The attempt that trips the lock already reports it.
 	rec := f.request("locked_out", "wrong")
 	assert.Equal(t, http.StatusTooManyRequests, rec.Code)
+	assert.NotEmpty(t, rec.Header().Get("Retry-After"))
 	assert.False(t, f.reached)
 
 	t.Run("correct password is refused while locked", func(t *testing.T) {

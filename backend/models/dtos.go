@@ -109,7 +109,8 @@ type ContactInput struct {
 	Firstname          string            `json:"firstname" validate:"required,min=1,max=100"`
 	Lastname           string            `json:"lastname" validate:"max=100"`
 	Nickname           string            `json:"nickname" validate:"max=50"`
-	Gender             string            `json:"gender" validate:"omitempty,oneof=male female other prefer_not_to_say"`
+	Gender             string            `json:"gender" validate:"max=50"`
+	Pronouns           string            `json:"pronouns" validate:"max=50"`
 	Email              string            `json:"email" validate:"omitempty,email"`
 	Phone              string            `json:"phone" validate:"omitempty,phone"`
 	Birthday           string            `json:"birthday" validate:"omitempty,birthday"`
@@ -166,9 +167,9 @@ type EnabledContactFieldsInput struct {
 	Fields []string `json:"fields" validate:"dive,max=50"`
 }
 
-// CardDAVCircleFilterInput represents the DTO for limiting the built-in CardDAV
-// server to, or hiding from it, a set of circles
-type CardDAVCircleFilterInput struct {
+// CircleFilterInput represents the DTO for one of the user's circle filters:
+// limit something (CardDAV sync, upcoming birthdays) to a set of circles, or hide them from it
+type CircleFilterInput struct {
 	Mode    string   `json:"mode" validate:"required,oneof=all include exclude"`
 	Circles []string `json:"circles" validate:"max=200,dive,max=100"`
 }
@@ -349,7 +350,7 @@ type ApiTokenCreateResponse struct {
 type WebhookInput struct {
 	Name     string   `json:"name" validate:"required,min=1,max=200"`
 	URL      string   `json:"url" validate:"required,http_url"`
-	Events   []string `json:"events" validate:"required,min=1,dive,oneof=contact.created contact.updated contact.deleted note.created note.updated note.deleted activity.created activity.updated activity.deleted reminder.triggered birthday.occurred employment_history.created employment_history.updated employment_history.deleted"`
+	Events   []string `json:"events" validate:"required,min=1,dive,oneof=contact.created contact.updated contact.deleted contact.restored note.created note.updated note.deleted activity.created activity.updated activity.deleted reminder.triggered birthday.occurred employment_history.created employment_history.updated employment_history.deleted"`
 	IsActive *bool    `json:"is_active"` // omitted means active on create and unchanged on update
 }
 

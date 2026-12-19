@@ -14,6 +14,7 @@ import AccountCircleIcon from '@mui/icons-material/AccountCircle';
 import { useTranslation } from 'react-i18next';
 import { ContactFieldKey, resolveEnabledFields } from '../contactFields';
 import { contactDisplayName, contactInitial } from '../utils/contactName';
+import GenderField, { genderLabel } from './GenderField';
 
 export interface ProfileValues {
   prefix: string;
@@ -23,6 +24,7 @@ export interface ProfileValues {
   suffix: string;
   nickname: string;
   gender: string;
+  pronouns: string;
 }
 
 interface ContactHeaderProps {
@@ -35,6 +37,7 @@ interface ContactHeaderProps {
     suffix?: string;
     nickname?: string;
     gender?: string;
+    pronouns?: string;
     circles?: string[];
     archived?: boolean;
   };
@@ -195,21 +198,19 @@ export default function ContactHeader({
                   onChange={(e) => onProfileValueChange({ ...profileValues, nickname: e.target.value })}
                   size="small"
                 />
-                <TextField
-                  select
+                <GenderField
                   label={t('contactDetail.gender')}
                   value={profileValues.gender}
-                  onChange={(e) => onProfileValueChange({ ...profileValues, gender: e.target.value })}
+                  onChange={(gender) => onProfileValueChange({ ...profileValues, gender })}
                   size="small"
-                  slotProps={{
-                    select: { native: true }
-                  }}
-                >
-                  <option value=""></option>
-                  <option value="male">{t('contactDetail.male')}</option>
-                  <option value="female">{t('contactDetail.female')}</option>
-                  <option value="other">{t('contactDetail.other')}</option>
-                </TextField>
+                />
+                <TextField
+                  label={t('contacts.pronouns')}
+                  value={profileValues.pronouns}
+                  onChange={(e) => onProfileValueChange({ ...profileValues, pronouns: e.target.value })}
+                  size="small"
+                  slotProps={{ htmlInput: { maxLength: 50 } }}
+                />
                 <Box sx={{ display: 'flex', gap: 1, justifyContent: 'space-between' }}>
                   <IconButton
                     size="small"
@@ -334,14 +335,14 @@ export default function ContactHeader({
                     )}
                   </Box>
                 </Box>
-                {contact.gender && (
+                {(contact.gender || contact.pronouns) && (
                   <Typography
                     variant="body2"
                     sx={{
                       color: "text.secondary",
                       mt: 0.25
                     }}>
-                    {t(`contactDetail.${contact.gender}`)}
+                    {[contact.gender && genderLabel(t, contact.gender), contact.pronouns].filter(Boolean).join(' · ')}
                   </Typography>
                 )}
               </>

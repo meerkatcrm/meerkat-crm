@@ -119,7 +119,7 @@ func TestMapMonicaContactGenderFallback(t *testing.T) {
 	assert.Equal(t, "male", MapMonicaContact(monica.Contact{GenderType: "M"}, time.Now()).Contact.Gender)
 	assert.Equal(t, "other", MapMonicaContact(monica.Contact{GenderType: "O"}, time.Now()).Contact.Gender)
 	assert.Equal(t, "male", MapMonicaContact(monica.Contact{Gender: "Male"}, time.Now()).Contact.Gender)
-	assert.Equal(t, "", MapMonicaContact(monica.Contact{Gender: "Genderqueer"}, time.Now()).Contact.Gender)
+	assert.Equal(t, "Genderqueer", MapMonicaContact(monica.Contact{Gender: "Genderqueer", GenderType: "O"}, time.Now()).Contact.Gender)
 }
 
 func TestMapMonicaContactSpecialDates(t *testing.T) {

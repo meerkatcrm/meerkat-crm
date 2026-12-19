@@ -197,3 +197,51 @@ func TestGetUpcomingBirthdays_EmailOnlyContactFallsBackToEmail(t *testing.T) {
 	assert.Contains(t, names, "Acme Corp")
 	assert.NotContains(t, names, "")
 }
+
+// TestGetUpcomingBirthdays_CircleFilter verifies the user's birthday filter: contacts
+// outside it are left out, name-only relationship birthdays are never filtered.
+func TestGetUpcomingBirthdays_CircleFilter(t *testing.T) {
+	today := time.Now()
+	birthday := fmt.Sprintf("2000-%02d-%02d", today.Month(), today.Day())
+
+	tests := []struct {
+		mode    string
+		circles []string
+		want    []string
+	}{
+		{models.CircleFilterAll, nil, []string{"Friend", "Kid", "Loner", "Niece"}},
+		{models.CircleFilterInclude, []string{"friends"}, []string{"Friend", "Niece"}},
+		{models.CircleFilterExclude, []string{"Kids"}, []string{"Friend", "Loner", "Niece"}},
+	}
+	for i, tt := range tests {
+		t.Run(tt.mode, func(t *testing.T) {
+			db, _ := setupRouter()
+
+			user := models.User{
+				Username: fmt.Sprintf("filter-user-%d", i), Password: "password123", Email: fmt.Sprintf("filter%d@example.com", i),
+				BirthdayCircleMode: tt.mode, BirthdayCircles: tt.circles,
+			}
+			require.NoError(t, db.Create(&user).Error)
+
+			kid := models.Contact{UserID: user.ID, Firstname: "Kid", Birthday: birthday, Circles: []string{"Kids"}}
+			for _, c := range []*models.Contact{
+				{UserID: user.ID, Firstname: "Friend", Birthday: birthday, Circles: []string{"Friends"}},
+				&kid,
+				{UserID: user.ID, Firstname: "Loner", Birthday: birthday},
+			} {
+				require.NoError(t, db.Create(c).Error)
+			}
+			// A name-only relationship of a filtered-out contact still shows.
+			require.NoError(t, db.Create(&models.Relationship{UserID: user.ID, Name: "Niece", Type: "Child", ContactID: kid.ID, Birthday: birthday}).Error)
+
+			birthdays, err := GetUpcomingBirthdays(db, user.ID, today)
+			require.NoError(t, err)
+
+			names := make([]string, 0, len(birthdays))
+			for _, b := range birthdays {
+				names = append(names, b.Name)
+			}
+			assert.ElementsMatch(t, tt.want, names)
+		})
+	}
+}

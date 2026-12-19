@@ -19,6 +19,7 @@ import DateField from './DateField';
 import { todayISO } from '../utils/today';
 import { contactDisplayName } from '../utils/contactName';
 import ImageAttachmentField from './ImageAttachmentField';
+import AddCircleButton, { addContacts } from './AddCircleButton';
 
 interface AddActivityDialogProps {
   open: boolean;
@@ -51,6 +52,7 @@ export default function AddActivityDialog({
   const [saving, setSaving] = useState(false);
   // Saving before the preselected contact arrives would store the activity without it.
   const [loadingPreselected, setLoadingPreselected] = useState(false);
+  const [loadingCircle, setLoadingCircle] = useState(false);
   const {
     options: contacts,
     loading,
@@ -71,7 +73,8 @@ export default function AddActivityDialog({
       try {
         const preselected = await getContact(preselectedContactId, ['ID', 'firstname', 'lastname', 'nickname']);
         if (!cancelled) {
-          setSelectedContacts([preselected]);
+          // Merged, not replaced: a circle may have been added while this was loading.
+          setSelectedContacts((prev) => addContacts([preselected], prev));
         }
       } catch (err) {
         console.error('Failed to load preselected contact:', err);
@@ -211,6 +214,10 @@ export default function AddActivityDialog({
               ))
             }
           />
+          <AddCircleButton
+            onAdd={(added) => setSelectedContacts((prev) => addContacts(prev, added))}
+            onLoadingChange={setLoadingCircle}
+          />
 
           <ImageAttachmentField type="activities" value={image} onChange={setImage} />
         </Box>
@@ -219,7 +226,7 @@ export default function AddActivityDialog({
         <Button onClick={handleClose} disabled={saving}>
           {t('activityDialog.cancel')}
         </Button>
-        <Button onClick={handleSave} variant="contained" disabled={saving || loadingPreselected}>
+        <Button onClick={handleSave} variant="contained" disabled={saving || loadingPreselected || loadingCircle}>
           {t('activityDialog.save')}
         </Button>
       </DialogActions>
