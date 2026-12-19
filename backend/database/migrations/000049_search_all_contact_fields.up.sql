@@ -29,6 +29,8 @@ SELECT c.id, c.firstname, c.lastname, c.nickname, c.email, c.phone,
         COALESCE(c.contact_information, '') || ' ' ||
         COALESCE(c.note, '') || ' ' ||
         COALESCE((SELECT group_concat(CASE WHEN j.type = 'object' THEN COALESCE(json_extract(j.value, '$.street'), '') || ' ' || COALESCE(json_extract(j.value, '$.city'), '') || ' ' || COALESCE(json_extract(j.value, '$.region'), '') || ' ' || COALESCE(json_extract(j.value, '$.postal'), '') || ' ' || COALESCE(json_extract(j.value, '$.country'), '') END, ' ') FROM json_each(CASE WHEN json_valid(c.addresses) AND json_type(c.addresses) = 'array' THEN c.addresses ELSE '[]' END) AS j), '') || ' ' ||
+        COALESCE((SELECT group_concat(CASE WHEN j.type = 'object' THEN json_extract(j.value, '$.value') END, ' ') FROM json_each(CASE WHEN json_valid(c.urls) AND json_type(c.urls) = 'array' THEN c.urls ELSE '[]' END) AS j), '') || ' ' ||
+        COALESCE((SELECT group_concat(CASE WHEN j.type = 'object' THEN json_extract(j.value, '$.value') END, ' ') FROM json_each(CASE WHEN json_valid(c.impps) AND json_type(c.impps) = 'array' THEN c.impps ELSE '[]' END) AS j), '') || ' ' ||
         COALESCE((SELECT group_concat(j.atom, ' ') FROM json_each(CASE WHEN json_valid(c.circles) AND json_type(c.circles) = 'array' THEN c.circles ELSE '[]' END) AS j), '') || ' ' ||
         COALESCE((SELECT group_concat(j.atom, ' ') FROM json_each(CASE WHEN json_valid(c.custom_fields) AND json_type(c.custom_fields) = 'object' THEN c.custom_fields ELSE '{}' END) AS j), '') AS details
 FROM contacts c;
@@ -42,7 +44,7 @@ CREATE TRIGGER contacts_fts_ai AFTER INSERT ON contacts BEGIN
     INSERT INTO contacts_fts(rowid, firstname, lastname, nickname, email, phone, emails, phones, details) SELECT id, firstname, lastname, nickname, email, phone, emails, phones, details FROM contacts_search WHERE id = new.id;
 END;
 
-CREATE TRIGGER contacts_fts_au AFTER UPDATE OF firstname, lastname, nickname, email, phone, emails, phones, middle_name, organization, department, job_title, role, address, how_we_met, food_preference, work_information, contact_information, note, addresses, circles, custom_fields ON contacts BEGIN
+CREATE TRIGGER contacts_fts_au AFTER UPDATE OF firstname, lastname, nickname, email, phone, emails, phones, middle_name, organization, department, job_title, role, address, how_we_met, food_preference, work_information, contact_information, note, addresses, urls, impps, circles, custom_fields ON contacts BEGIN
     DELETE FROM contacts_fts WHERE rowid = old.id;
     INSERT INTO contacts_fts(rowid, firstname, lastname, nickname, email, phone, emails, phones, details) SELECT id, firstname, lastname, nickname, email, phone, emails, phones, details FROM contacts_search WHERE id = new.id;
 END;

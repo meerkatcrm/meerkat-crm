@@ -210,7 +210,7 @@ export interface paths {
         };
         /**
          * Search contacts, notes and activities at once
-         * @description Without type the answer has the three groups, each with its total and one page of results. With type only that group is answered. Contacts are found by any of their text (names, e-mail addresses, phone numbers, organization, addresses, circles, custom fields and so on), best match first; notes and activities by their text, newest first. Contacts in the trash and their notes are never found. The matched text comes as segments, never as HTML.
+         * @description Without type the answer has the three groups, each with its total and one page of results. With type only that group is answered. Contacts are found by any of their text (names, e-mail addresses, phone numbers, organization, addresses, websites, messenger handles, circles, custom fields and so on), best match first; notes and activities by their text, newest first. Contacts in the trash and their notes are never found. The matched text comes as segments, never as HTML.
          */
         get: operations["search"];
         put?: never;
@@ -451,7 +451,7 @@ export interface components {
              * @description Which field detail is from; empty without a detail
              * @enum {string}
              */
-            detail_field: "emails" | "phones" | "organization" | "job_title" | "department" | "role" | "middle_name" | "addresses" | "circles" | "how_we_met" | "food_preference" | "work_information" | "contact_information" | "note" | "custom_field" | "relationship" | "";
+            detail_field: "emails" | "phones" | "organization" | "job_title" | "department" | "role" | "middle_name" | "addresses" | "urls" | "impps" | "circles" | "how_we_met" | "food_preference" | "work_information" | "contact_information" | "note" | "custom_field" | "relationship" | "";
             /** @description The name of the custom field that matched, otherwise empty */
             detail_name: string;
             /** Format: int64 */

@@ -132,7 +132,9 @@ func TestMigration49_IndexesEveryTextFieldOfAContact(t *testing.T) {
 	// Triggers
 	exec(`INSERT INTO contacts (id, user_id, firstname, department) VALUES (3, 1, 'Carol', 'Forschung')`)
 	assert.Equal(t, 1, ftsCount(t, db, "contacts_fts", "forschung"))
-	exec(`UPDATE contacts SET department = '', how_we_met = 'Tanzkurs', custom_fields = '{"Pet":"Dackel"}' WHERE id = 3`)
+	exec(`UPDATE contacts SET department = '', how_we_met = 'Tanzkurs', custom_fields = '{"Pet":"Dackel"}', urls = '[{"value":"https://garten.example"}]', impps = '[{"type":"signal","value":"karolchen"}]' WHERE id = 3`)
+	assert.Equal(t, 1, ftsCount(t, db, "contacts_fts", "garten"))
+	assert.Equal(t, 1, ftsCount(t, db, "contacts_fts", "karolchen"))
 	assert.Equal(t, 0, ftsCount(t, db, "contacts_fts", "forschung"))
 	assert.Equal(t, 1, ftsCount(t, db, "contacts_fts", "tanzkurs"))
 	assert.Equal(t, 1, ftsCount(t, db, "contacts_fts", "dackel"))

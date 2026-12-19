@@ -350,6 +350,8 @@ func TestGlobalSearchFindsAContactByAnyOfItsText(t *testing.T) {
 	require.NoError(t, db.Create(&models.Contact{
 		UserID: u.ID, Firstname: "Ada", Organization: "Wölfe & Söhne", JobTitle: "Gärtnerin",
 		Addresses:    []models.ContactAddress{{Street: "Hauptstrasse 5", City: "Zürich"}},
+		URLs:         []models.ContactURL{{Value: "https://blumen.example/ada"}},
+		IMPPs:        []models.ContactIMPP{{Type: "signal", Value: "adagarten"}},
 		Circles:      []string{"Chor"},
 		Note:         strings.Repeat("filler ", 40) + "collects orchids",
 		CustomFields: map[string]string{"Allergy": "Peanuts", "Pet": "Dackel 山田"},
@@ -360,6 +362,8 @@ func TestGlobalSearchFindsAContactByAnyOfItsText(t *testing.T) {
 		"gart":    {"job_title", "[Gärt]nerin"},
 		"zurich":  {"addresses", "Hauptstrasse 5, [Zürich]"},
 		"chor":    {"circles", "[Chor]"},
+		"blumen":  {"urls", "https://[blumen].example/ada"},
+		"adagart": {"impps", "[adagart]en"},
 		"peanuts": {"custom_field", "[Peanuts]"},
 		"山田":      {"custom_field", "Dackel [山田]"}, // a substring search
 	} {

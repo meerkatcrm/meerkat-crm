@@ -21,7 +21,7 @@ func RegisterSearchOperations(a huma.API) {
 		OperationID: "search", Method: http.MethodGet, Path: "/search",
 		Summary: "Search contacts, notes and activities at once", Tags: []string{"search"},
 		Description: "Without type the answer has the three groups, each with its total and one page of results. " +
-			"With type only that group is answered. Contacts are found by any of their text (names, e-mail addresses, phone numbers, organization, addresses, circles, custom fields and so on), best match first; " +
+			"With type only that group is answered. Contacts are found by any of their text (names, e-mail addresses, phone numbers, organization, addresses, websites, messenger handles, circles, custom fields and so on), best match first; " +
 			"notes and activities by their text, newest first. Contacts in the trash and their notes are never found. " +
 			"The matched text comes as segments, never as HTML.",
 	}, search)
@@ -39,7 +39,7 @@ type SearchContact struct {
 	ID          uint            `json:"id"`
 	Name        []SearchSegment `json:"name" doc:"The name with the match marked"`
 	Detail      []SearchSegment `json:"detail" doc:"The text that matched, when the name did not"`
-	DetailField string          `json:"detail_field" enum:"emails,phones,organization,job_title,department,role,middle_name,addresses,circles,how_we_met,food_preference,work_information,contact_information,note,custom_field,relationship," doc:"Which field detail is from; empty without a detail"`
+	DetailField string          `json:"detail_field" enum:"emails,phones,organization,job_title,department,role,middle_name,addresses,urls,impps,circles,how_we_met,food_preference,work_information,contact_information,note,custom_field,relationship," doc:"Which field detail is from; empty without a detail"`
 	DetailName  string          `json:"detail_name" doc:"The name of the custom field that matched, otherwise empty"`
 	Archived    bool            `json:"archived"`
 }
@@ -230,6 +230,12 @@ func contactTexts(c models.Contact) []contactText {
 		add("addresses", models.FormatAddress(a))
 	}
 	add("addresses", c.Address)
+	for _, u := range c.URLs {
+		add("urls", u.Value)
+	}
+	for _, i := range c.IMPPs {
+		add("impps", i.Value)
+	}
 	for _, circle := range c.Circles {
 		add("circles", circle)
 	}
