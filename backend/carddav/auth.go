@@ -71,7 +71,7 @@ func BasicAuthMiddleware() gin.HandlerFunc {
 
 		if !authenticated {
 			// Counted for unknown accounts too, to prevent enumeration
-			isLocked, _ := accountLimiter.RecordFailedAttempt(identifier)
+			isLocked, remainingSecs := accountLimiter.RecordFailedAttempt(identifier)
 			logger.Warn().
 				Str("identifier", identifier).
 				Str("ip", c.ClientIP()).
@@ -80,6 +80,7 @@ func BasicAuthMiddleware() gin.HandlerFunc {
 				Msg("CardDAV auth failed: invalid credentials")
 			c.Header("WWW-Authenticate", `Basic realm="CardDAV"`)
 			if isLocked {
+				c.Header("Retry-After", strconv.Itoa(remainingSecs))
 				c.AbortWithStatus(http.StatusTooManyRequests)
 			} else {
 				c.AbortWithStatus(http.StatusUnauthorized)

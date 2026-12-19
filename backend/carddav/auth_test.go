@@ -281,6 +281,7 @@ func TestBasicAuth_LocksAccountAfterRepeatedFailures(t *testing.T) {
 	// The attempt that trips the lock already reports it.
 	rec := f.request("locked_out", "wrong")
 	assert.Equal(t, http.StatusTooManyRequests, rec.Code)
+	assert.NotEmpty(t, rec.Header().Get("Retry-After"))
 	assert.False(t, f.reached)
 
 	t.Run("correct password is refused while locked", func(t *testing.T) {
