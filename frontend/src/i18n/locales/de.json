@@ -1196,5 +1196,20 @@
     "detailsTitle": "Fehlerdetails (nur in der Entwicklung)",
     "error": "Fehler:",
     "componentStack": "Komponenten-Stack:"
+  },
+  "deviceAuth": {
+    "title": "Bei einer App anmelden",
+    "enterCode": "Gib den Code ein, den die App anzeigt.",
+    "code": "Code",
+    "notFound": "Dieser Code ist ungültig oder abgelaufen. Starte die Anmeldung in der App erneut.",
+    "request": "Diese App möchte sich bei deinem Meerkat-CRM-Konto anmelden:",
+    "checkCode": "Die App sollte den Code {{code}} anzeigen.",
+    "warning": "Mit der Genehmigung erhält die App vollen Zugriff auf dein Konto: Sie kann alle deine Daten lesen, ändern und löschen. Genehmige nur, wenn du diese Anmeldung gerade eben selbst in einer App gestartet hast, der du vertraust. Den Namen oben hat die App selbst gewählt; er wird nicht überprüft.",
+    "approve": "Genehmigen",
+    "deny": "Ablehnen",
+    "failed": "Das hat nicht funktioniert. Die Anfrage ist möglicherweise abgelaufen; starte die Anmeldung in der App erneut.",
+    "approved": "Genehmigt. Wechsle zurück zur App: Sie meldet sich in wenigen Sekunden an. Den Zugriff kannst du jederzeit unter API-Tokens widerrufen.",
+    "denied": "Abgelehnt. Die App erhält keinen Zugriff auf dein Konto.",
+    "manage": "API-Tokens verwalten"
   }
 }

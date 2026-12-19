@@ -30,6 +30,8 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 	v1 := router.Group("/api/v1")
 	v1.Use(middleware.NumericIDParamsMiddleware())
 	{
+		spec := api.NewSpec()
+
 		// Which sign-in methods are offered (public, for the login page)
 		v1.GET("/auth/config", controllers.AuthConfigHandler(cfg))
 
@@ -53,6 +55,10 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			controllers.RequestPasswordReset(c, cfg)
 		})
 		v1.POST("/password-reset/confirm", middleware.AuthRateLimitMiddleware(), middleware.ValidateJSONMiddleware(&models.PasswordResetConfirmInput{}), controllers.ConfirmPasswordReset)
+
+		// Public huma operations, rate limited like the other public routes
+		public := v1.Group("/")
+		public.Use(middleware.AuthRateLimitMiddleware())
 
 		// Protected routes (authentication required, general rate limiting)
 		protected := v1.Group("/")
@@ -145,13 +151,12 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			// Image proxy route (for fetching images from external URLs)
 			protected.GET("/proxy/image", middleware.ImageProxyRateLimitMiddleware(), controllers.ProxyImage)
 
-			// huma operations (see package api). The administrators' ones get the same
-			// checks as the admin routes below, on a group of its own so that their
-			// paths in the spec start at /admin.
+			// Huma operations (see package api): notes, device authorization. The
+			// administrators' ones get the same checks as the admin routes below, on a
+			// group of its own so that their paths in the spec start at /admin.
 			adminOps := v1.Group("/")
 			adminOps.Use(middleware.APIRateLimitMiddleware(), middleware.AuthMiddleware(cfg), middleware.AdminMiddleware())
-			spec := api.NewSpec()
-			RegisterOperations(api.Mount(router, protected, spec), api.Mount(router, adminOps, spec))
+			RegisterOperations(api.Mount(router, public, spec), api.Mount(router, protected, spec), api.Mount(router, adminOps, spec))
 
 			// Note and activity image routes (one optional image each)
 			for path, item := range map[string]controllers.ImageItem{"notes": controllers.NoteImages, "activities": controllers.ActivityImages} {
@@ -273,12 +278,14 @@ func registerCardDAVRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB) 
 	}
 }
 
-// RegisterOperations adds the huma operations: those of every signed-in user to
-// protected, those of administrators to admin. cmd/openapi calls it too, without
-// a database: the handlers are only described, never run.
-func RegisterOperations(protected, admin huma.API) {
+// RegisterOperations adds the huma operations: to public those that need no login,
+// to protected those of every signed-in user, to admin those of administrators.
+// cmd/openapi calls it too, without a database: the handlers are only described,
+// never run.
+func RegisterOperations(public, protected, admin huma.API) {
 	controllers.RegisterNoteOperations(protected)
 	controllers.RegisterTrashOperations(protected)
+	controllers.RegisterDeviceAuthOperations(public, protected)
 	controllers.RegisterBackupOperations(admin)
 }
 
@@ -288,7 +295,7 @@ func OpenAPISpec() ([]byte, error) {
 	engine := gin.New()
 	spec := api.NewSpec()
 	group := engine.Group("/api/v1")
-	RegisterOperations(api.Mount(engine, group, spec), api.Mount(engine, group, spec))
+	RegisterOperations(api.Mount(engine, group, spec), api.Mount(engine, group, spec), api.Mount(engine, group, spec))
 	doc, err := json.MarshalIndent(spec, "", "  ") // sorted keys, so the output is stable
 	if err != nil {
 		return nil, err

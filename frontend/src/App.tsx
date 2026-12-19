@@ -62,6 +62,7 @@ const SettingsPage = lazy(() => import('./SettingsPage'));
 const NetworkPage = lazy(() => import('./NetworkPage'));
 const UsersPage = lazy(() => import('./UsersPage'));
 const ApiTokensPage = lazy(() => import('./ApiTokensPage'));
+const DeviceAuthPage = lazy(() => import('./DeviceAuthPage'));
 const DataSettingsPage = lazy(() => import('./DataSettingsPage'));
 
 // Each lazily loaded page gets its own boundary, so the shell stays up while the page's chunk loads.
@@ -82,6 +83,11 @@ function LazyPage({ children }: { children: ReactNode }) {
 const EXPANDED_DRAWER_WIDTH = 240;
 const COLLAPSED_DRAWER_WIDTH = 64;
 const SIDEBAR_COLLAPSED_STORAGE_KEY = 'sidebarCollapsed';
+// A native app sends its user to this page to approve its sign-in. Opened while signed
+// out, the page is kept in this session storage key, so both the password and the SSO
+// login (which returns to "/") can come back to it.
+const DEVICE_AUTH_PATH = '/device';
+const RETURN_TO_STORAGE_KEY = 'returnTo';
 
 // Scroll to top on route change
 function ScrollToTop() {
@@ -157,6 +163,21 @@ function AppContent({ token, setToken }: { token: string | null; setToken: (toke
       clearTimeout(timer);
     };
   }, [searchQuery, token]);
+
+  useEffect(() => {
+    if (!token) {
+      if (location.pathname === DEVICE_AUTH_PATH) {
+        sessionStorage.setItem(RETURN_TO_STORAGE_KEY, location.pathname + location.search);
+      }
+      return;
+    }
+    const returnTo = sessionStorage.getItem(RETURN_TO_STORAGE_KEY);
+    sessionStorage.removeItem(RETURN_TO_STORAGE_KEY);
+    // Only ever this app's own approval page, never a stored URL taken on trust.
+    if (returnTo?.startsWith(DEVICE_AUTH_PATH)) {
+      navigate(returnTo, { replace: true });
+    }
+  }, [token, location.pathname, location.search, navigate]);
 
   const handleLogout = async () => {
     await logoutAndRedirect();
@@ -578,6 +599,7 @@ function AppContent({ token, setToken }: { token: string | null; setToken: (toke
           <Route path="/users" element={<LazyPage><UsersPage /></LazyPage>} />
           <Route path="/backups" element={<LazyPage><BackupsPage /></LazyPage>} />
           <Route path="/api-tokens" element={<LazyPage><ApiTokensPage /></LazyPage>} />
+          <Route path={DEVICE_AUTH_PATH} element={<LazyPage><DeviceAuthPage /></LazyPage>} />
           <Route path="/" element={<LazyPage><DashboardPage /></LazyPage>} />
           <Route path="/login" element={<Navigate to="/" replace />} />
           <Route path="/register" element={<Navigate to="/" replace />} />

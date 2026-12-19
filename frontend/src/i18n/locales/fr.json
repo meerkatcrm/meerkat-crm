@@ -1196,5 +1196,20 @@
     "detailsTitle": "Détails de l'erreur (développement uniquement)",
     "error": "Erreur :",
     "componentStack": "Pile des composants :"
+  },
+  "deviceAuth": {
+    "title": "Se connecter à une application",
+    "enterCode": "Saisissez le code affiché par l'application.",
+    "code": "Code",
+    "notFound": "Ce code n'est pas valide ou a expiré. Relancez la connexion dans l'application.",
+    "request": "Cette application demande à se connecter à votre compte Meerkat CRM :",
+    "checkCode": "L'application devrait afficher le code {{code}}.",
+    "warning": "En approuvant, vous donnez à l'application un accès complet à votre compte : elle peut lire, modifier et supprimer toutes vos données. N'approuvez que si vous venez de lancer vous-même cette connexion, dans une application de confiance. Le nom ci-dessus a été choisi par l'application et n'est pas vérifié.",
+    "approve": "Approuver",
+    "deny": "Refuser",
+    "failed": "Cela n'a pas fonctionné. La demande a peut-être expiré ; relancez la connexion dans l'application.",
+    "approved": "Approuvé. Retournez dans l'application : elle se connecte en quelques secondes. Vous pouvez révoquer son accès à tout moment dans les jetons API.",
+    "denied": "Refusé. L'application n'obtient aucun accès à votre compte.",
+    "manage": "Gérer les jetons API"
   }
 }

@@ -1196,5 +1196,20 @@
     "detailsTitle": "Dettagli dell'errore (solo in sviluppo)",
     "error": "Errore:",
     "componentStack": "Stack dei componenti:"
+  },
+  "deviceAuth": {
+    "title": "Accedi a un'app",
+    "enterCode": "Inserisci il codice mostrato dall'app.",
+    "code": "Codice",
+    "notFound": "Questo codice non è valido o è scaduto. Riavvia l'accesso dall'app.",
+    "request": "Questa app chiede di accedere al tuo account Meerkat CRM:",
+    "checkCode": "L'app dovrebbe mostrare il codice {{code}}.",
+    "warning": "Approvando, l'app ottiene accesso completo al tuo account: può leggere, modificare ed eliminare tutti i tuoi dati. Approva solo se hai appena avviato tu questo accesso, in un'app di cui ti fidi. Il nome qui sopra è stato scelto dall'app e non è verificato.",
+    "approve": "Approva",
+    "deny": "Rifiuta",
+    "failed": "Non ha funzionato. La richiesta potrebbe essere scaduta; riavvia l'accesso dall'app.",
+    "approved": "Approvato. Torna all'app: accederà entro pochi secondi. Puoi revocare l'accesso in qualsiasi momento nei token API.",
+    "denied": "Rifiutato. L'app non ottiene alcun accesso al tuo account.",
+    "manage": "Gestisci i token API"
   }
 }

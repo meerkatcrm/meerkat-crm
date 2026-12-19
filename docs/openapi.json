@@ -88,6 +88,128 @@
         ],
         "type": "object"
       },
+      "DeviceAuthPending": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The token name the app asked for. The app chose it: nothing verifies it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "DeviceAuthPollBody": {
+        "additionalProperties": true,
+        "properties": {
+          "device_code": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_code"
+        ],
+        "type": "object"
+      },
+      "DeviceAuthStartBody": {
+        "additionalProperties": true,
+        "properties": {
+          "name": {
+            "description": "Name of the API token to create, shown to the user when they approve. Typically the app and device, such as \"Meerkat for iPhone\".",
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "DeviceAuthStarted": {
+        "additionalProperties": false,
+        "properties": {
+          "device_code": {
+            "description": "Secret the app polls with. Never show it to the user.",
+            "type": "string"
+          },
+          "expires_in": {
+            "description": "Seconds until the request expires.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "interval": {
+            "description": "Minimum seconds between polls.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "user_code": {
+            "description": "Code the user types at verification_uri.",
+            "type": "string"
+          },
+          "verification_uri": {
+            "description": "Page the user opens in a browser.",
+            "type": "string"
+          },
+          "verification_uri_complete": {
+            "description": "The same page with the user code filled in, for a link or QR code.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_code",
+          "user_code",
+          "verification_uri",
+          "verification_uri_complete",
+          "expires_in",
+          "interval"
+        ],
+        "type": "object"
+      },
+      "DeviceAuthToken": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "token": {
+            "description": "The API token. Send it as Authorization: Bearer \u003ctoken\u003e. It is shown only here.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "token"
+        ],
+        "type": "object"
+      },
+      "DeviceAuthUserCodeBody": {
+        "additionalProperties": true,
+        "properties": {
+          "user_code": {
+            "description": "Case and separators are ignored.",
+            "maxLength": 50,
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_code"
+        ],
+        "type": "object"
+      },
       "Error": {
         "additionalProperties": false,
         "properties": {
@@ -536,6 +658,214 @@
         "summary": "Add a note about a contact",
         "tags": [
           "notes"
+        ]
+      }
+    },
+    "/device-auth": {
+      "post": {
+        "operationId": "start-device-auth",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceAuthStartBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceAuthStarted"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Start a native app's sign-in. Needs no authentication",
+        "tags": [
+          "device-auth"
+        ]
+      }
+    },
+    "/device-auth/approve": {
+      "post": {
+        "operationId": "approve-device-auth",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceAuthUserCodeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Approve a pending sign-in: the app gets an API token for your account",
+        "tags": [
+          "device-auth"
+        ]
+      }
+    },
+    "/device-auth/deny": {
+      "post": {
+        "operationId": "deny-device-auth",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceAuthUserCodeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Deny a pending sign-in",
+        "tags": [
+          "device-auth"
+        ]
+      }
+    },
+    "/device-auth/request": {
+      "get": {
+        "operationId": "get-device-auth-request",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "user_code",
+            "required": true,
+            "schema": {
+              "maxLength": 50,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceAuthPending"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Look up a pending sign-in by its user code",
+        "tags": [
+          "device-auth"
+        ]
+      }
+    },
+    "/device-auth/token": {
+      "post": {
+        "description": "Until then it answers 400 with the error code authorization_pending, slow_down (polled faster than the interval), access_denied, or expired_token (expired, already used or unknown).",
+        "operationId": "poll-device-auth",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceAuthPollBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceAuthToken"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Fetch the API token of an approved sign-in, once. Needs no authentication",
+        "tags": [
+          "device-auth"
         ]
       }
     },

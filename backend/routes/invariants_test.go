@@ -117,6 +117,8 @@ func showsSecret(s string) bool {
 	return strings.Contains(strings.ToLower(s), strings.ToLower(secret))
 }
 
+const bUserCode = "BCDFGHJK"
+
 // seed gives B a row in every table with a user_id that the routes reach.
 func (e *isolationEnv) seed(t *testing.T) {
 	t.Helper()
@@ -154,6 +156,8 @@ func (e *isolationEnv) seed(t *testing.T) {
 	create(&connection)
 	create(&models.CardDAVContactLink{ConnectionID: connection.ID, UserID: b, ContactID: contact.ID, RemoteUID: "r", RemotePath: "/ab/r.vcf"})
 	create(&models.ContactDuplicateDismissal{UserID: b, ContactAID: contact.ID, ContactBID: other.ID})
+	// A sign-in B approved and the app has not fetched yet; body() sends its user code.
+	create(&models.DeviceAuthRequest{UserID: &b, DeviceCodeHash: "b-hash", UserCode: bUserCode, Name: "BSecretApp", Status: models.DeviceAuthApproved, CreatedAt: now, ExpiresAt: now.Add(time.Hour)})
 
 	e.ids = map[string]uint{
 		"contacts": contact.ID, "activities": activity.ID, "notes": note.ID,
@@ -380,7 +384,7 @@ func (e *isolationEnv) body() []byte {
 		"contact_ids": []uint{c1, c2}, "url": "https://127.0.0.1:1/x", "base_url": "https://127.0.0.1:1/",
 		"address_book_path": "/ab/", "events": []string{"contact.created"}, "language": "de",
 		"date_format": "iso", "mode": "all", "circles": []string{"x"}, "hide_empty_contact_fields": true,
-		"names": []string{"x"}, "fields": []string{"email"}, "session_id": "b-session", "api_token": "t", "mappings": []any{}, "actions": []any{},
+		"names": []string{"x"}, "fields": []string{"email"}, "session_id": "b-session", "user_code": bUserCode, "api_token": "t", "mappings": []any{}, "actions": []any{},
 	} // No password fields, and the circle filter mode "all": either would hide CardDAV from A
 	// for the rest of the walk.
 	for name, id := range e.idFields() {
