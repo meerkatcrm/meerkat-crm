@@ -30,6 +30,7 @@ import {
   MergeResolution,
 } from '../api/contacts';
 import { CONTACT_FIELDS } from '../contactFields';
+import { genderLabel } from './GenderField';
 import { useDateFormat } from '../DateFormatProvider';
 import { useContactSearch } from '../hooks/useContactSearch';
 import { getErrorMessage } from '../utils/errorHandler';
@@ -53,6 +54,7 @@ const DATE_FIELDS = new Set(['birthday', 'anniversary', 'deceased_date']);
 const EXTRA_FIELD_LABELS: Record<string, string> = {
   firstname: 'contacts.firstname',
   lastname: 'contacts.lastname',
+  pronouns: 'contacts.pronouns',
   deceased_date: 'contactDetail.deceasedDate',
   is_deceased: 'contacts.deceased',
   archived: 'contacts.archived',
@@ -171,7 +173,7 @@ export default function MergeContactsDialog({
     } else if (DATE_FIELDS.has(conflict.field)) {
       display = formatBirthday(value);
     } else if (conflict.field === 'gender') {
-      display = t(`contacts.${value}`, value);
+      display = genderLabel(t, value);
     }
     return (
       <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>

@@ -25,6 +25,7 @@ import { useDateFormat } from '../DateFormatProvider';
 import { buildBirthdayReminderPayload } from '../utils/birthdayReminder';
 import { ContactFieldKey, resolveEnabledFields } from '../contactFields';
 import { contactDisplayName } from '../utils/contactName';
+import GenderField from './GenderField';
 
 interface AddContactDialogProps {
   open: boolean;
@@ -43,6 +44,7 @@ const emptyForm = {
   suffix: '',
   nickname: '',
   gender: '',
+  pronouns: '',
   birthday: '',
   anniversary: '',
   organization: '',
@@ -163,7 +165,8 @@ export default function AddContactDialog({
         middle_name: formData.middle_name,
         suffix: formData.suffix,
         nickname: formData.nickname,
-        gender: formData.gender,
+        gender: formData.gender.trim(),
+        pronouns: formData.pronouns.trim(),
         birthday: birthdayISO,
         anniversary: anniversaryISO,
         organization: formData.organization,
@@ -287,20 +290,22 @@ export default function AddContactDialog({
               />
             )}
             {isOn('gender') && (
-              <TextField
-                select
+              <GenderField
                 label={t('contacts.gender')}
-                fullWidth
                 value={formData.gender}
-                onChange={handleChange('gender')}
-              >
-                <MenuItem value="">{t('contacts.selectGender')}</MenuItem>
-                <MenuItem value="male">{t('contacts.male')}</MenuItem>
-                <MenuItem value="female">{t('contacts.female')}</MenuItem>
-                <MenuItem value="other">{t('contacts.other')}</MenuItem>
-              </TextField>
+                onChange={(gender) => setFormData((current) => ({ ...current, gender }))}
+              />
             )}
           </Stack>
+          {isOn('gender') && (
+            <TextField
+              label={t('contacts.pronouns')}
+              fullWidth
+              value={formData.pronouns}
+              onChange={handleChange('pronouns')}
+              slotProps={{ htmlInput: { maxLength: 50 } }}
+            />
+          )}
 
           {isOn('emails') && (
             <MultiValueField label={t('contacts.email')} value={emails} onChange={setEmails} valueType="email" defaultType="home" />

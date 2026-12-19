@@ -5,7 +5,7 @@ import "time"
 // ImportableContactFields defines the valid target fields for import
 var ImportableContactFields = []string{
 	// Scalars
-	"firstname", "lastname", "middle_name", "prefix", "suffix", "nickname", "gender",
+	"firstname", "lastname", "middle_name", "prefix", "suffix", "nickname", "gender", "pronouns",
 	"birthday", "anniversary", "organization", "department", "job_title", "role",
 	"how_we_met", "food_preference", "work_information", "contact_information", "note", "circles",
 	// Multi-value values
@@ -118,7 +118,7 @@ type DataImportCount struct {
 // and the importer reads every column not listed here as a custom field, so both sides
 // must use this list.
 var ContactExportHeaders = []string{
-	"ID", "Firstname", "Lastname", "Nickname", "Gender", "Email", "Phone",
+	"ID", "Firstname", "Lastname", "Nickname", "Gender", "Pronouns", "Email", "Phone",
 	"Birthday", "Address", "How We Met", "Food Preference", "Work Information",
 	"Contact Information", "Note", "Circles",
 	"Prefix", "Middle Name", "Suffix", "Organization", "Department", "Job Title", "Role",

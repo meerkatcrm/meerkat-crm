@@ -282,3 +282,34 @@ func TestMigration34_MovesVCardNoteIntoColumn(t *testing.T) {
 	assert.Equal(t, `["emails"]`, fields(1).String)
 	assert.Equal(t, `["phones"]`, fields(3).String)
 }
+
+func TestMigration44_MovesVCardPronounsIntoColumn(t *testing.T) {
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "test.db"))
+	require.NoError(t, err)
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	m := newMigrator(t, db)
+	require.NoError(t, m.Migrate(42))
+
+	_, err = db.Exec(`INSERT INTO users (id, username, password, email) VALUES (1, 'u', 'hash', 'a@example.com')`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO contacts (id, user_id, firstname, vcard_extra) VALUES
+		(1, 1, 'synced', '{"properties":{"PRONOUNS":[{"Value":" they/them ","Params":{},"Group":""}],"X-KEEP":[{"Value":"k","Params":{},"Group":""}]}}'),
+		(2, 1, 'no_extra', NULL),
+		(3, 1, 'broken_extra', 'not json')`)
+	require.NoError(t, err)
+
+	require.NoError(t, m.Migrate(44))
+	var pronouns, extra string
+	require.NoError(t, db.QueryRow(`SELECT pronouns, vcard_extra FROM contacts WHERE id = 1`).Scan(&pronouns, &extra))
+	assert.Equal(t, "they/them", pronouns)
+	assert.Equal(t, `{"properties":{"X-KEEP":[{"Value":"k","Params":{},"Group":""}]}}`, extra)
+	require.NoError(t, db.QueryRow(`SELECT pronouns FROM contacts WHERE id = 2`).Scan(&pronouns))
+	assert.Equal(t, "", pronouns)
+	require.NoError(t, db.QueryRow(`SELECT pronouns FROM contacts WHERE id = 3`).Scan(&pronouns))
+	assert.Equal(t, "", pronouns)
+
+	require.NoError(t, m.Migrate(42))
+	require.NoError(t, db.QueryRow(`SELECT vcard_extra FROM contacts WHERE id = 1`).Scan(&extra))
+	assert.JSONEq(t, `{"properties":{"X-KEEP":[{"Value":"k","Params":{},"Group":""}],"PRONOUNS":[{"Value":"they/them"}]}}`, extra)
+}

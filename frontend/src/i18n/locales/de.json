@@ -111,6 +111,8 @@
     "male": "Männlich",
     "female": "Weiblich",
     "other": "Andere",
+    "prefer_not_to_say": "Keine Angabe",
+    "pronouns": "Pronomen",
     "email": "E-Mail",
     "phone": "Telefon",
     "birthday": "Geburtstag",

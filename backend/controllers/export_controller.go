@@ -113,6 +113,7 @@ func ExportData(c *gin.Context) {
 			contact.Lastname,
 			contact.Nickname,
 			contact.Gender,
+			contact.Pronouns,
 			contact.Email,
 			contact.Phone,
 			contact.Birthday,

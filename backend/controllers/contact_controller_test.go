@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -1164,6 +1165,48 @@ func TestUpdateContact_NotePersistsAndIsSelectable(t *testing.T) {
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
 	require.Len(t, resp.Contacts, 1)
 	assert.Equal(t, "Met at a wedding.\nPrefers tea.", resp.Contacts[0]["note"])
+}
+
+// Gender takes the user's own wording (issue #193), pronouns are a short free text, and
+// both can be requested on their own, which is how the contact page loads them.
+func TestUpdateContact_CustomGenderAndPronouns(t *testing.T) {
+	db, router := setupRouter()
+
+	var user models.User
+	db.First(&user)
+
+	router.PUT("/contacts/:id", middleware.ValidateJSONMiddleware(&models.ContactInput{}), UpdateContact)
+	router.GET("/contacts", GetContacts)
+
+	contact := models.Contact{UserID: user.ID, Firstname: "Sam"}
+	require.NoError(t, db.Create(&contact).Error)
+
+	put := func(body string) *httptest.ResponseRecorder {
+		req, _ := http.NewRequest("PUT", "/contacts/"+strconv.Itoa(int(contact.ID)), bytes.NewBufferString(body))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		return w
+	}
+
+	w := put(`{"firstname":"Sam","gender":"` + strings.Repeat("x", 51) + `"}`)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+
+	w = put(`{"firstname":"Sam","gender":"Non-binary","pronouns":"they/them"}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+
+	req, _ := http.NewRequest("GET", "/contacts?fields=firstname,gender,pronouns", nil)
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusOK, w.Code)
+
+	var resp struct {
+		Contacts []map[string]any `json:"contacts"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	require.Len(t, resp.Contacts, 1)
+	assert.Equal(t, "Non-binary", resp.Contacts[0]["gender"])
+	assert.Equal(t, "they/them", resp.Contacts[0]["pronouns"])
 }
 
 // Paging one contact at a time (previous / next on the detail page) must visit every
