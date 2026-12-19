@@ -275,6 +275,11 @@ func TestGlobalSearchFindsContactsNotesAndActivities(t *testing.T) {
 	assert.Equal(t, "bob@[zoe]trope.example", markedText(contacts[1]["detail"]), "the value that matched when the name did not")
 	assert.Equal(t, true, contacts[2]["archived"], "archived contacts come last")
 
+	require.NoError(t, db.Create(&models.Relationship{UserID: u.ID, ContactID: mail.ID, Name: "Ann Junior", Type: "Child"}).Error)
+	contacts = searchItems(getJSON(t, r, "/search", url.Values{"q": {"junior"}}), "contacts")
+	require.Len(t, contacts, 1)
+	assert.Equal(t, "Ann [Junior]", markedText(contacts[0]["detail"]), "a person stored only as a relationship")
+
 	notes := searchItems(out, "notes")
 	require.Len(t, notes, 2)
 	assert.Equal(t, `Zoë "Zed" Müller`, notes[0]["contact_name"], "newest first")

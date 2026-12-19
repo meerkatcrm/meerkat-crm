@@ -46,13 +46,15 @@ const ActivitiesPage: React.FC = () => {
   const { showError } = useSnackbar();
   const { formatDate, parseDateInput, autoFormatDateInput } = useDateFormat();
 
-  // The global search links here with the term to filter by, also while this page is open
+  // The global search links here with the term to filter by, also while this page is open.
+  // Every navigation here sets the filter to what the address says, none included.
   const [searchParams] = useSearchParams();
   const urlSearch = searchParams.get('search') ?? '';
   const [searchInput, setSearchInput] = useState(urlSearch);
   const navigation = useLocation().key;
   useEffect(() => {
-    if (urlSearch) setSearchInput(urlSearch);
+    setSearchInput(urlSearch);
+    setPage(1);
   }, [urlSearch, navigation]);
   const debouncedSearch = useDebouncedValue(searchInput, 400);
   const [page, setPage] = useState(1);

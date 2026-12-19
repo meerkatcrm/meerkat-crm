@@ -485,7 +485,7 @@
             "type": "boolean"
           },
           "detail": {
-            "description": "The e-mail address or phone number that matched, when the name did not",
+            "description": "The e-mail address, phone number or name of a relationship that matched, when the name did not",
             "items": {
               "$ref": "#/components/schemas/SearchSegment"
             },

@@ -36,7 +36,7 @@ type searchInput struct {
 type SearchContact struct {
 	ID       uint            `json:"id"`
 	Name     []SearchSegment `json:"name" doc:"The name with the match marked"`
-	Detail   []SearchSegment `json:"detail" doc:"The e-mail address or phone number that matched, when the name did not"`
+	Detail   []SearchSegment `json:"detail" doc:"The e-mail address, phone number or name of a relationship that matched, when the name did not"`
 	Archived bool            `json:"archived"`
 }
 
@@ -121,7 +121,9 @@ func (s searcher) contacts() (*SearchGroup[SearchContact], error) {
 		return nil, err
 	}
 	var contacts []models.Contact
+	// The people without a contact of their own, whose names applyContactSearch also looks at
 	if err := orderContactHits(page, s.term, s.match).
+		Preload("Relationships", "relationships.user_id = ? AND relationships.related_contact_id IS NULL", s.userID).
 		Select("contacts.id", "firstname", "lastname", "nickname", "archived", "email", "phone", "emails", "phones").
 		Find(&contacts).Error; err != nil {
 		return nil, err
@@ -141,6 +143,12 @@ func (s searcher) contacts() (*SearchGroup[SearchContact], error) {
 				if segs := s.mark(v); hasMatch(segs) {
 					hit.Detail = segs
 					break
+				}
+			}
+			// A relationship's name matches anywhere, whatever kind of search this is
+			for _, rel := range c.Relationships {
+				if segs := highlight(rel.Name, s.term, true); hit.Detail == nil && hasMatch(segs) {
+					hit.Detail = segs
 				}
 			}
 		}

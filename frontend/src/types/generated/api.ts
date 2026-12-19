@@ -445,7 +445,7 @@ export interface components {
         };
         SearchContact: {
             archived: boolean;
-            /** @description The e-mail address or phone number that matched, when the name did not */
+            /** @description The e-mail address, phone number or name of a relationship that matched, when the name did not */
             detail: components["schemas"]["SearchSegment"][] | null;
             /** Format: int64 */
             id: number;
