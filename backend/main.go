@@ -165,13 +165,17 @@ func main() {
 		// On the wall clock, not clk: FAKE_NOW must not date a real file.
 		backupTask := func() {
 			b, err := services.RunBackup(db, cfg.BackupDir, cfg.ProfilePhotoDir, cfg.BackupRetentionCount, time.Now())
-			metrics.JobDone(services.JobBackup, err)
-			if err != nil {
+			if b.ID == 0 {
+				metrics.JobDone(services.JobBackup, err)
 				logger.Error().Err(err).Msg("Scheduled backup failed")
+				return
 			}
-			if b.ID != 0 {
-				logger.Info().Str("backup", b.Name).Int64("bytes", b.Size).Msg("Scheduled backup created")
+			// The backup exists: old ones that could not be deleted are a warning, not a failed run.
+			metrics.JobDone(services.JobBackup, nil)
+			if err != nil {
+				logger.Warn().Err(err).Msg("Failed to delete old backups")
 			}
+			logger.Info().Str("backup", b.Name).Int64("bytes", b.Size).Msg("Scheduled backup created")
 		}
 		// Singleton: a backup still running a day later is not followed by a second one.
 		schedule(s.Every(1).Day().At(cfg.BackupTime).SingletonMode().Do(backupTask))
