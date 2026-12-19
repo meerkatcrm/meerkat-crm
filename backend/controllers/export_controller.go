@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/emersion/go-vcard"
 	"github.com/gin-gonic/gin"
@@ -450,10 +452,8 @@ func ExportContactAsVCF(c *gin.Context, photoDir string) {
 		return
 	}
 
-	filename := fmt.Sprintf("%s.vcf", contactFilenameSlug(contact.Firstname, contact.Lastname))
-
 	c.Header("Content-Description", "File Transfer")
-	c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=%s", filename))
+	c.Header("Content-Disposition", contactVCardDisposition(contact.Firstname, contact.Lastname))
 	c.Header("Content-Type", "text/vcard; charset=utf-8")
 	c.Header("Content-Length", fmt.Sprintf("%d", buf.Len()))
 
@@ -463,6 +463,39 @@ func ExportContactAsVCF(c *gin.Context, photoDir string) {
 }
 
 var filenameUnsafeChars = regexp.MustCompile(`[^a-z0-9]+`)
+
+// contactVCardDisposition names the download of one contact's vCard. filename is the
+// ASCII slug every client reads. The name as written (accents, other scripts) goes
+// percent-encoded in filename* (RFC 6266), which clients that know it prefer.
+func contactVCardDisposition(firstname, lastname string) string {
+	header := "attachment; filename=" + contactFilenameSlug(firstname, lastname) + ".vcf"
+
+	// Control characters and path separators have no place in a file name; 200 bytes
+	// fit every file system.
+	name := strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || r == '/' || r == '\\' {
+			return ' '
+		}
+		return r
+	}, strings.ToValidUTF8(firstname+" "+lastname, ""))
+	for len(name) > 200 {
+		_, size := utf8.DecodeLastRuneInString(name)
+		name = name[:len(name)-size]
+	}
+	if name = strings.Join(strings.Fields(name), " "); name == "" {
+		return header
+	}
+
+	var encoded strings.Builder
+	for _, b := range []byte(name + ".vcf") {
+		if b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' || strings.IndexByte("-._~", b) >= 0 {
+			encoded.WriteByte(b)
+		} else {
+			fmt.Fprintf(&encoded, "%%%02X", b)
+		}
+	}
+	return header + "; filename*=UTF-8''" + encoded.String()
+}
 
 // contactFilenameSlug builds a lowercase, hyphenated filename stem from a
 // contact's name, falling back to "contact" if nothing usable remains.

@@ -2,18 +2,28 @@
 import { API_BASE_URL, apiFetch, getAuthHeaders, parseErrorResponse } from './client';
 
 /**
+ * The file name a Content-Disposition header gives: filename* (the name as written, with
+ * accents and other scripts) before the ASCII filename.
+ */
+export function filenameFromDisposition(header: string | null, defaultFilename: string): string {
+  if (!header) return defaultFilename;
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header)?.[1];
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded.trim());
+    } catch {
+      // badly encoded: fall through to the plain name
+    }
+  }
+  const plain = /filename=([^;]+)/.exec(header)?.[1];
+  return plain ? plain.replace(/"/g, '').trim() : defaultFilename;
+}
+
+/**
  * Helper function to download a file from an API response
  */
 async function downloadFileFromResponse(response: Response, defaultFilename: string): Promise<void> {
-  // Get the filename from Content-Disposition header or use default
-  const contentDisposition = response.headers.get('Content-Disposition');
-  let filename = defaultFilename;
-  if (contentDisposition) {
-    const filenameMatch = contentDisposition.match(/filename=([^;]+)/);
-    if (filenameMatch) {
-      filename = filenameMatch[1].replace(/"/g, '').trim();
-    }
-  }
+  const filename = filenameFromDisposition(response.headers.get('Content-Disposition'), defaultFilename);
 
   // Get the blob data
   const blob = await response.blob();
