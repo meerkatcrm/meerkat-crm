@@ -47,11 +47,30 @@ func setupTrashFixture(t *testing.T) trashFixture {
 	require.NoError(t, db.Create(&f.contact).Error)
 	seedContactData(t, db, f.owner.ID, f.contact, f.friend)
 	require.NoError(t, db.Model(&models.Note{}).Where("contact_id = ?", f.contact.ID).Update("image", "note.jpg").Error)
+	seedCardDAVLink(t, db, f.owner.ID, f.contact.ID)
 	for _, name := range []string{"photo.jpg", "thumb.jpg", "note.jpg", "unrelated.jpg"} {
 		require.NoError(t, os.WriteFile(filepath.Join(f.dir, name), []byte("x"), 0o644))
 	}
 	f.router = f.routerFor(f.owner.ID)
 	return f
+}
+
+// seedCardDAVLink links the contact to a remote address book. The link must outlive the
+// contact's row: the sync reads a link without a contact as "purged".
+func seedCardDAVLink(t *testing.T, db *gorm.DB, userID, contactID uint) {
+	t.Helper()
+	conn := models.CardDAVConnection{UserID: userID, BaseURL: "https://dav.example.com", AddressBookPath: "/book/"}
+	require.NoError(t, db.Where("user_id = ?", userID).FirstOrCreate(&conn).Error)
+	require.NoError(t, db.Create(&models.CardDAVContactLink{
+		ConnectionID: conn.ID, UserID: userID, ContactID: contactID,
+		RemoteUID: fmt.Sprintf("uid-%d", contactID), RemotePath: fmt.Sprintf("/book/%d.vcf", contactID),
+	}).Error)
+}
+
+func cardDAVLinks(t *testing.T, db *gorm.DB, contactID uint) (n int64) {
+	t.Helper()
+	require.NoError(t, db.Model(&models.CardDAVContactLink{}).Where("contact_id = ?", contactID).Count(&n).Error)
+	return n
 }
 
 func (f trashFixture) routerFor(userID uint) *gin.Engine {
@@ -185,6 +204,7 @@ func TestTrash_PurgeRemovesRowsAndFilesForGood(t *testing.T) {
 		assert.Zero(t, n, name)
 	}
 	assert.Equal(t, []string{"unrelated.jpg"}, f.files(t))
+	assert.EqualValues(t, 1, cardDAVLinks(t, f.db, f.contact.ID), "the link stays, to tell the sync the contact was purged")
 	assert.Empty(t, f.trash(t, f.router).Contacts)
 	var kept int64
 	require.NoError(t, f.db.Model(&models.Contact{}).Where("id = ?", f.friend.ID).Count(&kept).Error)

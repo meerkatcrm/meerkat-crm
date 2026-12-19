@@ -48,11 +48,13 @@ func contactChildren() []any {
 	return []any{&Reminder{}, &Note{}, &Relationship{}, &EmploymentHistory{}}
 }
 
-// deletedWithWindow is how far from a contact's own deletion its children may have
-// been deleted and still count as deleted with it. DeleteContactCascade does both in
-// one transaction, so the gap is milliseconds; a note the user deleted earlier stays
-// deleted on restore.
-const deletedWithWindow = 10 * time.Second
+// deletedWithWindow is how long before a contact's own deletion its children may have
+// been deleted and still count as deleted with it. DeleteContactCascade deletes them
+// first, in the same transaction, so the gap is milliseconds; a note the user deleted
+// by hand before that stays deleted on restore. A recorded batch would be exact, but
+// contacts already in the trash have none, and no one deletes a note and then its
+// contact within two seconds.
+const deletedWithWindow = 2 * time.Second
 
 // RestoreContactCascade takes a contact out of the trash, with the notes, reminders,
 // relationships and employment history that were deleted with it. It returns
@@ -79,7 +81,7 @@ func RestoreContactCascade(tx *gorm.DB, userID, contactID uint) (*Contact, error
 		}
 		var ids []uint
 		for _, row := range rows {
-			if gap := deletedAt.Sub(row.DeletedAt); gap >= -deletedWithWindow && gap <= deletedWithWindow {
+			if gap := deletedAt.Sub(row.DeletedAt); gap >= 0 && gap <= deletedWithWindow {
 				ids = append(ids, row.ID)
 			}
 		}

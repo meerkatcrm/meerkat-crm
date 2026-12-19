@@ -92,12 +92,13 @@ func TestDeleteContactCascade(t *testing.T) {
 		}
 	}
 
-	// A note deleted long before the contact stays deleted when the contact comes back.
+	// A note the user deleted by hand before the contact, even seconds before, stays
+	// deleted when the contact comes back.
 	old := Note{UserID: 1, ContactID: &gone.ID, Content: "old", Date: time.Now()}
 	if err := db.Create(&old).Error; err != nil {
 		t.Fatalf("seed old note: %v", err)
 	}
-	if err := db.Model(&old).UpdateColumn("deleted_at", time.Now().Add(-time.Hour)).Error; err != nil {
+	if err := db.Model(&old).UpdateColumn("deleted_at", time.Now().Add(-5*time.Second)).Error; err != nil {
 		t.Fatalf("delete old note: %v", err)
 	}
 

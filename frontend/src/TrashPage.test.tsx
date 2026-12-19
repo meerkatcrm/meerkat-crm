@@ -69,6 +69,15 @@ test('says so when the trash is empty and is never emptied automatically', async
   expect(screen.getByRole('button', { name: 'Empty trash' })).toBeDisabled();
 });
 
+test('does not claim a retention it has not loaded', async () => {
+  api.getTrash.mockRejectedValue(new Error('boom'));
+  renderPage();
+
+  expect(await screen.findByRole('alert')).toBeInTheDocument();
+  expect(screen.queryByText(/until you delete them for good/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/stay here for/)).not.toBeInTheDocument();
+});
+
 test('restores a contact and reloads the list', async () => {
   renderPage();
   await screen.findByText('Ada Lovelace');

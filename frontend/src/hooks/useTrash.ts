@@ -4,14 +4,15 @@ import { getTrash, Trash } from '../api/trash';
 import { handleFetchError } from '../utils/errorHandler';
 
 interface UseTrashResult {
-  data: Trash;
+  // null until the trash has been loaded once
+  data: Trash | null;
   loading: boolean;
   error: string | null;
   refetch: () => Promise<void>;
 }
 
 export function useTrash(): UseTrashResult {
-  const [data, setData] = useState<Trash>({ contacts: [], retention_days: 0 });
+  const [data, setData] = useState<Trash | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestRef = useRef(0);

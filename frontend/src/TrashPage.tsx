@@ -30,6 +30,7 @@ export default function TrashPage() {
   const { formatInstantDate } = useDateFormat();
   const { confirm, confirmDialog } = useConfirm();
   const { data: trash, loading, error, refetch } = useTrash();
+  const contacts = trash?.contacts ?? [];
   const [busy, setBusy] = useState(false);
 
   // Runs one change to the trash, reports it, and reloads the list.
@@ -59,7 +60,7 @@ export default function TrashPage() {
   };
 
   const handleEmpty = async () => {
-    const message = t('trash.emptyConfirm', { count: trash.contacts.length });
+    const message = t('trash.emptyConfirm', { count: contacts.length });
     if (await confirm({ message, confirmLabel: t('trash.emptyButton'), destructive: true })) {
       await run(emptyTrash, t('trash.emptied'));
     }
@@ -76,27 +77,29 @@ export default function TrashPage() {
           variant="outlined"
           color="error"
           startIcon={<DeleteForeverIcon />}
-          disabled={busy || trash.contacts.length === 0}
+          disabled={busy || contacts.length === 0}
           onClick={handleEmpty}
           sx={{ whiteSpace: 'nowrap' }}
         >
           {t('trash.emptyButton')}
         </Button>
       </Stack>
-      <Typography sx={{ color: 'text.secondary', mt: 1, mb: 2 }}>
-        {trash.retention_days > 0
-          ? t('trash.description', { count: trash.retention_days })
-          : t('trash.descriptionKept')}
+      {/* How long contacts stay is the server's setting: say nothing until it is known. */}
+      <Typography sx={{ color: 'text.secondary', mt: 1, mb: 2, minHeight: '1.5em' }}>
+        {trash &&
+          (trash.retention_days > 0
+            ? t('trash.description', { count: trash.retention_days })
+            : t('trash.descriptionKept'))}
       </Typography>
 
       {error && <Alert severity="error">{error}</Alert>}
-      {loading && trash.contacts.length === 0 && <CircularProgress />}
-      {!loading && !error && trash.contacts.length === 0 && <Alert severity="info">{t('trash.empty')}</Alert>}
+      {loading && contacts.length === 0 && <CircularProgress />}
+      {!loading && !error && contacts.length === 0 && <Alert severity="info">{t('trash.empty')}</Alert>}
 
-      {trash.contacts.length > 0 && (
+      {contacts.length > 0 && (
         <Card variant="outlined">
           <Stack divider={<Divider />}>
-            {trash.contacts.map((contact) => (
+            {contacts.map((contact) => (
               <Stack
                 key={contact.ID}
                 direction={{ xs: 'column', sm: 'row' }}
