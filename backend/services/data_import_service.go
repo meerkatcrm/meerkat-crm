@@ -316,6 +316,7 @@ func typedItems[T any](cell string, build func(kind, value string) T, dropped *b
 // value in the file does not pass validation.
 var droppableContactFields = map[string]func(*models.Contact){
 	"Gender":       func(c *models.Contact) { c.Gender = "" },
+	"Pronouns":     func(c *models.Contact) { c.Pronouns = "" },
 	"Email":        func(c *models.Contact) { c.Email = "" },
 	"Phone":        func(c *models.Contact) { c.Phone = "" },
 	"Birthday":     func(c *models.Contact) { c.Birthday = "" },
