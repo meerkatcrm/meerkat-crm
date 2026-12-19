@@ -35,26 +35,29 @@ export async function updateCustomFieldNames(names: string[]): Promise<string[]>
   return data?.custom_field_names || names;
 }
 
-export type CardDAVCircleMode = 'all' | 'include' | 'exclude';
+export type CircleFilterMode = 'all' | 'include' | 'exclude';
 
-export interface CardDAVCircleFilter {
-  mode: CardDAVCircleMode;
+export interface CircleFilter {
+  mode: CircleFilterMode;
   circles: string[];
 }
 
-// Which circles Meerkat's built-in CardDAV server shows the user's devices.
-export async function getCardDAVCircleFilter(): Promise<CardDAVCircleFilter> {
-  const data = await apiJson<Partial<CardDAVCircleFilter> | undefined>('/users/carddav-circle-filter', {
-    errorMessage: 'Unable to get the CardDAV circle filter.',
+// carddav: which circles Meerkat's built-in CardDAV server shows the user's devices.
+// birthday: which circles' contacts appear in upcoming birthdays.
+export type CircleFilterName = 'carddav' | 'birthday';
+
+export async function getCircleFilter(name: CircleFilterName): Promise<CircleFilter> {
+  const data = await apiJson<Partial<CircleFilter> | undefined>(`/users/${name}-circle-filter`, {
+    errorMessage: 'Unable to get the circle filter.',
   });
   return { mode: data?.mode ?? 'all', circles: data?.circles ?? [] };
 }
 
-export async function updateCardDAVCircleFilter(filter: CardDAVCircleFilter): Promise<CardDAVCircleFilter> {
-  const data = await apiJson<Partial<CardDAVCircleFilter> | undefined>('/users/carddav-circle-filter', {
+export async function updateCircleFilter(name: CircleFilterName, filter: CircleFilter): Promise<CircleFilter> {
+  const data = await apiJson<Partial<CircleFilter> | undefined>(`/users/${name}-circle-filter`, {
     method: 'PATCH',
     body: JSON.stringify(filter),
-    errorMessage: 'Unable to update the CardDAV circle filter.',
+    errorMessage: 'Unable to update the circle filter.',
   });
   return { mode: data?.mode ?? filter.mode, circles: data?.circles ?? filter.circles };
 }

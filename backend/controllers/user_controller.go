@@ -667,86 +667,114 @@ func writeSelfContact(c *gin.Context, contactID *uint) {
 	c.JSON(http.StatusOK, gin.H{"self_contact_id": contactID})
 }
 
-// GetCardDAVCircleFilter returns which circles the built-in CardDAV server shows the user's devices
-func GetCardDAVCircleFilter(c *gin.Context) {
-	log := logger.FromContext(c)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	db := c.MustGet("db").(*gorm.DB)
-
-	var user models.User
-	if err := db.First(&user, userID).Error; err != nil {
-		log.Error().Err(err).Uint("user_id", userID).Msg("Failed to lookup user for CardDAV circle filter")
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("query user").WithError(err))
-		return
-	}
-
-	mode := user.CardDAVCircleMode
-	if mode == "" {
-		mode = models.CardDAVCircleModeAll
-	}
-	circles := user.CardDAVCircles
-	if circles == nil {
-		circles = []string{}
-	}
-
-	c.JSON(http.StatusOK, gin.H{"mode": mode, "circles": circles})
+// circleFilter is one of the user's circle filters: the User fields it is stored in.
+type circleFilter struct {
+	modeField, circlesField string
+	fields                  func(*models.User) (mode *string, circles *[]string)
 }
 
-// UpdateCardDAVCircleFilter sets which circles the built-in CardDAV server shows the user's devices
-func UpdateCardDAVCircleFilter(c *gin.Context) {
-	log := logger.FromContext(c)
+var (
+	// Which circles the built-in CardDAV server shows the user's devices
+	carddavCircleFilter = circleFilter{"CardDAVCircleMode", "CardDAVCircles", func(u *models.User) (*string, *[]string) {
+		return &u.CardDAVCircleMode, &u.CardDAVCircles
+	}}
+	// Which circles' contacts appear in upcoming birthdays
+	birthdayCircleFilter = circleFilter{"BirthdayCircleMode", "BirthdayCircles", func(u *models.User) (*string, *[]string) {
+		return &u.BirthdayCircleMode, &u.BirthdayCircles
+	}}
 
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
+	GetCardDAVCircleFilter     = getCircleFilter(carddavCircleFilter)
+	UpdateCardDAVCircleFilter  = updateCircleFilter(carddavCircleFilter)
+	GetBirthdayCircleFilter    = getCircleFilter(birthdayCircleFilter)
+	UpdateBirthdayCircleFilter = updateCircleFilter(birthdayCircleFilter)
+)
 
-	input, err := middleware.GetValidated[models.CardDAVCircleFilterInput](c)
-	if err != nil {
-		apperrors.AbortWithError(c, err)
-		return
-	}
+// getCircleFilter returns the handler that reads one circle filter of the current user
+func getCircleFilter(f circleFilter) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		log := logger.FromContext(c)
 
-	// Circles match case-insensitively, so "Family" and "family" are one entry.
-	circles := []string{}
-	for _, circle := range input.Circles {
-		circle = strings.TrimSpace(circle)
-		if circle != "" && !slices.ContainsFunc(circles, func(c string) bool { return strings.EqualFold(c, circle) }) {
-			circles = append(circles, circle)
+		userID, ok := currentUserID(c)
+		if !ok {
+			return
 		}
-	}
-	// An empty include list would empty every device's address book; an empty
-	// exclude list is just "all" under another name. Both are almost certainly mistakes.
-	if input.Mode != models.CardDAVCircleModeAll && len(circles) == 0 {
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("circles", "Select at least one circle"))
-		return
-	}
-	// "all" ignores the list, so don't store one that would look meaningful.
-	if input.Mode == models.CardDAVCircleModeAll {
-		circles = []string{}
-	}
 
-	db := c.MustGet("db").(*gorm.DB)
+		db := c.MustGet("db").(*gorm.DB)
 
-	user := models.User{CardDAVCircleMode: input.Mode, CardDAVCircles: circles}
-	user.ID = userID
-	result := db.Model(&user).Select("CardDAVCircleMode", "CardDAVCircles").Updates(&user)
-	if result.Error != nil {
-		log.Error().Err(result.Error).Uint("user_id", userID).Msg("Failed to update user CardDAV circle filter")
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("update user").WithError(result.Error))
-		return
-	}
-	if result.RowsAffected == 0 {
-		apperrors.AbortWithError(c, apperrors.ErrUnauthorized("Authentication required"))
-		return
-	}
+		var user models.User
+		if err := db.First(&user, userID).Error; err != nil {
+			log.Error().Err(err).Uint("user_id", userID).Msg("Failed to lookup user for circle filter")
+			apperrors.AbortWithError(c, apperrors.ErrDatabase("query user").WithError(err))
+			return
+		}
 
-	c.JSON(http.StatusOK, gin.H{"mode": user.CardDAVCircleMode, "circles": user.CardDAVCircles})
+		mode, circles := f.fields(&user)
+		if *mode == "" {
+			*mode = models.CircleFilterAll
+		}
+		if *circles == nil {
+			*circles = []string{}
+		}
+
+		c.JSON(http.StatusOK, gin.H{"mode": *mode, "circles": *circles})
+	}
+}
+
+// updateCircleFilter returns the handler that sets one circle filter of the current user
+func updateCircleFilter(f circleFilter) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		log := logger.FromContext(c)
+
+		userID, ok := currentUserID(c)
+		if !ok {
+			return
+		}
+
+		input, err := middleware.GetValidated[models.CircleFilterInput](c)
+		if err != nil {
+			apperrors.AbortWithError(c, err)
+			return
+		}
+
+		// Circles match case-insensitively, so "Family" and "family" are one entry.
+		circles := []string{}
+		for _, circle := range input.Circles {
+			circle = strings.TrimSpace(circle)
+			if circle != "" && !slices.ContainsFunc(circles, func(c string) bool { return strings.EqualFold(c, circle) }) {
+				circles = append(circles, circle)
+			}
+		}
+		// An empty include list would let nothing through (an empty address book on every
+		// device); an empty exclude list is just "all" under another name. Both are almost
+		// certainly mistakes.
+		if input.Mode != models.CircleFilterAll && len(circles) == 0 {
+			apperrors.AbortWithError(c, apperrors.ErrInvalidInput("circles", "Select at least one circle"))
+			return
+		}
+		// "all" ignores the list, so don't store one that would look meaningful.
+		if input.Mode == models.CircleFilterAll {
+			circles = []string{}
+		}
+
+		db := c.MustGet("db").(*gorm.DB)
+
+		var user models.User
+		user.ID = userID
+		mode, stored := f.fields(&user)
+		*mode, *stored = input.Mode, circles
+		result := db.Model(&user).Select(f.modeField, f.circlesField).Updates(&user)
+		if result.Error != nil {
+			log.Error().Err(result.Error).Uint("user_id", userID).Msg("Failed to update user circle filter")
+			apperrors.AbortWithError(c, apperrors.ErrDatabase("update user").WithError(result.Error))
+			return
+		}
+		if result.RowsAffected == 0 {
+			apperrors.AbortWithError(c, apperrors.ErrUnauthorized("Authentication required"))
+			return
+		}
+
+		c.JSON(http.StatusOK, gin.H{"mode": input.Mode, "circles": circles})
+	}
 }
 
 // ChangePassword lets authenticated users rotate their password.

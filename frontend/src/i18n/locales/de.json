@@ -828,6 +828,23 @@
       "disconnectTitle": "CardDAV-Server trennen?",
       "disconnectConfirm": "Deine Kontakte bleiben in Meerkat erhalten; nur die Verbindung und ihr Synchronisationsstatus werden entfernt."
     },
+    "birthdayCircleFilter": {
+      "title": "Geburtstagsfilter",
+      "description": "Lege fest, wessen Geburtstage bei den anstehenden Geburtstagen im Dashboard, in der täglichen Erinnerungs-E-Mail und im Geburtstags-Webhook erscheinen. Kontakte außerhalb des Filters behalten Geburtstag und Alter auf ihrer Seite.",
+      "loading": "Wird geladen…",
+      "loadError": "Der Geburtstagsfilter konnte nicht geladen werden.",
+      "saveError": "Der Geburtstagsfilter konnte nicht gespeichert werden.",
+      "saveSuccess": "Filter gespeichert.",
+      "modeAll": "Geburtstage aller Kontakte anzeigen",
+      "modeInclude": "Nur Geburtstage von Kontakten in diesen Kreisen anzeigen",
+      "modeExclude": "Geburtstage aller Kontakte außer denen in diesen Kreisen anzeigen",
+      "circlesLabel": "Kreise",
+      "circlesRequired": "Wähle mindestens einen Kreis aus.",
+      "noCircles": "Noch keine Kreise",
+      "unusedCircles": "Diesen Kreisen ist kein Kontakt mehr zugeordnet: {{circles}}",
+      "allCirclesUnused": "Keinem dieser Kreise ist noch ein Kontakt zugeordnet, es würde also kein Kontaktgeburtstag angezeigt.",
+      "save": "Filter speichern"
+    },
     "carddavCircleFilter": {
       "title": "Telefon-Sync-Filter (integrierter CardDAV-Server)",
       "description": "Lege fest, welche Kontakte der integrierte CardDAV-Server von Meerkat deinem Telefon und anderen Geräten zeigt. Kontakte außerhalb des Filters bleiben in Meerkat und sind hier weiterhin durchsuchbar.",

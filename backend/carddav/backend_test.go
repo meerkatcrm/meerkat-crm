@@ -69,11 +69,11 @@ func TestCircleFilterListing(t *testing.T) {
 		circles []string
 		want    []string
 	}{
-		{"all", models.CardDAVCircleModeAll, nil, []string{"fam", "none", "work"}},
+		{"all", models.CircleFilterAll, nil, []string{"fam", "none", "work"}},
 		{"unset mode shows all", "", nil, []string{"fam", "none", "work"}},
-		{"include", models.CardDAVCircleModeInclude, []string{"Family"}, []string{"fam"}},
-		{"exclude", models.CardDAVCircleModeExclude, []string{"Work"}, []string{"fam", "none"}},
-		{"case-insensitive", models.CardDAVCircleModeInclude, []string{"family"}, []string{"fam"}},
+		{"include", models.CircleFilterInclude, []string{"Family"}, []string{"fam"}},
+		{"exclude", models.CircleFilterExclude, []string{"Work"}, []string{"fam", "none"}},
+		{"case-insensitive", models.CircleFilterInclude, []string{"family"}, []string{"fam"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -92,7 +92,7 @@ func TestCircleFilterListing(t *testing.T) {
 }
 
 func TestCircleFilterHidesFilteredContact(t *testing.T) {
-	_, _, db := setupCircleFilterBackend(t, models.CardDAVCircleModeInclude, []string{"Family"})
+	_, _, db := setupCircleFilterBackend(t, models.CircleFilterInclude, []string{"Family"})
 	serve := func(method, uid string) int {
 		return serveCardDAV(t, db, method, "/carddav/addressbooks/tester/contacts/"+uid+".vcf", "").Code
 	}
@@ -120,7 +120,7 @@ func TestCircleFilterHidesFilteredContact(t *testing.T) {
 }
 
 func TestCircleFilterRejectsPutToHiddenContact(t *testing.T) {
-	_, _, db := setupCircleFilterBackend(t, models.CardDAVCircleModeInclude, []string{"Family"})
+	_, _, db := setupCircleFilterBackend(t, models.CircleFilterInclude, []string{"Family"})
 	card := func(uid, name string) string {
 		return "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:" + uid + "\r\nFN:" + name + "\r\nN:;" + name + ";;;\r\nEND:VCARD\r\n"
 	}
@@ -164,7 +164,7 @@ func TestCircleFilterRejectsPutToHiddenContact(t *testing.T) {
 }
 
 func TestCircleFilterMultiget(t *testing.T) {
-	_, _, db := setupCircleFilterBackend(t, models.CardDAVCircleModeInclude, []string{"Family"})
+	_, _, db := setupCircleFilterBackend(t, models.CircleFilterInclude, []string{"Family"})
 	body := `<?xml version="1.0" encoding="utf-8"?>
 <C:addressbook-multiget xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:carddav">
   <D:prop><D:getetag/><C:address-data/></D:prop>

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Box,
@@ -17,17 +17,16 @@ import {
   Chip,
   CircularProgress,
 } from '@mui/material';
-import PhoneIphoneIcon from '@mui/icons-material/PhoneIphone';
-import {
-  CardDAVCircleMode,
-  getCardDAVCircleFilter,
-  updateCardDAVCircleFilter,
-} from '../api/users';
+import { CircleFilterMode, CircleFilterName, getCircleFilter, updateCircleFilter } from '../api/users';
 import { getCircles } from '../api/contacts';
 
-export default function CardDAVCircleFilterSettings() {
-  const { t } = useTranslation();
-  const [mode, setMode] = useState<CardDAVCircleMode>('all');
+// One of the user's circle filters: all contacts, only some circles, or all but some.
+// Its copy lives under settings.<filter>CircleFilter.
+export default function CircleFilterSettings({ filter, icon }: { filter: CircleFilterName; icon: ReactElement }) {
+  const { t: translate } = useTranslation();
+  const t = (key: string, options?: Record<string, unknown>) =>
+    translate(`settings.${filter}CircleFilter.${key}`, options);
+  const [mode, setMode] = useState<CircleFilterMode>('all');
   const [circles, setCircles] = useState<string[]>([]);
   const [availableCircles, setAvailableCircles] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -42,14 +41,14 @@ export default function CardDAVCircleFilterSettings() {
   useEffect(() => {
     const load = async () => {
       setLoading(true);
-      const [filterResult, circlesResult] = await Promise.allSettled([getCardDAVCircleFilter(), getCircles()]);
+      const [filterResult, circlesResult] = await Promise.allSettled([getCircleFilter(filter), getCircles()]);
       if (filterResult.status === 'fulfilled') {
         setMode(filterResult.value.mode);
         setCircles(filterResult.value.circles);
         setFilterLoaded(true);
       } else {
         const err = filterResult.reason;
-        setError(err instanceof Error ? err.message : t('settings.carddavCircleFilter.loadError'));
+        setError(err instanceof Error ? err.message : translate(`settings.${filter}CircleFilter.loadError`));
       }
       // Without the circle list the stored circles still show and can be removed.
       if (circlesResult.status === 'fulfilled') {
@@ -59,19 +58,19 @@ export default function CardDAVCircleFilterSettings() {
       setLoading(false);
     };
     load();
-  }, [t]);
+  }, [filter, translate]);
 
   const handleSave = async () => {
     try {
       setSaving(true);
       setError('');
       setSuccess('');
-      const saved = await updateCardDAVCircleFilter({ mode, circles: mode === 'all' ? [] : circles });
+      const saved = await updateCircleFilter(filter, { mode, circles: mode === 'all' ? [] : circles });
       setMode(saved.mode);
       setCircles(saved.circles);
-      setSuccess(t('settings.carddavCircleFilter.saveSuccess'));
+      setSuccess(t('saveSuccess'));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('settings.carddavCircleFilter.saveError'));
+      setError(err instanceof Error ? err.message : t('saveError'));
     } finally {
       setSaving(false);
     }
@@ -81,7 +80,7 @@ export default function CardDAVCircleFilterSettings() {
   const isInUse = (circle: string) =>
     availableCircles.some((c) => c.toLowerCase() === circle.toLowerCase());
   // Circles no contact belongs to any more. An include filter made only of
-  // these would empty every device's address book.
+  // these would let no contact through.
   const unusedCircles = circlesLoaded ? circles.filter((c) => !isInUse(c)) : [];
   const options = [...availableCircles, ...circles.filter((c) => !isInUse(c))];
 
@@ -89,9 +88,9 @@ export default function CardDAVCircleFilterSettings() {
     <Card sx={{ mb: 2 }}>
       <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
         <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-          <PhoneIphoneIcon sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} />
+          <Box sx={{ mr: 1, display: 'flex', color: 'text.secondary', fontSize: 20 }}>{icon}</Box>
           <Typography variant="subtitle1" sx={{ fontWeight: 500 }}>
-            {t('settings.carddavCircleFilter.title')}
+            {t('title')}
           </Typography>
         </Box>
         <Divider sx={{ mb: 1.5 }} />
@@ -100,13 +99,15 @@ export default function CardDAVCircleFilterSettings() {
           <Typography variant="body2" sx={{
             color: "text.secondary"
           }}>
-            {t('settings.carddavCircleFilter.description')}
+            {t('description')}
           </Typography>
-          <Typography variant="body2" sx={{
-            color: "text.secondary"
-          }}>
-            {t('settings.carddavCircleFilter.signInHint')}
-          </Typography>
+          {filter === 'carddav' && (
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
+              {t('signInHint')}
+            </Typography>
+          )}
 
           {error && <Alert severity="error" sx={{ py: 0 }}>{error}</Alert>}
           {success && <Alert severity="success" sx={{ py: 0 }}>{success}</Alert>}
@@ -115,20 +116,20 @@ export default function CardDAVCircleFilterSettings() {
             <Typography variant="body2" sx={{
               color: "text.secondary"
             }}>
-              {t('settings.carddavCircleFilter.loading')}
+              {t('loading')}
             </Typography>
           ) : !filterLoaded ? null : (
             <>
               <RadioGroup
                 value={mode}
                 onChange={(e) => {
-                  setMode(e.target.value as CardDAVCircleMode);
+                  setMode(e.target.value as CircleFilterMode);
                   setSuccess('');
                 }}
               >
-                <FormControlLabel value="all" control={<Radio size="small" />} label={t('settings.carddavCircleFilter.modeAll')} />
-                <FormControlLabel value="include" control={<Radio size="small" />} label={t('settings.carddavCircleFilter.modeInclude')} />
-                <FormControlLabel value="exclude" control={<Radio size="small" />} label={t('settings.carddavCircleFilter.modeExclude')} />
+                <FormControlLabel value="all" control={<Radio size="small" />} label={t('modeAll')} />
+                <FormControlLabel value="include" control={<Radio size="small" />} label={t('modeInclude')} />
+                <FormControlLabel value="exclude" control={<Radio size="small" />} label={t('modeExclude')} />
               </RadioGroup>
 
               {mode !== 'all' && (
@@ -158,32 +159,32 @@ export default function CardDAVCircleFilterSettings() {
                   renderInput={(params) => (
                     <TextField
                       {...params}
-                      label={t('settings.carddavCircleFilter.circlesLabel')}
+                      label={t('circlesLabel')}
                       error={needsCircles}
-                      helperText={needsCircles ? t('settings.carddavCircleFilter.circlesRequired') : undefined}
+                      helperText={needsCircles ? t('circlesRequired') : undefined}
                     />
                   )}
-                  noOptionsText={t('settings.carddavCircleFilter.noCircles')}
+                  noOptionsText={t('noCircles')}
                 />
               )}
 
               {mode !== 'all' && unusedCircles.length > 0 && (
                 <Alert severity="warning" sx={{ py: 0 }}>
                   {mode === 'include' && unusedCircles.length === circles.length
-                    ? t('settings.carddavCircleFilter.allCirclesUnused')
-                    : t('settings.carddavCircleFilter.unusedCircles', { circles: unusedCircles.join(', ') })}
+                    ? t('allCirclesUnused')
+                    : t('unusedCircles', { circles: unusedCircles.join(', ') })}
                 </Alert>
               )}
-              {mode === 'include' && (
+              {filter === 'carddav' && mode === 'include' && (
                 <Alert severity="info" sx={{ py: 0 }}>
-                  {t('settings.carddavCircleFilter.includeNewContactsHint')}
+                  {t('includeNewContactsHint')}
                 </Alert>
               )}
-              {mode !== 'all' && (
+              {filter === 'carddav' && mode !== 'all' && (
                 <Typography variant="body2" sx={{
                   color: "text.secondary"
                 }}>
-                  {t('settings.carddavCircleFilter.removalHint')}
+                  {t('removalHint')}
                 </Typography>
               )}
 
@@ -195,7 +196,7 @@ export default function CardDAVCircleFilterSettings() {
                   disabled={saving || needsCircles}
                   startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}
                 >
-                  {t('settings.carddavCircleFilter.save')}
+                  {t('save')}
                 </Button>
               </Box>
             </>

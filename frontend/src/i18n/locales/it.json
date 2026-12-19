@@ -828,6 +828,23 @@
       "disconnectTitle": "Scollegare il server CardDAV?",
       "disconnectConfirm": "I tuoi contatti restano in Meerkat; vengono rimossi solo la connessione e il suo stato di sincronizzazione."
     },
+    "birthdayCircleFilter": {
+      "title": "Filtro compleanni",
+      "description": "Scegli quali compleanni compaiono tra i prossimi compleanni nella dashboard, nell'e-mail di promemoria giornaliera e nel webhook dei compleanni. I contatti esclusi dal filtro mantengono compleanno ed età nella loro pagina.",
+      "loading": "Caricamento…",
+      "loadError": "Impossibile caricare il filtro compleanni.",
+      "saveError": "Impossibile salvare il filtro compleanni.",
+      "saveSuccess": "Filtro salvato.",
+      "modeAll": "Mostra i compleanni di tutti i contatti",
+      "modeInclude": "Mostra solo i compleanni dei contatti di queste cerchie",
+      "modeExclude": "Mostra i compleanni di tutti i contatti tranne quelli di queste cerchie",
+      "circlesLabel": "Cerchie",
+      "circlesRequired": "Seleziona almeno una cerchia.",
+      "noCircles": "Ancora nessuna cerchia",
+      "unusedCircles": "Nessun contatto appartiene più a queste cerchie: {{circles}}",
+      "allCirclesUnused": "Nessun contatto appartiene più a nessuna di queste cerchie, quindi non verrebbe mostrato il compleanno di alcun contatto.",
+      "save": "Salva filtro"
+    },
     "carddavCircleFilter": {
       "title": "Filtro di sincronizzazione del telefono (server CardDAV integrato)",
       "description": "Scegli quali contatti il server CardDAV integrato di Meerkat mostra al tuo telefono e agli altri dispositivi. I contatti esclusi dal filtro restano in Meerkat e sono sempre ricercabili qui.",
