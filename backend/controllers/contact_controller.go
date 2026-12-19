@@ -111,17 +111,26 @@ func CreateContact(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"message": "Contact created successfully", "contact": contact})
 }
 
+// contactListColumns limits a contacts_fts expression to what the contact list and the
+// pickers search: names, e-mail addresses and phone numbers. The index also has every other
+// text of a contact (migration 49), for the global search.
+const contactListColumns = "{firstname lastname nickname email phone emails phones} : "
+
 // filters a contacts query by a free-text term. With an ftsMatch expression, names, e-mail
 // addresses and phone numbers are searched in contacts_fts and the matches are joined as
 // "hits": hits.hit_rank orders by best match (NULL for a match through a relationship only).
-// Without one ("") the search uses LIKE.
-func applyContactSearch(query *gorm.DB, userID uint, searchTerm, match string) *gorm.DB {
+// Without one ("") the search uses LIKE. allFields also searches every other text of the
+// contact (organization, addresses, custom fields and so on).
+func applyContactSearch(query *gorm.DB, userID uint, searchTerm, match string, allFields bool) *gorm.DB {
 	// People without a contact of their own (e.g. a child stored only as
 	// a relationship) are found through the contact they belong to.
 	const unlinkedRelationship = "relationships.user_id = @user_id AND relationships.deleted_at IS NULL AND relationships.related_contact_id IS NULL AND "
 	args := []any{searchArg(searchTerm), sql.Named("user_id", userID)}
 
 	if match != "" {
+		if !allFields {
+			match = contactListColumns + "(" + match + ")"
+		}
 		// An inner join on a subquery that runs once: a LEFT JOIN or an OR would run the
 		// MATCH again for every contact (2 s instead of 2 ms on 20,000 contacts).
 		return query.Joins("JOIN (SELECT hit_id, MIN(hit_rank) AS hit_rank FROM ("+
@@ -133,6 +142,10 @@ func applyContactSearch(query *gorm.DB, userID uint, searchTerm, match string) *
 	}
 	relationshipMatch := "EXISTS (SELECT 1 FROM relationships WHERE relationships.contact_id = contacts.id AND " + unlinkedRelationship + likeAny("relationships.name") + ")"
 	const jsonValue = "json_extract(json_each.value, '$.value')"
+	if allFields {
+		// The other text is only in the index, in one column
+		relationshipMatch += " OR contacts.id IN (SELECT rowid FROM contacts_fts WHERE " + likeAny("details") + ")"
+	}
 	return query.Where(
 		likeAny("firstname", "lastname", "nickname",
 			"(firstname || ' ' || lastname)", "(nickname || ' ' || lastname)",
@@ -209,7 +222,7 @@ func GetContacts(c *gin.Context) {
 			query = query.Where("archived = ?", archivedOnly)
 		}
 		if searchTerm != "" {
-			query = applyContactSearch(query, userID, searchTerm, match)
+			query = applyContactSearch(query, userID, searchTerm, match, false)
 		}
 		if circle != "" {
 			query = query.Where("EXISTS (SELECT 1 FROM json_each(contacts.circles) WHERE json_each.value = ?)", circle)

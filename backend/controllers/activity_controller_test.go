@@ -31,13 +31,15 @@ func setupRouter() (*gorm.DB, *gin.Engine) {
 	sqlDB.SetMaxOpenConns(1)
 
 	db.AutoMigrate(&models.Contact{}, &models.Activity{}, &models.Note{}, models.Relationship{}, models.Reminder{}, models.User{}, models.Webhook{}, models.WebhookDelivery{}, &models.EmailOutbox{}, &models.EmploymentHistory{})
-	// The search indexes are SQL-only (FTS5 tables and triggers), so build them from the real migration
-	ftsSQL, err := os.ReadFile("../database/migrations/000041_add_fts_search.up.sql")
-	if err != nil {
-		panic(err)
-	}
-	if err := db.Exec(string(ftsSQL)).Error; err != nil {
-		panic(err)
+	// The search indexes are SQL-only (FTS5 tables and triggers), so build them from the real migrations
+	for _, migration := range []string{"000041_add_fts_search", "000049_search_all_contact_fields"} {
+		ftsSQL, err := os.ReadFile("../database/migrations/" + migration + ".up.sql")
+		if err != nil {
+			panic(err)
+		}
+		if err := db.Exec(string(ftsSQL)).Error; err != nil {
+			panic(err)
+		}
 	}
 
 	user := models.User{Username: "tester", Password: "password123", Email: "tester@example.com"}
