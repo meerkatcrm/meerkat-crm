@@ -226,6 +226,9 @@ func TestContactVCardDisposition(t *testing.T) {
 		{"Ada", "", "attachment; filename=ada.vcf; filename*=UTF-8''Ada.vcf"},
 		{"a/b\\c", "x\r\ny\"; z", "attachment; filename=a-b-c-x-y-z.vcf; filename*=UTF-8''a%20b%20c%20x%20y%22%3B%20z.vcf"},
 		{" ", "", "attachment; filename=contact.vcf"},
+		{strings.Repeat(" ", 250) + "Zoë", "", "attachment; filename=zo.vcf; filename*=UTF-8''Zo%C3%AB.vcf"},
+		{"Ada\u202Efcv", "\u200F", "attachment; filename=ada-fcv.vcf; filename*=UTF-8''Adafcv.vcf"},
+		{"می\u200Cخواهم", "", "attachment; filename=contact.vcf; filename*=UTF-8''%D9%85%DB%8C%E2%80%8C%D8%AE%D9%88%D8%A7%D9%87%D9%85.vcf"},
 	}
 	for _, tt := range tests {
 		assert.Equal(t, tt.want, contactVCardDisposition(tt.first, tt.last))
