@@ -52,6 +52,7 @@ export default function AddActivityDialog({
   const [saving, setSaving] = useState(false);
   // Saving before the preselected contact arrives would store the activity without it.
   const [loadingPreselected, setLoadingPreselected] = useState(false);
+  const [loadingCircle, setLoadingCircle] = useState(false);
   const {
     options: contacts,
     loading,
@@ -213,7 +214,10 @@ export default function AddActivityDialog({
               ))
             }
           />
-          <AddCircleButton onAdd={(added) => setSelectedContacts((prev) => addContacts(prev, added))} />
+          <AddCircleButton
+            onAdd={(added) => setSelectedContacts((prev) => addContacts(prev, added))}
+            onLoadingChange={setLoadingCircle}
+          />
 
           <ImageAttachmentField type="activities" value={image} onChange={setImage} />
         </Box>
@@ -222,7 +226,7 @@ export default function AddActivityDialog({
         <Button onClick={handleClose} disabled={saving}>
           {t('activityDialog.cancel')}
         </Button>
-        <Button onClick={handleSave} variant="contained" disabled={saving || loadingPreselected}>
+        <Button onClick={handleSave} variant="contained" disabled={saving || loadingPreselected || loadingCircle}>
           {t('activityDialog.save')}
         </Button>
       </DialogActions>

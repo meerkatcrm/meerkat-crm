@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   DialogTitle,
@@ -60,6 +61,8 @@ export default function EditTimelineItemDialog({
   const { t } = useTranslation();
   const { confirm, confirmDialog } = useConfirm();
   const participantSearch = useContactSearch(open && type === 'activity');
+  // Saving while a circle's contacts are on their way would store the activity without them.
+  const [loadingCircle, setLoadingCircle] = useState(false);
   // Selected participants stay in the list even when the current search does not match them.
   const selectedContacts = values.activityContacts || [];
   const participantOptions: TimelineContact[] = [
@@ -161,6 +164,7 @@ export default function EditTimelineItemDialog({
             />
             <AddCircleButton
               onAdd={(added) => onChange({ ...values, activityContacts: addContacts<TimelineContact>(selectedContacts, added) })}
+              onLoadingChange={setLoadingCircle}
             />
             <ImageAttachmentField
               type="activities"
@@ -184,7 +188,7 @@ export default function EditTimelineItemDialog({
           <Button onClick={onClose} sx={{ mr: 1 }}>
             {t('contactDetail.cancel')}
           </Button>
-          <Button onClick={handleSave} variant="contained">
+          <Button onClick={handleSave} variant="contained" disabled={loadingCircle}>
             {t('contactDetail.save')}
           </Button>
         </Box>
