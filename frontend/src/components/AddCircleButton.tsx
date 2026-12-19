@@ -28,8 +28,11 @@ export default function AddCircleButton({ onAdd }: { onAdd: (contacts: Contact[]
   // Closing the dialog unmounts this button; contacts that arrive afterwards must not
   // land in the dialog's next session.
   const mounted = useRef(true);
-  useEffect(() => () => {
-    mounted.current = false;
+  useEffect(() => {
+    mounted.current = true; // StrictMode runs the cleanup once before the real mount
+    return () => {
+      mounted.current = false;
+    };
   }, []);
 
   useEffect(() => {
