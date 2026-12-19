@@ -66,13 +66,13 @@ func TestDeleteContactCascade(t *testing.T) {
 	}
 
 	for name, got := range map[string]int64{
-		"contact":             count(t, db, &Contact{}, "id = ?", gone.ID),
-		"reminders":           count(t, db, &Reminder{}, "contact_id = ?", gone.ID),
-		"notes":               count(t, db, &Note{}, "contact_id = ?", gone.ID),
-		"employment history":  count(t, db, &EmploymentHistory{}, "contact_id = ?", gone.ID),
-		"own relationships":   count(t, db, &Relationship{}, "contact_id = ?", gone.ID),
-		"incoming link":       count(t, db, &Relationship{}, "related_contact_id = ?", gone.ID),
-		"self contact mark":   count(t, db, &User{}, "id = 1 AND self_contact_id IS NOT NULL"),
+		"contact":            count(t, db, &Contact{}, "id = ?", gone.ID),
+		"reminders":          count(t, db, &Reminder{}, "contact_id = ?", gone.ID),
+		"notes":              count(t, db, &Note{}, "contact_id = ?", gone.ID),
+		"employment history": count(t, db, &EmploymentHistory{}, "contact_id = ?", gone.ID),
+		"own relationships":  count(t, db, &Relationship{}, "contact_id = ?", gone.ID),
+		"incoming link":      count(t, db, &Relationship{}, "related_contact_id = ?", gone.ID),
+		"self contact mark":  count(t, db, &User{}, "id = 1 AND self_contact_id IS NOT NULL"),
 	} {
 		if got != 0 {
 			t.Errorf("%s: %d rows left", name, got)
@@ -152,6 +152,39 @@ func TestDeleteContactCascade(t *testing.T) {
 	}
 	if n := count(t, db, &Contact{}, "id = ?", kept.ID); n != 1 {
 		t.Errorf("hard delete removed another contact")
+	}
+}
+
+// Two linked contacts are both deleted; restoring one must not link it to the other in the trash.
+func TestRestoredRelationshipDoesNotPointIntoTheTrash(t *testing.T) {
+	db := setupTestDB(t)
+	if err := db.AutoMigrate(&Reminder{}, &Note{}, &Relationship{}, &User{}); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	ada := Contact{UserID: 1, Firstname: "Ada"}
+	ben := Contact{UserID: 1, Firstname: "Ben"}
+	for _, c := range []*Contact{&ada, &ben} {
+		if err := db.Create(c).Error; err != nil {
+			t.Fatalf("create: %v", err)
+		}
+	}
+	if err := db.Create(&Relationship{UserID: 1, ContactID: ada.ID, Name: "Ben", Type: "friend", RelatedContactID: &ben.ID}).Error; err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	for _, id := range []uint{ada.ID, ben.ID} {
+		if err := DeleteContactCascade(db, 1, id); err != nil {
+			t.Fatalf("delete: %v", err)
+		}
+	}
+	if _, err := RestoreContactCascade(db, 1, ada.ID); err != nil {
+		t.Fatalf("restore: %v", err)
+	}
+	var rel Relationship
+	if err := db.Where("contact_id = ?", ada.ID).First(&rel).Error; err != nil {
+		t.Fatalf("restored relationship: %v", err)
+	}
+	if rel.RelatedContactID != nil {
+		t.Errorf("restored relationship links to contact %d, which is in the trash", *rel.RelatedContactID)
 	}
 }
 

@@ -290,6 +290,17 @@ func (m *ImportSessionManager) Confirm(db *gorm.DB, userID uint, req models.Impo
 					result.Skipped++
 					continue
 				}
+				// A matched vcard_uid can point at a contact in the trash (re-importing a
+				// previously deleted vCard): restore it, with what was deleted with it.
+				if existing.DeletedAt.Valid {
+					restored, err := models.RestoreContactCascade(tx, userID, existing.ID)
+					if err != nil {
+						result.Errors = append(result.Errors, fmt.Sprintf("Row %d: Failed to restore deleted contact: %v", preview.RowIndex+1, err))
+						result.Skipped++
+						continue
+					}
+					existing = *restored
+				}
 
 				importType := "CSV"
 				if isVCFImport {
@@ -310,21 +321,7 @@ func (m *ImportSessionManager) Confirm(db *gorm.DB, userID uint, req models.Impo
 				MergeImportedContact(&existing, incoming)
 				existing.Circles = AddCircles(existing.Circles, assigned)
 
-				// A matched vcard_uid can point at a soft-deleted contact (re-importing
-				// a previously deleted vCard); restore it instead of leaving it deleted.
-				wasDeleted := existing.DeletedAt.Valid
-				existing.DeletedAt = gorm.DeletedAt{}
-				if wasDeleted {
-					existing.Photo = ""
-					existing.PhotoThumbnailFile = ""
-					existing.LegacyThumbnail = ""
-				}
-
-				saveTx := tx
-				if wasDeleted {
-					saveTx = tx.Unscoped()
-				}
-				if err := saveTx.Save(&existing).Error; err != nil {
+				if err := tx.Save(&existing).Error; err != nil {
 					result.Errors = append(result.Errors, fmt.Sprintf("Row %d: Failed to update contact: %v", preview.RowIndex+1, err))
 					result.Skipped++
 				} else {
@@ -442,6 +439,17 @@ func (m *ImportSessionManager) ConfirmVCF(db *gorm.DB, userID uint, req models.I
 					result.Skipped++
 					continue
 				}
+				// A matched vcard_uid can point at a contact in the trash (re-importing a
+				// previously deleted vCard): restore it, with what was deleted with it.
+				if existing.DeletedAt.Valid {
+					restored, err := models.RestoreContactCascade(tx, userID, existing.ID)
+					if err != nil {
+						result.Errors = append(result.Errors, fmt.Sprintf("Row %d: Failed to restore deleted contact: %v", preview.RowIndex+1, err))
+						result.Skipped++
+						continue
+					}
+					existing = *restored
+				}
 
 				if err := CreateMergeNote(tx, userID, existing.ID, &existing, parsedWithAssignedCircles(preview.ParsedContact, &existing, vcfData.Contact, assigned), "VCF"); err != nil {
 					log.Warn().Err(err).Uint("contact_id", existing.ID).Msg("Failed to create merge note")
@@ -450,21 +458,7 @@ func (m *ImportSessionManager) ConfirmVCF(db *gorm.DB, userID uint, req models.I
 				MergeImportedContact(&existing, vcfData.Contact)
 				existing.Circles = AddCircles(existing.Circles, assigned)
 
-				// A matched vcard_uid can point at a soft-deleted contact (re-importing
-				// a previously deleted vCard); restore it instead of leaving it deleted.
-				wasDeleted := existing.DeletedAt.Valid
-				existing.DeletedAt = gorm.DeletedAt{}
-				if wasDeleted {
-					existing.Photo = ""
-					existing.PhotoThumbnailFile = ""
-					existing.LegacyThumbnail = ""
-				}
-
-				saveTx := tx
-				if wasDeleted {
-					saveTx = tx.Unscoped()
-				}
-				if err := saveTx.Save(&existing).Error; err != nil {
+				if err := tx.Save(&existing).Error; err != nil {
 					result.Errors = append(result.Errors, fmt.Sprintf("Row %d: Failed to update contact: %v", preview.RowIndex+1, err))
 					result.Skipped++
 				} else {

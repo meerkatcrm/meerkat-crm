@@ -27,8 +27,9 @@ func DeleteContactCascade(tx *gorm.DB, userID, contactID uint) error {
 
 	// Relationships of other contacts that point at this one keep their own
 	// name and type, but must not link to a contact that is in the trash. A
-	// restore does not link them again.
-	if err := tx.Model(&Relationship{}).
+	// restore does not link them again. Unscoped: a relationship of a contact
+	// that is itself in the trash must not come back pointing here.
+	if err := tx.Unscoped().Model(&Relationship{}).
 		Where("related_contact_id = ? AND user_id = ?", contactID, userID).
 		Update("related_contact_id", nil).Error; err != nil {
 		return err
