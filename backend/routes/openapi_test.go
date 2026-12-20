@@ -34,15 +34,23 @@ func TestOpenAPISpecDeclaresTheAuthenticationEachGroupEnforces(t *testing.T) {
 	require.NoError(t, err)
 	var spec struct {
 		Security []map[string][]string
-		Paths    map[string]map[string]struct {
-			Security *[]map[string][]string
-		}
+		// A path item may hold more than operations (parameters, a summary), so
+		// its values are decoded per HTTP method below.
+		Paths map[string]map[string]json.RawMessage
 	}
 	require.NoError(t, json.Unmarshal(doc, &spec))
 	require.Equal(t, []map[string][]string{{"bearerToken": {}}, {"sessionCookie": {}}}, spec.Security)
 
-	for path, operations := range spec.Paths {
-		for method, op := range operations {
+	methods := map[string]bool{"get": true, "put": true, "post": true, "delete": true, "patch": true, "head": true, "options": true}
+	for path, item := range spec.Paths {
+		for method, raw := range item {
+			if !methods[method] {
+				continue
+			}
+			var op struct {
+				Security *[]map[string][]string
+			}
+			require.NoError(t, json.Unmarshal(raw, &op))
 			key := strings.ToUpper(method) + " /api/v1" + path
 			switch {
 			case publicRoutes[key]:
