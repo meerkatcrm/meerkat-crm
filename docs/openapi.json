@@ -773,6 +773,19 @@
         ],
         "type": "object"
       }
+    },
+    "securitySchemes": {
+      "bearerToken": {
+        "description": "An API token (`meerkat_...`), sent as `Authorization: Bearer \u003ctoken\u003e`. Create one in the web app under Settings, Integrations, or with POST /admin/api-tokens.",
+        "scheme": "bearer",
+        "type": "http"
+      },
+      "sessionCookie": {
+        "description": "The httpOnly session cookie a login sets. Meant for the web app.",
+        "in": "cookie",
+        "name": "auth_token",
+        "type": "apiKey"
+      }
     }
   },
   "info": {
@@ -1014,6 +1027,7 @@
             "description": "Error"
           }
         },
+        "security": [],
         "summary": "Start a native app's sign-in. Needs no authentication",
         "tags": [
           "device-auth"
@@ -1181,6 +1195,7 @@
             "description": "Error"
           }
         },
+        "security": [],
         "summary": "Fetch the API token of an approved sign-in, once. Needs no authentication",
         "tags": [
           "device-auth"
@@ -1761,6 +1776,14 @@
       }
     }
   },
+  "security": [
+    {
+      "bearerToken": []
+    },
+    {
+      "sessionCookie": []
+    }
+  ],
   "servers": [
     {
       "url": "/api/v1"

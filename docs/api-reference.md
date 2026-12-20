@@ -6,9 +6,11 @@ has_children: false
 
 # API Reference
 
-A machine-readable OpenAPI 3.1 document of the endpoints converted so far is in
-[openapi.json](openapi.json). It is generated from the code, so it is always current; the
-rest of this page is written by hand.
+The endpoints converted to the OpenAPI contract so far are in the
+[API Explorer](api-explorer.html), with their parameters, request bodies and responses.
+It is rendered from [openapi.json](openapi.json), an OpenAPI 3.1 document generated from
+the code, so both are always current. Import that file into Postman or Bruno, or feed it
+to a client generator. The rest of this page is written by hand.
 
 ## Base URL
 

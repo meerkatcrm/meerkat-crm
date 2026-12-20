@@ -8,6 +8,8 @@
 // Writing an operation:
 //
 //   - Register it with Register, not huma.Register.
+//   - The spec says every operation needs authentication (see NewSpec), except
+//     those of a group mounted with MountPublic.
 //   - The handler is func(ctx context.Context, in *Input) (*Output, error). Gin(ctx)
 //     returns the request's Gin context, for the db, user and config the middleware set.
 //   - Return *apperrors.AppError for failures, as Gin handlers do.
@@ -56,6 +58,19 @@ func NewSpec() *huma.OpenAPI {
 			Description: `Errors use the AppError format: {"error": {"code", "message", "details"}, "request_id", "timestamp"}.`,
 		},
 		Servers: []*huma.Server{{URL: "/api/v1"}},
+		Components: &huma.Components{SecuritySchemes: map[string]*huma.SecurityScheme{
+			"bearerToken": {
+				Type: "http", Scheme: "bearer",
+				Description: "An API token (`meerkat_...`), sent as `Authorization: Bearer <token>`. Create one in the " +
+					"web app under Settings, Integrations, or with POST /admin/api-tokens.",
+			},
+			"sessionCookie": {
+				Type: "apiKey", In: "cookie", Name: "auth_token",
+				Description: "The httpOnly session cookie a login sets. Meant for the web app.",
+			},
+		}},
+		// Either one authenticates a request. MountPublic lifts this.
+		Security: []map[string][]string{{"bearerToken": {}}, {"sessionCookie": {}}},
 	}
 }
 
@@ -73,6 +88,14 @@ func Mount(engine *gin.Engine, group *gin.RouterGroup, spec *huma.OpenAPI) huma.
 		next(huma.WithValue(ctx, ginContextKey{}, humagin.Unwrap(ctx)))
 	})
 	return a
+}
+
+// MountPublic is Mount for a group that needs no login: the spec says of its
+// operations that they take no authentication.
+func MountPublic(engine *gin.Engine, group *gin.RouterGroup, spec *huma.OpenAPI) huma.API {
+	g := huma.NewGroup(Mount(engine, group, spec))
+	g.UseSimpleModifier(func(op *huma.Operation) { op.Security = []map[string][]string{} })
+	return g
 }
 
 // Register is huma.Register with the body size limit the global body-limit
