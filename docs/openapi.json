@@ -1,6 +1,61 @@
 {
   "components": {
     "schemas": {
+      "Activity": {
+        "additionalProperties": false,
+        "properties": {
+          "CreatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "ID": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "UpdatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "date": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "end_date": {
+            "description": "Last day of an activity that spans several days",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "image": {
+            "description": "File name of the activity's image, empty when it has none. Served by GET /activities/{id}/image.",
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ID",
+          "CreatedAt",
+          "UpdatedAt",
+          "title",
+          "description",
+          "location",
+          "date",
+          "end_date",
+          "image"
+        ],
+        "type": "object"
+      },
       "Backup": {
         "additionalProperties": false,
         "properties": {
@@ -73,6 +128,479 @@
         ],
         "type": "object"
       },
+      "Birthday": {
+        "additionalProperties": false,
+        "properties": {
+          "associated_contact_name": {
+            "type": "string"
+          },
+          "birthday": {
+            "type": "string"
+          },
+          "contact_id": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "photo_thumbnail": {
+            "type": "string"
+          },
+          "relationship_type": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "contact",
+              "relationship"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "name",
+          "birthday",
+          "contact_id"
+        ],
+        "type": "object"
+      },
+      "Contact": {
+        "additionalProperties": false,
+        "properties": {
+          "CreatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "ID": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "UpdatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "activities": {
+            "items": {
+              "$ref": "#/components/schemas/Activity"
+            },
+            "type": "array"
+          },
+          "address": {
+            "description": "The first of addresses, on one line",
+            "type": "string"
+          },
+          "addresses": {
+            "items": {
+              "$ref": "#/components/schemas/ContactAddress"
+            },
+            "type": "array"
+          },
+          "anniversary": {
+            "description": "Same format as birthday",
+            "type": "string"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "birthday": {
+            "description": "YYYY-MM-DD, or --MM-DD when the year is unknown",
+            "type": "string"
+          },
+          "circles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "contact_information": {
+            "type": "string"
+          },
+          "custom_fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "deceased_date": {
+            "description": "YYYY-MM-DD",
+            "type": "string"
+          },
+          "department": {
+            "type": "string"
+          },
+          "email": {
+            "description": "The first of emails",
+            "type": "string"
+          },
+          "emails": {
+            "items": {
+              "$ref": "#/components/schemas/ContactEmail"
+            },
+            "type": "array"
+          },
+          "employment_histories": {
+            "items": {
+              "$ref": "#/components/schemas/EmploymentHistory"
+            },
+            "type": "array"
+          },
+          "firstname": {
+            "type": "string"
+          },
+          "food_preference": {
+            "type": "string"
+          },
+          "gender": {
+            "description": "male, female, other, prefer_not_to_say, or the user's own wording",
+            "type": "string"
+          },
+          "how_we_met": {
+            "type": "string"
+          },
+          "impps": {
+            "items": {
+              "$ref": "#/components/schemas/ContactIMPP"
+            },
+            "type": "array"
+          },
+          "is_deceased": {
+            "type": "boolean"
+          },
+          "job_title": {
+            "type": "string"
+          },
+          "lastname": {
+            "type": "string"
+          },
+          "middle_name": {
+            "type": "string"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/Note"
+            },
+            "type": "array"
+          },
+          "organization": {
+            "description": "Organization, department, job_title and role mirror the current employment history entry",
+            "type": "string"
+          },
+          "phone": {
+            "description": "The first of phones",
+            "type": "string"
+          },
+          "phones": {
+            "items": {
+              "$ref": "#/components/schemas/ContactPhone"
+            },
+            "type": "array"
+          },
+          "photo": {
+            "description": "File name of the profile photo, empty when there is none. Served by GET /contacts/{id}/profile_picture.",
+            "type": "string"
+          },
+          "photo_thumbnail": {
+            "description": "URL of the photo's thumbnail, empty when there is none",
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "pronouns": {
+            "type": "string"
+          },
+          "relationships": {
+            "items": {
+              "$ref": "#/components/schemas/Relationship"
+            },
+            "type": "array"
+          },
+          "reminders": {
+            "items": {
+              "$ref": "#/components/schemas/Reminder"
+            },
+            "type": "array"
+          },
+          "role": {
+            "type": "string"
+          },
+          "suffix": {
+            "type": "string"
+          },
+          "urls": {
+            "items": {
+              "$ref": "#/components/schemas/ContactURL"
+            },
+            "type": "array"
+          },
+          "work_information": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ID",
+          "CreatedAt",
+          "UpdatedAt",
+          "firstname",
+          "lastname",
+          "nickname",
+          "prefix",
+          "middle_name",
+          "suffix",
+          "gender",
+          "pronouns",
+          "email",
+          "phone",
+          "address",
+          "emails",
+          "phones",
+          "addresses",
+          "urls",
+          "impps",
+          "birthday",
+          "anniversary",
+          "is_deceased",
+          "deceased_date",
+          "photo",
+          "photo_thumbnail",
+          "how_we_met",
+          "food_preference",
+          "work_information",
+          "contact_information",
+          "note",
+          "circles",
+          "custom_fields",
+          "organization",
+          "department",
+          "job_title",
+          "role",
+          "archived"
+        ],
+        "type": "object"
+      },
+      "ContactAddress": {
+        "additionalProperties": false,
+        "properties": {
+          "city": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "postal": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "street": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ContactBody": {
+        "additionalProperties": true,
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "addresses": {
+            "items": {
+              "$ref": "#/components/schemas/ContactAddress"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "anniversary": {
+            "type": "string"
+          },
+          "birthday": {
+            "type": "string"
+          },
+          "circles": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "contact_information": {
+            "type": "string"
+          },
+          "custom_fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "deceased_date": {
+            "type": "string"
+          },
+          "department": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "emails": {
+            "items": {
+              "$ref": "#/components/schemas/ContactEmail"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "firstname": {
+            "type": "string"
+          },
+          "food_preference": {
+            "type": "string"
+          },
+          "gender": {
+            "type": "string"
+          },
+          "how_we_met": {
+            "type": "string"
+          },
+          "impps": {
+            "items": {
+              "$ref": "#/components/schemas/ContactIMPP"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "is_deceased": {
+            "type": "boolean"
+          },
+          "job_title": {
+            "type": "string"
+          },
+          "lastname": {
+            "type": "string"
+          },
+          "middle_name": {
+            "type": "string"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "organization": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "phones": {
+            "items": {
+              "$ref": "#/components/schemas/ContactPhone"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "pronouns": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "suffix": {
+            "type": "string"
+          },
+          "urls": {
+            "items": {
+              "$ref": "#/components/schemas/ContactURL"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "work_information": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "firstname"
+        ],
+        "type": "object"
+      },
+      "ContactEmail": {
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "type": "object"
+      },
+      "ContactIMPP": {
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "type": "object"
+      },
+      "ContactList": {
+        "additionalProperties": false,
+        "properties": {
+          "contacts": {
+            "items": {
+              "$ref": "#/components/schemas/Contact"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "contacts"
+        ],
+        "type": "object"
+      },
       "ContactNotes": {
         "additionalProperties": false,
         "properties": {
@@ -85,6 +613,82 @@
         },
         "required": [
           "notes"
+        ],
+        "type": "object"
+      },
+      "ContactPage": {
+        "additionalProperties": false,
+        "properties": {
+          "contacts": {
+            "items": {
+              "$ref": "#/components/schemas/Contact"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "page": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "contacts",
+          "total",
+          "page",
+          "limit"
+        ],
+        "type": "object"
+      },
+      "ContactPhone": {
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "type": "object"
+      },
+      "ContactSaved": {
+        "additionalProperties": false,
+        "properties": {
+          "contact": {
+            "$ref": "#/components/schemas/Contact"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "contact"
+        ],
+        "type": "object"
+      },
+      "ContactURL": {
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
         ],
         "type": "object"
       },
@@ -207,6 +811,66 @@
         },
         "required": [
           "user_code"
+        ],
+        "type": "object"
+      },
+      "EmploymentHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "CreatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "ID": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "UpdatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "contact_id": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "department": {
+            "type": "string"
+          },
+          "end_date": {
+            "description": "Empty for the current job",
+            "type": "string"
+          },
+          "job_title": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "organization": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "start_date": {
+            "description": "YYYY, YYYY-MM or YYYY-MM-DD",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ID",
+          "CreatedAt",
+          "UpdatedAt",
+          "contact_id",
+          "organization",
+          "department",
+          "job_title",
+          "role",
+          "start_date",
+          "end_date",
+          "notes"
         ],
         "type": "object"
       },
@@ -424,6 +1088,155 @@
         "required": [
           "message",
           "note"
+        ],
+        "type": "object"
+      },
+      "Relationship": {
+        "additionalProperties": false,
+        "properties": {
+          "CreatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "ID": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "UpdatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "birthday": {
+            "type": "string"
+          },
+          "contact_id": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "end_date": {
+            "description": "Empty while the relationship lasts",
+            "type": "string"
+          },
+          "gender": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "related_contact_id": {
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "start_date": {
+            "description": "YYYY, YYYY-MM or YYYY-MM-DD",
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ID",
+          "CreatedAt",
+          "UpdatedAt",
+          "name",
+          "type",
+          "gender",
+          "birthday",
+          "start_date",
+          "end_date",
+          "contact_id",
+          "related_contact_id"
+        ],
+        "type": "object"
+      },
+      "Reminder": {
+        "additionalProperties": false,
+        "properties": {
+          "CreatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "ID": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "UpdatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "by_mail": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "contact_id": {
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "email_sent": {
+            "type": "boolean"
+          },
+          "last_sent": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "recurrence": {
+            "enum": [
+              "once",
+              "weekly",
+              "monthly",
+              "quarterly",
+              "six-months",
+              "yearly"
+            ],
+            "type": "string"
+          },
+          "remind_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reoccur_from_completion": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "ID",
+          "CreatedAt",
+          "UpdatedAt",
+          "message",
+          "by_mail",
+          "remind_at",
+          "recurrence",
+          "reoccur_from_completion",
+          "completed",
+          "email_sent",
+          "last_sent",
+          "contact_id"
         ],
         "type": "object"
       },
@@ -772,6 +1585,21 @@
           "purge_at"
         ],
         "type": "object"
+      },
+      "UpcomingBirthdays": {
+        "additionalProperties": false,
+        "properties": {
+          "birthdays": {
+            "items": {
+              "$ref": "#/components/schemas/Birthday"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "birthdays"
+        ],
+        "type": "object"
       }
     }
   },
@@ -885,6 +1713,467 @@
         ]
       }
     },
+    "/contacts": {
+      "get": {
+        "operationId": "list-contacts",
+        "parameters": [
+          {
+            "description": "Page number, from 1 (default 1)",
+            "explode": false,
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "description": "Page number, from 1 (default 1)",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size, 1 to 100 (default 25)",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "Page size, 1 to 100 (default 25)",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Text in a name, e-mail address or phone number, or the name of a related person who is not a contact. Best match first, unless sort is given",
+            "explode": false,
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "description": "Text in a name, e-mail address or phone number, or the name of a related person who is not a contact. Best match first, unless sort is given",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only contacts in this circle",
+            "explode": false,
+            "in": "query",
+            "name": "circle",
+            "schema": {
+              "description": "Only contacts in this circle",
+              "type": "string"
+            }
+          },
+          {
+            "description": "true lists the archived contacts instead of the others",
+            "explode": false,
+            "in": "query",
+            "name": "archived",
+            "schema": {
+              "description": "true lists the archived contacts instead of the others",
+              "type": "string"
+            }
+          },
+          {
+            "description": "true lists archived contacts along with the others",
+            "explode": false,
+            "in": "query",
+            "name": "include_archived",
+            "schema": {
+              "description": "true lists archived contacts along with the others",
+              "type": "string"
+            }
+          },
+          {
+            "description": "firstname, lastname, id (default) or random",
+            "explode": false,
+            "in": "query",
+            "name": "sort",
+            "schema": {
+              "description": "firstname, lastname, id (default) or random",
+              "type": "string"
+            }
+          },
+          {
+            "description": "asc or desc (default)",
+            "explode": false,
+            "in": "query",
+            "name": "order",
+            "schema": {
+              "description": "asc or desc (default)",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated fields to return, such as ID,firstname,photo_thumbnail. The others come back empty. Default: all",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Comma-separated fields to return, such as ID,firstname,photo_thumbnail. The others come back empty. Default: all",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated associations to load: notes, activities, relationships, reminders, employment_history",
+            "explode": false,
+            "in": "query",
+            "name": "includes",
+            "schema": {
+              "description": "Comma-separated associations to load: notes, activities, relationships, reminders, employment_history",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List contacts, with search, circle and archive filters, sorting and paging",
+        "tags": [
+          "contacts"
+        ]
+      },
+      "post": {
+        "operationId": "create-contact",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactSaved"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Add a contact",
+        "tags": [
+          "contacts"
+        ]
+      }
+    },
+    "/contacts/birthdays": {
+      "get": {
+        "operationId": "list-upcoming-birthdays",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpcomingBirthdays"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List the birthdays of this month and the next",
+        "tags": [
+          "contacts"
+        ]
+      }
+    },
+    "/contacts/circles": {
+      "get": {
+        "operationId": "list-circles",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List the names of all circles contacts are in",
+        "tags": [
+          "contacts"
+        ]
+      }
+    },
+    "/contacts/random": {
+      "get": {
+        "operationId": "list-random-contacts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Pick up to five random contacts to get back in touch with",
+        "tags": [
+          "contacts"
+        ]
+      }
+    },
+    "/contacts/{id}": {
+      "delete": {
+        "operationId": "delete-contact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Move a contact to the trash",
+        "tags": [
+          "contacts"
+        ]
+      },
+      "get": {
+        "description": "Without fields, the contact comes with its notes, activities, relationships, reminders and employment history.",
+        "operationId": "get-contact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Comma-separated fields to return, such as ID,firstname,photo_thumbnail. The others come back empty, and no association is loaded. Default: all, with the associations",
+            "explode": false,
+            "in": "query",
+            "name": "fields",
+            "schema": {
+              "description": "Comma-separated fields to return, such as ID,firstname,photo_thumbnail. The others come back empty, and no association is loaded. Default: all, with the associations",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contact"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get a contact",
+        "tags": [
+          "contacts"
+        ]
+      },
+      "put": {
+        "description": "Every field left out is cleared, except organization, department, job_title and role: a blank one keeps its value. Clear those through the employment history endpoints.",
+        "operationId": "update-contact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contact"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Replace a contact's fields",
+        "tags": [
+          "contacts"
+        ]
+      }
+    },
+    "/contacts/{id}/archive": {
+      "post": {
+        "operationId": "archive-contact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contact"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Archive a contact and delete its reminders",
+        "tags": [
+          "contacts"
+        ]
+      }
+    },
     "/contacts/{id}/notes": {
       "get": {
         "operationId": "list-contact-notes",
@@ -976,6 +2265,49 @@
         "summary": "Add a note about a contact",
         "tags": [
           "notes"
+        ]
+      }
+    },
+    "/contacts/{id}/unarchive": {
+      "post": {
+        "operationId": "unarchive-contact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contact"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Bring an archived contact back",
+        "tags": [
+          "contacts"
         ]
       }
     },

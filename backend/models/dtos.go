@@ -110,44 +110,44 @@ type EmploymentHistoryInput struct {
 // ContactInput represents the DTO for creating/updating contacts
 type ContactInput struct {
 	Firstname          string            `json:"firstname" validate:"required,min=1,max=100"`
-	Lastname           string            `json:"lastname" validate:"max=100"`
-	Nickname           string            `json:"nickname" validate:"max=50"`
-	Gender             string            `json:"gender" validate:"max=50"`
-	Pronouns           string            `json:"pronouns" validate:"max=50"`
-	Email              string            `json:"email" validate:"omitempty,email"`
-	Phone              string            `json:"phone" validate:"omitempty,phone"`
-	Birthday           string            `json:"birthday" validate:"omitempty,birthday"`
-	Address            string            `json:"address" validate:"max=500"`
-	HowWeMet           string            `json:"how_we_met" validate:"max=1000"`
-	FoodPreference     string            `json:"food_preference" validate:"max=500"`
-	WorkInformation    string            `json:"work_information" validate:"max=1000"`
-	ContactInformation string            `json:"contact_information" validate:"max=1000"`
-	Note               string            `json:"note" validate:"max=5000"`
-	Circles            []string          `json:"circles" validate:"unique_circles"`
-	CustomFields       map[string]string `json:"custom_fields"`
+	Lastname           string            `json:"lastname,omitempty" validate:"max=100"`
+	Nickname           string            `json:"nickname,omitempty" validate:"max=50"`
+	Gender             string            `json:"gender,omitempty" validate:"max=50"`
+	Pronouns           string            `json:"pronouns,omitempty" validate:"max=50"`
+	Email              string            `json:"email,omitempty" validate:"omitempty,email"`
+	Phone              string            `json:"phone,omitempty" validate:"omitempty,phone"`
+	Birthday           string            `json:"birthday,omitempty" validate:"omitempty,birthday"`
+	Address            string            `json:"address,omitempty" validate:"max=500"`
+	HowWeMet           string            `json:"how_we_met,omitempty" validate:"max=1000"`
+	FoodPreference     string            `json:"food_preference,omitempty" validate:"max=500"`
+	WorkInformation    string            `json:"work_information,omitempty" validate:"max=1000"`
+	ContactInformation string            `json:"contact_information,omitempty" validate:"max=1000"`
+	Note               string            `json:"note,omitempty" validate:"max=5000"`
+	Circles            []string          `json:"circles,omitempty" validate:"unique_circles"`
+	CustomFields       map[string]string `json:"custom_fields,omitempty" nullable:"true"`
 
 	// Multi-valued vCard fields
-	Emails    []ContactEmail   `json:"emails" validate:"omitempty,max=25,dive"`
-	Phones    []ContactPhone   `json:"phones" validate:"omitempty,max=25,dive"`
-	Addresses []ContactAddress `json:"addresses" validate:"omitempty,max=25,dive"`
-	URLs      []ContactURL     `json:"urls" validate:"omitempty,max=25,dive"`
-	IMPPs     []ContactIMPP    `json:"impps" validate:"omitempty,max=25,dive"`
+	Emails    []ContactEmail   `json:"emails,omitempty" validate:"omitempty,max=25,dive"`
+	Phones    []ContactPhone   `json:"phones,omitempty" validate:"omitempty,max=25,dive"`
+	Addresses []ContactAddress `json:"addresses,omitempty" validate:"omitempty,max=25,dive"`
+	URLs      []ContactURL     `json:"urls,omitempty" validate:"omitempty,max=25,dive"`
+	IMPPs     []ContactIMPP    `json:"impps,omitempty" validate:"omitempty,max=25,dive"`
 
 	// Structured name parts
-	Prefix     string `json:"prefix" validate:"max=50"`
-	MiddleName string `json:"middle_name" validate:"max=100"`
-	Suffix     string `json:"suffix" validate:"max=50"`
+	Prefix     string `json:"prefix,omitempty" validate:"max=50"`
+	MiddleName string `json:"middle_name,omitempty" validate:"max=100"`
+	Suffix     string `json:"suffix,omitempty" validate:"max=50"`
 
 	// Organizational fields
-	Organization string `json:"organization" validate:"max=200"`
-	Department   string `json:"department" validate:"max=200"`
-	JobTitle     string `json:"job_title" validate:"max=200"`
-	Role         string `json:"role" validate:"max=200"`
+	Organization string `json:"organization,omitempty" validate:"max=200"`
+	Department   string `json:"department,omitempty" validate:"max=200"`
+	JobTitle     string `json:"job_title,omitempty" validate:"max=200"`
+	Role         string `json:"role,omitempty" validate:"max=200"`
 
-	Anniversary string `json:"anniversary" validate:"omitempty,birthday"`
+	Anniversary string `json:"anniversary,omitempty" validate:"omitempty,birthday"`
 
-	IsDeceased   bool   `json:"is_deceased"`
-	DeceasedDate string `json:"deceased_date" validate:"omitempty,deceased_date"`
+	IsDeceased   bool   `json:"is_deceased,omitempty"`
+	DeceasedDate string `json:"deceased_date,omitempty" validate:"omitempty,deceased_date"`
 }
 
 // UpdateLanguageInput represents the request body for updating user language
@@ -249,7 +249,7 @@ type ContactResponse struct {
 
 // Birthday represents a unified birthday entry for contacts and relationships
 type Birthday struct {
-	Type                  string `json:"type"`                              // "contact" or "relationship"
+	Type                  string `json:"type" enum:"contact,relationship"`  // "contact" or "relationship"
 	Name                  string `json:"name"`                              // Unified display name
 	Birthday              string `json:"birthday"`                          // Birthday in YYYY-MM-DD format
 	PhotoThumbnail        string `json:"photo_thumbnail,omitempty"`         // Profile picture thumbnail (base64)

@@ -3,7 +3,6 @@ package controllers
 import (
 	"bytes"
 	"encoding/json"
-	"meerkat/middleware"
 	"meerkat/models"
 	"net/http"
 	"net/http/httptest"
@@ -27,7 +26,7 @@ func TestGetContacts(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.GET("/contacts", GetContacts)
+	mountContacts(router)
 
 	// Create some contacts
 	contacts := []models.Contact{
@@ -101,7 +100,7 @@ func TestGetContactsSearchMultiValue(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.GET("/contacts", GetContacts)
+	mountContacts(router)
 
 	c := models.Contact{
 		UserID:    user.ID,
@@ -143,7 +142,7 @@ func TestGetContactsSearchLiteralWildcards(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.GET("/contacts", GetContacts)
+	mountContacts(router)
 
 	db.Create(&models.Contact{UserID: user.ID, Firstname: "Fifty%", Lastname: "Percent"})
 	db.Create(&models.Contact{UserID: user.ID, Firstname: "Fifty5", Lastname: "Percent"})
@@ -204,7 +203,7 @@ func TestGetContact(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.GET("/contacts/:id", GetContact)
+	mountContacts(router)
 
 	// Create a contact
 	contact := models.Contact{
@@ -232,7 +231,7 @@ func TestGetContactWithFieldSelection(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.GET("/contacts", GetContacts)
+	mountContacts(router)
 
 	// Create a contact with multiple fields
 	contact := models.Contact{
@@ -273,7 +272,7 @@ func TestGetContactWithRelationships(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.GET("/contacts", GetContacts)
+	mountContacts(router)
 
 	// Create a contact
 	contact := models.Contact{
@@ -359,7 +358,7 @@ func TestGetContactsWithSearchCriteria(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.GET("/contacts", GetContacts)
+	mountContacts(router)
 
 	// Create multiple contacts
 	contacts := []models.Contact{
@@ -431,7 +430,7 @@ func TestGetContactsSearchFindsRelationshipName(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.GET("/contacts", GetContacts)
+	mountContacts(router)
 
 	parent := models.Contact{UserID: user.ID, Firstname: "Dana", Lastname: "Parent"}
 	db.Create(&parent)
@@ -464,7 +463,7 @@ func TestGetContactsSearchFindsRelationshipName(t *testing.T) {
 func TestCreateContact(t *testing.T) {
 	_, router := setupRouter()
 
-	router.POST("/contacts", withValidated(func() any { return &models.ContactInput{} }), CreateContact)
+	mountContacts(router)
 
 	// Create a contact with basic fields
 	newContact := models.ContactInput{
@@ -492,7 +491,7 @@ func TestCreateContact(t *testing.T) {
 func TestCreateContactWithAllFields(t *testing.T) {
 	_, router := setupRouter()
 
-	router.POST("/contacts", withValidated(func() any { return &models.ContactInput{} }), CreateContact)
+	mountContacts(router)
 
 	// Create a contact with all fields filled out
 	fullContact := models.ContactInput{
@@ -502,7 +501,7 @@ func TestCreateContactWithAllFields(t *testing.T) {
 		Gender:             "male",
 		Email:              "robert.anderson@example.com",
 		Phone:              "+1-555-123-4567",
-		Birthday:           "15-03-1985",
+		Birthday:           "1985-03-15",
 		Address:            "456 Oak Avenue, Springfield, IL 62701",
 		HowWeMet:           "Met at a tech conference in 2020",
 		FoodPreference:     "Vegetarian, loves Italian cuisine",
@@ -533,7 +532,7 @@ func TestCreateContactWithAllFields(t *testing.T) {
 	assert.Equal(t, "male", contact["gender"])
 	assert.Equal(t, "robert.anderson@example.com", contact["email"])
 	assert.Equal(t, "+1-555-123-4567", contact["phone"])
-	assert.Equal(t, "15-03-1985", contact["birthday"])
+	assert.Equal(t, "1985-03-15", contact["birthday"])
 	assert.Equal(t, "456 Oak Avenue, Springfield, IL 62701", contact["address"])
 	assert.Equal(t, "Met at a tech conference in 2020", contact["how_we_met"])
 	assert.Equal(t, "Vegetarian, loves Italian cuisine", contact["food_preference"])
@@ -546,7 +545,7 @@ func TestCreateContactWithAllFields(t *testing.T) {
 func TestCreateContactWithBirthdayVariations(t *testing.T) {
 	_, router := setupRouter()
 
-	router.POST("/contacts", withValidated(func() any { return &models.ContactInput{} }), CreateContact)
+	mountContacts(router)
 
 	tests := []struct {
 		name     string
@@ -555,18 +554,13 @@ func TestCreateContactWithBirthdayVariations(t *testing.T) {
 	}{
 		{
 			name:     "Fully known birthday",
-			birthday: "25-12-1990",
+			birthday: "1990-12-25",
 			desc:     "Day, month, and year known",
 		},
 		{
 			name:     "Birthday without year",
-			birthday: "25-12",
+			birthday: "--12-25",
 			desc:     "Day and month known, year unknown",
-		},
-		{
-			name:     "Birthday with only month and year",
-			birthday: "00-12-1990",
-			desc:     "Month and year known, day unknown",
 		},
 		{
 			name:     "Unknown birthday",
@@ -609,7 +603,7 @@ func TestUpdateContact(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.PUT("/contacts/:id", withValidated(func() any { return &models.ContactInput{} }), UpdateContact)
+	mountContacts(router)
 
 	// Create a contact
 	contact := models.Contact{
@@ -644,7 +638,7 @@ func TestDeleteContact(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.DELETE("/contacts/:id", DeleteContact)
+	mountContacts(router)
 
 	// Create a contact
 	contact := models.Contact{
@@ -672,7 +666,7 @@ func TestDeleteContactCascadesEmploymentHistory(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.DELETE("/contacts/:id", DeleteContact)
+	mountContacts(router)
 
 	// Create a contact with an employment history entry
 	contact := models.Contact{
@@ -708,7 +702,7 @@ func TestGetCircles(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.GET("/contacts/circles", GetCircles)
+	mountContacts(router)
 
 	contacts := []models.Contact{
 		{UserID: user.ID, Firstname: "Alice", Lastname: "Johnson", Circles: []string{"Friends", "Family"}},
@@ -736,7 +730,7 @@ func TestDeleteContactKeepsPhotosForTheTrash(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.DELETE("/contacts/:id", DeleteContact)
+	mountContacts(router)
 
 	// Create a temporary directory for test photos
 	tempDir, err := os.MkdirTemp("", "photo_test")
@@ -799,7 +793,7 @@ func TestDeleteContactWithNoPhotos(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.DELETE("/contacts/:id", DeleteContact)
+	mountContacts(router)
 
 	// Create a contact without photos
 	contact := models.Contact{
@@ -826,7 +820,7 @@ func TestDeleteContactWithNoPhotos(t *testing.T) {
 func TestCreateContact_DeceasedFields(t *testing.T) {
 	db, router := setupRouter()
 
-	router.POST("/contacts", withValidated(func() any { return &models.ContactInput{} }), CreateContact)
+	mountContacts(router)
 
 	body := `{"firstname":"Jane","is_deceased":true,"deceased_date":"2020-01-15"}`
 	req, _ := http.NewRequest("POST", "/contacts", bytes.NewBufferString(body))
@@ -848,7 +842,7 @@ func TestUpdateContact_DeceasedFields(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.PUT("/contacts/:id", withValidated(func() any { return &models.ContactInput{} }), UpdateContact)
+	mountContacts(router)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "John", Lastname: "Doe"}
 	require.NoError(t, db.Create(&contact).Error)
@@ -878,7 +872,7 @@ func TestUpdateContact_RejectsDeceasedDateBeforeBirthday(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.PUT("/contacts/:id", middleware.ValidateJSONMiddleware(&models.ContactInput{}), UpdateContact)
+	mountContacts(router)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "John", Lastname: "Doe", Birthday: "1990-05-01"}
 	require.NoError(t, db.Create(&contact).Error)
@@ -900,7 +894,7 @@ func setupEmploymentPut(t *testing.T) (*gorm.DB, *gin.Engine, uint) {
 	var user models.User
 	require.NoError(t, db.First(&user).Error)
 
-	router.PUT("/contacts/:id", withValidated(func() any { return &models.ContactInput{} }), UpdateContact)
+	mountContacts(router)
 	return db, router, user.ID
 }
 
@@ -1068,14 +1062,13 @@ func TestUpdateContact_EmploymentFieldsWhitespaceCreatesNoEntry(t *testing.T) {
 
 // Without the route-level guard, a non-numeric id must still be bound as a value
 // instead of reaching GORM as an inline (raw SQL) condition. (Huma operations,
-// such as the note ones, type their ids as integers, so they cannot get one.)
+// such as the note and contact ones, type their ids as integers, so they cannot get one.)
 func TestContactHandlers_TreatANonNumericIDAsAValue(t *testing.T) {
 	db, router := setupRouter()
 	var user models.User
 	db.First(&user)
 	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Mine"}).Error)
 
-	router.GET("/contacts/:id", GetContact)
 	router.GET("/contacts/:id/reminders", GetRemindersForContact)
 	router.GET("/contacts/:id/relationships", GetRelationships)
 	router.GET("/contacts/:id/activities", GetActivitiesForContact)
@@ -1085,7 +1078,6 @@ func TestContactHandlers_TreatANonNumericIDAsAValue(t *testing.T) {
 	// True for every row: as raw SQL it would match the caller's first record.
 	injected := url.PathEscape("EXISTS(SELECT 1 FROM users)")
 	for _, path := range []string{
-		"/contacts/" + injected,
 		"/contacts/" + injected + "/reminders",
 		"/contacts/" + injected + "/relationships",
 		"/contacts/" + injected + "/activities",
@@ -1100,17 +1092,11 @@ func TestContactHandlers_TreatANonNumericIDAsAValue(t *testing.T) {
 
 	// Handlers that write look their row up before reading the body.
 	require.NoError(t, db.Create(&models.Relationship{UserID: user.ID, ContactID: 1, Name: "Kid", Type: "child"}).Error)
-	router.PUT("/contacts/:id", UpdateContact)
-	router.DELETE("/contacts/:id", DeleteContact)
-	router.POST("/contacts/:id/archive", ArchiveContact)
 	router.PUT("/contacts/:id/relationships/:rid", UpdateRelationship)
 	router.DELETE("/contacts/:id/relationships/:rid", DeleteRelationship)
 	router.DELETE("/reminders/:id", DeleteReminder)
 	router.DELETE("/activities/:id", DeleteActivity)
 	for _, route := range [][2]string{
-		{"PUT", "/contacts/" + injected},
-		{"DELETE", "/contacts/" + injected},
-		{"POST", "/contacts/" + injected + "/archive"},
 		{"PUT", "/contacts/1/relationships/" + injected},
 		{"DELETE", "/contacts/1/relationships/" + injected},
 		{"DELETE", "/reminders/" + injected},
@@ -1137,8 +1123,7 @@ func TestUpdateContact_NotePersistsAndIsSelectable(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.PUT("/contacts/:id", withValidated(func() any { return &models.ContactInput{} }), UpdateContact)
-	router.GET("/contacts", GetContacts)
+	mountContacts(router)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "Jane", Lastname: "Doe"}
 	require.NoError(t, db.Create(&contact).Error)
@@ -1175,8 +1160,7 @@ func TestUpdateContact_CustomGenderAndPronouns(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.PUT("/contacts/:id", middleware.ValidateJSONMiddleware(&models.ContactInput{}), UpdateContact)
-	router.GET("/contacts", GetContacts)
+	mountContacts(router)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "Sam"}
 	require.NoError(t, db.Create(&contact).Error)
@@ -1215,7 +1199,7 @@ func TestGetContactsEqualNamesKeepAStableOrder(t *testing.T) {
 	db, router := setupRouter()
 	var user models.User
 	db.First(&user)
-	router.GET("/contacts", GetContacts)
+	mountContacts(router)
 
 	var ids []uint
 	for range 3 {
@@ -1243,4 +1227,70 @@ func TestGetContactsEqualNamesKeepAStableOrder(t *testing.T) {
 
 	assert.Equal(t, ids, pageIDs("asc"))
 	assert.Equal(t, []uint{ids[2], ids[1], ids[0]}, pageIDs("desc"))
+}
+
+// A client may send back what it was given: fields it does not own, null where it
+// holds no list, and typed values without their optional parts.
+func TestUpdateContact_AcceptsWhatTheOldEndpointAccepted(t *testing.T) {
+	db, router := setupRouter()
+	var user models.User
+	db.First(&user)
+	mountContacts(router)
+	contact := models.Contact{UserID: user.ID, Firstname: "Jane", Circles: []string{"Friends"}}
+	require.NoError(t, db.Create(&contact).Error)
+
+	body := `{"ID":1,"CreatedAt":"2026-01-01T00:00:00Z","photo_thumbnail":"x","relationships":null,
+		"firstname":"Jane","circles":null,"custom_fields":null,"urls":null,
+		"emails":[{"value":"jane@example.com"}],"addresses":[{"city":"Berlin"}]}`
+	req, _ := http.NewRequest("PUT", "/contacts/"+strconv.Itoa(int(contact.ID)), bytes.NewBufferString(body))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+
+	// Lists and the custom fields are never null in a response.
+	assert.JSONEq(t, `[]`, string(jsonField(t, w.Body.Bytes(), "circles")))
+	assert.JSONEq(t, `[]`, string(jsonField(t, w.Body.Bytes(), "urls")))
+	assert.JSONEq(t, `{}`, string(jsonField(t, w.Body.Bytes(), "custom_fields")))
+	assert.JSONEq(t, `[{"type":"","value":"jane@example.com"}]`, string(jsonField(t, w.Body.Bytes(), "emails")))
+	assert.JSONEq(t, `"jane@example.com"`, string(jsonField(t, w.Body.Bytes(), "email")))
+	assert.JSONEq(t, `"Berlin"`, string(jsonField(t, w.Body.Bytes(), "address")))
+}
+
+func jsonField(t *testing.T, body []byte, field string) json.RawMessage {
+	t.Helper()
+	var fields map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(body, &fields), string(body))
+	return fields[field]
+}
+
+// A selectable field missing from the response type or from toContact would come
+// back empty, and the contact page would save that empty value over the real one.
+func TestToContact_ReturnsEverySelectableField(t *testing.T) {
+	value := map[string]any{
+		"ID": 7, "is_deceased": true, "archived": true, "circles": []string{"Friends"},
+		"custom_fields": map[string]string{"k": "v"},
+		"emails":        []map[string]string{{"value": "a@example.com"}},
+		"phones":        []map[string]string{{"value": "+1 555 0100"}},
+		"addresses":     []map[string]string{{"city": "Berlin"}},
+		"urls":          []map[string]string{{"value": "https://example.com"}},
+		"impps":         []map[string]string{{"value": "@a"}},
+	}
+	for _, field := range contactSelectableFields {
+		if _, ok := value[field]; !ok {
+			value[field] = "x"
+		}
+	}
+	input, err := json.Marshal(value)
+	require.NoError(t, err)
+	var contact models.Contact
+	require.NoError(t, json.Unmarshal(input, &contact))
+	contact.PhotoThumbnailFile = "abc_thumb.jpg" // photo_thumbnail is not read from JSON
+
+	output, err := json.Marshal(toContact(contact))
+	require.NoError(t, err)
+	for _, field := range contactSelectableFields {
+		got := string(jsonField(t, output, field))
+		assert.NotContains(t, []string{"", `""`, "null", "false", "0", "[]", "{}"}, got, "%s is not returned", field)
+	}
 }

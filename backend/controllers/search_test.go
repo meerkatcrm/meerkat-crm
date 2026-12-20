@@ -57,7 +57,7 @@ func searchRouter(t *testing.T) (*gorm.DB, *gin.Engine, models.User) {
 	db, router := setupRouter()
 	var user models.User
 	require.NoError(t, db.First(&user).Error)
-	router.GET("/contacts", GetContacts)
+	mountContacts(router)
 	router.GET("/activities", GetActivities)
 	mountNotes(router)
 	RegisterSearchOperations(api.Mount(router, &router.RouterGroup, api.NewSpec()))

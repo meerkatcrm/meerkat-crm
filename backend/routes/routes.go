@@ -87,20 +87,11 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			protected.PUT("/users/self-contact", middleware.ValidateJSONMiddleware(&models.SelfContactInput{}), controllers.SetSelfContact)
 			protected.DELETE("/users/self-contact", controllers.ClearSelfContact)
 
-			// Contact routes
-			protected.GET("/contacts", controllers.GetContacts)
-			protected.GET("/contacts/circles", controllers.GetCircles)
-			protected.GET("/contacts/random", controllers.GetContactsRandom)
-			protected.GET("/contacts/birthdays", controllers.GetUpcomingBirthdays)
+			// Contact routes. Listing, reading and saving a contact are huma operations
+			// (controllers.RegisterContactOperations).
 			protected.GET("/contacts/duplicates", controllers.GetDuplicateContacts)
 			protected.POST("/contacts/duplicates/dismiss", middleware.ValidateJSONMiddleware(&models.DuplicateDismissInput{}), controllers.DismissDuplicateContacts)
-			protected.POST("/contacts", middleware.ValidateJSONMiddleware(&models.ContactInput{}), controllers.CreateContact)
 			protected.POST("/contacts/bulk-update", middleware.ValidateJSONMiddleware(&models.ContactBulkUpdateInput{}), controllers.BulkUpdateContacts)
-			protected.GET("/contacts/:id", controllers.GetContact)
-			protected.PUT("/contacts/:id", middleware.ValidateJSONMiddleware(&models.ContactInput{}), controllers.UpdateContact)
-			protected.DELETE("/contacts/:id", controllers.DeleteContact)
-			protected.POST("/contacts/:id/archive", controllers.ArchiveContact)
-			protected.POST("/contacts/:id/unarchive", controllers.UnarchiveContact)
 			protected.GET("/contacts/:id/merge-preview", controllers.GetContactMergePreview)
 			protected.POST("/contacts/:id/merge", middleware.ValidateJSONMiddleware(&models.ContactMergeInput{}), controllers.MergeContact)
 
@@ -289,6 +280,7 @@ func registerCardDAVRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB) 
 // cmd/openapi calls it too, without a database: the handlers are only described,
 // never run.
 func RegisterOperations(public, protected, admin huma.API) {
+	controllers.RegisterContactOperations(protected)
 	controllers.RegisterNoteOperations(protected)
 	controllers.RegisterTrashOperations(protected)
 	controllers.RegisterIcsFeedOperations(protected)

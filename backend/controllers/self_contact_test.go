@@ -22,7 +22,7 @@ func TestSelfContactRoundTrip(t *testing.T) {
 	db, router := setupRouter()
 	router.PUT("/self", middleware.ValidateJSONMiddleware(&models.SelfContactInput{}), SetSelfContact)
 	router.DELETE("/self", ClearSelfContact)
-	router.DELETE("/contacts/:id", DeleteContact)
+	mountContacts(router)
 	router.GET("/me", GetCurrentUser)
 
 	var user models.User
@@ -96,7 +96,7 @@ func TestSelfContactRoundTrip(t *testing.T) {
 // never suggest the contact marked as the user themself.
 func TestContactsRandomExcludesSelfContact(t *testing.T) {
 	db, router := setupRouter()
-	router.GET("/contacts/random", GetContactsRandom)
+	mountContacts(router)
 
 	var user models.User
 	require.NoError(t, db.First(&user).Error)

@@ -75,7 +75,7 @@ func cardDAVLinks(t *testing.T, db *gorm.DB, contactID uint) (n int64) {
 
 func (f trashFixture) routerFor(userID uint) *gin.Engine {
 	router := routerAs(f.db, userID, config.Config{ProfilePhotoDir: f.dir, TrashRetentionDays: 30})
-	router.DELETE("/contacts/:id", DeleteContact)
+	mountContacts(router)
 	RegisterTrashOperations(api.Mount(router, &router.RouterGroup, api.NewSpec()))
 	return router
 }

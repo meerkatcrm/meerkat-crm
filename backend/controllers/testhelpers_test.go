@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"meerkat/api"
 	"meerkat/config"
 	"meerkat/models"
 	"meerkat/services"
@@ -58,6 +59,11 @@ func newTestContact(t *testing.T, db *gorm.DB, userID uint, firstname string) mo
 	contact := models.Contact{UserID: userID, Firstname: firstname}
 	require.NoError(t, db.Create(&contact).Error)
 	return contact
+}
+
+// mountContacts serves the contact operations on router, as routes.go does.
+func mountContacts(router *gin.Engine) {
+	RegisterContactOperations(api.Mount(router, &router.RouterGroup, api.NewSpec()))
 }
 
 // routerAs builds a router authenticated as userID, wired the way main.go wires db and cfg.

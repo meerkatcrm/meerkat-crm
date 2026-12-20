@@ -39,6 +39,117 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List contacts, with search, circle and archive filters, sorting and paging */
+        get: operations["list-contacts"];
+        put?: never;
+        /** Add a contact */
+        post: operations["create-contact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/birthdays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the birthdays of this month and the next */
+        get: operations["list-upcoming-birthdays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/circles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the names of all circles contacts are in */
+        get: operations["list-circles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/random": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pick up to five random contacts to get back in touch with */
+        get: operations["list-random-contacts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a contact
+         * @description Without fields, the contact comes with its notes, activities, relationships, reminders and employment history.
+         */
+        get: operations["get-contact"];
+        /**
+         * Replace a contact's fields
+         * @description Every field left out is cleared, except organization, department, job_title and role: a blank one keeps its value. Clear those through the employment history endpoints.
+         */
+        put: operations["update-contact"];
+        post?: never;
+        /** Move a contact to the trash */
+        delete: operations["delete-contact"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive a contact and delete its reminders */
+        post: operations["archive-contact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/contacts/{id}/notes": {
         parameters: {
             query?: never;
@@ -51,6 +162,23 @@ export interface paths {
         put?: never;
         /** Add a note about a contact */
         post: operations["create-contact-note"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/{id}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bring an archived contact back */
+        post: operations["unarchive-contact"];
         delete?: never;
         options?: never;
         head?: never;
@@ -277,6 +405,26 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Activity: {
+            /** Format: date-time */
+            CreatedAt: string;
+            /** Format: int64 */
+            ID: number;
+            /** Format: date-time */
+            UpdatedAt: string;
+            /** Format: date-time */
+            date: string;
+            description: string;
+            /**
+             * Format: date-time
+             * @description Last day of an activity that spans several days
+             */
+            end_date: string | null;
+            /** @description File name of the activity's image, empty when it has none. Served by GET /activities/{id}/image. */
+            image: string;
+            location: string;
+            title: string;
+        };
         Backup: {
             /** Format: date-time */
             created_at: string;
@@ -309,8 +457,155 @@ export interface components {
             /** @description The timezone of that time (REMINDER_TIMEZONE) */
             timezone: string;
         };
+        Birthday: {
+            associated_contact_name?: string;
+            birthday: string;
+            /** Format: int64 */
+            contact_id: number;
+            name: string;
+            photo_thumbnail?: string;
+            relationship_type?: string;
+            /** @enum {string} */
+            type: "contact" | "relationship";
+        };
+        Contact: {
+            /** Format: date-time */
+            CreatedAt: string;
+            /** Format: int64 */
+            ID: number;
+            /** Format: date-time */
+            UpdatedAt: string;
+            activities?: components["schemas"]["Activity"][];
+            /** @description The first of addresses, on one line */
+            address: string;
+            addresses: components["schemas"]["ContactAddress"][];
+            /** @description Same format as birthday */
+            anniversary: string;
+            archived: boolean;
+            /** @description YYYY-MM-DD, or --MM-DD when the year is unknown */
+            birthday: string;
+            circles: string[];
+            contact_information: string;
+            custom_fields: {
+                [key: string]: string;
+            };
+            /** @description YYYY-MM-DD */
+            deceased_date: string;
+            department: string;
+            /** @description The first of emails */
+            email: string;
+            emails: components["schemas"]["ContactEmail"][];
+            employment_histories?: components["schemas"]["EmploymentHistory"][];
+            firstname: string;
+            food_preference: string;
+            /** @description male, female, other, prefer_not_to_say, or the user's own wording */
+            gender: string;
+            how_we_met: string;
+            impps: components["schemas"]["ContactIMPP"][];
+            is_deceased: boolean;
+            job_title: string;
+            lastname: string;
+            middle_name: string;
+            nickname: string;
+            note: string;
+            notes?: components["schemas"]["Note"][];
+            /** @description Organization, department, job_title and role mirror the current employment history entry */
+            organization: string;
+            /** @description The first of phones */
+            phone: string;
+            phones: components["schemas"]["ContactPhone"][];
+            /** @description File name of the profile photo, empty when there is none. Served by GET /contacts/{id}/profile_picture. */
+            photo: string;
+            /** @description URL of the photo's thumbnail, empty when there is none */
+            photo_thumbnail: string;
+            prefix: string;
+            pronouns: string;
+            relationships?: components["schemas"]["Relationship"][];
+            reminders?: components["schemas"]["Reminder"][];
+            role: string;
+            suffix: string;
+            urls: components["schemas"]["ContactURL"][];
+            work_information: string;
+        };
+        ContactAddress: {
+            city?: string;
+            country?: string;
+            postal?: string;
+            region?: string;
+            street?: string;
+            type?: string;
+        };
+        ContactBody: {
+            address?: string;
+            addresses?: components["schemas"]["ContactAddress"][] | null;
+            anniversary?: string;
+            birthday?: string;
+            circles?: string[] | null;
+            contact_information?: string;
+            custom_fields?: {
+                [key: string]: string;
+            } | null;
+            deceased_date?: string;
+            department?: string;
+            email?: string;
+            emails?: components["schemas"]["ContactEmail"][] | null;
+            firstname: string;
+            food_preference?: string;
+            gender?: string;
+            how_we_met?: string;
+            impps?: components["schemas"]["ContactIMPP"][] | null;
+            is_deceased?: boolean;
+            job_title?: string;
+            lastname?: string;
+            middle_name?: string;
+            nickname?: string;
+            note?: string;
+            organization?: string;
+            phone?: string;
+            phones?: components["schemas"]["ContactPhone"][] | null;
+            prefix?: string;
+            pronouns?: string;
+            role?: string;
+            suffix?: string;
+            urls?: components["schemas"]["ContactURL"][] | null;
+            work_information?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        ContactEmail: {
+            type?: string;
+            value: string;
+        };
+        ContactIMPP: {
+            type?: string;
+            value: string;
+        };
+        ContactList: {
+            contacts: components["schemas"]["Contact"][];
+        };
         ContactNotes: {
             notes: components["schemas"]["Note"][];
+        };
+        ContactPage: {
+            contacts: components["schemas"]["Contact"][];
+            /** Format: int64 */
+            limit: number;
+            /** Format: int64 */
+            page: number;
+            /** Format: int64 */
+            total: number;
+        };
+        ContactPhone: {
+            type?: string;
+            value: string;
+        };
+        ContactSaved: {
+            contact: components["schemas"]["Contact"];
+            message: string;
+        };
+        ContactURL: {
+            type?: string;
+            value: string;
         };
         DeviceAuthPending: {
             /** @description The token name the app asked for. The app chose it: nothing verifies it. */
@@ -361,6 +656,25 @@ export interface components {
             user_code: string;
         } & {
             [key: string]: unknown;
+        };
+        EmploymentHistory: {
+            /** Format: date-time */
+            CreatedAt: string;
+            /** Format: int64 */
+            ID: number;
+            /** Format: date-time */
+            UpdatedAt: string;
+            /** Format: int64 */
+            contact_id: number;
+            department: string;
+            /** @description Empty for the current job */
+            end_date: string;
+            job_title: string;
+            notes: string;
+            organization: string;
+            role: string;
+            /** @description YYYY, YYYY-MM or YYYY-MM-DD */
+            start_date: string;
         };
         Error: {
             error: components["schemas"]["ErrorDetail"];
@@ -431,6 +745,47 @@ export interface components {
         NoteSaved: {
             message: string;
             note: components["schemas"]["Note"];
+        };
+        Relationship: {
+            /** Format: date-time */
+            CreatedAt: string;
+            /** Format: int64 */
+            ID: number;
+            /** Format: date-time */
+            UpdatedAt: string;
+            birthday: string;
+            /** Format: int64 */
+            contact_id: number;
+            /** @description Empty while the relationship lasts */
+            end_date: string;
+            gender: string;
+            name: string;
+            /** Format: int64 */
+            related_contact_id: number | null;
+            /** @description YYYY, YYYY-MM or YYYY-MM-DD */
+            start_date: string;
+            type: string;
+        };
+        Reminder: {
+            /** Format: date-time */
+            CreatedAt: string;
+            /** Format: int64 */
+            ID: number;
+            /** Format: date-time */
+            UpdatedAt: string;
+            by_mail: boolean | null;
+            completed: boolean;
+            /** Format: int64 */
+            contact_id: number | null;
+            email_sent: boolean;
+            /** Format: date-time */
+            last_sent: string | null;
+            message: string;
+            /** @enum {string} */
+            recurrence: "once" | "weekly" | "monthly" | "quarterly" | "six-months" | "yearly";
+            /** Format: date-time */
+            remind_at: string;
+            reoccur_from_completion: boolean | null;
         };
         SearchActivity: {
             /** @description The names of the contacts that took part */
@@ -528,6 +883,9 @@ export interface components {
              * @description When it is deleted for good; null when the trash is never emptied automatically.
              */
             purge_at: string | null;
+        };
+        UpcomingBirthdays: {
+            birthdays: components["schemas"]["Birthday"][];
         };
     };
     responses: never;
@@ -627,6 +985,307 @@ export interface operations {
             };
         };
     };
+    "list-contacts": {
+        parameters: {
+            query?: {
+                /** @description Page number, from 1 (default 1) */
+                page?: string;
+                /** @description Page size, 1 to 100 (default 25) */
+                limit?: string;
+                /** @description Text in a name, e-mail address or phone number, or the name of a related person who is not a contact. Best match first, unless sort is given */
+                search?: string;
+                /** @description Only contacts in this circle */
+                circle?: string;
+                /** @description true lists the archived contacts instead of the others */
+                archived?: string;
+                /** @description true lists archived contacts along with the others */
+                include_archived?: string;
+                /** @description firstname, lastname, id (default) or random */
+                sort?: string;
+                /** @description asc or desc (default) */
+                order?: string;
+                /** @description Comma-separated fields to return, such as ID,firstname,photo_thumbnail. The others come back empty. Default: all */
+                fields?: string;
+                /** @description Comma-separated associations to load: notes, activities, relationships, reminders, employment_history */
+                includes?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactPage"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "create-contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactSaved"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-upcoming-birthdays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpcomingBirthdays"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-circles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-random-contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactList"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-contact": {
+        parameters: {
+            query?: {
+                /** @description Comma-separated fields to return, such as ID,firstname,photo_thumbnail. The others come back empty, and no association is loaded. Default: all, with the associations */
+                fields?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contact"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contact"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "delete-contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "archive-contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contact"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "list-contact-notes": {
         parameters: {
             query?: never;
@@ -680,6 +1339,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NoteSaved"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "unarchive-contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contact"];
                 };
             };
             /** @description Error */
