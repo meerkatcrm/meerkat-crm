@@ -1,13 +1,16 @@
 package controllers
 
 import (
+	"fmt"
 	"meerkat/models"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -213,4 +216,45 @@ func TestExportDataUserScoping(t *testing.T) {
 	assert.Contains(t, body, "UserContact")
 	assert.True(t, strings.Contains(body, "UserContact"))
 	assert.False(t, strings.Contains(body, "OtherUserContact"))
+}
+
+func TestContactVCardDisposition(t *testing.T) {
+	tests := []struct{ first, last, want string }{
+		{"Ada", "Garten", "attachment; filename=ada-garten.vcf; filename*=UTF-8''Ada%20Garten.vcf"},
+		{"Zoë", "Müller", "attachment; filename=zo-m-ller.vcf; filename*=UTF-8''Zo%C3%AB%20M%C3%BCller.vcf"},
+		{"伟", "王", "attachment; filename=contact.vcf; filename*=UTF-8''%E4%BC%9F%20%E7%8E%8B.vcf"},
+		{"Ada", "", "attachment; filename=ada.vcf; filename*=UTF-8''Ada.vcf"},
+		{"a/b\\c", "x\r\ny\"; z", "attachment; filename=a-b-c-x-y-z.vcf; filename*=UTF-8''a%20b%20c%20x%20y%20%3B%20z.vcf"},
+		{"Ann: Bob", "<a|b>?*", "attachment; filename=ann-bob-a-b.vcf; filename*=UTF-8''Ann%20Bob%20a%20b.vcf"},
+		{" ", "", "attachment; filename=contact.vcf"},
+		{strings.Repeat(" ", 250) + "Zoë", "", "attachment; filename=zo.vcf; filename*=UTF-8''Zo%C3%AB.vcf"},
+		{"Ada\u202Efcv", "\u200F", "attachment; filename=ada-fcv.vcf; filename*=UTF-8''Adafcv.vcf"},
+		{"می\u200Cخواهم", "", "attachment; filename=contact.vcf; filename*=UTF-8''%D9%85%DB%8C%E2%80%8C%D8%AE%D9%88%D8%A7%D9%87%D9%85.vcf"},
+	}
+	for _, tt := range tests {
+		assert.Equal(t, tt.want, contactVCardDisposition(tt.first, tt.last))
+	}
+
+	long := contactVCardDisposition(strings.Repeat("é", 300), "")
+	_, encoded, _ := strings.Cut(long, "filename*=UTF-8''")
+	name, err := url.PathUnescape(encoded)
+	assert.NoError(t, err)
+	assert.Equal(t, strings.Repeat("é", 100)+".vcf", name, "cut at 200 bytes, on a character boundary")
+}
+
+func TestExportContactAsVCFNamesTheFileAfterTheContact(t *testing.T) {
+	db, router := setupRouter()
+	var user models.User
+	db.First(&user)
+	router.GET("/contacts/:id/vcf", func(c *gin.Context) { ExportContactAsVCF(c, t.TempDir()) })
+
+	contact := models.Contact{UserID: user.ID, Firstname: "Zoë", Lastname: "Müller"}
+	db.Create(&contact)
+
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest("GET", fmt.Sprintf("/contacts/%d/vcf", contact.ID), nil)
+	router.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, "attachment; filename=zo-m-ller.vcf; filename*=UTF-8''Zo%C3%AB%20M%C3%BCller.vcf", w.Header().Get("Content-Disposition"))
 }
