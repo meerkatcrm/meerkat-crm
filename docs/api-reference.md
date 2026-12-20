@@ -34,7 +34,7 @@ Alternatively, API tokens can be used in the `Authorization` header:
 Authorization: Bearer meerkat_<token>
 ```
 
-API tokens are created and managed via the admin endpoints, the tokens always have normal user rights. The plaintext token is only returned once at creation time.
+API tokens are created and managed in the web app under Settings, Integrations, or with the [API token endpoints](#api-tokens). A token always has normal user rights: admin endpoints refuse it. The plaintext token is only returned once at creation time.
 
 ## Error Responses
 
@@ -229,11 +229,11 @@ Creating a contact with these fields, `PUT /contacts/:id`, importing, or a CardD
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/admin/api-tokens` | List all API tokens for the current user |
-| `POST` | `/admin/api-tokens` | Create an API token — returns the plaintext token once |
-| `DELETE` | `/admin/api-tokens/:id` | Revoke an API token |
+| `GET` | `/api-tokens` | List all API tokens for the current user |
+| `POST` | `/api-tokens` | Create an API token — returns the plaintext token once |
+| `DELETE` | `/api-tokens/:id` | Revoke an API token |
 
-`POST /admin/api-tokens` body:
+`POST /api-tokens` body:
 
 ```json
 { "name": "my token" }

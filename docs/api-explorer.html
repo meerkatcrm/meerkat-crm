@@ -18,6 +18,10 @@ search_exclude: true
       <a href="{{ '/openapi.json' | relative_url }}">openapi.json</a>.
     </noscript>
     <div id="app"></div>
+    <p id="load-failed" hidden>
+      The API explorer could not be loaded. The plain document is at
+      <a href="{{ '/openapi.json' | relative_url }}">openapi.json</a>.
+    </p>
     <!-- Pinned: bump the version and its integrity hash together, after checking the page still renders. -->
     <script
       src="https://cdn.jsdelivr.net/npm/redoc@2.5.4/bundles/redoc.standalone.js"
@@ -27,7 +31,12 @@ search_exclude: true
     <script>
       // Redoc is a reference only. This site is static, so there is no Meerkat
       // instance behind it that a "try it" button could send requests to.
-      Redoc.init("{{ '/openapi.json' | relative_url }}", { hideHostname: true }, document.getElementById('app'))
+      // Redoc is missing when the CDN is unreachable or the integrity hash no longer matches.
+      if (window.Redoc) {
+        Redoc.init("{{ '/openapi.json' | relative_url }}", { hideHostname: true }, document.getElementById('app'))
+      } else {
+        document.getElementById('load-failed').hidden = false
+      }
     </script>
   </body>
 </html>

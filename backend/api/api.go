@@ -62,11 +62,12 @@ func NewSpec() *huma.OpenAPI {
 			"bearerToken": {
 				Type: "http", Scheme: "bearer",
 				Description: "An API token (`meerkat_...`), sent as `Authorization: Bearer <token>`. Create one in the " +
-					"web app under Settings, Integrations, or with POST /api-tokens.",
+					"web app under Settings, Integrations, or with POST /api-tokens. Administrators' operations refuse it.",
 			},
 			"sessionCookie": {
 				Type: "apiKey", In: "cookie", Name: "auth_token",
-				Description: "The httpOnly session cookie a login sets. Meant for the web app.",
+				Description: "The session a login sets as the httpOnly `auth_token` cookie, meant for the web app. " +
+					"A client without a cookie jar may send the cookie's value as `Authorization: Bearer <value>` instead.",
 			},
 		}},
 		// Either one authenticates a request. MountPublic and MountAdmin change this.
@@ -98,6 +99,8 @@ func MountPublic(engine *gin.Engine, group *gin.RouterGroup, spec *huma.OpenAPI)
 
 // MountAdmin is Mount for the administrators' group: AdminMiddleware turns API
 // tokens away, so the spec says of its operations that they take the session only.
+// That is the session's JWT, in the cookie or the Authorization header: the
+// sessionCookie scheme describes both, as bearerToken stands for API tokens.
 func MountAdmin(engine *gin.Engine, group *gin.RouterGroup, spec *huma.OpenAPI) huma.API {
 	return mountWithSecurity(engine, group, spec, []map[string][]string{{"sessionCookie": {}}})
 }

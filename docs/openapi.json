@@ -776,12 +776,12 @@
     },
     "securitySchemes": {
       "bearerToken": {
-        "description": "An API token (`meerkat_...`), sent as `Authorization: Bearer \u003ctoken\u003e`. Create one in the web app under Settings, Integrations, or with POST /api-tokens.",
+        "description": "An API token (`meerkat_...`), sent as `Authorization: Bearer \u003ctoken\u003e`. Create one in the web app under Settings, Integrations, or with POST /api-tokens. Administrators' operations refuse it.",
         "scheme": "bearer",
         "type": "http"
       },
       "sessionCookie": {
-        "description": "The httpOnly session cookie a login sets. Meant for the web app.",
+        "description": "The session a login sets as the httpOnly `auth_token` cookie, meant for the web app. A client without a cookie jar may send the cookie's value as `Authorization: Bearer \u003cvalue\u003e` instead.",
         "in": "cookie",
         "name": "auth_token",
         "type": "apiKey"
