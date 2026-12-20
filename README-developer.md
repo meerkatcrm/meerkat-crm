@@ -69,7 +69,7 @@
 **API contract (OpenAPI)**
 - Converted endpoints (notes so far) are [huma](https://huma.rocks) operations mounted on the existing Gin groups, so auth, rate limits and the AppError format stay. Their Go input and output types are the contract.
 - `make openapi` writes [docs/openapi.json](docs/openapi.json) (via `backend/cmd/openapi`, no database needed) and generates `frontend/src/types/generated/api.ts` from it with openapi-typescript. Both files are committed; `routes.TestOpenAPISpecIsCurrent` and `src/types/generated/api.test.ts` fail when either is stale.
-- The spec is published as a browsable reference by [docs/api-explorer.html](docs/api-explorer.html) (Redoc, loaded from a CDN at a pinned version). It declares the two ways to authenticate in `api.NewSpec`; they apply to every operation except those of a group mounted with `api.MountPublic`.
+- The spec is published as a browsable reference by [docs/api-explorer.html](docs/api-explorer.html) (Redoc, loaded from a CDN at a pinned version). It declares the two ways to authenticate in `api.NewSpec`; they apply to every operation except those of a group mounted with `api.MountPublic` (none) or `api.MountAdmin` (session only, as API tokens are refused there).
 - Conventions for writing an operation are in the package comment of [backend/api/api.go](backend/api/api.go).
 
 **Data & Integrations**

@@ -776,7 +776,7 @@
     },
     "securitySchemes": {
       "bearerToken": {
-        "description": "An API token (`meerkat_...`), sent as `Authorization: Bearer \u003ctoken\u003e`. Create one in the web app under Settings, Integrations, or with POST /admin/api-tokens.",
+        "description": "An API token (`meerkat_...`), sent as `Authorization: Bearer \u003ctoken\u003e`. Create one in the web app under Settings, Integrations, or with POST /api-tokens.",
         "scheme": "bearer",
         "type": "http"
       },
@@ -820,6 +820,11 @@
             "description": "Error"
           }
         },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
         "summary": "List the server's backups, newest first, with the schedule",
         "tags": [
           "backups"
@@ -849,6 +854,11 @@
             "description": "Error"
           }
         },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
         "summary": "Make a backup now and delete the oldest beyond the retention count",
         "tags": [
           "backups"
@@ -892,6 +902,11 @@
             "description": "Error"
           }
         },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
         "summary": "Delete one backup",
         "tags": [
           "backups"

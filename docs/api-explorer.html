@@ -18,8 +18,12 @@ search_exclude: true
       <a href="{{ '/openapi.json' | relative_url }}">openapi.json</a>.
     </noscript>
     <div id="app"></div>
-    <!-- Pinned: bump the version on purpose, after checking the page still renders. -->
-    <script src="https://cdn.jsdelivr.net/npm/redoc@2.5.4/bundles/redoc.standalone.js"></script>
+    <!-- Pinned: bump the version and its integrity hash together, after checking the page still renders. -->
+    <script
+      src="https://cdn.jsdelivr.net/npm/redoc@2.5.4/bundles/redoc.standalone.js"
+      integrity="sha384-w447zOpYfw/1Tv/5AK9NfHTlQIqE3RVR6KY62jCyy9zNDgO64cMwGGP1Fj0zJVf5"
+      crossorigin="anonymous"
+    ></script>
     <script>
       // Redoc is a reference only. This site is static, so there is no Meerkat
       // instance behind it that a "try it" button could send requests to.
