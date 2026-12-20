@@ -73,6 +73,9 @@ func RegisterContactOperations(a huma.API) {
 }
 
 // ContactBody is the request body that creates or replaces a contact.
+// It ignores properties it does not know, so a client may send back the contact it
+// was given. The values in emails, phones, urls, impps and addresses do not: the
+// server never returns anything in them that a request may not carry.
 type ContactBody struct {
 	api.AcceptUnknownFields
 	models.ContactInput
@@ -717,12 +720,20 @@ func thumbnailColumns(fields []string) []string {
 	return out
 }
 
-func listCircles(ctx context.Context, _ *struct{}) (*out[[]string], error) {
+// CircleNames is a list of circle names. It describes itself, because huma would
+// call a list that is the whole response body nullable.
+type CircleNames []string
+
+func (CircleNames) Schema(huma.Registry) *huma.Schema {
+	return &huma.Schema{Type: huma.TypeArray, Items: &huma.Schema{Type: huma.TypeString}}
+}
+
+func listCircles(ctx context.Context, _ *struct{}) (*out[CircleNames], error) {
 	r, err := requestOf(ctx)
 	if err != nil {
 		return nil, err
 	}
-	circles := []string{}
+	circles := CircleNames{}
 	err = r.db.Raw(`SELECT DISTINCT json_each.value AS circle
 	               FROM contacts, json_each(contacts.circles)
 	               WHERE contacts.user_id = ?`, r.userID).Scan(&circles).Error
