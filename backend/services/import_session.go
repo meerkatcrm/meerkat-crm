@@ -217,8 +217,7 @@ func rejectInvalidRow(result *models.ImportResult, preview models.ImportRowPrevi
 	if len(preview.ValidationErrors) == 0 {
 		return false
 	}
-	result.Errors = append(result.Errors, fmt.Sprintf("Row %d: Failed validation: %s", preview.RowIndex+1, strings.Join(preview.ValidationErrors, "; ")))
-	result.Skipped++
+	result.RejectInvalidRow(&preview)
 	return true
 }
 
@@ -254,7 +253,7 @@ func (m *ImportSessionManager) Confirm(db *gorm.DB, userID uint, req models.Impo
 
 			switch action {
 			case "skip":
-				result.Skipped++
+				result.SkipRow(&preview)
 
 			case "add":
 				var contact models.Contact
@@ -268,8 +267,7 @@ func (m *ImportSessionManager) Confirm(db *gorm.DB, userID uint, req models.Impo
 				avoidVCardUIDCollision(tx, userID, &contact, log)
 
 				if err := tx.Create(&contact).Error; err != nil {
-					result.Errors = append(result.Errors, fmt.Sprintf("Row %d: Failed to create contact: %v", preview.RowIndex+1, err))
-					result.Skipped++
+					result.FailRow(&preview, fmt.Sprintf("Failed to create contact: %v", err))
 				} else {
 					result.Created++
 					if isVCFImport {
@@ -279,15 +277,13 @@ func (m *ImportSessionManager) Confirm(db *gorm.DB, userID uint, req models.Impo
 
 			case "update":
 				if preview.DuplicateMatch == nil {
-					result.Errors = append(result.Errors, fmt.Sprintf("Row %d: Cannot update - no existing contact found", preview.RowIndex+1))
-					result.Skipped++
+					result.FailRow(&preview, "Cannot update - no existing contact found")
 					continue
 				}
 
 				var existing models.Contact
 				if err := tx.Unscoped().Where("user_id = ?", userID).First(&existing, preview.DuplicateMatch.ExistingContactID).Error; err != nil {
-					result.Errors = append(result.Errors, fmt.Sprintf("Row %d: Failed to fetch existing contact: %v", preview.RowIndex+1, err))
-					result.Skipped++
+					result.FailRow(&preview, fmt.Sprintf("Failed to fetch existing contact: %v", err))
 					continue
 				}
 				// A matched vcard_uid can point at a contact in the trash (re-importing a
@@ -295,8 +291,7 @@ func (m *ImportSessionManager) Confirm(db *gorm.DB, userID uint, req models.Impo
 				if existing.DeletedAt.Valid {
 					restored, err := models.RestoreContactCascade(tx, userID, existing.ID)
 					if err != nil {
-						result.Errors = append(result.Errors, fmt.Sprintf("Row %d: Failed to restore deleted contact: %v", preview.RowIndex+1, err))
-						result.Skipped++
+						result.FailRow(&preview, fmt.Sprintf("Failed to restore deleted contact: %v", err))
 						continue
 					}
 					existing = *restored
@@ -322,8 +317,7 @@ func (m *ImportSessionManager) Confirm(db *gorm.DB, userID uint, req models.Impo
 				existing.Circles = AddCircles(existing.Circles, assigned)
 
 				if err := tx.Save(&existing).Error; err != nil {
-					result.Errors = append(result.Errors, fmt.Sprintf("Row %d: Failed to update contact: %v", preview.RowIndex+1, err))
-					result.Skipped++
+					result.FailRow(&preview, fmt.Sprintf("Failed to update contact: %v", err))
 				} else {
 					result.Updated++
 					if isVCFImport {
@@ -401,7 +395,7 @@ func (m *ImportSessionManager) ConfirmVCF(db *gorm.DB, userID uint, req models.I
 
 			switch action {
 			case "skip":
-				result.Skipped++
+				result.SkipRow(&preview)
 
 			case "add":
 				contact := *vcfData.Contact
@@ -410,8 +404,7 @@ func (m *ImportSessionManager) ConfirmVCF(db *gorm.DB, userID uint, req models.I
 				avoidVCardUIDCollision(tx, userID, &contact, log)
 
 				if err := tx.Create(&contact).Error; err != nil {
-					result.Errors = append(result.Errors, fmt.Sprintf("Row %d: Failed to create contact: %v", preview.RowIndex+1, err))
-					result.Skipped++
+					result.FailRow(&preview, fmt.Sprintf("Failed to create contact: %v", err))
 				} else {
 					result.Created++
 					// Queue photo processing (either embedded data or URL)
@@ -428,15 +421,13 @@ func (m *ImportSessionManager) ConfirmVCF(db *gorm.DB, userID uint, req models.I
 
 			case "update":
 				if preview.DuplicateMatch == nil {
-					result.Errors = append(result.Errors, fmt.Sprintf("Row %d: Cannot update - no existing contact found", preview.RowIndex+1))
-					result.Skipped++
+					result.FailRow(&preview, "Cannot update - no existing contact found")
 					continue
 				}
 
 				var existing models.Contact
 				if err := tx.Unscoped().Where("user_id = ?", userID).First(&existing, preview.DuplicateMatch.ExistingContactID).Error; err != nil {
-					result.Errors = append(result.Errors, fmt.Sprintf("Row %d: Failed to fetch existing contact: %v", preview.RowIndex+1, err))
-					result.Skipped++
+					result.FailRow(&preview, fmt.Sprintf("Failed to fetch existing contact: %v", err))
 					continue
 				}
 				// A matched vcard_uid can point at a contact in the trash (re-importing a
@@ -444,8 +435,7 @@ func (m *ImportSessionManager) ConfirmVCF(db *gorm.DB, userID uint, req models.I
 				if existing.DeletedAt.Valid {
 					restored, err := models.RestoreContactCascade(tx, userID, existing.ID)
 					if err != nil {
-						result.Errors = append(result.Errors, fmt.Sprintf("Row %d: Failed to restore deleted contact: %v", preview.RowIndex+1, err))
-						result.Skipped++
+						result.FailRow(&preview, fmt.Sprintf("Failed to restore deleted contact: %v", err))
 						continue
 					}
 					existing = *restored
@@ -459,8 +449,7 @@ func (m *ImportSessionManager) ConfirmVCF(db *gorm.DB, userID uint, req models.I
 				existing.Circles = AddCircles(existing.Circles, assigned)
 
 				if err := tx.Save(&existing).Error; err != nil {
-					result.Errors = append(result.Errors, fmt.Sprintf("Row %d: Failed to update contact: %v", preview.RowIndex+1, err))
-					result.Skipped++
+					result.FailRow(&preview, fmt.Sprintf("Failed to update contact: %v", err))
 				} else {
 					result.Updated++
 					// Queue photo processing only if contact doesn't already have a photo

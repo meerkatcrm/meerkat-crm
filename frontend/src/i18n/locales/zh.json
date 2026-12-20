@@ -203,7 +203,10 @@
         "toSkip": "{{count}} 项待跳过",
         "errors": "{{count}} 项有错误",
         "assignCircles": "将所有导入的联系人加入圈子",
-        "assignCirclesHelp": "新增或更新的联系人除文件中的圈子外，还会加入这些圈子。输入新名称即可创建圈子。"
+        "assignCirclesHelp": "新增或更新的联系人除文件中的圈子外，还会加入这些圈子。输入新名称即可创建圈子。",
+        "showing": "显示 {{total}} 行中的 {{shown}} 行",
+        "filterHint": "点击某个数量，只显示对应的行。",
+        "setAll": "为所有显示的行设置操作"
       },
       "result": {
         "title": "导入完成",
@@ -212,6 +215,14 @@
         "updated": "已更新 {{count}} 位联系人",
         "skipped": "已跳过 {{count}} 行",
         "errors": "错误",
+        "skippedRows": "跳过的行",
+        "name": "姓名",
+        "reason": "原因",
+        "reasons": {
+          "skipped": "在检查时跳过",
+          "invalid": "无效",
+          "failed": "失败"
+        },
         "done": "完成"
       },
       "errors": {

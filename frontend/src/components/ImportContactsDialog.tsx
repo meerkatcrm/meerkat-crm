@@ -29,8 +29,10 @@ import {
   Tooltip,
   Autocomplete,
   TextField,
+  TableSortLabel,
 } from '@mui/material';
 import AppDialog from './AppDialog';
+import { PreviewFilter, PreviewSort, PreviewSortKey, filterRowIndices, sortRows } from './importPreviewRows';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import WarningIcon from '@mui/icons-material/Warning';
@@ -50,6 +52,7 @@ import {
   ImportUploadResponse,
   ImportPreviewResponse,
   RowImportAction,
+  ImportRowPreview,
   ImportResult,
   IMPORTABLE_CONTACT_FIELDS,
   CONTACT_FIELD_LABELS,
@@ -104,6 +107,8 @@ export default function ImportContactsDialog({
   // Preview state
   const [previewResponse, setPreviewResponse] = useState<ImportPreviewResponse | null>(null);
   const [rowActions, setRowActions] = useState<Map<number, string>>(new Map());
+  const [filter, setFilter] = useState<{ key: PreviewFilter; rows: Set<number> } | null>(null);
+  const [sort, setSort] = useState<PreviewSort>({ key: 'row', direction: 'asc' });
   const [assignCircles, setAssignCircles] = useState<string[]>([]);
   const [circleInput, setCircleInput] = useState('');
 
@@ -124,6 +129,8 @@ export default function ImportContactsDialog({
     setMappings([]);
     setPreviewResponse(null);
     setRowActions(new Map());
+    setFilter(null);
+    setSort({ key: 'row', direction: 'asc' });
     setAssignCircles([]);
     setCircleInput('');
     setImportResult(null);
@@ -173,6 +180,8 @@ export default function ImportContactsDialog({
           initialActions.set(row.row_index, row.suggested_action);
         });
         setRowActions(initialActions);
+        setFilter(null);
+        setSort({ key: 'row', direction: 'asc' });
 
         setStep('preview');
         setActiveStep(1); // VCF skips mapping, so preview is step 1
@@ -252,6 +261,8 @@ export default function ImportContactsDialog({
         initialActions.set(row.row_index, row.suggested_action);
       });
       setRowActions(initialActions);
+      setFilter(null);
+      setSort({ key: 'row', direction: 'asc' });
 
       setStep('preview');
       setActiveStep(2);
@@ -321,6 +332,30 @@ export default function ImportContactsDialog({
     });
 
     return { toCreate, toUpdate, toSkip };
+  };
+
+  // Clicking a summary chip shows only its rows; clicking it again shows all.
+  const toggleFilter = (key: PreviewFilter) => {
+    if (!previewResponse || filter?.key === key) {
+      setFilter(null);
+      return;
+    }
+    setFilter({ key, rows: filterRowIndices(previewResponse.rows, rowActions, key) });
+  };
+
+  const toggleSort = (key: PreviewSortKey) => {
+    setSort((prev) => ({ key, direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc' }));
+  };
+
+  // Sets one action on every given row that allows it.
+  const applyActionToRows = (rows: ImportRowPreview[], action: string) => {
+    const newActions = new Map(rowActions);
+    rows.forEach((row) => {
+      if (row.validation_errors.length > 0) return;
+      if (action === 'update' && !row.duplicate_match) return;
+      newActions.set(row.row_index, action);
+    });
+    setRowActions(newActions);
   };
 
   // Render upload step
@@ -490,35 +525,76 @@ export default function ImportContactsDialog({
 
     const { toCreate, toUpdate, toSkip } = getSummaryCounts();
     const errorCount = previewResponse.rows.filter((r) => r.validation_errors.length > 0).length;
+    const shownRows = sortRows(
+      filter ? previewResponse.rows.filter((r) => filter.rows.has(r.row_index)) : previewResponse.rows,
+      rowActions,
+      sort
+    );
+    const chipFilterProps = (key: PreviewFilter) => ({
+      variant: filter?.key === key ? ('filled' as const) : ('outlined' as const),
+      onClick: () => toggleFilter(key),
+      'aria-pressed': filter?.key === key,
+    });
+    const sortHeader = (key: PreviewSortKey, label: string) => (
+      <TableSortLabel
+        active={sort.key === key}
+        direction={sort.key === key ? sort.direction : 'asc'}
+        onClick={() => toggleSort(key)}
+      >
+        {label}
+      </TableSortLabel>
+    );
 
     return (
       <Box>
-        {/* Summary */}
-        <Box sx={{ mb: 2, display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+        {/* Summary; each chip filters the table */}
+        <Box sx={{ mb: 1, display: 'flex', gap: 1, flexWrap: 'wrap' }}>
           <Chip
             icon={<CheckCircleIcon />}
             label={t('contacts.import.preview.toCreate', '{{count}} to create', { count: toCreate })}
             color="success"
-            variant="outlined"
+            {...chipFilterProps('add')}
           />
           <Chip
             icon={<WarningIcon />}
             label={t('contacts.import.preview.toUpdate', '{{count}} to update', { count: toUpdate })}
             color="warning"
-            variant="outlined"
+            {...chipFilterProps('update')}
           />
           <Chip
             label={t('contacts.import.preview.toSkip', '{{count}} to skip', { count: toSkip })}
-            variant="outlined"
+            {...chipFilterProps('skip')}
           />
           {errorCount > 0 && (
             <Chip
               icon={<ErrorIcon />}
               label={t('contacts.import.preview.errors', '{{count}} with errors', { count: errorCount })}
               color="error"
-              variant="outlined"
+              {...chipFilterProps('errors')}
             />
           )}
+        </Box>
+        <Box sx={{ mb: 2, display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+            {filter
+              ? t('contacts.import.preview.showing', { shown: shownRows.length, total: previewResponse.rows.length })
+              : t('contacts.import.preview.filterHint')}
+          </Typography>
+          <FormControl size="small" sx={{ minWidth: 220 }}>
+            <Select
+              displayEmpty
+              value=""
+              onChange={(e) => applyActionToRows(shownRows, e.target.value)}
+              inputProps={{ 'aria-label': t('contacts.import.preview.setAll') }}
+            >
+              <MenuItem value="" disabled>
+                {t('contacts.import.preview.setAll')}
+              </MenuItem>
+              <MenuItem value="skip">{t('contacts.import.preview.actionSkip', 'Skip')}</MenuItem>
+              <MenuItem value="add">{t('contacts.import.preview.actionAdd', 'Add as New')}</MenuItem>
+              <MenuItem value="update">{t('contacts.import.preview.actionUpdate', 'Update Existing')}</MenuItem>
+            </Select>
+          </FormControl>
         </Box>
 
         {/* Circles every imported contact joins */}
@@ -552,16 +628,16 @@ export default function ImportContactsDialog({
           <Table stickyHeader size="small">
             <TableHead>
               <TableRow>
-                <TableCell width={50}>{t('contacts.import.preview.row', 'Row')}</TableCell>
-                <TableCell>{t('contacts.add.firstname', 'First Name')}</TableCell>
-                <TableCell>{t('contacts.add.lastname', 'Last Name')}</TableCell>
-                <TableCell>{t('contacts.add.email', 'Email')}</TableCell>
-                <TableCell width={120}>{t('contacts.import.preview.status', 'Status')}</TableCell>
-                <TableCell width={160}>{t('contacts.import.preview.action', 'Action')}</TableCell>
+                <TableCell width={50}>{sortHeader('row', t('contacts.import.preview.row', 'Row'))}</TableCell>
+                <TableCell>{sortHeader('firstname', t('contacts.add.firstname', 'First Name'))}</TableCell>
+                <TableCell>{sortHeader('lastname', t('contacts.add.lastname', 'Last Name'))}</TableCell>
+                <TableCell>{sortHeader('email', t('contacts.add.email', 'Email'))}</TableCell>
+                <TableCell width={120}>{sortHeader('status', t('contacts.import.preview.status', 'Status'))}</TableCell>
+                <TableCell width={160}>{sortHeader('action', t('contacts.import.preview.action', 'Action'))}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {previewResponse.rows.map((row) => (
+              {shownRows.map((row) => (
                 <TableRow key={row.row_index}>
                   <TableCell>{row.row_index + 1}</TableCell>
                   <TableCell>{row.parsed_contact.firstname || '-'}</TableCell>
@@ -629,6 +705,12 @@ export default function ImportContactsDialog({
   const renderResultStep = () => {
     if (!importResult) return null;
 
+    const skippedRows = importResult.skipped_rows ?? [];
+    // The error of a row that failed is shown with the row; the rest (a photo that
+    // could not be loaded for an imported contact) are listed below.
+    const rowErrors = new Set(skippedRows.map((r) => r.error));
+    const otherErrors = importResult.errors.filter((e) => !rowErrors.has(e));
+
     return (
       <Box sx={{ py: 2 }}>
         <Alert severity="success" sx={{ mb: 2 }}>
@@ -657,12 +739,38 @@ export default function ImportContactsDialog({
           </Typography>
         </Box>
 
-        {importResult.errors.length > 0 && (
+        {skippedRows.length > 0 && (
+          <TableContainer component={Paper} sx={{ mt: 2, maxHeight: 250 }}>
+            <Table stickyHeader size="small" aria-label={t('contacts.import.result.skippedRows')}>
+              <TableHead>
+                <TableRow>
+                  <TableCell width={50}>{t('contacts.import.preview.row', 'Row')}</TableCell>
+                  <TableCell>{t('contacts.import.result.name')}</TableCell>
+                  <TableCell>{t('contacts.import.result.reason')}</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {skippedRows.map((r) => (
+                  <TableRow key={r.row}>
+                    <TableCell>{r.row}</TableCell>
+                    <TableCell>{r.name || '-'}</TableCell>
+                    <TableCell sx={{ color: r.reason === 'skipped' ? 'text.secondary' : 'error.main' }}>
+                      {t(`contacts.import.result.reasons.${r.reason}`)}
+                      {r.detail ? `: ${r.detail}` : ''}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        )}
+
+        {otherErrors.length > 0 && (
           <Box sx={{ mt: 2 }}>
             <Typography variant="subtitle2" color="error" gutterBottom>
               {t('contacts.import.result.errors', 'Errors')}:
             </Typography>
-            {importResult.errors.map((error, index) => (
+            {otherErrors.map((error, index) => (
               <Typography key={index} variant="body2" color="error">
                 {error}
               </Typography>

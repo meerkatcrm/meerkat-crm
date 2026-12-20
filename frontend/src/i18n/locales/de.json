@@ -203,7 +203,10 @@
         "toSkip": "{{count}} zu überspringen",
         "errors": "{{count}} mit Fehlern",
         "assignCircles": "Alle importierten Kontakte zu Kreisen hinzufügen",
-        "assignCirclesHelp": "Hinzugefügte oder aktualisierte Kontakte kommen zusätzlich zu den Kreisen aus der Datei in diese Kreise. Gib einen neuen Namen ein, um einen Kreis anzulegen."
+        "assignCirclesHelp": "Hinzugefügte oder aktualisierte Kontakte kommen zusätzlich zu den Kreisen aus der Datei in diese Kreise. Gib einen neuen Namen ein, um einen Kreis anzulegen.",
+        "showing": "{{shown}} von {{total}} Zeilen",
+        "filterHint": "Klicken Sie auf eine Anzahl, um nur diese Zeilen zu zeigen.",
+        "setAll": "Aktion für alle gezeigten Zeilen"
       },
       "result": {
         "title": "Import abgeschlossen",
@@ -212,6 +215,14 @@
         "updated": "{{count}} Kontakte aktualisiert",
         "skipped": "{{count}} Zeilen übersprungen",
         "errors": "Fehler",
+        "skippedRows": "Übersprungene Zeilen",
+        "name": "Name",
+        "reason": "Grund",
+        "reasons": {
+          "skipped": "In der Prüfung übersprungen",
+          "invalid": "Ungültig",
+          "failed": "Fehlgeschlagen"
+        },
         "done": "Fertig"
       },
       "errors": {

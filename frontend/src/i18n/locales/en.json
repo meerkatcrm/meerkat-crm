@@ -203,7 +203,10 @@
         "toSkip": "{{count}} to skip",
         "errors": "{{count}} with errors",
         "assignCircles": "Add all imported contacts to circles",
-        "assignCirclesHelp": "Contacts that are added or updated join these circles, in addition to any circles from the file. Type a new name to create a circle."
+        "assignCirclesHelp": "Contacts that are added or updated join these circles, in addition to any circles from the file. Type a new name to create a circle.",
+        "showing": "Showing {{shown}} of {{total}} rows",
+        "filterHint": "Click a count to show only those rows.",
+        "setAll": "Set action for all shown rows"
       },
       "result": {
         "title": "Import Complete",
@@ -212,6 +215,14 @@
         "updated": "{{count}} contacts updated",
         "skipped": "{{count}} rows skipped",
         "errors": "Errors",
+        "skippedRows": "Skipped rows",
+        "name": "Name",
+        "reason": "Reason",
+        "reasons": {
+          "skipped": "Skipped in the review",
+          "invalid": "Invalid",
+          "failed": "Failed"
+        },
         "done": "Done"
       },
       "errors": {

@@ -203,7 +203,10 @@
         "toSkip": "{{count}} à ignorer",
         "errors": "{{count}} avec erreurs",
         "assignCircles": "Ajouter tous les contacts importés à des cercles",
-        "assignCirclesHelp": "Les contacts ajoutés ou mis à jour rejoignent ces cercles, en plus des cercles du fichier. Saisissez un nouveau nom pour créer un cercle."
+        "assignCirclesHelp": "Les contacts ajoutés ou mis à jour rejoignent ces cercles, en plus des cercles du fichier. Saisissez un nouveau nom pour créer un cercle.",
+        "showing": "{{shown}} lignes sur {{total}}",
+        "filterHint": "Cliquez sur un nombre pour n’afficher que ces lignes.",
+        "setAll": "Action pour toutes les lignes affichées"
       },
       "result": {
         "title": "Importation terminée",
@@ -212,6 +215,14 @@
         "updated": "{{count}} contacts mis à jour",
         "skipped": "{{count}} lignes ignorées",
         "errors": "Erreurs",
+        "skippedRows": "Lignes ignorées",
+        "name": "Nom",
+        "reason": "Raison",
+        "reasons": {
+          "skipped": "Ignorée lors de la vérification",
+          "invalid": "Invalide",
+          "failed": "Échec"
+        },
         "done": "Terminé"
       },
       "errors": {

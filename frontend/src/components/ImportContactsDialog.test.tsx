@@ -443,3 +443,88 @@ test('a VCF import sends its chosen circles through the VCF endpoint', async () 
   await screen.findByText('Import Complete');
   expect(mocked.confirmVCFImport).toHaveBeenCalledWith('vcf-session', [{ row_index: 0, action: 'add' }], ['work']);
 });
+
+const shownNames = () =>
+  screen.getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[1].textContent);
+
+test('a summary count filters the table; the rows stay while their action changes', async () => {
+  renderDialog();
+  await toPreview([
+    row(0, 'Anna'),
+    row(1, 'Ben', { suggested_action: 'skip' }),
+    row(2, 'Cara', { suggested_action: 'skip' }),
+  ]);
+  expect(screen.getByText('Click a count to show only those rows.')).toBeInTheDocument();
+
+  click('2 to skip');
+  expect(shownNames()).toEqual(['Ben', 'Cara']);
+  expect(screen.getByText('Showing 2 of 3 rows')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '2 to skip' })).toHaveAttribute('aria-pressed', 'true');
+
+  await choose(within(rowOf(/Ben/)).getByRole('combobox'), 'Add as New');
+  expect(shownNames()).toEqual(['Ben', 'Cara']);
+
+  click('1 to skip');
+  expect(shownNames()).toEqual(['Anna', 'Ben', 'Cara']);
+});
+
+test('one action is set for all shown rows that allow it', async () => {
+  mocked.confirmImport.mockResolvedValue(result());
+  renderDialog();
+  await toPreview([
+    row(0, 'Anna'),
+    row(1, 'Ben', { suggested_action: 'update', duplicate_match: duplicate() }),
+    row(2, 'Cara', { suggested_action: 'skip', validation_errors: ['Email is invalid'] }),
+    row(3, 'Dan', { suggested_action: 'skip' }),
+  ]);
+
+  await choose(screen.getByRole('combobox', { name: 'Set action for all shown rows' }), 'Update Existing');
+  expect(screen.getByText('1 to create')).toBeInTheDocument();
+
+  click('1 to update');
+  await choose(screen.getByRole('combobox', { name: 'Set action for all shown rows' }), 'Skip');
+  click('Import');
+  await screen.findByText('Import Complete');
+  expect(mocked.confirmImport).toHaveBeenCalledWith('csv-session', [
+    { row_index: 0, action: 'add' },
+    { row_index: 1, action: 'skip' },
+    { row_index: 2, action: 'skip' },
+    { row_index: 3, action: 'skip' },
+  ], []);
+});
+
+test('a column header sorts the table, and a second click reverses it', async () => {
+  renderDialog();
+  await toPreview([row(0, 'Cara'), row(1, 'anna'), row(2, 'Ben')]);
+  click('First Name');
+  expect(shownNames()).toEqual(['anna', 'Ben', 'Cara']);
+  click('First Name');
+  expect(shownNames()).toEqual(['Cara', 'Ben', 'anna']);
+});
+
+test('the result lists each skipped row with its reason; other errors stay below', async () => {
+  mocked.confirmImport.mockResolvedValue(result({
+    skipped: 2,
+    errors: [
+      'Row 2: Failed to create contact: disk full',
+      'Row 4: Failed validation: Invalid email format',
+      'Row 1: The contact was imported, but its photo could not be saved',
+    ],
+    skipped_rows: [
+      { row: 2, name: 'Ben Doe', reason: 'failed', detail: 'Failed to create contact: disk full', error: 'Row 2: Failed to create contact: disk full' },
+      { row: 3, name: '', reason: 'skipped' },
+      { row: 4, name: 'Dora Doe', reason: 'invalid', detail: 'Invalid email format', error: 'Row 4: Failed validation: Invalid email format' },
+    ],
+  }));
+  renderDialog();
+  await toPreview([row(0, 'Anna')]);
+  click('Import');
+
+  const table = await screen.findByRole('table', { name: 'Skipped rows' });
+  expect(within(table).getByRole('row', { name: /2 Ben Doe Failed: Failed to create contact: disk full/ })).toBeInTheDocument();
+  expect(within(table).getByRole('row', { name: /3 - Skipped in the review/ })).toBeInTheDocument();
+  expect(screen.getAllByText(/disk full/)).toHaveLength(1);
+  expect(within(table).getByRole('row', { name: '4 Dora Doe Invalid: Invalid email format' })).toBeInTheDocument();
+  expect(screen.getAllByText(/Invalid email format/)).toHaveLength(1);
+  expect(screen.getByText('Row 1: The contact was imported, but its photo could not be saved')).toBeInTheDocument();
+});
