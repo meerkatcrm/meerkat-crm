@@ -40,7 +40,12 @@ interface ContactTimelineProps {
 export default function ContactTimeline({ timelineItems, onEditItem, onDeleteCompletion }: ContactTimelineProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { formatDate, formatInstantDate } = useDateFormat();
+  const { formatDate, formatDateRange, formatInstantDate } = useDateFormat();
+
+  const formatItemDate = (item: ContactTimelineProps['timelineItems'][number]) => {
+    if (item.instant) return formatInstantDate(item.date);
+    return item.type === 'activity' ? formatDateRange(item.date, (item.data as Activity).end_date) : formatDate(item.date);
+  };
 
   if (timelineItems.length === 0) {
     return (
@@ -66,7 +71,7 @@ export default function ContactTimeline({ timelineItems, onEditItem, onDeleteCom
                 flex: 0.3
               }}>
               <Typography variant="caption">
-                {isValidDate ? (item.instant ? formatInstantDate(item.date) : formatDate(item.date)) : (item.date || t('timeline.noDate'))}
+                {isValidDate ? formatItemDate(item) : (item.date || t('timeline.noDate'))}
               </Typography>
             </TimelineOppositeContent>
             <TimelineSeparator>

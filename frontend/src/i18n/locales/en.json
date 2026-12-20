@@ -420,6 +420,8 @@
     "location": "Location",
     "locationPlaceholder": "Where?",
     "date": "Date",
+    "endDate": "End date (optional)",
+    "endDateError": "The end date must be a valid date on or after the date",
     "contacts": "Contacts",
     "selectContacts": "Select contacts...",
     "addCircle": "Add circle",

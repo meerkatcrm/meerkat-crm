@@ -21,11 +21,11 @@ You can **archive** contacts to hide them from the contact list and the dashboar
 
 ## Activities
 
-Use Activities to document events or interactions with one or more contacts (eg.dinner, phone call or meeting). Each activity has a title, date, and can optionally include a description, location, and linked contacts. If an activity has at least two linked contacts it appears in the network graph.
+Use Activities to document events or interactions with one or more contacts (eg.dinner, phone call or meeting). Each activity has a title, date, and can optionally include a description, location, and linked contacts. An activity that spans several days, such as a trip, also takes an **end date** and is then shown as a range (`10.–14.07.2026`). If an activity has at least two linked contacts it appears in the network graph.
 
 Activities appear on each linked contact's detail page in the **Timeline** tab, most recent activities show first.
 
-The global **Activities** page lists every activity across all contacts and offers searching and a date range filter.
+The global **Activities** page lists every activity across all contacts and offers searching and a date range filter; an activity over several days is found by any of its days.
 
 The **search box in the header** looks through contacts (every text of a contact: names, e-mail addresses, phone numbers, organization and job, addresses, websites, messenger handles, circles, the text fields, the note and your custom fields), the notes of all contacts and the journal, and activities (title, description, location) at once. It suggests the best matches while you type, with the matching text marked and, for a contact, the field it was found in; Enter opens a page with all results, group by group. A contact opens its page, a note the contact it belongs to, and a journal note or an activity its list, filtered by what you typed. Contacts in the trash and their notes are not found.
 

@@ -75,6 +75,7 @@ test('editing an activity fills the form; the participant picker searches on its
     activityDescription: 'Pizza',
     activityLocation: 'Berlin',
     activityDate: '01.04.2026',
+    activityEndDate: '',
     activityContacts: [person],
     itemId: 2,
     image: undefined,
@@ -173,6 +174,22 @@ test('an activity with a blank title is not saved', async () => {
   expect(activities.updateActivity).not.toHaveBeenCalled();
 });
 
+test('an activity over several days keeps its end date; an end before the date is not saved', async () => {
+  const { result } = setup();
+  await act(() =>
+    result.current.handleStartEditTimelineItem('activity', { ...activity, end_date: '2026-04-03T00:00:00Z' })
+  );
+  expect(result.current.editTimelineValues.activityEndDate).toBe('03.04.2026');
+  await act(() => result.current.handleUpdateActivity(2));
+  expect(activities.updateActivity).toHaveBeenCalledWith(2, expect.objectContaining({ end_date: '2026-04-03T00:00:00.000Z' }));
+
+  activities.updateActivity.mockClear();
+  await act(() => result.current.handleStartEditTimelineItem('activity', activity));
+  act(() => result.current.setEditTimelineValues({ ...result.current.editTimelineValues, activityEndDate: '31.03.2026' }));
+  await act(() => result.current.handleUpdateActivity(2));
+  expect(activities.updateActivity).not.toHaveBeenCalled();
+});
+
 test('saving an activity reduces its contacts to ids', async () => {
   const { result, onRefresh } = setup();
   await act(() => result.current.handleStartEditTimelineItem('activity', activity));
@@ -182,6 +199,7 @@ test('saving an activity reduces its contacts to ids', async () => {
     description: 'Pizza',
     location: 'Berlin',
     date: '2026-04-01T00:00:00.000Z',
+    end_date: null,
     contact_ids: [9],
   });
   expect(onRefresh).toHaveBeenCalledTimes(1);

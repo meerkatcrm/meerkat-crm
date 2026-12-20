@@ -17,11 +17,26 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// activityEndDate is the end date to store for the input. ok is false, and the request
+// is answered, when the end date is before the date.
+func activityEndDate(c *gin.Context, input *models.ActivityInput) (endDate *time.Time, ok bool) {
+	endDate, ok = models.ActivityEndDate(input.Date, input.EndDate)
+	if !ok {
+		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("end_date", "must not be before date"))
+	}
+	return endDate, ok
+}
+
 func CreateActivity(c *gin.Context) {
 	// Get validated input from validation middleware
 	activityInput, err := middleware.GetValidated[models.ActivityInput](c)
 	if err != nil {
 		apperrors.AbortWithError(c, err)
+		return
+	}
+
+	endDate, ok := activityEndDate(c, activityInput)
+	if !ok {
 		return
 	}
 
@@ -51,6 +66,7 @@ func CreateActivity(c *gin.Context) {
 		UserID:      userID,
 		Title:       activityInput.Title,
 		Date:        activityInput.Date,
+		EndDate:     endDate,
 		Description: activityInput.Description,
 		Location:    activityInput.Location,
 	}
@@ -122,7 +138,8 @@ func GetActivities(c *gin.Context) {
 	// Apply date filters
 	if fromDateStr != "" {
 		if fromDate, err := time.Parse("2006-01-02", fromDateStr); err == nil {
-			baseQuery = baseQuery.Where("activities.date >= ?", fromDate)
+			// An activity over several days matches on any of them.
+			baseQuery = baseQuery.Where("(activities.date >= ? OR activities.end_date >= ?)", fromDate, fromDate)
 		}
 	}
 	if toDateStr != "" {
@@ -213,36 +230,36 @@ func UpdateActivity(c *gin.Context) {
 	activity.Description = activityInput.Description
 	activity.Location = activityInput.Location
 	activity.Date = activityInput.Date
+	if activity.EndDate, ok = activityEndDate(c, activityInput); !ok {
+		return
+	}
 
-	// Update contacts association if contact_ids are provided
-	if activityInput.ContactIDs != nil {
-		// Fetch the new contacts from the database
-		var contacts []models.Contact
-		if len(activityInput.ContactIDs) > 0 {
-			if err := db.Where("user_id = ? AND id IN ?", userID, activityInput.ContactIDs).Find(&contacts).Error; err != nil {
-				logger.FromContext(c).Error().Err(err).Uints("contact_ids", activityInput.ContactIDs).Msg("Error finding contacts with IDs")
-				apperrors.AbortWithError(c, apperrors.ErrNotFound("One or more contacts"))
-				return
-			}
-
-			if len(contacts) != len(activityInput.ContactIDs) {
-				apperrors.AbortWithError(c, apperrors.ErrNotFound("One or more contacts"))
-				return
-			}
+	// Fetch the new participants if contact_ids are provided
+	var contacts []models.Contact
+	if len(activityInput.ContactIDs) > 0 {
+		if err := db.Where("user_id = ? AND id IN ?", userID, activityInput.ContactIDs).Find(&contacts).Error; err != nil {
+			logger.FromContext(c).Error().Err(err).Uints("contact_ids", activityInput.ContactIDs).Msg("Error finding contacts with IDs")
+			apperrors.AbortWithError(c, apperrors.ErrNotFound("One or more contacts"))
+			return
 		}
 
-		// Replace the existing contacts association
-		if err := db.Model(&activity).Association("Contacts").Replace(contacts); err != nil {
-			logger.FromContext(c).Error().Err(err).Msg("Error updating contacts association")
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to update contacts association").WithError(err))
+		if len(contacts) != len(activityInput.ContactIDs) {
+			apperrors.AbortWithError(c, apperrors.ErrNotFound("One or more contacts"))
 			return
 		}
 	}
 
-	// Save the activity
-	// The association was replaced above; saving it again would re-run every
-	// participant's Contact hooks.
-	if err := db.Omit(clause.Associations).Save(&activity).Error; err != nil {
+	// The participants and the activity change together or not at all.
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		if activityInput.ContactIDs != nil {
+			if err := tx.Model(&activity).Association("Contacts").Replace(contacts); err != nil {
+				return err
+			}
+		}
+		// The association was replaced above; saving it again would re-run every
+		// participant's Contact hooks.
+		return tx.Omit(clause.Associations).Save(&activity).Error
+	}); err != nil {
 		logger.FromContext(c).Error().Err(err).Msg("Error saving activity")
 		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to save activity").WithError(err))
 		return

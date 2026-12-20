@@ -420,6 +420,8 @@
     "location": "地点",
     "locationPlaceholder": "在哪里？",
     "date": "日期",
+    "endDate": "结束日期（可选）",
+    "endDateError": "结束日期必须是有效日期，且不能早于日期",
     "contacts": "联系人",
     "selectContacts": "选择联系人...",
     "addCircle": "添加圈子",

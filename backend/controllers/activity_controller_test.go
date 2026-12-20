@@ -16,6 +16,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )
 
@@ -377,4 +378,71 @@ func TestDeleteActivity(t *testing.T) {
 	var deletedActivity models.Activity
 	result := db.First(&deletedActivity, activity.ID)
 	assert.True(t, result.Error != nil) // This should return an error as it has been deleted
+}
+
+func TestActivityEndDate(t *testing.T) {
+	db, router := setupRouter()
+	router.POST("/activities", withValidated(func() any { return &models.ActivityInput{} }), CreateActivity)
+	router.PUT("/activities/:id", withValidated(func() any { return &models.ActivityInput{} }), UpdateActivity)
+	router.GET("/activities", GetActivities)
+
+	day := func(d int) time.Time { return time.Date(2026, 7, d, 0, 0, 0, 0, time.UTC) }
+	send := func(method, path string, date time.Time, end *time.Time) (int, models.Activity) {
+		body, _ := json.Marshal(models.ActivityInput{Title: "Trip", Date: date, EndDate: end})
+		req, _ := http.NewRequest(method, path, bytes.NewBuffer(body))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		var created struct {
+			Activity models.Activity `json:"activity"`
+		}
+		json.Unmarshal(w.Body.Bytes(), &created)
+		return w.Code, created.Activity
+	}
+	stored := func(id uint) *time.Time {
+		var a models.Activity
+		require.NoError(t, db.First(&a, id).Error)
+		return a.EndDate
+	}
+	ptr := func(d time.Time) *time.Time { return &d }
+
+	code, trip := send("POST", "/activities", day(10), ptr(day(14).Add(9*time.Hour)))
+	require.Equal(t, http.StatusOK, code)
+	require.NotNil(t, stored(trip.ID))
+	assert.True(t, stored(trip.ID).Equal(day(14)), "the end date is stored as a day")
+
+	code, _ = send("POST", "/activities", day(10), ptr(day(9)))
+	assert.Equal(t, http.StatusBadRequest, code, "an end before the date is refused")
+
+	code, sameDay := send("POST", "/activities", day(20), ptr(day(20).Add(time.Hour)))
+	require.Equal(t, http.StatusOK, code)
+	assert.Nil(t, stored(sameDay.ID), "an end on the same day is no range")
+
+	listed := func(query string) []string {
+		req, _ := http.NewRequest("GET", "/activities?"+query, nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		var got struct {
+			Activities []models.Activity `json:"activities"`
+		}
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &got))
+		ids := []string{}
+		for _, a := range got.Activities {
+			ids = append(ids, strconv.Itoa(int(a.ID)))
+		}
+		return ids
+	}
+	tripID := strconv.Itoa(int(trip.ID))
+	assert.Equal(t, []string{tripID}, listed("fromDate=2026-07-12&toDate=2026-07-13"), "a day inside the range matches")
+	assert.Equal(t, []string{tripID}, listed("fromDate=2026-07-14&toDate=2026-07-19"), "the last day matches")
+	assert.Empty(t, listed("fromDate=2026-07-15&toDate=2026-07-19"))
+	assert.Empty(t, listed("toDate=2026-07-09"))
+
+	code, _ = send("PUT", "/activities/"+tripID, day(10), ptr(day(9)))
+	assert.Equal(t, http.StatusBadRequest, code)
+	assert.NotNil(t, stored(trip.ID), "a refused update changes nothing")
+
+	code, _ = send("PUT", "/activities/"+tripID, day(10), nil)
+	require.Equal(t, http.StatusOK, code)
+	assert.Nil(t, stored(trip.ID), "an update without an end date removes it")
 }

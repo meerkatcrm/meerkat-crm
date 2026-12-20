@@ -54,7 +54,7 @@ function Marked({ segments }: { segments: SearchSegment[] | null }) {
 /** The two lines of a result: what was found, and where or when. */
 export function SearchHitText({ hit }: { hit: SearchHit }) {
   const { t } = useTranslation();
-  const { formatDate } = useDateFormat();
+  const { formatDate, formatDateRange } = useDateFormat();
   let primary: SearchSegment[] | null;
   let secondary: React.ReactNode[];
   switch (hit.group) {
@@ -83,7 +83,7 @@ export function SearchHitText({ hit }: { hit: SearchHit }) {
     case 'activities':
       primary = hit.item.title;
       secondary = [
-        formatDate(hit.item.date),
+        formatDateRange(hit.item.date, hit.item.end_date),
         (hit.item.contacts ?? []).join(', '),
         hit.item.snippet?.length ? <Marked segments={hit.item.snippet} /> : null,
       ];

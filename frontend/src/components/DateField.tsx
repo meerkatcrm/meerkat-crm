@@ -13,7 +13,7 @@ const calendarLocales: Record<string, Locale> = { de, es, fr, it, zh: zhCN };
 
 type DateFieldProps = Pick<
   TextFieldProps,
-  'label' | 'required' | 'error' | 'helperText' | 'size' | 'fullWidth' | 'sx'
+  'label' | 'required' | 'error' | 'helperText' | 'size' | 'fullWidth' | 'sx' | 'onBlur'
 > & {
   /** The date as the user types it, in their date format. */
   value: string;

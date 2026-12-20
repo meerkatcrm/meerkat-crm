@@ -61,11 +61,16 @@ type calendarEvent struct {
 	Description    string
 	Location       string
 	Date           time.Time
+	EndDate        *time.Time
 	AttendeeEmails []string
 }
 
 func (e calendarEvent) contentHash() string {
 	parts := []string{e.Title, e.Description, e.Location, e.Date.UTC().Format(time.RFC3339)}
+	// Only when set, so the hashes of single-day events stay what they were.
+	if e.EndDate != nil {
+		parts = append(parts, e.EndDate.UTC().Format(time.RFC3339))
+	}
 	// Attendees are part of the hash so newly invited people get linked as
 	// contacts on the next sync; sorted, since feeds don't order them stably.
 	emails := append([]string(nil), e.AttendeeEmails...)
@@ -422,6 +427,11 @@ func extractEvents(cal *ical.Calendar, windowStart, windowEnd time.Time) []calen
 			Date:           date.UTC(),
 			AttendeeEmails: extractAttendeeEmails(icalEvent.Props),
 		}
+		var length time.Duration
+		if end, err := icalEvent.DateTimeEnd(time.UTC); err == nil && end.After(date) {
+			length = end.Sub(date)
+		}
+		event.EndDate = lastDay(event.Date, length)
 
 		if ridProp := icalEvent.Props.Get(ical.PropRecurrenceID); ridProp != nil {
 			rid, err := ridProp.DateTime(time.UTC)
@@ -455,11 +465,25 @@ func extractEvents(cal *ical.Calendar, windowStart, windowEnd time.Time) []calen
 			}
 			instance := event
 			instance.Date = occurrence.UTC()
+			instance.EndDate = lastDay(instance.Date, length)
 			instance.UID = occurrenceUID(uid, occurrence)
 			add(instance)
 		}
 	}
 	return events
+}
+
+// lastDay is the last day an event of the given length covers, or nil for an event of one
+// day. An event shorter than a day is one too, even past midnight: an evening out is not a
+// trip. The end of an event is exclusive, so one ending at midnight does not cover the day
+// that starts there.
+func lastDay(start time.Time, length time.Duration) *time.Time {
+	if length < 24*time.Hour {
+		return nil
+	}
+	end := start.Add(length - time.Second)
+	last, _ := models.ActivityEndDate(start, &end)
+	return last
 }
 
 func occurrenceKey(t time.Time) string {
@@ -517,7 +541,13 @@ func extractAttendeeEmails(props ical.Props) []string {
 func filterEventsByWindow(events []calendarEvent, start, end time.Time) []calendarEvent {
 	filtered := events[:0]
 	for _, event := range events {
-		if event.Date.Before(start) || event.Date.After(end) {
+		// An event over several days counts until its last day is over, so a trip that
+		// began before the window and is still running is kept.
+		last := event.Date
+		if event.EndDate != nil {
+			last = event.EndDate.AddDate(0, 0, 1)
+		}
+		if last.Before(start) || event.Date.After(end) {
 			continue
 		}
 		filtered = append(filtered, event)
@@ -584,6 +614,7 @@ func importEvents(db *gorm.DB, sub *models.CalendarSubscription, events []calend
 					Description: event.Description,
 					Location:    event.Location,
 					Date:        event.Date,
+					EndDate:     event.EndDate,
 				}
 				if err := tx.Create(&activity).Error; err != nil {
 					return err
@@ -626,6 +657,7 @@ func importEvents(db *gorm.DB, sub *models.CalendarSubscription, events []calend
 			activity.Description = event.Description
 			activity.Location = event.Location
 			activity.Date = event.Date
+			activity.EndDate = event.EndDate
 			if err := tx.Save(&activity).Error; err != nil {
 				return err
 			}

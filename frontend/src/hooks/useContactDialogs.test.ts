@@ -13,7 +13,7 @@ vi.mock('../api/itemImages');
 
 const notes = vi.mocked(notesApi);
 const activities = vi.mocked(activitiesApi);
-const activity = { title: 'Lunch', description: 'Pizza', location: 'Berlin', date: '2026-04-01', contact_ids: [1, 2] };
+const activity = { title: 'Lunch', description: 'Pizza', location: 'Berlin', date: '2026-04-01', end_date: '2026-04-03T00:00:00.000Z', contact_ids: [1, 2] };
 
 const quietLogs = () => vi.spyOn(console, 'error').mockImplementation(() => {});
 

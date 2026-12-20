@@ -437,6 +437,11 @@ export interface components {
             contacts: string[] | null;
             /** Format: date-time */
             date: string;
+            /**
+             * Format: date-time
+             * @description The last day, when the activity spans several days
+             */
+            end_date?: string;
             /** Format: int64 */
             id: number;
             /** @description The description or location around the first match */

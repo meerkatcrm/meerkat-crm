@@ -1,3 +1,4 @@
+import { endDateToSend } from './utils/activityDates';
 import { useEffect, useState, useMemo, ChangeEvent, MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink, useLocation, useSearchParams } from 'react-router-dom';
@@ -44,7 +45,7 @@ import { now } from './utils/now';
 const ActivitiesPage: React.FC = () => {
   const { t } = useTranslation();
   const { showError } = useSnackbar();
-  const { formatDate, parseDateInput, autoFormatDateInput } = useDateFormat();
+  const { formatDate, formatDateRange, parseDateInput, autoFormatDateInput } = useDateFormat();
 
   // The global search links here with the term to filter by, also while this page is open.
   // Every navigation here sets the filter to what the address says, none included.
@@ -93,6 +94,7 @@ const ActivitiesPage: React.FC = () => {
     activityDescription?: string;
     activityLocation?: string;
     activityDate?: string;
+    activityEndDate?: string;
     activityContacts?: Contact[];
     itemId?: number;
     image?: string;
@@ -134,6 +136,7 @@ const ActivitiesPage: React.FC = () => {
     description: string;
     location: string;
     date: string;
+    end_date: string | null;
     contact_ids: number[];
   }, image?: File) => {
     try {
@@ -159,6 +162,7 @@ const ActivitiesPage: React.FC = () => {
       activityDescription: activity.description || '',
       activityLocation: activity.location || '',
       activityDate: activity.date ? formatDate(activity.date) : '',
+      activityEndDate: activity.end_date ? formatDate(activity.end_date) : '',
       activityContacts: activity.contacts || [],
       itemId: activity.ID,
       image: activity.image,
@@ -175,12 +179,16 @@ const ActivitiesPage: React.FC = () => {
     }
     setEditError('');
 
+    const endDate = endDateToSend(parsedDate, parseDateInput(editValues.activityEndDate ?? ''));
+    if (endDate === undefined) return; // the field shows why
+
     try {
       await updateActivity(editingActivity.ID, {
         title: editValues.activityTitle,
         description: editValues.activityDescription || '',
         location: editValues.activityLocation || '',
         date: parsedDate ? new Date(parsedDate).toISOString() : now().toISOString(),
+        end_date: endDate,
         contact_ids: editValues.activityContacts?.map(c => c.ID) || [],
       });
       await applyImageChange('activities', editingActivity.ID, editValues.imageChange);
@@ -306,7 +314,7 @@ const ActivitiesPage: React.FC = () => {
                   flex: 0.2
                 }}>
                 <Typography variant="body2">
-                  {formatDate(activity.date)}
+                  {formatDateRange(activity.date, activity.end_date)}
                 </Typography>
               </TimelineOppositeContent>
               <TimelineSeparator>

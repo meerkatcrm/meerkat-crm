@@ -544,3 +544,44 @@ func TestImportData_OlderExportInfersEmailSent(t *testing.T) {
 	assert.False(t, moved.EmailSent)
 	assert.True(t, sent.EmailSent)
 }
+
+func TestImportData_ActivityEndDateSurvivesExportAndImport(t *testing.T) {
+	db := newTestDB(t)
+	source := newTestUser(t, db, "source", false)
+	target := newTestUser(t, db, "target", false)
+	end := time.Date(2026, 7, 14, 0, 0, 0, 0, time.UTC)
+	require.NoError(t, db.Create(&models.Activity{UserID: source.ID, Title: "Trip",
+		Date: time.Date(2026, 7, 10, 0, 0, 0, 0, time.UTC), EndDate: &end}).Error)
+	require.NoError(t, db.Create(&models.Activity{UserID: source.ID, Title: "Lunch",
+		Date: time.Date(2026, 7, 11, 0, 0, 0, 0, time.UTC)}).Error)
+
+	result := importCSV(t, db, target.ID, "/import", exportCSV(t, db, source.ID))
+	assert.Equal(t, models.DataImportCount{Created: 2}, result.Activities)
+
+	var trip, lunch models.Activity
+	require.NoError(t, db.Where("user_id = ? AND title = ?", target.ID, "Trip").First(&trip).Error)
+	require.NoError(t, db.Where("user_id = ? AND title = ?", target.ID, "Lunch").First(&lunch).Error)
+	require.NotNil(t, trip.EndDate)
+	assert.True(t, trip.EndDate.Equal(end))
+	assert.Nil(t, lunch.EndDate)
+}
+
+func TestImportData_ActivityWithUnusableEndDateIsImportedWithoutIt(t *testing.T) {
+	db := newTestDB(t)
+	user := newTestUser(t, db, "owner", false)
+	file := "=== CONTACTS ===\nID,Firstname\n1,Ann\n\n=== ACTIVITIES ===\n" +
+		"ID,Title,Description,Location,Date,Contact Names,Created At,Updated At,Contact IDs,End Date\n" +
+		"1,Trip,,,2026-07-10T00:00:00Z,,,,,2026-07-08T00:00:00Z\n" +
+		"2,Fair,,,2026-07-10T00:00:00Z,,,,,soon\n" +
+		"3,Lunch,,,2026-07-10T00:00:00Z,,,,,\n"
+
+	result := importCSV(t, db, user.ID, "/import", []byte(file))
+	assert.Equal(t, models.DataImportCount{Created: 3}, result.Activities)
+	require.Len(t, result.Warnings, 2)
+	assert.Contains(t, result.Warnings[0], `Activity "Trip" (row 1): its end date is invalid or before its date`)
+	assert.Contains(t, result.Warnings[1], `Activity "Fair" (row 2)`)
+
+	var withEnd int64
+	require.NoError(t, db.Model(&models.Activity{}).Where("end_date IS NOT NULL").Count(&withEnd).Error)
+	assert.Zero(t, withEnd)
+}

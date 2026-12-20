@@ -1,3 +1,4 @@
+import { endDateToSend } from '../utils/activityDates';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDateFormat } from '../DateFormatProvider';
@@ -39,6 +40,7 @@ export function useTimelineEditing(
         activityDescription: activity.description || '',
         activityLocation: activity.location || '',
         activityDate: activity.date ? formatDate(activity.date) : '',
+        activityEndDate: activity.end_date ? formatDate(activity.end_date) : '',
         activityContacts: activity.contacts || [],
         itemId: activity.ID,
         image: activity.image
@@ -89,6 +91,11 @@ export function useTimelineEditing(
 
     const date = parseEditedDate(editTimelineValues.activityDate, 'activityDialog.dateError');
     if (!date) return;
+    const endDate = endDateToSend(
+      parseDateInput(editTimelineValues.activityDate ?? ''),
+      parseDateInput(editTimelineValues.activityEndDate ?? '')
+    );
+    if (endDate === undefined) return; // the field shows why
 
     try {
       await updateActivity(activityId, {
@@ -96,6 +103,7 @@ export function useTimelineEditing(
         description: editTimelineValues.activityDescription || '',
         location: editTimelineValues.activityLocation || '',
         date,
+        end_date: endDate,
         contact_ids: editTimelineValues.activityContacts?.map(c => c.ID) || []
       });
       await applyImageChange('activities', activityId, editTimelineValues.imageChange);

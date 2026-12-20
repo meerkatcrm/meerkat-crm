@@ -15,6 +15,7 @@ import AppDialog from './AppDialog';
 import { useConfirm } from './ConfirmDialog';
 import { useContactSearch } from '../hooks/useContactSearch';
 import DeleteIcon from '@mui/icons-material/Delete';
+import ActivityDateFields from './ActivityDateFields';
 import DateField from './DateField';
 import { contactDisplayName } from '../utils/contactName';
 import { ImageChange } from '../api/itemImages';
@@ -30,6 +31,7 @@ export interface TimelineItemValues {
   activityDescription?: string;
   activityLocation?: string;
   activityDate?: string;
+  activityEndDate?: string;
   activityContacts?: TimelineContact[];
   /** The edited note or activity, and its current image. */
   itemId?: number;
@@ -132,7 +134,12 @@ export default function EditTimelineItemDialog({
               onChange={(e) => onChange({ ...values, activityLocation: e.target.value })}
               label={t('activityDialog.location')}
             />
-            <DateField fullWidth value={values.activityDate || ''} onChange={(v) => onChange({ ...values, activityDate: v })} label={t('activityDialog.date')} error={!!dateError} helperText={dateError} />
+            <ActivityDateFields
+              date={values.activityDate || ''}
+              endDate={values.activityEndDate || ''}
+              onChange={(next) => onChange({ ...values, activityDate: next.date, activityEndDate: next.endDate })}
+              dateError={dateError}
+            />
             <Autocomplete
               multiple
               options={participantOptions}

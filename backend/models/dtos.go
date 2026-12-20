@@ -11,7 +11,10 @@ type ActivityInput struct {
 	Description string    `json:"description" validate:"max=2000"`
 	Location    string    `json:"location" validate:"max=300"`
 	Date        time.Time `json:"date" validate:"required"`
-	ContactIDs  []uint    `json:"contact_ids"` // Accept an array of contact IDs for many-to-many association
+	// EndDate is the last day of an activity that spans several days. An update replaces it
+	// like every other field: leaving it out removes it.
+	EndDate    *time.Time `json:"end_date"`
+	ContactIDs []uint     `json:"contact_ids"` // Accept an array of contact IDs for many-to-many association
 }
 
 // CalendarSubscriptionInput is the DTO for creating/updating a calendar subscription.

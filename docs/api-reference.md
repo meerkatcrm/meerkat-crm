@@ -175,10 +175,10 @@ Creating a contact with these fields, `PUT /contacts/:id`, importing, or a CardD
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/activities` | List all activities |
-| `POST` | `/activities` | Create an activity |
+| `GET` | `/activities` | List all activities. `fromDate` and `toDate` (`YYYY-MM-DD`) keep the activities with at least one day in that range |
+| `POST` | `/activities` | Create an activity. The optional `end_date` is the last day of an activity that spans several days: it is stored as a day, an end on the day of `date` is stored as none, and one before `date` answers `400` |
 | `GET` | `/activities/:id` | Get an activity |
-| `PUT` | `/activities/:id` | Update an activity |
+| `PUT` | `/activities/:id` | Update an activity. `end_date` is replaced like the other fields: leaving it out removes it |
 | `DELETE` | `/activities/:id` | Delete an activity |
 | `GET` | `/contacts/:id/activities` | List activities for a contact |
 

@@ -56,6 +56,7 @@ type SearchActivity struct {
 	ID       uint            `json:"id"`
 	Title    []SearchSegment `json:"title"`
 	Date     time.Time       `json:"date"`
+	EndDate  *time.Time      `json:"end_date,omitempty" doc:"The last day, when the activity spans several days"`
 	Snippet  []SearchSegment `json:"snippet" doc:"The description or location around the first match"`
 	Contacts []string        `json:"contacts" doc:"The names of the contacts that took part"`
 }
@@ -191,7 +192,7 @@ func (s searcher) activities() (*SearchGroup[SearchActivity], error) {
 	}
 	group := &SearchGroup[SearchActivity]{Total: total, Items: make([]SearchActivity, len(activities))}
 	for i, a := range activities {
-		hit := SearchActivity{ID: a.ID, Title: s.mark(a.Title), Date: a.Date, Contacts: make([]string, len(a.Contacts))}
+		hit := SearchActivity{ID: a.ID, Title: s.mark(a.Title), Date: a.Date, EndDate: a.EndDate, Contacts: make([]string, len(a.Contacts))}
 		for j, c := range a.Contacts {
 			hit.Contacts[j] = contactName(c)
 		}

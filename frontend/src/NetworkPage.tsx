@@ -1,3 +1,4 @@
+import { endDateToSend } from './utils/activityDates';
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -58,6 +59,7 @@ export default function NetworkPage() {
     activityDescription?: string;
     activityLocation?: string;
     activityDate?: string;
+    activityEndDate?: string;
     activityContacts?: Contact[];
     itemId?: number;
     image?: string;
@@ -147,6 +149,7 @@ export default function NetworkPage() {
         activityDescription: activity.description || '',
         activityLocation: activity.location || '',
         activityDate: activity.date ? formatDate(activity.date) : '',
+        activityEndDate: activity.end_date ? formatDate(activity.end_date) : '',
         activityContacts: activity.contacts || [],
         itemId: activity.ID,
         image: activity.image,
@@ -173,12 +176,16 @@ export default function NetworkPage() {
     }
     setEditDateError('');
 
+    const endDate = endDateToSend(parsedDate, parseDateInput(editValues.activityEndDate ?? ''));
+    if (endDate === undefined) return; // the field shows why
+
     try {
       await updateActivity(editingActivity.ID, {
         title: editValues.activityTitle,
         description: editValues.activityDescription || '',
         location: editValues.activityLocation || '',
         date: parsedDate ? new Date(parsedDate).toISOString() : now().toISOString(),
+        end_date: endDate,
         contact_ids: editValues.activityContacts?.map(c => c.ID) || [],
       });
       await applyImageChange('activities', editingActivity.ID, editValues.imageChange);

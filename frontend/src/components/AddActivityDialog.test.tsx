@@ -71,3 +71,53 @@ test('adding a circle adds its contacts without duplicating one already selected
   await waitFor(() => expect(onSave).toHaveBeenCalled());
   expect(onSave.mock.calls[0][0].contact_ids).toEqual([7, 8]);
 });
+
+test('an end date after the date is saved with the activity; one before it is refused', async () => {
+  mocked.getContacts.mockResolvedValue({ contacts: [], total: 0, page: 1, limit: 100 });
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  render(
+    <I18nextProvider i18n={i18n}>
+      <DateFormatProvider>
+        <AddActivityDialog open onClose={vi.fn()} onSave={onSave} />
+      </DateFormatProvider>
+    </I18nextProvider>
+  );
+  fireEvent.change(screen.getByRole('textbox', { name: /^Title/ }), { target: { value: 'Trip' } });
+  fireEvent.change(screen.getByRole('textbox', { name: /^Date/ }), { target: { value: '10.07.2026' } });
+  const endDate = screen.getByRole('textbox', { name: /^End date/ });
+
+  fireEvent.change(endDate, { target: { value: '09.07.2026' } });
+  expect(screen.getByText('The end date must be a valid date on or after the date')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(onSave).not.toHaveBeenCalled();
+
+  fireEvent.change(endDate, { target: { value: '14.07.2026' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(onSave).toHaveBeenCalled());
+  expect(onSave.mock.calls[0][0]).toMatchObject({ date: '2026-07-10', end_date: '2026-07-14T00:00:00.000Z' });
+});
+
+test('the end date is not judged while either date is still being typed', () => {
+  mocked.getContacts.mockResolvedValue({ contacts: [], total: 0, page: 1, limit: 100 });
+  render(
+    <I18nextProvider i18n={i18n}>
+      <DateFormatProvider>
+        <AddActivityDialog open onClose={vi.fn()} onSave={vi.fn()} />
+      </DateFormatProvider>
+    </I18nextProvider>
+  );
+  const endDateError = 'The end date must be a valid date on or after the date';
+  const endDate = screen.getByRole('textbox', { name: /^End date/ });
+  fireEvent.change(endDate, { target: { value: '05.0' } });
+  expect(screen.queryByText(endDateError)).not.toBeInTheDocument();
+  fireEvent.blur(endDate);
+  expect(screen.getByText(endDateError)).toBeInTheDocument();
+  fireEvent.change(endDate, { target: { value: '05.01.2020' } });
+  expect(screen.getByText(endDateError)).toBeInTheDocument();
+
+  fireEvent.change(screen.getByRole('textbox', { name: /^Date/ }), { target: { value: '01.0' } });
+  expect(screen.queryByText(endDateError)).not.toBeInTheDocument();
+
+  fireEvent.change(screen.getByRole('textbox', { name: /^Date/ }), { target: { value: '01.01.2020' } });
+  expect(screen.queryByText(endDateError)).not.toBeInTheDocument();
+});

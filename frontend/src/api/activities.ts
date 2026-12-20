@@ -14,6 +14,8 @@ export interface Activity {
   description?: string;
   location?: string;
   date: string;
+  /** The last day of an activity that spans several days. */
+  end_date?: string | null;
   image?: string;
   CreatedAt: string;
   UpdatedAt: string;
@@ -88,6 +90,7 @@ export async function createActivity(
     description: string;
     location: string;
     date: string;
+    end_date?: string | null;
     contact_ids: number[];
   }
 ): Promise<Activity> {
@@ -106,6 +109,8 @@ export async function updateActivity(
     description?: string;
     location?: string;
     date?: string;
+    /** Replaced like the other fields: leaving it out removes the end date. */
+    end_date?: string | null;
     contact_ids?: number[];
   }
 ): Promise<Activity> {
