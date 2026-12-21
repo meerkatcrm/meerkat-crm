@@ -47,7 +47,7 @@ const (
 	mcpUpcomingDays     = 14
 	mcpMaxUpcomingDays  = 28 // BirthdaysThisAndNextMonth covers no more on 31 January
 	mcpSearchResultsMax = "10"
-	mcpMaxReminders     = 50 // the most reminders upcoming lists, the longest overdue first
+	mcpMaxReminders     = 50 // the most reminders upcoming lists; the longest overdue are left out first
 )
 
 // MCPHandler serves the Model Context Protocol over HTTP: one JSON answer per POST, no
@@ -413,13 +413,17 @@ func (s mcpSession) upcoming(in mcpUpcomingInput) (any, error) {
 	var due []models.Reminder
 	if err := r.db.Preload("Contact", participantNames(r.userID)).
 		Where("user_id = ? AND completed = ? AND remind_at < ?", r.userID, false, dayOf(now).AddDate(0, 0, days+1)).
-		Order("remind_at").Limit(mcpMaxReminders + 1).Find(&due).Error; err != nil {
+		Order("remind_at DESC").Limit(mcpMaxReminders + 1).Find(&due).Error; err != nil {
 		return nil, apperrors.ErrDatabase("Failed to retrieve reminders").WithError(err)
 	}
+	// Read latest first, so that a backlog of old reminders cannot push out the ones
+	// due now. A contact in the trash took its reminders there with it
+	// (models.DeleteContactCascade), so none of these is without a contact.
 	answer := map[string]any{}
 	if len(due) > mcpMaxReminders {
 		due, answer["more_reminders"] = due[:mcpMaxReminders], true
 	}
+	slices.Reverse(due)
 	reminders := mapSlice(due, func(m models.Reminder) mcpReminder {
 		reminder := toMCPReminder(m)
 		reminder.ContactID, reminder.Contact = m.Contact.ID, contactName(m.Contact)

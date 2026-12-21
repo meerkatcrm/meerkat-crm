@@ -275,6 +275,15 @@ func TestMCPUpcomingCapsTheReminders(t *testing.T) {
 	upcoming := m.ok("upcoming", nil)
 	reminders := upcoming["reminders"].([]any)
 	assert.Len(t, reminders, mcpMaxReminders)
-	assert.Equal(t, "2025-01-01", reminders[0].(map[string]any)["due"], "the longest overdue first")
+	assert.Equal(t, "2025-01-04", reminders[0].(map[string]any)["due"], "the three longest overdue are left out")
 	assert.Equal(t, true, upcoming["more_reminders"])
+
+	// The backlog does not push out what is due now.
+	m.ok("add_reminder", map[string]any{"contact_id": anna.ID, "message": "This week", "date": "2026-03-13"})
+	reminders = m.ok("upcoming", nil)["reminders"].([]any)
+	assert.Equal(t, "This week", reminders[len(reminders)-1].(map[string]any)["message"])
+
+	// A contact in the trash takes its reminders along.
+	require.NoError(t, models.DeleteContactCascade(m.db, m.user.ID, anna.ID))
+	assert.Empty(t, m.ok("upcoming", nil)["reminders"])
 }
