@@ -1,4 +1,4 @@
-# Dev stage: the image built from this checkout, next to a real Baikal server.
+# Dev stage: the image built from this checkout, next to a real Baikal and Immich server.
 # Use the `make stage-*` targets; see docs/development/dev-stage.md.
 #
 # Every value has a working default, so dev/.env is optional.
@@ -59,6 +59,45 @@ services:
     ports:
       - "127.0.0.1:${MAILPIT_PORT:-8825}:8025"
 
+  # Immich without its machine-learning container: the seed tags the faces itself.
+  immich:
+    image: ghcr.io/immich-app/immich-server:v4.0.1
+    environment:
+      DB_HOSTNAME: immich-db
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      DB_DATABASE_NAME: immich
+      REDIS_HOSTNAME: immich-redis
+    volumes:
+      - immich-data:/data
+    ports:
+      - "127.0.0.1:${IMMICH_PORT:-2283}:2283"
+    depends_on:
+      immich-db:
+        condition: service_healthy
+      immich-redis:
+        condition: service_started
+
+  immich-redis:
+    image: valkey/valkey:9-alpine
+
+  immich-db:
+    image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: immich
+      POSTGRES_INITDB_ARGS: --data-checksums
+    volumes:
+      - immich-db:/var/lib/postgresql/data
+    shm_size: 128mb
+    # The image's own check runs every five minutes
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "immich"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
   # HTTPS for phones on the local network. Off unless dev/.env turns it on
   # (`make stage-https` does that). Unlike the other ports, these listen on the LAN.
   caddy:
@@ -83,6 +122,7 @@ services:
     environment:
       STAGE_USER: ${STAGE_USER:-dev}
       STAGE_PASSWORD: ${STAGE_PASSWORD:-Stage-Only-Passw0rd!}
+      IMMICH_URL: http://localhost:${IMMICH_PORT:-2283}
     volumes:
       - ./seed:/seed:ro
     command: ["python", "-B", "/seed/seed.py"]
@@ -92,3 +132,5 @@ volumes:
   meerkat-photos:
   baikal-config:
   baikal-data:
+  immich-data:
+  immich-db:

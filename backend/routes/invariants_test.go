@@ -159,6 +159,7 @@ func (e *isolationEnv) seed(t *testing.T) {
 	// A sign-in B approved and the app has not fetched yet; body() sends its user code.
 	create(&models.DeviceAuthRequest{UserID: &b, DeviceCodeHash: "b-hash", UserCode: bUserCode, Name: "BSecretApp", Status: models.DeviceAuthApproved, CreatedAt: now, ExpiresAt: now.Add(time.Hour)})
 	create(&models.IcsFeed{UserID: b, TokenHash: "b-feed-hash"})
+	create(&models.ImmichConnection{UserID: b, BaseURL: "https://immich.example.com", APIKeyEncrypted: "enc"})
 
 	e.ids = map[string]uint{
 		"contacts": contact.ID, "activities": activity.ID, "notes": note.ID,
@@ -391,6 +392,7 @@ func (e *isolationEnv) body() []byte {
 		"address_book_path": "/ab/", "events": []string{"contact.created"}, "language": "de",
 		"date_format": "iso", "mode": "all", "circles": []string{"x"}, "hide_empty_contact_fields": true,
 		"names": []string{"x"}, "fields": []string{"email"}, "session_id": "b-session", "user_code": bUserCode, "api_token": "t", "mappings": []any{}, "actions": []any{},
+		"person_id": "00000000-0000-4000-8000-000000000000",
 	} // No password fields, and the circle filter mode "all": either would hide CardDAV from A
 	// for the rest of the walk.
 	for name, id := range e.idFields() {

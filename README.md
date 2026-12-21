@@ -43,6 +43,7 @@ You can find the detailed documentation here: [meerkatcrm.github.io/meerkat-crm/
 - Integrations
     - Import data (from CSV, VCF and Monica), export data to CSV and VCF
     - Connect external calendars
+    - Profile photos and birthdays from the people in your Immich library
     - Webhooks to integrate with your own systems
     - SSO
 - Usability

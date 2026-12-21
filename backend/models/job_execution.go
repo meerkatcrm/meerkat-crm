@@ -31,4 +31,7 @@ const (
 
 	// JobNameContactSync is the job name for the scheduled CardDAV contact sync job
 	JobNameContactSync = "carddav_contact_sync"
+
+	// JobNameImmichSync is the job name for the scheduled Immich sync job
+	JobNameImmichSync = "immich_sync"
 )

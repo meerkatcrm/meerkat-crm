@@ -398,7 +398,7 @@ func (b *Backend) PutAddressObject(ctx context.Context, urlPath string, card vca
 			return nil, err
 		}
 	}
-	if err := db.Save(updatedContact).Error; err != nil {
+	if err := db.Scopes(models.OmitImmichLink).Save(updatedContact).Error; err != nil {
 		if updatedContact.Photo != oldPhoto {
 			RemoveContactPhotoFile(b.getPhotoDir(ctx), updatedContact.Photo, updatedContact.PhotoThumbnailFile)
 		}

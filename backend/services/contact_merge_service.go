@@ -299,7 +299,7 @@ func MergeContacts(db *gorm.DB, userID, targetID, sourceID uint, resolutions map
 			return err
 		}
 		result.DiscardedPhoto = applyMergedFields(target, source, resolutions)
-		if err := tx.Save(target).Error; err != nil {
+		if err := tx.Scopes(models.OmitImmichLink).Save(target).Error; err != nil {
 			return err
 		}
 		if err := moveContactData(tx, userID, targetID, sourceID); err != nil {

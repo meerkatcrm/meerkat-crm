@@ -12,6 +12,7 @@ A local stack that runs the image built from your checkout next to the services 
 |---|---|---|
 | Meerkat (all-in-one image) | <http://localhost:7400> | `dev` |
 | Baikal (CardDAV and CalDAV) | <http://localhost:8800>, admin at `/admin/` | `dev`, admin user `admin` |
+| Immich (photos and people) | <http://localhost:2283> | `dev@stage.test` |
 | Mailpit (catches outgoing mail) | <http://localhost:8825> | none |
 
 Every login uses the public test password `Stage-Only-Passw0rd!`. Ports are bound to `127.0.0.1`, so other devices cannot reach the stage until you [turn on HTTPS](#phones-on-your-network-https).
@@ -23,7 +24,7 @@ You need Docker with Compose 2.17 or newer, `make`, and 10 GB of free disk space
 ```bash
 make stage-doctor   # check this machine
 make stage-up       # build and start; the first build takes several minutes
-make stage-seed     # add test data and run a contact sync
+make stage-seed     # add test data and run a contact and an Immich sync
 ```
 
 To change ports or the password, `cp dev/.env.example dev/.env` and edit it. A changed `STAGE_USER` or `STAGE_PASSWORD` needs `make stage-reset` first.
@@ -41,6 +42,7 @@ To change ports or the password, `cp dev/.env.example dev/.env` and edit it. A c
 1. Sign in to Meerkat. There are four contacts: two created in Meerkat (Mira, Milo) and two pulled from Baikal (Berta, Bruno).
 2. Under Settings → Data, the CardDAV connection shows a successful sync and the calendar subscription is listed. Sync the calendar there to import its event.
 3. Add a contact in Meerkat, sync again, and it appears in Baikal. `make stage-seed` also runs a contact sync.
+4. Under Settings → Data, Immich shows a sync without an error. Mira, Milo and Bruno have the drawn face of the Immich person of their name; Milo got his birthday from Immich, and Mira's was written to Immich. Ida Immich matches no contact: link her by hand from a contact's page (the Immich button in its header).
 
 ## Addresses inside and outside the stage
 
@@ -48,8 +50,9 @@ Meerkat reaches Baikal by its service name. Enter these URLs in Meerkat's settin
 
 - Contacts: `http://baikal/dav.php/`
 - Calendar: `http://baikal/dav.php/calendars/dev/default/`
+- Immich: `http://immich:2283`, with an API key from Immich's Account Settings (permissions `person.read` and `person.update`)
 
-A backend started natively with `go run main.go` uses `http://localhost:8800/dav.php/` instead. Set `CARDDAV_ENABLED=true` in `backend/my_environment.env` if it should also serve CardDAV.
+A backend started natively with `go run main.go` uses `http://localhost:8800/dav.php/` and `http://localhost:2283` instead. Set `CARDDAV_ENABLED=true` in `backend/my_environment.env` if it should also serve CardDAV.
 
 ## Phones on your network (HTTPS)
 
@@ -85,9 +88,7 @@ To turn HTTPS off, run `make stage-down`, delete the two lines from `dev/.env`, 
 
 - [dev/compose.yml](../../dev/compose.yml): services and defaults
 - [dev/baikal/provision.php](../../dev/baikal/provision.php): creates Baikal's config, user, address book and calendar, replacing the web installer
-- [dev/seed/seed.py](../../dev/seed/seed.py): test data and Meerkat's connections
+- [dev/seed/seed.py](../../dev/seed/seed.py): test data and Meerkat's connections. Immich runs without its machine-learning container, so the seed uploads four drawn portraits and tags the faces itself
 - [dev/caddy/Caddyfile](../../dev/caddy/Caddyfile): HTTPS, and the CA download on port 7480
 
 The stage is separate from the E2E stack in `docker-compose.test.yml`. Never point the E2E suite at it.
-
-Not covered yet: Immich.

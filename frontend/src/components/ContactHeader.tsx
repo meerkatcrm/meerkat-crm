@@ -10,6 +10,7 @@ import ArchiveIcon from '@mui/icons-material/Archive';
 import UnarchiveIcon from '@mui/icons-material/Unarchive';
 import ContactMailIcon from '@mui/icons-material/ContactMail';
 import CallMergeIcon from '@mui/icons-material/CallMerge';
+import PhotoLibraryIcon from '@mui/icons-material/PhotoLibrary';
 import AccountCircleIcon from '@mui/icons-material/AccountCircle';
 import { useTranslation } from 'react-i18next';
 import { ContactFieldKey, resolveEnabledFields } from '../contactFields';
@@ -64,6 +65,8 @@ interface ContactHeaderProps {
   onUnarchiveContact?: () => void;
   onExportVcard?: () => void;
   onMergeContact?: () => void;
+  /** Opens the contact's Immich person. Omitted when the user has no Immich connection. */
+  onImmich?: () => void;
   /** True when this contact is marked as the user themself ("me"); the mark is set in Settings. */
   isSelf?: boolean;
 }
@@ -92,6 +95,7 @@ export default function ContactHeader({
   onUnarchiveContact,
   onExportVcard,
   onMergeContact,
+  onImmich,
   isSelf = false
 }: ContactHeaderProps) {
   const { t } = useTranslation();
@@ -293,6 +297,13 @@ export default function ContactHeader({
                       <Tooltip title={t('contacts.merge.withAnother')}>
                         <IconButton size="small" onClick={() => onMergeContact()} aria-label={t('contacts.merge.withAnother')}>
                           <CallMergeIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    )}
+                    {onImmich && (
+                      <Tooltip title={t('immich.person.title')}>
+                        <IconButton size="small" onClick={() => onImmich()} aria-label={t('immich.person.title')}>
+                          <PhotoLibraryIcon fontSize="small" />
                         </IconButton>
                       </Tooltip>
                     )}

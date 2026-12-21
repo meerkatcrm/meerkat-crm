@@ -30,7 +30,15 @@ func RestoreTrashedContact(db *gorm.DB, userID, id uint) (*models.Contact, error
 	err := db.Transaction(func(tx *gorm.DB) error {
 		var err error
 		restored, err = models.RestoreContactCascade(tx, userID, id)
-		return err
+		if err != nil {
+			return err
+		}
+		// Its Immich person may have been linked to another contact meanwhile: one
+		// person belongs to one contact.
+		return tx.Model(&models.Contact{}).
+			Where("id = ? AND immich_person_id != '' AND EXISTS (SELECT 1 FROM contacts o WHERE o.user_id = ? "+
+				"AND o.immich_person_id = contacts.immich_person_id AND o.id <> contacts.id AND o.deleted_at IS NULL)", id, userID).
+			UpdateColumn("immich_person_id", "").Error
 	})
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, ErrNotInTrash
