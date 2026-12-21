@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -246,7 +245,7 @@ func TestExportContactAsVCFNamesTheFileAfterTheContact(t *testing.T) {
 	db, router := setupRouter()
 	var user models.User
 	db.First(&user)
-	router.GET("/contacts/:id/vcf", func(c *gin.Context) { ExportContactAsVCF(c, t.TempDir()) })
+	mountContacts(router)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "Zoë", Lastname: "Müller"}
 	db.Create(&contact)
@@ -257,4 +256,43 @@ func TestExportContactAsVCFNamesTheFileAfterTheContact(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Equal(t, "attachment; filename=zo-m-ller.vcf; filename*=UTF-8''Zo%C3%AB%20M%C3%BCller.vcf", w.Header().Get("Content-Disposition"))
+}
+
+func TestExportContactsAsVCFHoldsOnlyTheCallersContacts(t *testing.T) {
+	db, router := setupRouter()
+	var user models.User
+	db.First(&user)
+	mountContacts(router)
+
+	other := models.User{Username: "other", Email: "other@example.com"}
+	db.Create(&other)
+	db.Create(&models.Contact{UserID: user.ID, Firstname: "Ada", Lastname: "Lovelace"})
+	db.Create(&models.Contact{UserID: user.ID, Firstname: "Grace", Lastname: "Hopper", Archived: true})
+	db.Create(&models.Contact{UserID: other.ID, Firstname: "Hidden", Lastname: "Stranger"})
+
+	w := doRequest(router, "GET", "/export/vcf", nil, "")
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, "text/vcard; charset=utf-8", w.Header().Get("Content-Type"))
+	assert.Regexp(t, `^attachment; filename=meerkat-contacts-\d{4}-\d{2}-\d{2}\.vcf$`, w.Header().Get("Content-Disposition"))
+	assert.Equal(t, fmt.Sprint(w.Body.Len()), w.Header().Get("Content-Length"))
+	body := w.Body.String()
+	assert.Equal(t, 2, strings.Count(body, "BEGIN:VCARD"), "archived contacts are exported too")
+	assert.Contains(t, body, "Lovelace")
+	assert.NotContains(t, body, "Stranger")
+}
+
+func TestExportContactAsVCFRefusesAnotherUsersContact(t *testing.T) {
+	db, router := setupRouter()
+	mountContacts(router)
+
+	other := models.User{Username: "other", Email: "other@example.com"}
+	db.Create(&other)
+	contact := models.Contact{UserID: other.ID, Firstname: "Hidden", Lastname: "Stranger"}
+	db.Create(&contact)
+
+	w := doRequest(router, "GET", fmt.Sprintf("/contacts/%d/vcf", contact.ID), nil, "")
+
+	assert.Equal(t, http.StatusNotFound, w.Code)
+	assert.NotContains(t, w.Body.String(), "Stranger")
 }

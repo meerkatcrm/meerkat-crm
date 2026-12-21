@@ -2,8 +2,10 @@ package controllers
 
 import (
 	"bytes"
+	"context"
 	"encoding/csv"
 	"fmt"
+	"meerkat/api"
 	"meerkat/carddav"
 	apperrors "meerkat/errors"
 	"meerkat/logger"
@@ -18,6 +20,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/danielgtaylor/huma/v2"
 	"github.com/emersion/go-vcard"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -383,89 +386,84 @@ func ExportData(c *gin.Context) {
 		Msg("Data export completed successfully")
 }
 
-// ExportContactsAsVCF exports all user contacts as a VCF (vCard) file
-func ExportContactsAsVCF(c *gin.Context, photoDir string) {
-	db := c.MustGet("db").(*gorm.DB)
-	log := logger.FromContext(c)
+// registerVCardExportOperations adds the vCard downloads, of every contact and of one.
+func registerVCardExportOperations(a huma.API, tags []string) {
+	vcardFile := map[string]*huma.Response{"200": {
+		Description: "The vCard file, as an attachment",
+		Content:     map[string]*huma.MediaType{"text/vcard": {Schema: &huma.Schema{Type: "string"}}},
+	}}
+	api.Register(a, huma.Operation{
+		OperationID: "export-contacts-vcard", Method: http.MethodGet, Path: "/export/vcf",
+		Summary: "Download every contact as one vCard file", Tags: tags,
+		Description: "Archived contacts included, each with its profile picture. " +
+			"The file can be imported again, here or in another address book.",
+		Responses: vcardFile,
+	}, exportContactsAsVCF)
+	api.Register(a, huma.Operation{
+		OperationID: "export-contact-vcard", Method: http.MethodGet, Path: "/contacts/{id}/vcf",
+		Summary: "Download one contact as a vCard file", Tags: tags,
+		Description: "The file is named after the contact.",
+		Responses:   vcardFile,
+	}, exportContactAsVCF)
+}
 
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+func exportContactsAsVCF(ctx context.Context, _ *struct{}) (*huma.StreamResponse, error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
+	log := logger.FromContext(r.c)
 
-	// Fetch all user contacts
 	var contacts []models.Contact
-	if err := db.Where("user_id = ?", userID).
+	if err := r.db.Where("user_id = ?", r.userID).
 		Order("firstname ASC, lastname ASC").
 		Find(&contacts).Error; err != nil {
 		log.Error().Err(err).Msg("Failed to fetch contacts for VCF export")
-		apperrors.AbortWithError(c, apperrors.ErrInternal("Failed to fetch contacts"))
-		return
+		return nil, apperrors.ErrInternal("Failed to fetch contacts")
 	}
 
-	// Generate VCF content
+	photoDir := r.cfg().ProfilePhotoDir
 	var buf bytes.Buffer
 	encoder := vcard.NewEncoder(&buf)
-
 	for _, contact := range contacts {
-		card := carddav.ContactToVCard(&contact, photoDir)
-		if err := encoder.Encode(card); err != nil {
+		// A contact that cannot be encoded is left out: the others are still exported.
+		if err := encoder.Encode(carddav.ContactToVCard(&contact, photoDir)); err != nil {
 			log.Error().Err(err).Uint("contact_id", contact.ID).Msg("Failed to encode contact as vCard")
-			// Continue with other contacts instead of failing completely
-			continue
 		}
 	}
 
-	// Generate filename with timestamp
-	filename := fmt.Sprintf("meerkat-contacts-%s.vcf", middleware.RequestNow(c).Format("2006-01-02"))
-
-	// Set headers for file download
-	c.Header("Content-Description", "File Transfer")
-	c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=%s", filename))
-	c.Header("Content-Type", "text/vcard; charset=utf-8")
-	c.Header("Content-Length", fmt.Sprintf("%d", buf.Len()))
-
-	c.Data(http.StatusOK, "text/vcard; charset=utf-8", buf.Bytes())
-
-	log.Info().
-		Int("contacts", len(contacts)).
-		Msg("VCF export completed successfully")
+	log.Info().Int("contacts", len(contacts)).Msg("VCF export completed successfully")
+	filename := fmt.Sprintf("meerkat-contacts-%s.vcf", middleware.RequestNow(r.c).Format("2006-01-02"))
+	return vcardDownload(r, "attachment; filename="+filename, buf.Bytes()), nil
 }
 
-// ExportContactAsVCF exports a single user contact as a VCF (vCard) file
-func ExportContactAsVCF(c *gin.Context, photoDir string) {
-	db := c.MustGet("db").(*gorm.DB)
-	log := logger.FromContext(c)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+func exportContactAsVCF(ctx context.Context, in *idInput) (*huma.StreamResponse, error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
-
-	contactID := c.Param("id")
-
-	contact, ok := findOwned[models.Contact](c, db, userID, contactID, "Contact")
-	if !ok {
-		return
+	contact, appErr := loadOwned[models.Contact](r.db, r.userID, in.ID, "Contact")
+	if appErr != nil {
+		return nil, appErr
 	}
 
 	var buf bytes.Buffer
-	encoder := vcard.NewEncoder(&buf)
-	card := carddav.ContactToVCard(&contact, photoDir)
-	if err := encoder.Encode(card); err != nil {
-		log.Error().Err(err).Uint("contact_id", contact.ID).Msg("Failed to encode contact as vCard")
-		apperrors.AbortWithError(c, apperrors.ErrInternal("Failed to generate vCard"))
-		return
+	card := carddav.ContactToVCard(&contact, r.cfg().ProfilePhotoDir)
+	if err := vcard.NewEncoder(&buf).Encode(card); err != nil {
+		logger.FromContext(r.c).Error().Err(err).Uint("contact_id", contact.ID).Msg("Failed to encode contact as vCard")
+		return nil, apperrors.ErrInternal("Failed to generate vCard")
 	}
+	return vcardDownload(r, contactVCardDisposition(contact.Firstname, contact.Lastname), buf.Bytes()), nil
+}
 
-	c.Header("Content-Description", "File Transfer")
-	c.Header("Content-Disposition", contactVCardDisposition(contact.Firstname, contact.Lastname))
-	c.Header("Content-Type", "text/vcard; charset=utf-8")
-	c.Header("Content-Length", fmt.Sprintf("%d", buf.Len()))
-
-	c.Data(http.StatusOK, "text/vcard; charset=utf-8", buf.Bytes())
-
-	log.Info().Uint("contact_id", contact.ID).Msg("Single contact VCF export completed successfully")
+// vcardDownload answers with a vCard file that browsers save under the name in disposition.
+func vcardDownload(r request, disposition string, file []byte) *huma.StreamResponse {
+	return &huma.StreamResponse{Body: func(huma.Context) {
+		r.c.Header("Content-Description", "File Transfer")
+		r.c.Header("Content-Disposition", disposition)
+		r.c.Header("Content-Length", strconv.Itoa(len(file)))
+		r.c.Data(http.StatusOK, "text/vcard; charset=utf-8", file)
+	}}
 }
 
 var filenameUnsafeChars = regexp.MustCompile(`[^a-z0-9]+`)
