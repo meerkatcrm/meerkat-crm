@@ -434,22 +434,24 @@ func linkContactImmichPerson(ctx context.Context, in *immichPersonLinkInput) (*o
 	if taken > 0 {
 		return nil, apperrors.ErrConflict("the Immich person is linked to another contact")
 	}
-	// Checked again in the write itself: a sync may have linked the person meanwhile.
+	// Checked again in the write itself: a sync may have linked the person, or this
+	// contact, meanwhile.
 	before := contact.ImmichPersonID
 	result := r.db.Model(&contact).
-		Where("NOT EXISTS (SELECT 1 FROM contacts o WHERE o.user_id = ? AND o.immich_person_id = ? AND o.id <> ? AND o.deleted_at IS NULL)", r.userID, person.ID, contact.ID).
+		Where("immich_person_id = ? AND NOT EXISTS (SELECT 1 FROM contacts o WHERE o.user_id = ? AND o.immich_person_id = ? AND o.id <> ? AND o.deleted_at IS NULL)",
+			before, r.userID, person.ID, contact.ID).
 		UpdateColumn("immich_person_id", person.ID)
 	if result.Error != nil {
 		return nil, apperrors.ErrDatabase("update").WithError(result.Error)
 	}
 	if result.RowsAffected == 0 {
-		return nil, apperrors.ErrConflict("the Immich person is linked to another contact")
+		return nil, apperrors.ErrConflict("the contact or the Immich person was linked meanwhile - try again")
 	}
 	// The link first, so nothing is taken from a person the contact did not get. Apply
 	// asks Immich before it writes: when Immich fails, the link is put back and the
 	// contact is as it was.
 	if err := sync.Apply(r.c.Request.Context(), &contact, person, in.Body.UsePhoto); err != nil {
-		if undo := r.db.Model(&contact).UpdateColumn("immich_person_id", before).Error; undo != nil {
+		if undo := r.db.Model(&contact).Where("immich_person_id = ?", person.ID).UpdateColumn("immich_person_id", before).Error; undo != nil {
 			logger.FromContext(r.c).Error().Err(undo).Msg("Putting back a contact's Immich link failed")
 		}
 		if errors.Is(err, services.ErrImmichNoPicture) {

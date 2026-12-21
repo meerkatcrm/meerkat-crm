@@ -46,7 +46,15 @@ type ImmichSync struct {
 	Stats         ImmichSyncStats
 	// WriteRefused is set when Immich refused a birthday: none is written after that.
 	WriteRefused bool
+	// pictureErr is the last picture a sync could not fetch, and pictureErrs how many:
+	// a few are skipped and told at the end, more than that end the sync.
+	pictureErr  error
+	pictureErrs int
 }
+
+// maxPictureErrors is how many pictures a sync may fail to fetch before it gives up:
+// one flaky answer must not stop it, a server that went away must.
+const maxPictureErrors = 5
 
 // NewImmichSync builds the sync of a stored connection.
 func NewImmichSync(db *gorm.DB, cfg config.Config, conn models.ImmichConnection) (*ImmichSync, error) {
@@ -133,7 +141,7 @@ func (s *ImmichSync) Run(ctx context.Context, userID uint) error {
 	if s.WriteRefused {
 		return ErrImmichWriteRefused
 	}
-	return nil
+	return s.pictureErr
 }
 
 // Apply gives the contact the person's photo when it has none (or always, with
@@ -153,7 +161,12 @@ func (s *ImmichSync) Apply(ctx context.Context, contact *models.Contact, person 
 			return ErrImmichNoPicture
 		}
 		if err != nil && !errors.Is(err, immich.ErrNotFound) {
-			return err
+			// In a sync a picture that could not be fetched is skipped and told at the
+			// end, so the contacts after it still get theirs.
+			if s.pictureErrs++; replacePhoto || ctx.Err() != nil || s.pictureErrs > maxPictureErrors {
+				return err
+			}
+			s.pictureErr = err
 		}
 		picture, gotPicture = data, err == nil
 	}
@@ -161,10 +174,14 @@ func (s *ImmichSync) Apply(ctx context.Context, contact *models.Contact, person 
 		// Read again: the contact was read when the sync began, and what is written to
 		// Immich cannot be taken back from here.
 		var current models.Contact
-		if err := s.DB.Select("birthday").First(&current, contact.ID).Error; err != nil {
+		if err := s.DB.Select("birthday", "immich_person_id").First(&current, contact.ID).Error; err != nil {
 			return err
 		}
 		contact.Birthday = current.Birthday
+		// Unlinked meanwhile: the person gets nothing from this contact.
+		if current.ImmichPersonID != person.ID {
+			return nil
+		}
 	}
 	if s.PushBirthdays && !s.WriteRefused && person.BirthDate == "" && contact.Birthday != "" && !strings.HasPrefix(contact.Birthday, "--") {
 		err := s.Client.SetBirthDate(ctx, person.ID, contact.Birthday)
