@@ -139,7 +139,10 @@ func (s *ImmichSync) Run(ctx context.Context, userID uint) error {
 // Apply gives the contact the person's photo when it has none (or always, with
 // replacePhoto) and the person's birthday when it has none. A contact's full birthday
 // goes to a person without one when the connection allows writing to Immich.
+// What asks Immich comes first: when that fails, the contact is as it was.
 func (s *ImmichSync) Apply(ctx context.Context, contact *models.Contact, person immich.Person, replacePhoto bool) error {
+	var picture []byte
+	gotPicture := false
 	if contact.Photo == "" || replacePhoto {
 		data, _, err := s.Client.Thumbnail(ctx, person.ID)
 		// A person whose face picture Immich has not made yet is not a failure, unless
@@ -150,15 +153,30 @@ func (s *ImmichSync) Apply(ctx context.Context, contact *models.Contact, person 
 		if err != nil && !errors.Is(err, immich.ErrNotFound) {
 			return err
 		}
-		if err == nil {
-			if err := s.setPhoto(contact, data, replacePhoto); err != nil {
-				return err
-			}
+		picture, gotPicture = data, err == nil
+	}
+	if s.PushBirthdays && !s.WriteRefused && person.BirthDate == "" && contact.Birthday != "" && !strings.HasPrefix(contact.Birthday, "--") {
+		err := s.Client.SetBirthDate(ctx, person.ID, contact.Birthday)
+		switch {
+		case errors.Is(err, immich.ErrUnauthorized):
+			s.WriteRefused = true
+		case errors.Is(err, immich.ErrRejected), errors.Is(err, immich.ErrNotFound):
+			// One birthday Immich does not take, or a person deleted there meanwhile,
+			// must not stop a sync.
+			logger.Warn().Err(err).Uint("contact_id", contact.ID).Msg("Immich did not take a contact's birthday")
+		case err != nil:
+			return err
+		default:
+			s.Stats.BirthdaysExported++
 		}
 	}
 
-	switch {
-	case contact.Birthday == "" && person.BirthDate != "":
+	if gotPicture {
+		if err := s.setPhoto(contact, picture, replacePhoto); err != nil {
+			return err
+		}
+	}
+	if contact.Birthday == "" && person.BirthDate != "" {
 		// The primary key alone, so the save hooks stamp a new ETag and touch nothing else.
 		// Only while it is still empty: the contact was read when the sync began.
 		row := models.Contact{Model: gorm.Model{ID: contact.ID}}
@@ -170,21 +188,6 @@ func (s *ImmichSync) Apply(ctx context.Context, contact *models.Contact, person 
 			contact.Birthday = person.BirthDate
 			s.Stats.BirthdaysImported++
 		}
-	case s.PushBirthdays && !s.WriteRefused && person.BirthDate == "" && !strings.HasPrefix(contact.Birthday, "--") && contact.Birthday != "":
-		err := s.Client.SetBirthDate(ctx, person.ID, contact.Birthday)
-		if errors.Is(err, immich.ErrUnauthorized) {
-			s.WriteRefused = true
-			break
-		}
-		// One birthday Immich does not take must not stop a sync.
-		if errors.Is(err, immich.ErrRejected) {
-			logger.Warn().Uint("contact_id", contact.ID).Msg("Immich refused a contact's birthday")
-			break
-		}
-		if err != nil {
-			return err
-		}
-		s.Stats.BirthdaysExported++
 	}
 	return nil
 }
@@ -217,20 +220,25 @@ func (s *ImmichSync) setPhoto(contact *models.Contact, data []byte, replace bool
 	return nil
 }
 
-// immichSyncs holds the ids of the users whose sync is running.
+// immichSyncs holds the ids of the users whose connection is held: true by a running
+// sync, false by a change to the connection.
 var immichSyncs sync.Map
 
 // IsImmichSyncRunning reports whether a sync of the user's connection is running.
 func IsImmichSyncRunning(userID uint) bool {
-	_, running := immichSyncs.Load(userID)
-	return running
+	bySync, held := immichSyncs.Load(userID)
+	return held && bySync.(bool)
 }
 
 // HoldImmichSync keeps a sync of the user's connection from starting until release
-// is called: for a sync itself, and for a change to the connection, which a sync
-// must not run across. ok is false while a sync runs or another change holds it.
+// is called, for a change to the connection, which a sync must not run across. ok is
+// false while a sync runs or another change holds it.
 func HoldImmichSync(userID uint) (release func(), ok bool) {
-	if _, held := immichSyncs.LoadOrStore(userID, struct{}{}); held {
+	return holdImmich(userID, false)
+}
+
+func holdImmich(userID uint, bySync bool) (release func(), ok bool) {
+	if _, held := immichSyncs.LoadOrStore(userID, bySync); held {
 		return nil, false
 	}
 	return func() { immichSyncs.Delete(userID) }, true
@@ -239,7 +247,7 @@ func HoldImmichSync(userID uint) (release func(), ok bool) {
 // StartImmichSync runs a sync in the background and stores its outcome on the
 // connection. It returns false when one is already running for the user.
 func StartImmichSync(db *gorm.DB, cfg config.Config, conn models.ImmichConnection, clk clock.Clock) bool {
-	release, ok := HoldImmichSync(conn.UserID)
+	release, ok := holdImmich(conn.UserID, true)
 	if !ok {
 		return false
 	}
@@ -250,10 +258,17 @@ func StartImmichSync(db *gorm.DB, cfg config.Config, conn models.ImmichConnectio
 	return true
 }
 
-// runImmichSync runs one sync and stores its outcome on the connection.
+// runImmichSync runs one sync and stores its outcome on the connection. The caller
+// holds the user's connection.
 func runImmichSync(db *gorm.DB, cfg config.Config, conn models.ImmichConnection, clk clock.Clock) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
+
+	// Read again now that it is held: the caller's copy may be from before a change,
+	// and a sync with it would link contacts to people of the server it named then.
+	if result := db.Where("id = ?", conn.ID).Limit(1).Find(&conn); result.Error != nil || result.RowsAffected == 0 {
+		return
+	}
 
 	sync, err := NewImmichSync(db, cfg, conn)
 	if err == nil {
@@ -302,7 +317,7 @@ func SyncImmichWithRateLimit(db *gorm.DB, cfg config.Config, clk clock.Clock) {
 	}
 	for _, conn := range connections {
 		// A sync the user started is running: that one is enough.
-		release, ok := HoldImmichSync(conn.UserID)
+		release, ok := holdImmich(conn.UserID, true)
 		if !ok {
 			continue
 		}

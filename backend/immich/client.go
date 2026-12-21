@@ -209,10 +209,10 @@ func (c *Client) People(ctx context.Context) ([]Person, error) {
 		}
 		people = append(people, result.People...)
 		if !result.HasNextPage {
-			break
+			return people, nil
 		}
 	}
-	return people, nil
+	return nil, fmt.Errorf("%w: more than %d pages of people", ErrInvalidData, maxPages)
 }
 
 // Person returns one person, or ErrNotFound.

@@ -262,9 +262,7 @@ func saveImmichConnection(ctx context.Context, in *struct{ Body ImmichConnection
 	if err != nil {
 		return nil, apperrors.ErrDatabase("save").WithError(err)
 	}
-	saved := toImmichConnection(conn)
-	saved.SyncRunning = false // held by this request, not by a sync
-	return respond(saved), nil
+	return respond(toImmichConnection(conn)), nil
 }
 
 // errImmichDemoMode answers what demo mode refuses: a sync and a link write photos
@@ -442,8 +440,9 @@ func linkContactImmichPerson(ctx context.Context, in *immichPersonLinkInput) (*o
 	if result.RowsAffected == 0 {
 		return nil, apperrors.ErrConflict("the Immich person is linked to another contact")
 	}
-	// The link first, so nothing is taken from a person the contact did not get. When
-	// Immich then fails, the link is put back as it was and the answer says so.
+	// The link first, so nothing is taken from a person the contact did not get. Apply
+	// asks Immich before it writes: when Immich fails, the link is put back and the
+	// contact is as it was.
 	if err := sync.Apply(r.c.Request.Context(), &contact, person, in.Body.UsePhoto); err != nil {
 		if undo := r.db.Model(&contact).UpdateColumn("immich_person_id", before).Error; undo != nil {
 			logger.FromContext(r.c).Error().Err(undo).Msg("Putting back a contact's Immich link failed")

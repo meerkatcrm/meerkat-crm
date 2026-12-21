@@ -51,6 +51,12 @@ func TestPeopleFollowsPagesAndReadsBirthDates(t *testing.T) {
 	assert.Equal(t, []Person{{ID: "1", Name: "Ada", BirthDate: "1815-12-10"}, {ID: "2"}, {ID: "3", Name: "Bob"}}, people)
 }
 
+func TestPeopleDoesNotPassOffAnEndlessListAsComplete(t *testing.T) {
+	c := client(t, func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, `{"hasNextPage":true,"people":[]}`) })
+	_, err := c.People(context.Background())
+	assert.ErrorIs(t, err, ErrInvalidData)
+}
+
 func TestFailuresAreTold(t *testing.T) {
 	for status, want := range map[int]error{
 		http.StatusUnauthorized: ErrUnauthorized, http.StatusForbidden: ErrUnauthorized,
