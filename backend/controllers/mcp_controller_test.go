@@ -192,6 +192,7 @@ func TestMCPUpdateContactKeepsTheOtherFields(t *testing.T) {
 
 	// A call that names no field saves nothing.
 	m.ok("update_contact", map[string]any{"contact_id": before.ID})
+	m.ok("update_contact", map[string]any{"contact_id": before.ID, "circles": []string{}})
 	var untouched models.Contact
 	require.NoError(t, m.db.First(&untouched, before.ID).Error)
 	assert.Equal(t, after.ETag, untouched.ETag)

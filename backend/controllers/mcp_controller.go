@@ -13,7 +13,6 @@ import (
 	"meerkat/models"
 	"meerkat/services"
 	"net/http"
-	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -624,7 +623,8 @@ func (s mcpSession) updateContact(in mcpUpdateContactInput) (any, error) {
 		return nil, err
 	}
 	// Nothing given, nothing saved: a save would still tell the webhooks of an update.
-	if reflect.ValueOf(in.mcpContactFields).IsZero() {
+	// Judged by what applyTo lays over the contact, so an empty circles list counts as nothing.
+	if given, err := json.Marshal(in.mcpContactFields); err == nil && string(given) == "{}" {
 		return s.contact(in.ContactID, 0)
 	}
 	contact, appErr := loadOwned[models.Contact](r.db.Omit("photo", "photo_thumbnail", "vcard_extra"), r.userID, in.ContactID, "Contact")
