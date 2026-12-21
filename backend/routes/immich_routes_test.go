@@ -184,6 +184,14 @@ func TestImmich(t *testing.T) {
 	assert.Empty(t, bobs.ImmichPersonID)
 	assert.NotEmpty(t, bobs.Photo, "the photo outlives the link")
 
+	// A new key for the same server keeps the links; a wrong one is refused and
+	// leaves the stored one.
+	assert.Equal(t, http.StatusServiceUnavailable, call("a", http.MethodPut, "/immich/connection", map[string]any{"base_url": server.URL, "api_key": "bad"}, nil))
+	require.Equal(t, http.StatusOK, call("a", http.MethodPut, "/immich/connection", connect, &conn))
+	require.Equal(t, http.StatusOK, call("a", http.MethodGet, "/contacts/1", nil, &ada))
+	assert.Equal(t, immichAda, ada.ImmichPersonID)
+	require.Equal(t, http.StatusOK, call("a", http.MethodGet, "/immich/people", nil, nil), "the stored key still works")
+
 	// Removing the connection removes the links and keeps what they brought.
 	require.Equal(t, http.StatusOK, call("a", http.MethodDelete, "/immich/connection", nil, nil))
 	require.Equal(t, http.StatusOK, call("a", http.MethodGet, "/contacts/1", nil, &ada))
@@ -191,4 +199,32 @@ func TestImmich(t *testing.T) {
 	assert.Equal(t, "1815-12-10", ada.Birthday)
 	require.Equal(t, http.StatusOK, call("a", http.MethodGet, "/immich/connection", nil, &conn))
 	assert.False(t, conn.Connected)
+}
+
+// An Immich server that does not answer is given up on before the server's own write
+// timeout, and nothing is stored: the handler must not go on after its client left.
+func TestImmichThatDoesNotAnswerInTime(t *testing.T) {
+	slow := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
+	t.Cleanup(slow.Close)
+	cfg := testConfig()
+	cfg.WriteTimeout = 5 // seconds: Immich gets two of them
+	router, db := newRouter(t, cfg, nil)
+	require.NoError(t, db.AutoMigrate(&models.ImmichConnection{}))
+	user := models.User{Username: "a", Email: "a@example.com", Password: "x"}
+	require.NoError(t, db.Create(&user).Error)
+	token, err := middleware.GenerateToken(user, cfg, time.Now())
+	require.NoError(t, err)
+
+	started := time.Now()
+	w := request(router, http.MethodPut, "/api/v1/immich/connection", func(r *http.Request) {
+		r.Header.Set("Authorization", "Bearer "+token)
+		r.Header.Set("Content-Type", "application/json")
+		r.Body = io.NopCloser(strings.NewReader(`{"base_url":"` + slow.URL + `","api_key":"key"}`))
+	})
+	assert.Equal(t, http.StatusServiceUnavailable, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), "did not answer in time")
+	assert.Less(t, time.Since(started), 4*time.Second)
+	var stored int64
+	require.NoError(t, db.Model(&models.ImmichConnection{}).Count(&stored).Error)
+	assert.Zero(t, stored)
 }

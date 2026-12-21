@@ -154,7 +154,7 @@ func immichConnectionOf(r request) (conn models.ImmichConnection, found bool, er
 // timeout: past that the client has given up, while the handler would go on and write.
 func immichContext(r request) (context.Context, context.CancelFunc) {
 	limit := time.Duration(r.cfg().WriteTimeout)*time.Second - 3*time.Second
-	return context.WithTimeout(r.c.Request.Context(), max(limit, 5*time.Second))
+	return context.WithTimeout(r.c.Request.Context(), max(limit, 2*time.Second))
 }
 
 // immichSyncOf returns the sync of the user's connection, or the error to answer

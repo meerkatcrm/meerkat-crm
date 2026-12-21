@@ -274,9 +274,11 @@ func TestPurgeExpiredTrash(t *testing.T) {
 func TestTrash_RestoreDropsAnImmichLinkAnotherContactTookMeanwhile(t *testing.T) {
 	f := setupTrashFixture(t)
 	const person = "00000000-0000-4000-8000-00000000000a"
+	// The heir is there before the delete, so the test writes nothing while the
+	// delete's webhook still runs; it takes the person only in the story.
 	require.NoError(t, f.db.Model(&f.contact).UpdateColumn("immich_person_id", person).Error)
-	f.deleteContact(t)
 	require.NoError(t, f.db.Create(&models.Contact{UserID: f.contact.UserID, Firstname: "Heir", ImmichPersonID: person}).Error)
+	f.deleteContact(t)
 
 	w := doRequest(f.router, http.MethodPost, fmt.Sprintf("/trash/contacts/%d/restore", f.contact.ID), nil, "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())

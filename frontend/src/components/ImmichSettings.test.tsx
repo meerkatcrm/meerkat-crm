@@ -103,6 +103,27 @@ test('the birthday switch saves without asking for the key again', async () => {
   );
 });
 
+test('a new API key is saved for the same server, with the settings as they are', async () => {
+  api.getImmichConnection.mockResolvedValue({ ...connected, push_birthdays: true });
+  renderCard();
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Change API key' }));
+  const save = screen.getByRole('button', { name: 'Save' });
+  expect(save).toBeDisabled();
+  fireEvent.change(screen.getByLabelText('New API key'), { target: { value: ' fresh ' } });
+  fireEvent.click(save);
+
+  await waitFor(() =>
+    expect(api.saveImmichConnection).toHaveBeenCalledWith({
+      base_url: 'https://immich.example.com',
+      api_key: 'fresh',
+      push_birthdays: true,
+    })
+  );
+  await waitFor(() => expect(screen.queryByLabelText('New API key')).not.toBeInTheDocument());
+  expect(api.deleteImmichConnection).not.toHaveBeenCalled();
+});
+
 test('disconnecting asks first', async () => {
   api.getImmichConnection.mockResolvedValue(connected);
   renderCard();

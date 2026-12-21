@@ -382,7 +382,7 @@ func SyncImmichWithRateLimit(db *gorm.DB, cfg config.Config, clk clock.Clock) {
 func ImmichErrorMessage(err error) string {
 	switch {
 	case errors.Is(err, ErrImmichKeyMissing):
-		return "the stored API key can no longer be read - disconnect and connect again with the key"
+		return "the stored API key can no longer be read - enter it again with Change API key in the settings"
 	case errors.Is(err, context.DeadlineExceeded):
 		return "the server did not answer in time"
 	case errors.Is(err, ErrImmichNoPicture):

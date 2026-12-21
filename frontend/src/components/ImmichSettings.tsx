@@ -34,6 +34,7 @@ export default function ImmichSettings() {
   const [busy, setBusy] = useState(false);
   const [baseUrl, setBaseUrl] = useState('');
   const [apiKey, setApiKey] = useState('');
+  const [changingKey, setChangingKey] = useState(false);
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -59,6 +60,25 @@ export default function ImmichSettings() {
     run(async () => {
       if (connection) await saveImmichConnection({ base_url: connection.base_url, push_birthdays: pushBirthdays });
     });
+
+  // A new key for the same server keeps the contacts' links, which disconnecting would not.
+  const handleChangeKey = () =>
+    run(async () => {
+      if (!connection) return;
+      await saveImmichConnection({
+        base_url: connection.base_url,
+        api_key: apiKey.trim(),
+        push_birthdays: connection.push_birthdays,
+      });
+      setApiKey('');
+      setChangingKey(false);
+      showSuccess(t('immich.keyChanged'));
+    });
+
+  const stopChangingKey = () => {
+    setApiKey('');
+    setChangingKey(false);
+  };
 
   const handleDisconnect = async () => {
     if (await confirm({ message: t('immich.disconnectConfirm'), confirmLabel: t('immich.disconnect'), destructive: true })) {
@@ -150,7 +170,7 @@ export default function ImmichSettings() {
               }
               label={<Typography variant="body2">{t('immich.pushBirthdays')}</Typography>}
             />
-            <Stack direction="row" spacing={1}>
+            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
               <Button
                 variant="contained"
                 size="small"
@@ -160,10 +180,35 @@ export default function ImmichSettings() {
               >
                 {syncing ? t('immich.syncing') : t('immich.sync')}
               </Button>
+              <Button variant="outlined" size="small" disabled={busy || syncing || changingKey} onClick={() => setChangingKey(true)}>
+                {t('immich.changeKey')}
+              </Button>
               <Button variant="outlined" color="error" size="small" disabled={busy || syncing} onClick={handleDisconnect}>
                 {t('immich.disconnect')}
               </Button>
             </Stack>
+            {changingKey && (
+              <Stack spacing={1} sx={{ maxWidth: 480, pt: 0.5 }}>
+                <TextField
+                  label={t('immich.newApiKey')}
+                  helperText={t('immich.apiKeyHelp')}
+                  type="password"
+                  autoComplete="off"
+                  autoFocus
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                  size="small"
+                />
+                <Stack direction="row" spacing={1}>
+                  <Button variant="contained" size="small" disabled={busy || !apiKey.trim()} onClick={handleChangeKey}>
+                    {t('common.save')}
+                  </Button>
+                  <Button size="small" disabled={busy} onClick={stopChangingKey}>
+                    {t('common.cancel')}
+                  </Button>
+                </Stack>
+              </Stack>
+            )}
           </Stack>
         )}
       </CardContent>
