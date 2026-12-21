@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func nodeIDs(graph models.GraphResponse) []string {
+func nodeIDs(graph Graph) []string {
 	ids := make([]string, 0, len(graph.Nodes))
 	for _, node := range graph.Nodes {
 		ids = append(ids, node.ID)
@@ -50,7 +50,7 @@ func TestGetGraph_OnlyReturnsTheUsersData(t *testing.T) {
 	}
 
 	router := routerForUser(db, user.ID)
-	router.GET("/graph", GetGraph)
+	mountContacts(router)
 	w := doRequest(router, http.MethodGet, "/graph", nil, "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
@@ -58,7 +58,7 @@ func TestGetGraph_OnlyReturnsTheUsersData(t *testing.T) {
 	assert.NotContains(t, w.Body.String(), "Hidden")
 	assert.NotContains(t, w.Body.String(), "Their party")
 
-	graph := decodeJSON[models.GraphResponse](t, w)
+	graph := decodeJSON[Graph](t, w)
 	assert.ElementsMatch(t, []string{
 		fmt.Sprintf("c-%d", ada.ID), fmt.Sprintf("c-%d", bob.ID), fmt.Sprintf("c-%d", nameless.ID),
 		fmt.Sprintf("a-%d", group.ID),
@@ -71,7 +71,7 @@ func TestGetGraph_OnlyReturnsTheUsersData(t *testing.T) {
 	assert.Equal(t, "Ada Lovelace", labels[fmt.Sprintf("c-%d", ada.ID)])
 	assert.Equal(t, "Unknown", labels[fmt.Sprintf("c-%d", nameless.ID)])
 
-	edges := map[string]models.GraphEdge{}
+	edges := map[string]GraphEdge{}
 	for _, edge := range graph.Edges {
 		edges[edge.ID] = edge
 	}
@@ -100,11 +100,11 @@ func TestGetGraph_ActivityEdgesSkipAnotherUsersContact(t *testing.T) {
 	}
 
 	router := routerForUser(db, user.ID)
-	router.GET("/graph", GetGraph)
+	mountContacts(router)
 	w := doRequest(router, http.MethodGet, "/graph", nil, "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
-	graph := decodeJSON[models.GraphResponse](t, w)
+	graph := decodeJSON[Graph](t, w)
 	assert.Equal(t, []string{fmt.Sprintf("c-%d", mine.ID)}, nodeIDs(graph))
 	assert.Empty(t, graph.Edges)
 }
@@ -113,7 +113,7 @@ func TestGetGraph_EmptyForAUserWithoutData(t *testing.T) {
 	db := newTestDB(t)
 	user := newTestUser(t, db, "owner", false)
 	router := routerForUser(db, user.ID)
-	router.GET("/graph", GetGraph)
+	mountContacts(router)
 
 	w := doRequest(router, http.MethodGet, "/graph", nil, "")
 
@@ -134,12 +134,12 @@ func TestGetGraph_RelationshipEdgesCarryEndDate(t *testing.T) {
 	require.NoError(t, db.Create(&current).Error)
 
 	router := routerForUser(db, user.ID)
-	router.GET("/graph", GetGraph)
+	mountContacts(router)
 	w := doRequest(router, http.MethodGet, "/graph", nil, "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
-	edges := map[string]models.GraphEdge{}
-	for _, edge := range decodeJSON[models.GraphResponse](t, w).Edges {
+	edges := map[string]GraphEdge{}
+	for _, edge := range decodeJSON[Graph](t, w).Edges {
 		edges[edge.ID] = edge
 	}
 	assert.Equal(t, "2015-06", edges[fmt.Sprintf("r-%d", ended.ID)].EndDate)

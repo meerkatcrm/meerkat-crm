@@ -915,6 +915,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the network of contacts, their relationships and shared activities
+         * @description Every contact that is not archived is a node. A relationship between two contacts is an edge. An activity with two or more contacts is a node with an edge to each of them.
+         */
+        get: operations["get-graph"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ics-feed": {
         parameters: {
             query?: never;
@@ -1184,6 +1204,193 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/birthday-circle-filter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get which circles the upcoming birthdays come from */
+        get: operations["get-birthday-circle-filter"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Set which circles the upcoming birthdays come from */
+        patch: operations["update-birthday-circle-filter"];
+        trace?: never;
+    };
+    "/users/carddav-circle-filter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get which circles the built-in CardDAV server shows the user's devices */
+        get: operations["get-carddav-circle-filter"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Set which circles the built-in CardDAV server shows the user's devices */
+        patch: operations["update-carddav-circle-filter"];
+        trace?: never;
+    };
+    "/users/change-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change the password
+         * @description Needs the current password. Refused in demo mode.
+         */
+        post: operations["change-password"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/contact-field-display": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Set whether a contact's empty fields are hidden */
+        patch: operations["update-contact-field-display"];
+        trace?: never;
+    };
+    "/users/custom-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the names of the custom contact fields */
+        get: operations["get-custom-field-names"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Replace the names of the custom contact fields
+         * @description A contact keeps the values of a field whose name is removed; they are no longer shown.
+         */
+        patch: operations["update-custom-field-names"];
+        trace?: never;
+    };
+    "/users/date-format": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Set how dates are shown */
+        patch: operations["update-date-format"];
+        trace?: never;
+    };
+    "/users/enabled-contact-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List which optional contact fields are shown */
+        get: operations["get-enabled-contact-fields"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Set which optional contact fields are shown */
+        patch: operations["update-enabled-contact-fields"];
+        trace?: never;
+    };
+    "/users/language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Set the language of the interface and emails */
+        patch: operations["update-language"];
+        trace?: never;
+    };
+    "/users/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the signed-in user and their preferences */
+        get: operations["get-current-user"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/self-contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mark a contact as the user themself
+         * @description There is one such contact at most: marking one takes the mark off any other.
+         */
+        put: operations["set-self-contact"];
+        post?: never;
+        /**
+         * Take the mark off the contact that is the user themself
+         * @description The contact stays as it is.
+         */
+        delete: operations["clear-self-contact"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/webhooks": {
         parameters: {
             query?: never;
@@ -1409,6 +1616,29 @@ export interface components {
             /** @enum {string} */
             type: "contact" | "relationship";
         };
+        ChangePasswordBody: {
+            current_password: string;
+            /** @description At least 8 characters and not easy to guess. It has to differ from the current one */
+            new_password: string;
+        } & {
+            [key: string]: unknown;
+        };
+        CircleFilter: {
+            circles: string[];
+            /** @enum {string} */
+            mode: "all" | "include" | "exclude";
+        };
+        CircleFilterBody: {
+            /** @description Needed, with at least one circle, unless mode is all. Compared without regard to case */
+            circles?: string[] | null;
+            /**
+             * @description all: every contact; include: only the contacts in these circles; exclude: all but those
+             * @enum {string}
+             */
+            mode: "all" | "include" | "exclude";
+        } & {
+            [key: string]: unknown;
+        };
         ColumnMapping: {
             /** @description Empty ignores the column */
             contact_field?: string;
@@ -1550,6 +1780,15 @@ export interface components {
             type?: string;
             value: string;
         };
+        ContactFieldDisplayBody: {
+            hide_empty_contact_fields: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        ContactFieldDisplaySaved: {
+            hide_empty_contact_fields: boolean;
+            message: string;
+        };
         ContactIMPP: {
             type?: string;
             value: string;
@@ -1591,6 +1830,43 @@ export interface components {
             type?: string;
             value: string;
         };
+        CurrentUser: {
+            /** Format: date-time */
+            created_at: string;
+            custom_field_names: string[];
+            date_format: string;
+            /** @description The server refuses uploads and password changes in demo mode */
+            demo_mode: boolean;
+            email: string;
+            /** @description The optional contact fields that are shown; null when never set, which means the default set */
+            enabled_contact_fields: string[] | null;
+            hide_empty_contact_fields: boolean;
+            /** Format: int64 */
+            id: number;
+            is_admin: boolean;
+            language: string;
+            /**
+             * Format: int64
+             * @description The contact marked as the user themself
+             */
+            self_contact_id: number | null;
+            /** Format: date-time */
+            updated_at: string;
+            username: string;
+        };
+        CustomFieldNames: {
+            custom_field_names: string[];
+        };
+        CustomFieldNamesBody: {
+            /** @description The names, in the order they are shown. Each at most 100 characters */
+            names?: string[] | null;
+        } & {
+            [key: string]: unknown;
+        };
+        CustomFieldNamesSaved: {
+            custom_field_names: string[];
+            message: string;
+        };
         DataImportCount: {
             /** Format: int64 */
             created: number;
@@ -1616,6 +1892,19 @@ export interface components {
             relationships: components["schemas"]["DataImportCount"];
             reminders: components["schemas"]["DataImportCount"];
             warnings: string[];
+        };
+        DateFormatBody: {
+            /**
+             * @description eu: 31.12.2026, us: 12/31/2026, iso: 2026-12-31
+             * @enum {string}
+             */
+            date_format: "eu" | "us" | "iso";
+        } & {
+            [key: string]: unknown;
+        };
+        DateFormatSaved: {
+            date_format: string;
+            message: string;
         };
         DeviceAuthPending: {
             /** @description The token name the app asked for. The app chose it: nothing verifies it. */
@@ -1741,6 +2030,20 @@ export interface components {
         EmploymentHistorySaved: {
             employment_history: components["schemas"]["EmploymentHistory"];
         };
+        EnabledContactFields: {
+            /** @description null when never set, which means the default set */
+            enabled_contact_fields: string[] | null;
+        };
+        EnabledContactFieldsBody: {
+            /** @description The fields to show. Left out or null means the default set */
+            fields?: string[] | null;
+        } & {
+            [key: string]: unknown;
+        };
+        EnabledContactFieldsSaved: {
+            enabled_contact_fields: string[] | null;
+            message: string;
+        };
         Error: {
             error: components["schemas"]["ErrorDetail"];
             request_id?: string;
@@ -1752,6 +2055,37 @@ export interface components {
                 [key: string]: unknown;
             };
             message: string;
+        };
+        Graph: {
+            edges: components["schemas"]["GraphEdge"][];
+            nodes: components["schemas"]["GraphNode"][];
+        };
+        GraphEdge: {
+            /** @description When the relationship ended: YYYY, YYYY-MM or YYYY-MM-DD */
+            end_date?: string;
+            id: string;
+            /** @description The relationship's type or the activity's title */
+            label: string;
+            /** @description A node's id */
+            source: string;
+            /** @description When the relationship began or will begin, in the same form */
+            start_date?: string;
+            /** @description A node's id */
+            target: string;
+            /** @enum {string} */
+            type: "relationship" | "activity";
+        };
+        GraphNode: {
+            /** @description The contact's circles */
+            circles?: string[];
+            /** @description c-{contact id} or a-{activity id} */
+            id: string;
+            /** @description The contact's name or the activity's title */
+            label: string;
+            /** @description Address of the contact's thumbnail */
+            photo_thumbnail?: string;
+            /** @enum {string} */
+            type: "contact" | "activity";
         };
         IcsFeed: {
             /** Format: date-time */
@@ -1833,6 +2167,16 @@ export interface components {
         ItemImage: {
             /** @description File name of the image, empty when it was removed */
             image: string;
+        };
+        LanguageBody: {
+            /** @enum {string} */
+            language: "en" | "de" | "it" | "es" | "fr" | "zh";
+        } & {
+            [key: string]: unknown;
+        };
+        LanguageSaved: {
+            language: string;
+            message: string;
         };
         MergeConflict: {
             field: string;
@@ -2253,6 +2597,19 @@ export interface components {
             /** @description The searched text was found here */
             match: boolean;
             text: string;
+        };
+        SelfContact: {
+            /**
+             * Format: int64
+             * @description null when no contact is marked
+             */
+            self_contact_id: number | null;
+        };
+        SelfContactBody: {
+            /** Format: int64 */
+            contact_id: number;
+        } & {
+            [key: string]: unknown;
         };
         SkippedRow: {
             detail?: string;
@@ -4598,6 +4955,35 @@ export interface operations {
             };
         };
     };
+    "get-graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Graph"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "get-ics-feed": {
         parameters: {
             query?: never;
@@ -5365,6 +5751,477 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-birthday-circle-filter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CircleFilter"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-birthday-circle-filter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CircleFilterBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CircleFilter"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-carddav-circle-filter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CircleFilter"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-carddav-circle-filter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CircleFilterBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CircleFilter"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "change-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-contact-field-display": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactFieldDisplayBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactFieldDisplaySaved"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-custom-field-names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomFieldNames"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-custom-field-names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomFieldNamesBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomFieldNamesSaved"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-date-format": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DateFormatBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DateFormatSaved"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-enabled-contact-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnabledContactFields"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-enabled-contact-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnabledContactFieldsBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnabledContactFieldsSaved"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LanguageBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguageSaved"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-current-user": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentUser"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "set-self-contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SelfContactBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelfContact"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "clear-self-contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelfContact"];
                 };
             };
             /** @description Error */

@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"meerkat/middleware"
 	"meerkat/models"
 
 	"github.com/stretchr/testify/assert"
@@ -20,10 +19,7 @@ import (
 // limited to the caller's own contacts, and cleared by DELETE or by deleting the contact.
 func TestSelfContactRoundTrip(t *testing.T) {
 	db, router := setupRouter()
-	router.PUT("/self", middleware.ValidateJSONMiddleware(&models.SelfContactInput{}), SetSelfContact)
-	router.DELETE("/self", ClearSelfContact)
 	mountContacts(router)
-	router.GET("/me", GetCurrentUser)
 
 	var user models.User
 	require.NoError(t, db.First(&user).Error)
@@ -38,7 +34,7 @@ func TestSelfContactRoundTrip(t *testing.T) {
 	}
 
 	send := func(method, body string) int {
-		req, _ := http.NewRequest(method, "/self", bytes.NewBufferString(body))
+		req, _ := http.NewRequest(method, "/users/self-contact", bytes.NewBufferString(body))
 		req.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
 		router.ServeHTTP(w, req)
@@ -47,7 +43,7 @@ func TestSelfContactRoundTrip(t *testing.T) {
 	put := func(id uint) int { return send(http.MethodPut, fmt.Sprintf(`{"contact_id":%d}`, id)) }
 	// Read back through /users/me, which is how the frontend gets the mark.
 	self := func() any {
-		req, _ := http.NewRequest(http.MethodGet, "/me", nil)
+		req, _ := http.NewRequest(http.MethodGet, "/users/me", nil)
 		w := httptest.NewRecorder()
 		router.ServeHTTP(w, req)
 		require.Equal(t, http.StatusOK, w.Code)

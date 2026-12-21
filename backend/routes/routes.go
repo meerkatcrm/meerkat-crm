@@ -71,21 +71,6 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 		protected.Use(middleware.APIRateLimitMiddleware())
 		protected.Use(middleware.AuthMiddleware(cfg))
 		{
-			protected.POST("/users/change-password", middleware.ValidateJSONMiddleware(&models.ChangePasswordInput{}), controllers.ChangePassword)
-			protected.PATCH("/users/language", middleware.ValidateJSONMiddleware(&models.UpdateLanguageInput{}), controllers.UpdateLanguage)
-			protected.PATCH("/users/date-format", middleware.ValidateJSONMiddleware(&models.UpdateDateFormatInput{}), controllers.UpdateDateFormat)
-			protected.GET("/users/custom-fields", controllers.GetCustomFieldNames)
-			protected.PATCH("/users/custom-fields", middleware.ValidateJSONMiddleware(&models.CustomFieldNamesInput{}), controllers.UpdateCustomFieldNames)
-			protected.GET("/users/enabled-contact-fields", controllers.GetEnabledContactFields)
-			protected.PATCH("/users/enabled-contact-fields", middleware.ValidateJSONMiddleware(&models.EnabledContactFieldsInput{}), controllers.UpdateEnabledContactFields)
-			protected.PATCH("/users/contact-field-display", middleware.ValidateJSONMiddleware(&models.ContactFieldDisplayInput{}), controllers.UpdateContactFieldDisplay)
-			protected.GET("/users/carddav-circle-filter", controllers.GetCardDAVCircleFilter)
-			protected.PATCH("/users/carddav-circle-filter", middleware.ValidateJSONMiddleware(&models.CircleFilterInput{}), controllers.UpdateCardDAVCircleFilter)
-			protected.GET("/users/birthday-circle-filter", controllers.GetBirthdayCircleFilter)
-			protected.PATCH("/users/birthday-circle-filter", middleware.ValidateJSONMiddleware(&models.CircleFilterInput{}), controllers.UpdateBirthdayCircleFilter)
-			protected.GET("/users/me", controllers.GetCurrentUser)
-			protected.PUT("/users/self-contact", middleware.ValidateJSONMiddleware(&models.SelfContactInput{}), controllers.SetSelfContact)
-			protected.DELETE("/users/self-contact", controllers.ClearSelfContact)
 
 			// Contacts with their pictures, relationships and employment history, and the
 			// contact imports, are huma operations (RegisterOperations).
@@ -99,9 +84,6 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			adminOps := v1.Group("/")
 			adminOps.Use(middleware.APIRateLimitMiddleware(), middleware.AuthMiddleware(cfg), middleware.AdminMiddleware())
 			RegisterOperations(api.MountPublic(router, public, spec), api.Mount(router, protected, spec), api.MountAdmin(router, adminOps, spec))
-
-			// Graph/Network visualization route
-			protected.GET("/graph", controllers.GetGraph)
 
 			// Calendar subscription routes (CalDAV/iCS activity import)
 			protected.GET("/calendars", controllers.ListCalendarSubscriptions)
@@ -183,6 +165,8 @@ func RegisterOperations(public, protected, admin huma.API) {
 	controllers.RegisterItemImageOperations(protected)
 	controllers.RegisterApiTokenOperations(protected)
 	controllers.RegisterWebhookOperations(protected)
+	controllers.RegisterUserSettingsOperations(protected)
+	controllers.RegisterGraphOperations(protected)
 	controllers.RegisterTrashOperations(protected)
 	controllers.RegisterIcsFeedOperations(protected)
 	controllers.RegisterSearchOperations(protected)

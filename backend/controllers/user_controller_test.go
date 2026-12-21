@@ -402,7 +402,7 @@ func TestConfirmPasswordReset_Succeeds(t *testing.T) {
 }
 
 func TestChangePassword_Succeeds(t *testing.T) {
-	db, router := setupRouter()
+	db, _ := setupRouter()
 
 	initialPassword, _ := services.HashPassword(strongPassword)
 	user := models.User{
@@ -412,20 +412,11 @@ func TestChangePassword_Succeeds(t *testing.T) {
 	}
 	db.Create(&user)
 
-	router.POST("/change-password", func(c *gin.Context) {
-		c.Set("userID", user.ID)
-		c.Set("validated", &models.ChangePasswordInput{
-			CurrentPassword: strongPassword,
-			NewPassword:     strongPasswordAnother,
-		})
-		ChangePassword(c)
-	})
+	router := routerAs(db, user.ID, config.Config{})
+	mountContacts(router)
 
-	req, _ := http.NewRequest("POST", "/change-password", nil)
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusOK, w.Code)
+	w := doJSON(t, router, http.MethodPost, "/users/change-password", ChangePasswordBody{CurrentPassword: strongPassword, NewPassword: strongPasswordAnother})
+	assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	var updated models.User
 	db.Where("username = ?", "changeme").First(&updated)
@@ -437,15 +428,13 @@ func TestChangePassword_Succeeds(t *testing.T) {
 }
 
 func TestUpdateLanguage_Chinese(t *testing.T) {
-	db, router := setupRouter()
+	db, _ := setupRouter()
 
 	user := models.User{Username: "polyglot", Email: "polyglot@example.com", Password: "x"}
 	db.Create(&user)
 
-	router.PATCH("/users/language", middleware.ValidateJSONMiddleware(&models.UpdateLanguageInput{}), func(c *gin.Context) {
-		c.Set("userID", user.ID)
-		UpdateLanguage(c)
-	})
+	router := routerAs(db, user.ID, config.Config{})
+	mountContacts(router)
 
 	body, _ := json.Marshal(map[string]string{"language": "zh"})
 	req, _ := http.NewRequest("PATCH", "/users/language", bytes.NewBuffer(body))
@@ -462,20 +451,17 @@ func TestUpdateLanguage_Chinese(t *testing.T) {
 
 func TestCardDAVCircleFilter(t *testing.T) {
 	_, router := setupRouter()
-	router.GET("/filter", GetCardDAVCircleFilter)
-	router.PATCH("/filter",
-		middleware.ValidateJSONMiddleware(&models.CircleFilterInput{}),
-		UpdateCardDAVCircleFilter)
+	mountContacts(router)
 
 	get := func() string {
-		req, _ := http.NewRequest("GET", "/filter", nil)
+		req, _ := http.NewRequest("GET", "/users/carddav-circle-filter", nil)
 		w := httptest.NewRecorder()
 		router.ServeHTTP(w, req)
 		assert.Equal(t, http.StatusOK, w.Code)
 		return w.Body.String()
 	}
 	patch := func(jsonBody string) int {
-		req, _ := http.NewRequest("PATCH", "/filter", bytes.NewBufferString(jsonBody))
+		req, _ := http.NewRequest("PATCH", "/users/carddav-circle-filter", bytes.NewBufferString(jsonBody))
 		req.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
 		router.ServeHTTP(w, req)
@@ -500,24 +486,20 @@ func TestCardDAVCircleFilter(t *testing.T) {
 	for i := range manyCircles {
 		manyCircles[i] = fmt.Sprintf("Circle %d", i)
 	}
-	tooMany, _ := json.Marshal(models.CircleFilterInput{Mode: "include", Circles: manyCircles})
+	tooMany, _ := json.Marshal(CircleFilterBody{Mode: "include", Circles: manyCircles})
 	assert.Equal(t, http.StatusBadRequest, patch(string(tooMany)))
-	justEnough, _ := json.Marshal(models.CircleFilterInput{Mode: "include", Circles: manyCircles[:200]})
+	justEnough, _ := json.Marshal(CircleFilterBody{Mode: "include", Circles: manyCircles[:200]})
 	assert.Equal(t, http.StatusOK, patch(string(justEnough)))
 	assert.Equal(t, http.StatusOK, patch(`{"mode":"include","circles":["Family","Friends"]}`))
 	assert.JSONEq(t, `{"mode":"include","circles":["Family","Friends"]}`, get())
 
 	// The birthday filter is stored apart from the CardDAV one: saving it leaves this one alone.
-	router.GET("/birthday-filter", GetBirthdayCircleFilter)
-	router.PATCH("/birthday-filter",
-		middleware.ValidateJSONMiddleware(&models.CircleFilterInput{}),
-		UpdateBirthdayCircleFilter)
-	req, _ := http.NewRequest("PATCH", "/birthday-filter", bytes.NewBufferString(`{"mode":"exclude","circles":["Kids"]}`))
+	req, _ := http.NewRequest("PATCH", "/users/birthday-circle-filter", bytes.NewBufferString(`{"mode":"exclude","circles":["Kids"]}`))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 	assert.Equal(t, http.StatusOK, w.Code)
-	req, _ = http.NewRequest("GET", "/birthday-filter", nil)
+	req, _ = http.NewRequest("GET", "/users/birthday-circle-filter", nil)
 	w = httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 	assert.JSONEq(t, `{"mode":"exclude","circles":["Kids"]}`, w.Body.String())
@@ -537,13 +519,10 @@ func TestEnabledContactFieldsNullVsEmpty(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.GET("/enabled", GetEnabledContactFields)
-	router.PATCH("/enabled",
-		middleware.ValidateJSONMiddleware(&models.EnabledContactFieldsInput{}),
-		UpdateEnabledContactFields)
+	mountContacts(router)
 
 	rawField := func() string {
-		req, _ := http.NewRequest("GET", "/enabled", nil)
+		req, _ := http.NewRequest("GET", "/users/enabled-contact-fields", nil)
 		w := httptest.NewRecorder()
 		router.ServeHTTP(w, req)
 		assert.Equal(t, http.StatusOK, w.Code)
@@ -553,7 +532,7 @@ func TestEnabledContactFieldsNullVsEmpty(t *testing.T) {
 	}
 
 	patch := func(jsonBody string) {
-		req, _ := http.NewRequest("PATCH", "/enabled", bytes.NewBufferString(jsonBody))
+		req, _ := http.NewRequest("PATCH", "/users/enabled-contact-fields", bytes.NewBufferString(jsonBody))
 		req.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
 		router.ServeHTTP(w, req)
@@ -578,14 +557,10 @@ func TestEnabledContactFieldsNullVsEmpty(t *testing.T) {
 func TestContactFieldDisplayRoundTrip(t *testing.T) {
 	_, router := setupRouter()
 
-	router.PATCH("/display",
-		middleware.ValidateJSONMiddleware(&models.ContactFieldDisplayInput{}),
-		UpdateContactFieldDisplay)
-
-	router.GET("/me", GetCurrentUser)
+	mountContacts(router)
 
 	patch := func(jsonBody string) int {
-		req, _ := http.NewRequest("PATCH", "/display", bytes.NewBufferString(jsonBody))
+		req, _ := http.NewRequest("PATCH", "/users/contact-field-display", bytes.NewBufferString(jsonBody))
 		req.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
 		router.ServeHTTP(w, req)
@@ -593,7 +568,7 @@ func TestContactFieldDisplayRoundTrip(t *testing.T) {
 	}
 	// Read back through /users/me, which is how the frontend gets the setting.
 	fromMe := func() bool {
-		req, _ := http.NewRequest("GET", "/me", nil)
+		req, _ := http.NewRequest("GET", "/users/me", nil)
 		w := httptest.NewRecorder()
 		router.ServeHTTP(w, req)
 		assert.Equal(t, http.StatusOK, w.Code)
@@ -711,12 +686,11 @@ func TestDeleteUser_RemovesAPITokens(t *testing.T) {
 }
 
 func TestUpdateLanguageAndDateFormat_RejectUnsupportedValues(t *testing.T) {
-	db, router := setupRouter()
+	db, _ := setupRouter()
 	user := models.User{Username: "picky", Email: "picky@example.com", Password: "x", Language: "en", DateFormat: "eu"}
 	require.NoError(t, db.Create(&user).Error)
-	asUser := func(c *gin.Context) { c.Set("userID", user.ID) }
-	router.PATCH("/users/language", asUser, middleware.ValidateJSONMiddleware(&models.UpdateLanguageInput{}), UpdateLanguage)
-	router.PATCH("/users/date-format", asUser, middleware.ValidateJSONMiddleware(&models.UpdateDateFormatInput{}), UpdateDateFormat)
+	router := routerAs(db, user.ID, config.Config{})
+	mountContacts(router)
 
 	for path, body := range map[string]string{
 		"/users/language":    `{"language":"xx"}`,
@@ -751,21 +725,15 @@ func TestUpdateLanguageAndDateFormat_RejectUnsupportedValues(t *testing.T) {
 // The config reaches these handlers through the request context (set for every
 // route in main.go); demo mode must be honoured from there.
 func TestChangePassword_RefusedInDemoMode(t *testing.T) {
-	db, router := setupRouter()
+	db, _ := setupRouter()
 	hash, _ := services.HashPassword(strongPassword)
 	user := models.User{Username: "demo", Email: "demo@example.com", Password: hash}
 	require.NoError(t, db.Create(&user).Error)
 
-	router.POST("/change-password", func(c *gin.Context) {
-		c.Set("cfg", config.Config{DemoMode: true})
-		c.Set("userID", user.ID)
-		c.Set("validated", &models.ChangePasswordInput{CurrentPassword: strongPassword, NewPassword: strongPasswordAnother})
-		ChangePassword(c)
-	})
+	router := routerAs(db, user.ID, config.Config{DemoMode: true})
+	mountContacts(router)
 
-	req, _ := http.NewRequest("POST", "/change-password", nil)
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
+	w := doJSON(t, router, http.MethodPost, "/users/change-password", ChangePasswordBody{CurrentPassword: strongPassword, NewPassword: strongPasswordAnother})
 	assert.Equal(t, http.StatusForbidden, w.Code)
 
 	var stored models.User

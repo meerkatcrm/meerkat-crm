@@ -1,8 +1,11 @@
 // User settings and preferences API calls
 import { apiJson } from './client';
+import type { components } from '../types/generated/api';
+
+type Schemas = components['schemas'];
 
 export async function updateLanguage(language: string): Promise<string> {
-  const data = await apiJson<{ message?: string } | undefined>('/users/language', {
+  const data = await apiJson<Schemas['LanguageSaved'] | undefined>('/users/language', {
     method: 'PATCH',
     body: JSON.stringify({ language }),
     errorMessage: 'Unable to update language.',
@@ -11,7 +14,7 @@ export async function updateLanguage(language: string): Promise<string> {
 }
 
 export async function updateDateFormat(dateFormat: string): Promise<string> {
-  const data = await apiJson<{ message?: string } | undefined>('/users/date-format', {
+  const data = await apiJson<Schemas['DateFormatSaved'] | undefined>('/users/date-format', {
     method: 'PATCH',
     body: JSON.stringify({ date_format: dateFormat }),
     errorMessage: 'Unable to update date format.',
@@ -20,14 +23,14 @@ export async function updateDateFormat(dateFormat: string): Promise<string> {
 }
 
 export async function getCustomFieldNames(): Promise<string[]> {
-  const data = await apiJson<{ custom_field_names?: string[] } | undefined>('/users/custom-fields', {
+  const data = await apiJson<Schemas['CustomFieldNames'] | undefined>('/users/custom-fields', {
     errorMessage: 'Unable to get custom field names.',
   });
   return data?.custom_field_names || [];
 }
 
 export async function updateCustomFieldNames(names: string[]): Promise<string[]> {
-  const data = await apiJson<{ custom_field_names?: string[] } | undefined>('/users/custom-fields', {
+  const data = await apiJson<Schemas['CustomFieldNamesSaved'] | undefined>('/users/custom-fields', {
     method: 'PATCH',
     body: JSON.stringify({ names }),
     errorMessage: 'Unable to update custom field names.',
@@ -35,26 +38,23 @@ export async function updateCustomFieldNames(names: string[]): Promise<string[]>
   return data?.custom_field_names || names;
 }
 
-export type CircleFilterMode = 'all' | 'include' | 'exclude';
+export type CircleFilter = Schemas['CircleFilter'];
 
-export interface CircleFilter {
-  mode: CircleFilterMode;
-  circles: string[];
-}
+export type CircleFilterMode = CircleFilter['mode'];
 
 // carddav: which circles Meerkat's built-in CardDAV server shows the user's devices.
 // birthday: which circles' contacts appear in upcoming birthdays.
 export type CircleFilterName = 'carddav' | 'birthday';
 
 export async function getCircleFilter(name: CircleFilterName): Promise<CircleFilter> {
-  const data = await apiJson<Partial<CircleFilter> | undefined>(`/users/${name}-circle-filter`, {
+  const data = await apiJson<CircleFilter | undefined>(`/users/${name}-circle-filter`, {
     errorMessage: 'Unable to get the circle filter.',
   });
   return { mode: data?.mode ?? 'all', circles: data?.circles ?? [] };
 }
 
 export async function updateCircleFilter(name: CircleFilterName, filter: CircleFilter): Promise<CircleFilter> {
-  const data = await apiJson<Partial<CircleFilter> | undefined>(`/users/${name}-circle-filter`, {
+  const data = await apiJson<CircleFilter | undefined>(`/users/${name}-circle-filter`, {
     method: 'PATCH',
     body: JSON.stringify(filter),
     errorMessage: 'Unable to update the circle filter.',
@@ -63,7 +63,7 @@ export async function updateCircleFilter(name: CircleFilterName, filter: CircleF
 }
 
 export async function updateEnabledContactFields(fields: string[]): Promise<string[]> {
-  const data = await apiJson<{ enabled_contact_fields?: string[] } | undefined>('/users/enabled-contact-fields', {
+  const data = await apiJson<Schemas['EnabledContactFieldsSaved'] | undefined>('/users/enabled-contact-fields', {
     method: 'PATCH',
     body: JSON.stringify({ fields }),
     errorMessage: 'Unable to update enabled contact fields.',
@@ -89,7 +89,7 @@ export async function setSelfContact(contactId: number | null): Promise<number |
 }
 
 export async function updateContactFieldDisplay(hideEmpty: boolean): Promise<boolean> {
-  const data = await apiJson<{ hide_empty_contact_fields?: boolean } | undefined>('/users/contact-field-display', {
+  const data = await apiJson<Schemas['ContactFieldDisplaySaved'] | undefined>('/users/contact-field-display', {
     method: 'PATCH',
     body: JSON.stringify({ hide_empty_contact_fields: hideEmpty }),
     errorMessage: 'Unable to update contact field display.',
