@@ -151,21 +151,10 @@ func parsePositiveOrDefault(raw string, fallback int) int {
 	return value
 }
 
-// findOwned loads the row of type T with the given id that belongs to userID, or
-// answers 404 (500 on a database error) and returns false. Pass a db that already
+// loadOwned loads the row of type T with the given id that belongs to userID, or
+// returns the 404 (500 on a database error) to answer with. Pass a db that already
 // carries any Preload. The id is always bound as a value: GORM runs a non-numeric
 // string given as an inline condition as raw SQL.
-func findOwned[T any](c *gin.Context, db *gorm.DB, userID uint, id any, resource string) (T, bool) {
-	row, err := loadOwned[T](db, userID, id, resource)
-	if err != nil {
-		apperrors.AbortWithError(c, err)
-		return row, false
-	}
-	return row, true
-}
-
-// loadOwned is findOwned for operation handlers, which return the error instead
-// of writing it.
 func loadOwned[T any](db *gorm.DB, userID uint, id any, resource string) (T, *apperrors.AppError) {
 	var row T
 	if err := db.Where("user_id = ?", userID).First(&row, "id = ?", id).Error; err != nil {

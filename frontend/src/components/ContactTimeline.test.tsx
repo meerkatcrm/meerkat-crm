@@ -17,11 +17,13 @@ const activity: Activity = {
   description: 'Pizza',
   location: 'Berlin',
   date,
+  end_date: null,
+  image: '',
   CreatedAt: '',
   UpdatedAt: '',
   contacts: [
-    { ID: 8, firstname: 'Anna', lastname: 'Schmidt', nickname: 'Annie' },
-    { ID: 9, firstname: 'Ben', lastname: 'Meyer' },
+    { ID: 8, firstname: 'Anna', lastname: 'Schmidt', nickname: 'Annie', circles: [] },
+    { ID: 9, firstname: 'Ben', lastname: 'Meyer', nickname: '', circles: [] },
   ],
 };
 const completion: ReminderCompletion = { ID: 3, contact_id: 1, message: 'Called Anna', completed_at: date, CreatedAt: '', UpdatedAt: '' };

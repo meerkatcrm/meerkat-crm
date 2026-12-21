@@ -4,6 +4,46 @@
  */
 
 export interface paths {
+    "/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the activities, the latest first, with search, date range and paging */
+        get: operations["list-activities"];
+        put?: never;
+        /** Add an activity */
+        post: operations["create-activity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activities/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get an activity and the contacts who took part */
+        get: operations["get-activity"];
+        /**
+         * Replace an activity's details
+         * @description Every field is replaced: a description, location or end date left out is removed. The contacts are the exception; left out, they stay.
+         */
+        put: operations["update-activity"];
+        post?: never;
+        /** Delete an activity */
+        delete: operations["delete-activity"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/backups": {
         parameters: {
             query?: never;
@@ -381,6 +421,23 @@ export interface paths {
         post?: never;
         /** Move a contact to the trash */
         delete: operations["delete-contact"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/{id}/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the activities a contact took part in */
+        get: operations["list-contact-activities"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1047,6 +1104,8 @@ export interface components {
             ID: number;
             /** Format: date-time */
             UpdatedAt: string;
+            /** @description The contacts who took part. Left out when there are none, and where the list was not asked for. */
+            contacts?: components["schemas"]["ActivityContact"][];
             /** Format: date-time */
             date: string;
             description: string;
@@ -1059,6 +1118,46 @@ export interface components {
             image: string;
             location: string;
             title: string;
+        };
+        ActivityBody: {
+            /** @description The contacts who took part. On update, left out or null keeps them and an empty list removes them all. */
+            contact_ids?: number[] | null;
+            /** Format: date-time */
+            date: string;
+            description?: string;
+            /**
+             * Format: date-time
+             * @description Last day of an activity that spans several days. Not before date; on the same day it is dropped.
+             */
+            end_date?: string | null;
+            location?: string;
+            title: string;
+        } & {
+            [key: string]: unknown;
+        };
+        ActivityContact: {
+            /** Format: int64 */
+            ID: number;
+            circles: string[];
+            firstname: string;
+            lastname: string;
+            nickname: string;
+        };
+        ActivityList: {
+            activities: components["schemas"]["Activity"][];
+        };
+        ActivityPage: {
+            activities: components["schemas"]["Activity"][];
+            /** Format: int64 */
+            limit: number;
+            /** Format: int64 */
+            page: number;
+            /** Format: int64 */
+            total: number;
+        };
+        ActivitySaved: {
+            activity: components["schemas"]["Activity"];
+            message: string;
         };
         Backup: {
             /** Format: date-time */
@@ -1997,6 +2096,178 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    "list-activities": {
+        parameters: {
+            query?: {
+                /** @description Page number, from 1 (default 1) */
+                page?: string;
+                /** @description Page size, 1 to 100 (default 25) */
+                limit?: string;
+                /** @description Set to contacts to get each activity's contacts too */
+                include?: string;
+                /** @description Words found in the title, description or location, or in the name of a contact who took part */
+                search?: string;
+                /** @description First day, YYYY-MM-DD; ignored when not a date. An activity over several days matches on any of them */
+                fromDate?: string;
+                /** @description Last day, inclusive, YYYY-MM-DD; ignored when not a date */
+                toDate?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityPage"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "create-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivityBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivitySaved"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Activity"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivityBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Activity"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "delete-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "list-backups": {
         parameters: {
             query?: never;
@@ -2810,6 +3081,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-contact-activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityList"];
                 };
             };
             /** @description Error */

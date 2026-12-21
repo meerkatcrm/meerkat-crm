@@ -107,14 +107,6 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 				protected.DELETE("/"+path+"/:id/image", func(c *gin.Context) { controllers.DeleteItemImage(c, cfg, item) })
 			}
 
-			// Activity routes
-			protected.GET("/contacts/:id/activities", controllers.GetActivitiesForContact)
-			protected.POST("/activities", middleware.ValidateJSONMiddleware(&models.ActivityInput{}), controllers.CreateActivity)
-			protected.GET("/activities", controllers.GetActivities)
-			protected.GET("/activities/:id", controllers.GetActivity)
-			protected.PUT("/activities/:id", middleware.ValidateJSONMiddleware(&models.ActivityInput{}), controllers.UpdateActivity)
-			protected.DELETE("/activities/:id", controllers.DeleteActivity)
-
 			// Graph/Network visualization route
 			protected.GET("/graph", controllers.GetGraph)
 
@@ -208,6 +200,7 @@ func RegisterOperations(public, protected, admin huma.API) {
 	controllers.RegisterDataExportOperations(protected)
 	controllers.RegisterNoteOperations(protected)
 	controllers.RegisterReminderOperations(protected)
+	controllers.RegisterActivityOperations(protected)
 	controllers.RegisterTrashOperations(protected)
 	controllers.RegisterIcsFeedOperations(protected)
 	controllers.RegisterSearchOperations(protected)

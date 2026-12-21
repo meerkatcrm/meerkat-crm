@@ -1060,49 +1060,6 @@ func TestUpdateContact_EmploymentFieldsWhitespaceCreatesNoEntry(t *testing.T) {
 	assert.Empty(t, employmentEntries(t, db, contact.ID))
 }
 
-// Without the route-level guard, a non-numeric id must still be bound as a value
-// instead of reaching GORM as an inline (raw SQL) condition. (Huma operations,
-// such as the note, contact, relationship and reminder ones, type their ids as integers, so they cannot get one.)
-func TestContactHandlers_TreatANonNumericIDAsAValue(t *testing.T) {
-	db, router := setupRouter()
-	var user models.User
-	db.First(&user)
-	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Mine"}).Error)
-
-	router.GET("/contacts/:id/activities", GetActivitiesForContact)
-	router.GET("/activities/:id", GetActivity)
-
-	// True for every row: as raw SQL it would match the caller's first record.
-	injected := url.PathEscape("EXISTS(SELECT 1 FROM users)")
-	for _, path := range []string{
-		"/contacts/" + injected + "/activities",
-		"/activities/" + injected,
-	} {
-		req, _ := http.NewRequest("GET", path, nil)
-		w := httptest.NewRecorder()
-		router.ServeHTTP(w, req)
-		assert.Equal(t, http.StatusNotFound, w.Code, path)
-	}
-
-	// Handlers that write look their row up before reading the body.
-	require.NoError(t, db.Create(&models.Relationship{UserID: user.ID, ContactID: 1, Name: "Kid", Type: "child"}).Error)
-	router.DELETE("/activities/:id", DeleteActivity)
-	for _, route := range [][2]string{
-		{"DELETE", "/activities/" + injected},
-	} {
-		req, _ := http.NewRequest(route[0], route[1], nil)
-		w := httptest.NewRecorder()
-		router.ServeHTTP(w, req)
-		assert.Equal(t, http.StatusNotFound, w.Code, route[0]+" "+route[1])
-	}
-
-	var contacts, relationships int64
-	db.Model(&models.Contact{}).Count(&contacts)
-	db.Model(&models.Relationship{}).Count(&relationships)
-	assert.Equal(t, int64(1), contacts)
-	assert.Equal(t, int64(1), relationships)
-}
-
 // Note (vCard NOTE, issue #290) is written by update and can be requested on its own,
 // which is how the contact page loads it.
 func TestUpdateContact_NotePersistsAndIsSelectable(t *testing.T) {

@@ -199,19 +199,6 @@ func toEmploymentHistory(e models.EmploymentHistory) EmploymentHistory {
 	}
 }
 
-// Activity is something done with one or more contacts.
-type Activity struct {
-	ID          uint       `json:"ID"`
-	CreatedAt   time.Time  `json:"CreatedAt"`
-	UpdatedAt   time.Time  `json:"UpdatedAt"`
-	Title       string     `json:"title"`
-	Description string     `json:"description"`
-	Location    string     `json:"location"`
-	Date        time.Time  `json:"date"`
-	EndDate     *time.Time `json:"end_date" nullable:"true" doc:"Last day of an activity that spans several days"`
-	Image       string     `json:"image" doc:"File name of the activity's image, empty when it has none. Served by GET /activities/{id}/image."`
-}
-
 // EmploymentHistory is one job of a contact.
 type EmploymentHistory struct {
 	ID           uint      `json:"ID"`
@@ -259,14 +246,8 @@ func toContact(c models.Contact) Contact {
 		Organization: c.Organization, Department: c.Department, JobTitle: c.JobTitle, Role: c.Role,
 		Archived: c.Archived,
 
-		Relationships: mapSlice(c.Relationships, toRelationship),
-		Activities: mapSlice(c.Activities, func(a models.Activity) Activity {
-			return Activity{
-				ID: a.ID, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt,
-				Title: a.Title, Description: a.Description, Location: a.Location,
-				Date: a.Date, EndDate: a.EndDate, Image: a.Image,
-			}
-		}),
+		Relationships:       mapSlice(c.Relationships, toRelationship),
+		Activities:          mapSlice(c.Activities, toActivity),
 		Notes:               toNotes(c.Notes),
 		Reminders:           mapSlice(c.Reminders, toReminder),
 		EmploymentHistories: mapSlice(c.EmploymentHistories, toEmploymentHistory),

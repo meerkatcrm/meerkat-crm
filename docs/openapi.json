@@ -17,6 +17,13 @@
             "format": "date-time",
             "type": "string"
           },
+          "contacts": {
+            "description": "The contacts who took part. Left out when there are none, and where the list was not asked for.",
+            "items": {
+              "$ref": "#/components/schemas/ActivityContact"
+            },
+            "type": "array"
+          },
           "date": {
             "format": "date-time",
             "type": "string"
@@ -53,6 +60,147 @@
           "date",
           "end_date",
           "image"
+        ],
+        "type": "object"
+      },
+      "ActivityBody": {
+        "additionalProperties": true,
+        "properties": {
+          "contact_ids": {
+            "description": "The contacts who took part. On update, left out or null keeps them and an empty list removes them all.",
+            "items": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 1000,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "date": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "end_date": {
+            "description": "Last day of an activity that spans several days. Not before date; on the same day it is dropped.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "location": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "date"
+        ],
+        "type": "object"
+      },
+      "ActivityContact": {
+        "additionalProperties": false,
+        "properties": {
+          "ID": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "circles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "firstname": {
+            "type": "string"
+          },
+          "lastname": {
+            "type": "string"
+          },
+          "nickname": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ID",
+          "firstname",
+          "lastname",
+          "nickname",
+          "circles"
+        ],
+        "type": "object"
+      },
+      "ActivityList": {
+        "additionalProperties": false,
+        "properties": {
+          "activities": {
+            "items": {
+              "$ref": "#/components/schemas/Activity"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "activities"
+        ],
+        "type": "object"
+      },
+      "ActivityPage": {
+        "additionalProperties": false,
+        "properties": {
+          "activities": {
+            "items": {
+              "$ref": "#/components/schemas/Activity"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "page": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "activities",
+          "total",
+          "page",
+          "limit"
+        ],
+        "type": "object"
+      },
+      "ActivitySaved": {
+        "additionalProperties": false,
+        "properties": {
+          "activity": {
+            "$ref": "#/components/schemas/Activity"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "activity"
         ],
         "type": "object"
       },
@@ -3154,6 +3302,274 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/activities": {
+      "get": {
+        "operationId": "list-activities",
+        "parameters": [
+          {
+            "description": "Page number, from 1 (default 1)",
+            "explode": false,
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "description": "Page number, from 1 (default 1)",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size, 1 to 100 (default 25)",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "Page size, 1 to 100 (default 25)",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Set to contacts to get each activity's contacts too",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "description": "Set to contacts to get each activity's contacts too",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Words found in the title, description or location, or in the name of a contact who took part",
+            "explode": false,
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "description": "Words found in the title, description or location, or in the name of a contact who took part",
+              "type": "string"
+            }
+          },
+          {
+            "description": "First day, YYYY-MM-DD; ignored when not a date. An activity over several days matches on any of them",
+            "explode": false,
+            "in": "query",
+            "name": "fromDate",
+            "schema": {
+              "description": "First day, YYYY-MM-DD; ignored when not a date. An activity over several days matches on any of them",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Last day, inclusive, YYYY-MM-DD; ignored when not a date",
+            "explode": false,
+            "in": "query",
+            "name": "toDate",
+            "schema": {
+              "description": "Last day, inclusive, YYYY-MM-DD; ignored when not a date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List the activities, the latest first, with search, date range and paging",
+        "tags": [
+          "activities"
+        ]
+      },
+      "post": {
+        "operationId": "create-activity",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivityBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivitySaved"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Add an activity",
+        "tags": [
+          "activities"
+        ]
+      }
+    },
+    "/activities/{id}": {
+      "delete": {
+        "operationId": "delete-activity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Delete an activity",
+        "tags": [
+          "activities"
+        ]
+      },
+      "get": {
+        "operationId": "get-activity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Activity"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get an activity and the contacts who took part",
+        "tags": [
+          "activities"
+        ]
+      },
+      "put": {
+        "description": "Every field is replaced: a description, location or end date left out is removed. The contacts are the exception; left out, they stay.",
+        "operationId": "update-activity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivityBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Activity"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Replace an activity's details",
+        "tags": [
+          "activities"
+        ]
+      }
+    },
     "/admin/backups": {
       "get": {
         "operationId": "list-backups",
@@ -4299,6 +4715,49 @@
         "summary": "Replace a contact's fields",
         "tags": [
           "contacts"
+        ]
+      }
+    },
+    "/contacts/{id}/activities": {
+      "get": {
+        "operationId": "list-contact-activities",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List the activities a contact took part in",
+        "tags": [
+          "activities"
         ]
       }
     },

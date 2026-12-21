@@ -20,13 +20,15 @@ const notes = vi.mocked(notesApi);
 const activities = vi.mocked(activitiesApi);
 
 const note: Note = { ID: 1, content: 'Hello', date: '2026-03-15T00:00:00Z', CreatedAt: '', UpdatedAt: '', contact_id: null, image: '' };
-const person = { ID: 9, firstname: 'Anna', lastname: 'Schmidt' };
+const person = { ID: 9, firstname: 'Anna', lastname: 'Schmidt', nickname: '', circles: [] };
 const activity: Activity = {
   ID: 2,
   title: 'Lunch',
   description: 'Pizza',
   location: 'Berlin',
   date: '2026-04-01T00:00:00Z',
+  end_date: null,
+  image: '',
   CreatedAt: '',
   UpdatedAt: '',
   contacts: [person],
@@ -78,7 +80,7 @@ test('editing an activity fills the form; the participant picker searches on its
     activityEndDate: '',
     activityContacts: [person],
     itemId: 2,
-    image: undefined,
+    image: '',
   });
   // No bulk contact fetch: the backend caps a page at 100, so it could never be complete.
   expect(contacts.getContacts).not.toHaveBeenCalled();

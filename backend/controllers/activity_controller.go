@@ -1,77 +1,200 @@
 package controllers
 
 import (
-	"errors"
+	"context"
+	"meerkat/api"
 	"meerkat/carddav"
 	apperrors "meerkat/errors"
 	"meerkat/logger"
-	"meerkat/middleware"
 	"meerkat/models"
 	"meerkat/services"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/danielgtaylor/huma/v2"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
-// activityEndDate is the end date to store for the input. ok is false, and the request
-// is answered, when the end date is before the date.
-func activityEndDate(c *gin.Context, input *models.ActivityInput) (endDate *time.Time, ok bool) {
-	endDate, ok = models.ActivityEndDate(input.Date, input.EndDate)
-	if !ok {
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("end_date", "must not be before date"))
-	}
-	return endDate, ok
+// RegisterActivityOperations adds the activity operations to a, the authenticated API.
+func RegisterActivityOperations(a huma.API) {
+	tags := []string{"activities"}
+	api.Register(a, huma.Operation{
+		OperationID: "list-contact-activities", Method: http.MethodGet, Path: "/contacts/{id}/activities",
+		Summary: "List the activities a contact took part in", Tags: tags,
+	}, listContactActivities)
+	api.Register(a, huma.Operation{
+		OperationID: "create-activity", Method: http.MethodPost, Path: "/activities",
+		Summary: "Add an activity", Tags: tags,
+	}, createActivity)
+	api.Register(a, huma.Operation{
+		OperationID: "list-activities", Method: http.MethodGet, Path: "/activities",
+		Summary: "List the activities, the latest first, with search, date range and paging", Tags: tags,
+	}, listActivities)
+	api.Register(a, huma.Operation{
+		OperationID: "get-activity", Method: http.MethodGet, Path: "/activities/{id}",
+		Summary: "Get an activity and the contacts who took part", Tags: tags,
+	}, getActivity)
+	api.Register(a, huma.Operation{
+		OperationID: "update-activity", Method: http.MethodPut, Path: "/activities/{id}",
+		Summary: "Replace an activity's details", Tags: tags,
+		Description: "Every field is replaced: a description, location or end date left out is removed. " +
+			"The contacts are the exception; left out, they stay.",
+	}, updateActivity)
+	api.Register(a, huma.Operation{
+		OperationID: "delete-activity", Method: http.MethodDelete, Path: "/activities/{id}",
+		Summary: "Delete an activity", Tags: tags,
+	}, deleteActivity)
 }
 
-func CreateActivity(c *gin.Context) {
-	// Get validated input from validation middleware
-	activityInput, err := middleware.GetValidated[models.ActivityInput](c)
-	if err != nil {
-		apperrors.AbortWithError(c, err)
-		return
-	}
+// ActivityBody is the request body that creates or replaces an activity.
+type ActivityBody struct {
+	api.AcceptUnknownFields
+	Title       string     `json:"title" validate:"required,min=1,max=200" maxLength:"200"`
+	Description string     `json:"description,omitempty" validate:"max=2000" maxLength:"2000"`
+	Location    string     `json:"location,omitempty" validate:"max=300" maxLength:"300"`
+	Date        time.Time  `json:"date" validate:"required"`
+	EndDate     *time.Time `json:"end_date,omitempty" nullable:"true" doc:"Last day of an activity that spans several days. Not before date; on the same day it is dropped."`
+	ContactIDs  []uint     `json:"contact_ids" required:"false" maxItems:"1000" doc:"The contacts who took part. On update, left out or null keeps them and an empty list removes them all."`
+}
 
-	endDate, ok := activityEndDate(c, activityInput)
+func (b *ActivityBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {
+	return api.ValidateBody(prefix, b)
+}
+
+// ActivityContact is a contact who took part in an activity.
+type ActivityContact struct {
+	ID        uint     `json:"ID"`
+	Firstname string   `json:"firstname"`
+	Lastname  string   `json:"lastname"`
+	Nickname  string   `json:"nickname"`
+	Circles   []string `json:"circles" nullable:"false"`
+}
+
+// Activity is something done with one or more contacts.
+type Activity struct {
+	ID          uint              `json:"ID"`
+	CreatedAt   time.Time         `json:"CreatedAt"`
+	UpdatedAt   time.Time         `json:"UpdatedAt"`
+	Title       string            `json:"title"`
+	Description string            `json:"description"`
+	Location    string            `json:"location"`
+	Date        time.Time         `json:"date"`
+	EndDate     *time.Time        `json:"end_date" nullable:"true" doc:"Last day of an activity that spans several days"`
+	Image       string            `json:"image" doc:"File name of the activity's image, empty when it has none. Served by GET /activities/{id}/image."`
+	Contacts    []ActivityContact `json:"contacts,omitempty" nullable:"false" doc:"The contacts who took part. Left out when there are none, and where the list was not asked for."`
+}
+
+func toActivity(a models.Activity) Activity {
+	activity := Activity{
+		ID: a.ID, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt,
+		Title: a.Title, Description: a.Description, Location: a.Location,
+		Date: a.Date, EndDate: a.EndDate, Image: a.Image,
+	}
+	for _, c := range a.Contacts {
+		activity.Contacts = append(activity.Contacts, ActivityContact{
+			ID: c.ID, Firstname: c.Firstname, Lastname: c.Lastname, Nickname: c.Nickname, Circles: mapSlice(c.Circles, same),
+		})
+	}
+	return activity
+}
+
+// ActivitySaved is the response to creating an activity.
+type ActivitySaved struct {
+	Message  string   `json:"message"`
+	Activity Activity `json:"activity"`
+}
+
+// ActivityList is the list of a contact's activities.
+type ActivityList struct {
+	Activities []Activity `json:"activities" nullable:"false"`
+}
+
+// ActivityPage is one page of activities.
+type ActivityPage struct {
+	Activities []Activity `json:"activities" nullable:"false"`
+	Total      int64      `json:"total"`
+	Page       int        `json:"page"`
+	Limit      int        `json:"limit"`
+}
+
+type activityBodyInput struct {
+	Body ActivityBody
+}
+
+type idActivityBodyInput struct {
+	ID   uint `path:"id" minimum:"1"`
+	Body ActivityBody
+}
+
+type listActivitiesInput struct {
+	// Strings, so a value that does not parse falls back to its default instead of failing.
+	Page     string `query:"page" doc:"Page number, from 1 (default 1)"`
+	Limit    string `query:"limit" doc:"Page size, 1 to 100 (default 25)"`
+	Include  string `query:"include" doc:"Set to contacts to get each activity's contacts too"`
+	Search   string `query:"search" doc:"Words found in the title, description or location, or in the name of a contact who took part"`
+	FromDate string `query:"fromDate" doc:"First day, YYYY-MM-DD; ignored when not a date. An activity over several days matches on any of them"`
+	ToDate   string `query:"toDate" doc:"Last day, inclusive, YYYY-MM-DD; ignored when not a date"`
+}
+
+// activityEndDate is the end date to store for the body, or an error when it is
+// before the date.
+func activityEndDate(body *ActivityBody) (*time.Time, error) {
+	endDate, ok := models.ActivityEndDate(body.Date, body.EndDate)
 	if !ok {
-		return
+		return nil, apperrors.ErrInvalidInput("end_date", "must not be before date")
 	}
+	return endDate, nil
+}
 
-	// Fetch the contacts from the database using the ContactIDs
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+// participantNames loads a contact as an activity shows it.
+func participantNames(userID uint) func(*gorm.DB) *gorm.DB {
+	return func(db *gorm.DB) *gorm.DB {
+		return db.Select("ID", "Firstname", "Lastname", "Nickname", "Circles").Where("user_id = ?", userID)
 	}
+}
+
+// participants loads the caller's contacts with these ids; nil for none. Every id
+// has to be one of theirs; one given twice counts once.
+func participants(r request, ids []uint) ([]models.Contact, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	ids = slices.Compact(slices.Sorted(slices.Values(ids)))
 	var contacts []models.Contact
-	if len(activityInput.ContactIDs) > 0 {
-		if err := db.Where("user_id = ? AND id IN ?", userID, activityInput.ContactIDs).Find(&contacts).Error; err != nil {
-			logger.FromContext(c).Error().Err(err).Uints("contact_ids", activityInput.ContactIDs).Msg("Error finding contacts with IDs")
-			apperrors.AbortWithError(c, apperrors.ErrNotFound("One or more contacts"))
-			return
-		}
+	if err := r.db.Where("user_id = ? AND id IN ?", r.userID, ids).Find(&contacts).Error; err != nil {
+		logger.FromContext(r.c).Error().Err(err).Uints("contact_ids", ids).Msg("Error finding contacts with IDs")
+		return nil, apperrors.ErrDatabase("Failed to find contacts").WithError(err)
+	}
+	if len(contacts) != len(ids) {
+		return nil, apperrors.ErrNotFound("One or more contacts")
+	}
+	return contacts, nil
+}
 
-		if len(contacts) != len(activityInput.ContactIDs) {
-			apperrors.AbortWithError(c, apperrors.ErrNotFound("One or more contacts"))
-			return
-		}
+func createActivity(ctx context.Context, in *activityBodyInput) (*out[ActivitySaved], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	endDate, err := activityEndDate(&in.Body)
+	if err != nil {
+		return nil, err
+	}
+	contacts, err := participants(r, in.Body.ContactIDs)
+	if err != nil {
+		return nil, err
 	}
 
-	// Create a new activity without the associations initially
 	activity := models.Activity{
-		UserID:      userID,
-		Title:       activityInput.Title,
-		Date:        activityInput.Date,
-		EndDate:     endDate,
-		Description: activityInput.Description,
-		Location:    activityInput.Location,
+		UserID: r.userID, Title: in.Body.Title, Date: in.Body.Date, EndDate: endDate,
+		Description: in.Body.Description, Location: in.Body.Location,
 	}
 	// The activity and its participants are saved together or not at all.
-	if txErr := db.Transaction(func(tx *gorm.DB) error {
+	if txErr := r.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(&activity).Error; err != nil {
 			return err
 		}
@@ -80,74 +203,41 @@ func CreateActivity(c *gin.Context) {
 		}
 		return tx.Model(&activity).Association("Contacts").Append(contacts)
 	}); txErr != nil {
-		logger.FromContext(c).Error().Err(txErr).Msg("Error saving activity to database")
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to save activity").WithError(txErr))
-		return
+		logger.FromContext(r.c).Error().Err(txErr).Msg("Error saving activity to database")
+		return nil, apperrors.ErrDatabase("Failed to save activity").WithError(txErr)
 	}
 
-	go services.TriggerWebhooks(db, currentConfig(c), userID, "activity.created", activity, middleware.RequestClock(c))
-	c.JSON(http.StatusOK, gin.H{"message": "Activity created successfully", "activity": activity})
+	go services.TriggerWebhooks(r.db, r.cfg(), r.userID, "activity.created", activity, r.clock())
+	return respond(ActivitySaved{Message: "Activity created successfully", Activity: toActivity(activity)}), nil
 }
 
-func GetActivity(c *gin.Context) {
-	id := c.Param("id")
-	var activity models.Activity
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+func getActivity(ctx context.Context, in *idInput) (*out[Activity], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
-
-	if err := db.Preload("Contacts", func(db *gorm.DB) *gorm.DB {
-		return db.Select("ID", "Firstname", "Lastname", "Circles").Where("user_id = ?", userID)
-	}).Where("user_id = ?", userID).First(&activity, "id = ?", id).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			apperrors.AbortWithError(c, apperrors.ErrNotFound("Activity").WithDetails("id", id))
-		} else {
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve activity").WithError(err))
-		}
-		return
+	activity, appErr := loadOwned[models.Activity](r.db.Preload("Contacts", participantNames(r.userID)), r.userID, in.ID, "Activity")
+	if appErr != nil {
+		return nil, appErr
 	}
-
-	c.JSON(http.StatusOK, activity)
+	return respond(toActivity(activity)), nil
 }
 
-func GetActivities(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+func listActivities(ctx context.Context, in *listActivitiesInput) (*out[ActivityPage], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
+	pagination := paginationOf(in.Page, in.Limit)
+	search := strings.ToLower(strings.TrimSpace(in.Search))
 
-	// Get pagination parameters from query
-	pagination := GetPaginationParams(c)
-
-	includeContacts := c.DefaultQuery("include", "") == "contacts"
-	search := strings.ToLower(strings.TrimSpace(c.Query("search")))
-	fromDateStr := c.Query("fromDate")
-	toDateStr := c.Query("toDate")
-
-	var activities []models.Activity
-	var total int64
-
-	baseQuery := db.Model(&models.Activity{}).
-		Where("activities.user_id = ?", userID)
-
-	// Apply date filters
-	if fromDateStr != "" {
-		if fromDate, err := time.Parse("2006-01-02", fromDateStr); err == nil {
-			// An activity over several days matches on any of them.
-			baseQuery = baseQuery.Where("(activities.date >= ? OR activities.end_date >= ?)", fromDate, fromDate)
-		}
+	baseQuery := r.db.Model(&models.Activity{}).Where("activities.user_id = ?", r.userID)
+	if from, err := time.Parse("2006-01-02", in.FromDate); err == nil {
+		// An activity over several days matches on any of them.
+		baseQuery = baseQuery.Where("(activities.date >= ? OR activities.end_date >= ?)", from, from)
 	}
-	if toDateStr != "" {
-		if toDate, err := time.Parse("2006-01-02", toDateStr); err == nil {
-			// Add one day to include the entire end date
-			toDate = toDate.AddDate(0, 0, 1)
-			baseQuery = baseQuery.Where("activities.date < ?", toDate)
-		}
+	if to, err := time.Parse("2006-01-02", in.ToDate); err == nil {
+		baseQuery = baseQuery.Where("activities.date < ?", to.AddDate(0, 0, 1)) // through the whole last day
 	}
 
 	if match, ok := ftsMatch(search); ok {
@@ -157,12 +247,12 @@ func GetActivities(c *gin.Context) {
 				" OR activities.id IN (SELECT activity_contacts.activity_id FROM activity_contacts"+
 				" JOIN contacts ON contacts.id = activity_contacts.contact_id AND contacts.user_id = ? AND contacts.deleted_at IS NULL"+
 				" WHERE contacts.id IN (SELECT rowid FROM contacts_fts WHERE contacts_fts MATCH ?))",
-			match, userID, "{firstname lastname nickname} : ("+match+")")
+			match, r.userID, "{firstname lastname nickname} : ("+match+")")
 	} else if search != "" {
 		baseQuery = baseQuery.
 			Select("DISTINCT activities.*").
 			Joins("LEFT JOIN activity_contacts ON activity_contacts.activity_id = activities.id").
-			Joins("LEFT JOIN contacts ON contacts.id = activity_contacts.contact_id AND contacts.user_id = ? AND contacts.deleted_at IS NULL", userID).
+			Joins("LEFT JOIN contacts ON contacts.id = activity_contacts.contact_id AND contacts.user_id = ? AND contacts.deleted_at IS NULL", r.userID).
 			Where(likeAny(
 				"LOWER(activities.title)",
 				"LOWER(activities.description)",
@@ -173,85 +263,52 @@ func GetActivities(c *gin.Context) {
 			), searchArg(search))
 	}
 
-	countQuery := baseQuery.Session(&gorm.Session{})
-	if err := countQuery.Count(&total).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to count activities").WithError(err))
-		return
+	var total int64
+	if err := baseQuery.Session(&gorm.Session{}).Count(&total).Error; err != nil {
+		return nil, apperrors.ErrDatabase("Failed to count activities").WithError(err)
 	}
 
 	query := baseQuery.Session(&gorm.Session{}).
 		Order("activities.date DESC, activities.id DESC").
 		Limit(pagination.Limit).
 		Offset(pagination.Offset)
-
-	if includeContacts {
-		query = query.Preload("Contacts", func(db *gorm.DB) *gorm.DB {
-			return db.Select("ID", "Firstname", "Lastname", "Circles").Where("user_id = ?", userID)
-		})
-		logger.FromContext(c).Debug().Msg("Preloading contacts for activities")
+	if in.Include == "contacts" {
+		query = query.Preload("Contacts", participantNames(r.userID))
 	}
-
+	var activities []models.Activity
 	if err := query.Find(&activities).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve activities").WithError(err))
-		return
+		return nil, apperrors.ErrDatabase("Failed to retrieve activities").WithError(err)
 	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"activities": activities,
-		"total":      total,
-		"page":       pagination.Page,
-		"limit":      pagination.Limit,
-	})
+	return respond(ActivityPage{
+		Activities: mapSlice(activities, toActivity), Total: total, Page: pagination.Page, Limit: pagination.Limit,
+	}), nil
 }
 
-func UpdateActivity(c *gin.Context) {
-	id := c.Param("id")
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	activity, ok := findOwned[models.Activity](c, db.Preload("Contacts", "contacts.user_id = ?", userID), userID, id, "Activity")
-	if !ok {
-		return
-	}
-
-	// Get validated input from validation middleware
-	activityInput, err := middleware.GetValidated[models.ActivityInput](c)
+func updateActivity(ctx context.Context, in *idActivityBodyInput) (*out[Activity], error) {
+	r, err := requestOf(ctx)
 	if err != nil {
-		apperrors.AbortWithError(c, err)
-		return
+		return nil, err
+	}
+	activity, appErr := loadOwned[models.Activity](r.db.Preload("Contacts", "contacts.user_id = ?", r.userID), r.userID, in.ID, "Activity")
+	if appErr != nil {
+		return nil, appErr
 	}
 
-	// Updateable fields
-	activity.Title = activityInput.Title
-	activity.Description = activityInput.Description
-	activity.Location = activityInput.Location
-	activity.Date = activityInput.Date
-	if activity.EndDate, ok = activityEndDate(c, activityInput); !ok {
-		return
+	activity.Title = in.Body.Title
+	activity.Description = in.Body.Description
+	activity.Location = in.Body.Location
+	activity.Date = in.Body.Date
+	if activity.EndDate, err = activityEndDate(&in.Body); err != nil {
+		return nil, err
 	}
-
-	// Fetch the new participants if contact_ids are provided
-	var contacts []models.Contact
-	if len(activityInput.ContactIDs) > 0 {
-		if err := db.Where("user_id = ? AND id IN ?", userID, activityInput.ContactIDs).Find(&contacts).Error; err != nil {
-			logger.FromContext(c).Error().Err(err).Uints("contact_ids", activityInput.ContactIDs).Msg("Error finding contacts with IDs")
-			apperrors.AbortWithError(c, apperrors.ErrNotFound("One or more contacts"))
-			return
-		}
-
-		if len(contacts) != len(activityInput.ContactIDs) {
-			apperrors.AbortWithError(c, apperrors.ErrNotFound("One or more contacts"))
-			return
-		}
+	contacts, err := participants(r, in.Body.ContactIDs)
+	if err != nil {
+		return nil, err
 	}
 
 	// The participants and the activity change together or not at all.
-	if err := db.Transaction(func(tx *gorm.DB) error {
-		if activityInput.ContactIDs != nil {
+	if err := r.db.Transaction(func(tx *gorm.DB) error {
+		if in.Body.ContactIDs != nil {
 			if err := tx.Model(&activity).Association("Contacts").Replace(contacts); err != nil {
 				return err
 			}
@@ -260,80 +317,55 @@ func UpdateActivity(c *gin.Context) {
 		// participant's Contact hooks.
 		return tx.Omit(clause.Associations).Save(&activity).Error
 	}); err != nil {
-		logger.FromContext(c).Error().Err(err).Msg("Error saving activity")
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to save activity").WithError(err))
-		return
+		logger.FromContext(r.c).Error().Err(err).Msg("Error saving activity")
+		return nil, apperrors.ErrDatabase("Failed to save activity").WithError(err)
 	}
 
-	// Reload the activity with contacts to return complete data
-	if err := db.Preload("Contacts", "contacts.user_id = ?", userID).Where("user_id = ?", userID).First(&activity, "id = ?", id).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to reload activity").WithError(err))
-		return
+	// Reload the activity with its contacts, for the response and the webhook.
+	if err := r.db.Preload("Contacts", "contacts.user_id = ?", r.userID).Where("user_id = ?", r.userID).First(&activity, "id = ?", in.ID).Error; err != nil {
+		return nil, apperrors.ErrDatabase("Failed to reload activity").WithError(err)
 	}
 
-	go services.TriggerWebhooks(db, currentConfig(c), userID, "activity.updated", activity, middleware.RequestClock(c))
-	c.JSON(http.StatusOK, activity)
+	go services.TriggerWebhooks(r.db, r.cfg(), r.userID, "activity.updated", activity, r.clock())
+	return respond(toActivity(activity)), nil
 }
 
-func DeleteActivity(c *gin.Context) {
-	id := c.Param("id")
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+func deleteActivity(ctx context.Context, in *idInput) (*out[MessageBody], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
-
-	// Check if activity exists first
-	activity, ok := findOwned[models.Activity](c, db, userID, id, "Activity")
-	if !ok {
-		return
+	activity, appErr := loadOwned[models.Activity](r.db, r.userID, in.ID, "Activity")
+	if appErr != nil {
+		return nil, appErr
 	}
-
-	if err := db.Delete(&activity).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to delete activity").WithError(err))
-		return
+	if err := r.db.Delete(&activity).Error; err != nil {
+		return nil, apperrors.ErrDatabase("Failed to delete activity").WithError(err)
 	}
+	carddav.RemoveContactPhotoFile(r.cfg().ProfilePhotoDir, activity.Image)
 
-	carddav.RemoveContactPhotoFile(currentConfig(c).ProfilePhotoDir, activity.Image)
-
-	go services.TriggerWebhooks(db, currentConfig(c), userID, "activity.deleted", gin.H{"id": activity.ID}, middleware.RequestClock(c))
-	c.JSON(http.StatusOK, gin.H{"message": "Activity deleted"})
+	go services.TriggerWebhooks(r.db, r.cfg(), r.userID, "activity.deleted", gin.H{"id": activity.ID}, r.clock())
+	return respond(MessageBody{Message: "Activity deleted"}), nil
 }
 
-func GetActivitiesForContact(c *gin.Context) {
-	// Get contact ID from the request URL
-	contactID := c.Param("id")
-
-	// Get the database instance from the context
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+func listContactActivities(ctx context.Context, in *idInput) (*out[ActivityList], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
-
-	contact, ok := findOwned[models.Contact](c, db, userID, contactID, "Contact")
-	if !ok {
-		return
+	contact, appErr := loadOwned[models.Contact](r.db, r.userID, in.ID, "Contact")
+	if appErr != nil {
+		return nil, appErr
 	}
 
 	var activities []models.Activity
-	// Eager load contacts associated with each activity
-	if err := db.Preload("Contacts", func(db *gorm.DB) *gorm.DB {
-		return db.Select("ID", "Firstname", "Lastname", "Circles").Where("user_id = ?", userID)
-	}).
+	if err := r.db.Preload("Contacts", participantNames(r.userID)).
 		Model(&models.Activity{}).
-		Where("activities.user_id = ?", userID).
+		Where("activities.user_id = ?", r.userID).
 		Joins("JOIN activity_contacts ON activities.id = activity_contacts.activity_id").
 		Where("activity_contacts.contact_id = ?", contact.ID).
 		Find(&activities).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve activities for contact").WithError(err))
-		return
+		return nil, apperrors.ErrDatabase("Failed to retrieve activities for contact").WithError(err)
 	}
-
-	// If successful, return the contact and its notes as JSON
-	c.JSON(http.StatusOK, gin.H{
-		"activities": activities,
-	})
+	return respond(ActivityList{Activities: mapSlice(activities, toActivity)}), nil
 }

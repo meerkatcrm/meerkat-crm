@@ -3,6 +3,8 @@ package controllers
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
+	"meerkat/config"
 	"meerkat/models"
 	"net/http"
 	"net/http/httptest"
@@ -78,7 +80,7 @@ func TestCreateActivity(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.POST("/activities", withValidated(func() any { return &models.ActivityInput{} }), CreateActivity)
+	mountContacts(router)
 
 	contacts := []models.Contact{
 		{
@@ -96,7 +98,7 @@ func TestCreateActivity(t *testing.T) {
 	db.Create(&contacts[0])
 	db.Create(&contacts[1])
 
-	activityPayload := models.ActivityInput{
+	activityPayload := ActivityBody{
 		Title:       "Great activity",
 		Description: "A fun get-together.",
 		Location:    "Somewhere out there",
@@ -124,7 +126,7 @@ func TestGetActivitiesForContact(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.GET("/contacts/:id/activities", GetActivitiesForContact)
+	mountContacts(router)
 
 	// Create a contact
 	contact := models.Contact{
@@ -174,7 +176,7 @@ func TestGetActivities(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.GET("/activities", GetActivities)
+	mountContacts(router)
 
 	// Create some activities
 	activity1 := models.Activity{
@@ -214,7 +216,7 @@ func TestGetActivitiesSearchByContact(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.GET("/activities", GetActivities)
+	mountContacts(router)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "Search", Lastname: "Target"}
 	db.Create(&contact)
@@ -258,7 +260,7 @@ func TestGetActivitiesSearchLiteralWildcards(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.GET("/activities", GetActivities)
+	mountContacts(router)
 
 	db.Create(&models.Activity{UserID: user.ID, Title: "file_share sync", Date: time.Now()})
 	db.Create(&models.Activity{UserID: user.ID, Title: "fileXshare sync", Date: time.Now()})
@@ -280,7 +282,7 @@ func TestGetActivity(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.GET("/activities/:id", GetActivity)
+	mountContacts(router)
 
 	// Create an activity
 	activity := models.Activity{
@@ -310,7 +312,7 @@ func TestUpdateActivity(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.PUT("/activities/:id", withValidated(func() any { return &models.ActivityInput{} }), UpdateActivity)
+	mountContacts(router)
 
 	// Create an activity
 	activity := models.Activity{
@@ -323,7 +325,7 @@ func TestUpdateActivity(t *testing.T) {
 	db.Create(&activity)
 
 	// Update activity details
-	activityUpdate := models.ActivityInput{
+	activityUpdate := ActivityBody{
 		Title:       "Updated Activity",
 		Description: "Updated description",
 		Location:    "Updated location",
@@ -351,7 +353,7 @@ func TestDeleteActivity(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.DELETE("/activities/:id", DeleteActivity)
+	mountContacts(router)
 
 	// Create an activity
 	activity := models.Activity{
@@ -382,13 +384,11 @@ func TestDeleteActivity(t *testing.T) {
 
 func TestActivityEndDate(t *testing.T) {
 	db, router := setupRouter()
-	router.POST("/activities", withValidated(func() any { return &models.ActivityInput{} }), CreateActivity)
-	router.PUT("/activities/:id", withValidated(func() any { return &models.ActivityInput{} }), UpdateActivity)
-	router.GET("/activities", GetActivities)
+	mountContacts(router)
 
 	day := func(d int) time.Time { return time.Date(2026, 7, d, 0, 0, 0, 0, time.UTC) }
 	send := func(method, path string, date time.Time, end *time.Time) (int, models.Activity) {
-		body, _ := json.Marshal(models.ActivityInput{Title: "Trip", Date: date, EndDate: end})
+		body, _ := json.Marshal(ActivityBody{Title: "Trip", Date: date, EndDate: end})
 		req, _ := http.NewRequest(method, path, bytes.NewBuffer(body))
 		req.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
@@ -445,4 +445,60 @@ func TestActivityEndDate(t *testing.T) {
 	code, _ = send("PUT", "/activities/"+tripID, day(10), nil)
 	require.Equal(t, http.StatusOK, code)
 	assert.Nil(t, stored(trip.ID), "an update without an end date removes it")
+}
+
+// Contacts left out of an update stay; an empty list removes them all. The response
+// names the contacts and carries nothing else of them.
+func TestUpdateActivity_ContactsLeftOutStay(t *testing.T) {
+	db := newTestDB(t)
+	user := newTestUser(t, db, "owner", false)
+	router := routerAs(db, user.ID, config.Config{})
+	mountContacts(router)
+	contact := models.Contact{UserID: user.ID, Firstname: "Ada", Lastname: "Lovelace", Nickname: "Countess", Email: "ada@example.com", Circles: []string{"Friends"}}
+	require.NoError(t, db.Create(&contact).Error)
+	path := "/activities"
+
+	w := doJSON(t, router, http.MethodPost, path, gin.H{"title": "Dinner", "date": "2030-05-04T00:00:00Z", "contact_ids": []uint{contact.ID}})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	created := decodeJSON[ActivitySaved](t, w).Activity
+	assert.Equal(t, []ActivityContact{{ID: contact.ID, Firstname: "Ada", Lastname: "Lovelace", Nickname: "Countess", Circles: []string{"Friends"}}}, created.Contacts)
+	assert.NotContains(t, w.Body.String(), "ada@example.com")
+	path = fmt.Sprintf("%s/%d", path, created.ID)
+
+	w = doJSON(t, router, http.MethodPut, path, gin.H{"title": "Long dinner", "date": "2030-05-04T00:00:00Z"})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	updated := decodeJSON[Activity](t, w)
+	assert.Equal(t, "Long dinner", updated.Title)
+	assert.Len(t, updated.Contacts, 1, "left out, the contacts stay")
+
+	// The lists name the contacts the same way.
+	assert.NotContains(t, w.Body.String(), "ada@example.com")
+	w = doRequest(router, http.MethodGet, fmt.Sprintf("/contacts/%d/activities", contact.ID), nil, "")
+	listed := decodeJSON[ActivityList](t, w)
+	require.Len(t, listed.Activities, 1)
+	assert.Equal(t, created.Contacts, listed.Activities[0].Contacts)
+	assert.NotContains(t, w.Body.String(), "ada@example.com")
+
+	// More contacts than an activity can take are refused.
+	w = doJSON(t, router, http.MethodPut, path, gin.H{"title": "Dinner", "date": "2030-05-04T00:00:00Z", "contact_ids": make([]uint, 1001)})
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+
+	w = doJSON(t, router, http.MethodPut, path, gin.H{"title": "Dinner alone", "date": "2030-05-04T00:00:00Z", "contact_ids": []uint{}})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.NotContains(t, w.Body.String(), `"contacts"`, "an empty list removes them")
+
+	// A contact named twice takes part once.
+	w = doJSON(t, router, http.MethodPut, path, gin.H{"title": "Dinner", "date": "2030-05-04T00:00:00Z", "contact_ids": []uint{contact.ID, contact.ID}})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Len(t, decodeJSON[Activity](t, w).Contacts, 1)
+
+	// An id is a number: SQL in its place is refused, not run.
+	w = doRequest(router, http.MethodGet, "/activities/"+url.PathEscape("EXISTS(SELECT 1 FROM users)"), nil, "")
+	assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+
+	// A contact that is not the caller's cannot take part.
+	stranger := newTestUser(t, db, "stranger", false)
+	theirs := newTestContact(t, db, stranger.ID, "Theirs")
+	w = doJSON(t, router, http.MethodPut, path, gin.H{"title": "Dinner", "date": "2030-05-04T00:00:00Z", "contact_ids": []uint{theirs.ID}})
+	assert.Equal(t, http.StatusNotFound, w.Code, w.Body.String())
 }

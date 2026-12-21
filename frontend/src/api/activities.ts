@@ -1,33 +1,14 @@
 // Activities-related API calls
 import { apiJson } from './client';
+import type { components } from '../types/generated/api';
 
-export interface ActivityContact {
-  ID: number;
-  firstname: string;
-  lastname: string;
-  nickname?: string;
-}
+type Schemas = components['schemas'];
 
-export interface Activity {
-  ID: number;
-  title: string;
-  description?: string;
-  location?: string;
-  date: string;
-  /** The last day of an activity that spans several days. */
-  end_date?: string | null;
-  image?: string;
-  CreatedAt: string;
-  UpdatedAt: string;
-  contacts?: ActivityContact[];
-}
+export type ActivityContact = Schemas['ActivityContact'];
 
-export interface ActivitiesResponse {
-  activities: Activity[];
-  total: number;
-  page: number;
-  limit: number;
-}
+export type Activity = Schemas['Activity'];
+
+export type ActivitiesResponse = Schemas['ActivityPage'];
 
 export interface GetActivitiesParams {
   page?: number;
@@ -72,7 +53,7 @@ export async function getActivities(
 // Get activities for a contact
 export async function getContactActivities(
   contactId: string | number
-): Promise<{ activities: Activity[] }> {
+): Promise<Schemas['ActivityList']> {
   return apiJson(`/contacts/${contactId}/activities`);
 }
 
@@ -94,7 +75,7 @@ export async function createActivity(
     contact_ids: number[];
   }
 ): Promise<Activity> {
-  const res = await apiJson<{ activity: Activity }>('/activities', {
+  const res = await apiJson<Schemas['ActivitySaved']>('/activities', {
     method: 'POST',
     body: JSON.stringify(data),
   });
@@ -104,15 +85,7 @@ export async function createActivity(
 // Update activity
 export async function updateActivity(
   id: string | number,
-  data: {
-    title?: string;
-    description?: string;
-    location?: string;
-    date?: string;
-    /** Replaced like the other fields: leaving it out removes the end date. */
-    end_date?: string | null;
-    contact_ids?: number[];
-  }
+  data: Schemas['ActivityBody']
 ): Promise<Activity> {
   return apiJson(`/activities/${id}`, {
     method: 'PUT',
