@@ -1,74 +1,105 @@
 package controllers
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
-	"meerkat/middleware"
+	"meerkat/api"
+	apperrors "meerkat/errors"
 	"meerkat/models"
 	"net/http"
-	"strconv"
+	"time"
 
-	apperrors "meerkat/errors"
-
-	"github.com/gin-gonic/gin"
+	"github.com/danielgtaylor/huma/v2"
 	"gorm.io/gorm"
 )
 
-func ListApiTokens(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	var tokens []models.ApiToken
-	if err := db.Where("user_id = ?", userID).
-		Order("created_at DESC").
-		Find(&tokens).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("query").WithError(err))
-		return
-	}
-
-	response := make([]models.ApiTokenResponse, len(tokens))
-	for i, t := range tokens {
-		response[i] = models.ApiTokenResponse{
-			ID:         t.ID,
-			Name:       t.Name,
-			CreatedAt:  t.CreatedAt,
-			LastUsedAt: t.LastUsedAt,
-			RevokedAt:  t.RevokedAt,
-		}
-	}
-
-	c.JSON(http.StatusOK, gin.H{"tokens": response})
+// RegisterApiTokenOperations adds the API token operations to a, the authenticated API.
+func RegisterApiTokenOperations(a huma.API) {
+	tags := []string{"api tokens"}
+	api.Register(a, huma.Operation{
+		OperationID: "list-api-tokens", Method: http.MethodGet, Path: "/api-tokens",
+		Summary: "List the API tokens, the newest first, revoked ones included", Tags: tags,
+	}, listApiTokens)
+	api.Register(a, huma.Operation{
+		OperationID: "create-api-token", Method: http.MethodPost, Path: "/api-tokens", DefaultStatus: http.StatusCreated,
+		Summary: "Create an API token", Tags: tags,
+		Description: "The answer is the only place the token itself appears: it is stored as a hash.",
+	}, createApiToken)
+	api.Register(a, huma.Operation{
+		OperationID: "revoke-api-token", Method: http.MethodDelete, Path: "/api-tokens/{id}",
+		Summary: "Revoke an API token", Tags: tags,
+		Description: "The token stops working and stays in the list, marked as revoked.",
+	}, revokeApiToken)
 }
 
-func CreateApiToken(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
+// ApiTokenBody is the request body that creates an API token.
+type ApiTokenBody struct {
+	api.AcceptUnknownFields
+	Name string `json:"name" validate:"required,min=1,max=100" maxLength:"100" doc:"What the token is for"`
+}
 
-	input, appErr := middleware.GetValidated[models.ApiTokenInput](c)
-	if appErr != nil {
-		apperrors.AbortWithError(c, appErr)
-		return
-	}
+func (b *ApiTokenBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {
+	return api.ValidateBody(prefix, b)
+}
 
-	created, appErr := newAPIToken(db, userID, input.Name)
-	if appErr != nil {
-		apperrors.AbortWithError(c, appErr)
-		return
+// ApiToken is a token for the API, without the token itself.
+type ApiToken struct {
+	ID         uint       `json:"id"`
+	Name       string     `json:"name"`
+	CreatedAt  time.Time  `json:"created_at"`
+	LastUsedAt *time.Time `json:"last_used_at" nullable:"true"`
+	RevokedAt  *time.Time `json:"revoked_at" nullable:"true" doc:"Set once the token is revoked"`
+}
+
+func toApiToken(t models.ApiToken) ApiToken {
+	return ApiToken{ID: t.ID, Name: t.Name, CreatedAt: t.CreatedAt, LastUsedAt: t.LastUsedAt, RevokedAt: t.RevokedAt}
+}
+
+// ApiTokenCreated is a new API token with the token itself, which is shown only once.
+type ApiTokenCreated struct {
+	ID         uint       `json:"id"`
+	Name       string     `json:"name"`
+	CreatedAt  time.Time  `json:"created_at"`
+	LastUsedAt *time.Time `json:"last_used_at" nullable:"true"`
+	RevokedAt  *time.Time `json:"revoked_at" nullable:"true"`
+	Token      string     `json:"token" doc:"The token: send it as Authorization: Bearer"`
+}
+
+// ApiTokenList is the caller's API tokens.
+type ApiTokenList struct {
+	Tokens []ApiToken `json:"tokens" nullable:"false"`
+}
+
+func listApiTokens(ctx context.Context, _ *struct{}) (*out[ApiTokenList], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
-	c.JSON(http.StatusCreated, created)
+	var tokens []models.ApiToken
+	if err := r.db.Where("user_id = ?", r.userID).Order("created_at DESC").Find(&tokens).Error; err != nil {
+		return nil, apperrors.ErrDatabase("query").WithError(err)
+	}
+	return respond(ApiTokenList{Tokens: mapSlice(tokens, toApiToken)}), nil
+}
+
+func createApiToken(ctx context.Context, in *struct{ Body ApiTokenBody }) (*out[ApiTokenCreated], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	created, appErr := newAPIToken(r.db, r.userID, in.Body.Name)
+	if appErr != nil {
+		return nil, appErr
+	}
+	return respond(*created), nil
 }
 
 // newAPIToken stores a new API token for the user and returns it with its plaintext,
 // which exists only in this return value.
-func newAPIToken(db *gorm.DB, userID uint, name string) (*models.ApiTokenCreateResponse, *apperrors.AppError) {
+func newAPIToken(db *gorm.DB, userID uint, name string) (*ApiTokenCreated, *apperrors.AppError) {
 	// Generate 32 random bytes → base64url → prepend "meerkat_"
 	rawBytes := make([]byte, 32)
 	if _, err := rand.Read(rawBytes); err != nil {
@@ -76,54 +107,27 @@ func newAPIToken(db *gorm.DB, userID uint, name string) (*models.ApiTokenCreateR
 	}
 	plaintext := "meerkat_" + base64.RawURLEncoding.EncodeToString(rawBytes)
 
-	hash := fmt.Sprintf("%x", sha256.Sum256([]byte(plaintext)))
-
-	token := models.ApiToken{
-		UserID:    userID,
-		Name:      name,
-		TokenHash: hash,
-	}
+	token := models.ApiToken{UserID: userID, Name: name, TokenHash: fmt.Sprintf("%x", sha256.Sum256([]byte(plaintext)))}
 	if err := db.Create(&token).Error; err != nil {
 		return nil, apperrors.ErrDatabase("insert").WithError(err)
 	}
-
-	return &models.ApiTokenCreateResponse{
-		ApiTokenResponse: models.ApiTokenResponse{
-			ID:         token.ID,
-			Name:       token.Name,
-			CreatedAt:  token.CreatedAt,
-			LastUsedAt: token.LastUsedAt,
-			RevokedAt:  token.RevokedAt,
-		},
-		Token: plaintext,
+	return &ApiTokenCreated{
+		ID: token.ID, Name: token.Name, CreatedAt: token.CreatedAt,
+		LastUsedAt: token.LastUsedAt, RevokedAt: token.RevokedAt, Token: plaintext,
 	}, nil
 }
 
-func RevokeApiToken(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	idParam := c.Param("id")
-	id, err := strconv.ParseUint(idParam, 10, 64)
+func revokeApiToken(ctx context.Context, in *idInput) (*out[MessageBody], error) {
+	r, err := requestOf(ctx)
 	if err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("id", "must be a positive integer"))
-		return
+		return nil, err
 	}
-
-	var token models.ApiToken
-	if err := db.Where("id = ? AND user_id = ?", id, userID).First(&token).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrNotFound("API token"))
-		return
+	token, appErr := loadOwned[models.ApiToken](r.db, r.userID, in.ID, "API token")
+	if appErr != nil {
+		return nil, appErr
 	}
-
-	now := middleware.RequestNow(c)
-	if err := db.Model(&token).Update("revoked_at", now).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("update").WithError(err))
-		return
+	if err := r.db.Model(&token).Update("revoked_at", r.clock().Now()).Error; err != nil {
+		return nil, apperrors.ErrDatabase("update").WithError(err)
 	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "Token revoked successfully"})
+	return respond(MessageBody{Message: "Token revoked successfully"}), nil
 }

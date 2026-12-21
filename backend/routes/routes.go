@@ -100,29 +100,8 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			adminOps.Use(middleware.APIRateLimitMiddleware(), middleware.AuthMiddleware(cfg), middleware.AdminMiddleware())
 			RegisterOperations(api.MountPublic(router, public, spec), api.Mount(router, protected, spec), api.MountAdmin(router, adminOps, spec))
 
-			// Note and activity image routes (one optional image each)
-			for path, item := range map[string]controllers.ImageItem{"notes": controllers.NoteImages, "activities": controllers.ActivityImages} {
-				protected.GET("/"+path+"/:id/image", func(c *gin.Context) { controllers.GetItemImage(c, cfg, item) })
-				protected.POST("/"+path+"/:id/image", func(c *gin.Context) { controllers.UploadItemImage(c, cfg, item) })
-				protected.DELETE("/"+path+"/:id/image", func(c *gin.Context) { controllers.DeleteItemImage(c, cfg, item) })
-			}
-
 			// Graph/Network visualization route
 			protected.GET("/graph", controllers.GetGraph)
-
-			// API token routes
-			protected.GET("/api-tokens", controllers.ListApiTokens)
-			protected.POST("/api-tokens", middleware.ValidateJSONMiddleware(&models.ApiTokenInput{}), controllers.CreateApiToken)
-			protected.DELETE("/api-tokens/:id", controllers.RevokeApiToken)
-
-			// Webhook routes
-			protected.GET("/webhooks", controllers.ListWebhooks)
-			protected.POST("/webhooks", middleware.ValidateJSONMiddleware(&models.WebhookInput{}), controllers.CreateWebhook)
-			protected.GET("/webhooks/:id", controllers.GetWebhook)
-			protected.PUT("/webhooks/:id", middleware.ValidateJSONMiddleware(&models.WebhookInput{}), controllers.UpdateWebhook)
-			protected.DELETE("/webhooks/:id", controllers.DeleteWebhook)
-			protected.POST("/webhooks/:id/test", controllers.TestWebhook)
-			protected.GET("/webhooks/:id/deliveries", controllers.GetWebhookDeliveries)
 
 			// Calendar subscription routes (CalDAV/iCS activity import)
 			protected.GET("/calendars", controllers.ListCalendarSubscriptions)
@@ -201,6 +180,9 @@ func RegisterOperations(public, protected, admin huma.API) {
 	controllers.RegisterNoteOperations(protected)
 	controllers.RegisterReminderOperations(protected)
 	controllers.RegisterActivityOperations(protected)
+	controllers.RegisterItemImageOperations(protected)
+	controllers.RegisterApiTokenOperations(protected)
+	controllers.RegisterWebhookOperations(protected)
 	controllers.RegisterTrashOperations(protected)
 	controllers.RegisterIcsFeedOperations(protected)
 	controllers.RegisterSearchOperations(protected)

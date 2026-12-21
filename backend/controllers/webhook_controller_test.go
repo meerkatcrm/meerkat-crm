@@ -44,7 +44,7 @@ func TestListWebhooks(t *testing.T) {
 	db.First(&user)
 
 	router := routerForUser(db, user.ID)
-	router.GET("/webhooks", ListWebhooks)
+	mountContacts(router)
 
 	seedWebhook(db, user.ID, "https://example.com/a")
 	seedWebhook(db, user.ID, "https://example.com/b")
@@ -65,10 +65,10 @@ func TestCreateWebhook(t *testing.T) {
 	db.First(&user)
 
 	router := routerForUser(db, user.ID)
-	router.POST("/webhooks", withValidated(func() any { return &models.WebhookInput{} }), CreateWebhook)
+	mountContacts(router)
 
 	active := true
-	input := models.WebhookInput{
+	input := WebhookBody{
 		Name:     "My Hook",
 		URL:      "https://example.com/hook",
 		Events:   []string{"contact.created", "note.created"},
@@ -110,9 +110,9 @@ func TestCreateWebhook_IsActive(t *testing.T) {
 			var user models.User
 			db.First(&user)
 			router := routerForUser(db, user.ID)
-			router.POST("/webhooks", withValidated(func() any { return &models.WebhookInput{} }), CreateWebhook)
+			mountContacts(router)
 
-			body, _ := json.Marshal(models.WebhookInput{Name: "Hook", URL: "https://example.com/hook", Events: []string{"contact.created"}, IsActive: tc.input})
+			body, _ := json.Marshal(WebhookBody{Name: "Hook", URL: "https://example.com/hook", Events: []string{"contact.created"}, IsActive: tc.input})
 			req, _ := http.NewRequest("POST", "/webhooks", bytes.NewBuffer(body))
 			req.Header.Set("Content-Type", "application/json")
 			w := httptest.NewRecorder()
@@ -131,7 +131,7 @@ func TestUpdateWebhook_OmittedIsActiveKeepsTheState(t *testing.T) {
 	var user models.User
 	db.First(&user)
 	router := routerForUser(db, user.ID)
-	router.PUT("/webhooks/:id", withValidated(func() any { return &models.WebhookInput{} }), UpdateWebhook)
+	mountContacts(router)
 	wh := seedWebhook(db, user.ID, "https://example.com/a")
 	assert.NoError(t, db.Model(&wh).Update("is_active", false).Error)
 
@@ -154,7 +154,7 @@ func TestCreateWebhookLimit(t *testing.T) {
 	db.First(&user)
 
 	router := routerForUser(db, user.ID)
-	router.POST("/webhooks", withValidated(func() any { return &models.WebhookInput{} }), CreateWebhook)
+	mountContacts(router)
 
 	for i := 0; i < maxWebhooksPerUser; i++ {
 		db.Create(&models.Webhook{
@@ -167,7 +167,7 @@ func TestCreateWebhookLimit(t *testing.T) {
 		})
 	}
 
-	input := models.WebhookInput{Name: "One Too Many", URL: "https://example.com/extra", Events: []string{"contact.created"}}
+	input := WebhookBody{Name: "One Too Many", URL: "https://example.com/extra", Events: []string{"contact.created"}}
 	body, _ := json.Marshal(input)
 	req, _ := http.NewRequest("POST", "/webhooks", bytes.NewBuffer(body))
 	req.Header.Set("Content-Type", "application/json")
@@ -183,7 +183,7 @@ func TestGetWebhook(t *testing.T) {
 	db.First(&user)
 
 	router := routerForUser(db, user.ID)
-	router.GET("/webhooks/:id", GetWebhook)
+	mountContacts(router)
 
 	wh := seedWebhook(db, user.ID, "https://example.com/hook")
 
@@ -192,7 +192,7 @@ func TestGetWebhook(t *testing.T) {
 	router.ServeHTTP(w, req)
 
 	assert.Equal(t, http.StatusOK, w.Code)
-	var resp models.WebhookResponse
+	var resp Webhook
 	json.Unmarshal(w.Body.Bytes(), &resp)
 	assert.Equal(t, wh.ID, resp.ID)
 	assert.Equal(t, wh.Name, resp.Name)
@@ -204,7 +204,7 @@ func TestGetWebhookNotFound(t *testing.T) {
 	db.First(&user)
 
 	router := routerForUser(db, user.ID)
-	router.GET("/webhooks/:id", GetWebhook)
+	mountContacts(router)
 
 	req, _ := http.NewRequest("GET", "/webhooks/99999", nil)
 	w := httptest.NewRecorder()
@@ -219,11 +219,11 @@ func TestUpdateWebhook(t *testing.T) {
 	db.First(&user)
 
 	router := routerForUser(db, user.ID)
-	router.PUT("/webhooks/:id", withValidated(func() any { return &models.WebhookInput{} }), UpdateWebhook)
+	mountContacts(router)
 
 	wh := seedWebhook(db, user.ID, "https://example.com/hook")
 
-	update := models.WebhookInput{
+	update := WebhookBody{
 		Name:     "Renamed Hook",
 		URL:      "https://example.com/new",
 		Events:   []string{"activity.created"},
@@ -237,7 +237,7 @@ func TestUpdateWebhook(t *testing.T) {
 	router.ServeHTTP(w, req)
 
 	assert.Equal(t, http.StatusOK, w.Code)
-	var resp models.WebhookResponse
+	var resp Webhook
 	json.Unmarshal(w.Body.Bytes(), &resp)
 	assert.Equal(t, "Renamed Hook", resp.Name)
 	assert.Equal(t, "https://example.com/new", resp.URL)
@@ -250,7 +250,7 @@ func TestDeleteWebhook(t *testing.T) {
 	db.First(&user)
 
 	router := routerForUser(db, user.ID)
-	router.DELETE("/webhooks/:id", DeleteWebhook)
+	mountContacts(router)
 
 	wh := seedWebhook(db, user.ID, "https://example.com/hook")
 
@@ -282,7 +282,7 @@ func TestTestWebhook(t *testing.T) {
 	db.First(&user)
 
 	router := routerForUser(db, user.ID)
-	router.POST("/webhooks/:id/test", TestWebhook)
+	mountContacts(router)
 
 	wh := seedWebhook(db, user.ID, target.URL)
 
@@ -303,7 +303,7 @@ func TestGetWebhookDeliveries(t *testing.T) {
 	db.First(&user)
 
 	router := routerForUser(db, user.ID)
-	router.GET("/webhooks/:id/deliveries", GetWebhookDeliveries)
+	mountContacts(router)
 
 	wh := seedWebhook(db, user.ID, "https://example.com/hook")
 	code := 200
@@ -331,9 +331,7 @@ func TestWebhookUserIsolation(t *testing.T) {
 	wh := seedWebhook(db, user1.ID, "https://example.com/hook")
 
 	router := routerForUser(db, user2.ID)
-	router.GET("/webhooks/:id", GetWebhook)
-	router.PUT("/webhooks/:id", withValidated(func() any { return &models.WebhookInput{} }), UpdateWebhook)
-	router.DELETE("/webhooks/:id", DeleteWebhook)
+	mountContacts(router)
 
 	id := strconv.Itoa(int(wh.ID))
 	for _, tc := range []struct {
@@ -343,7 +341,7 @@ func TestWebhookUserIsolation(t *testing.T) {
 	}{
 		{"GET", "/webhooks/" + id, nil},
 		{"PUT", "/webhooks/" + id, func() []byte {
-			b, _ := json.Marshal(models.WebhookInput{Name: "x", URL: "https://x.com", Events: []string{"contact.created"}})
+			b, _ := json.Marshal(WebhookBody{Name: "x", URL: "https://x.com", Events: []string{"contact.created"}})
 			return b
 		}()},
 		{"DELETE", "/webhooks/" + id, nil},
