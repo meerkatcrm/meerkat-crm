@@ -308,13 +308,16 @@ func (s mcpSession) contact(id uint, history int) (*mcpContact, error) {
 	}
 	contact := &mcpContact{
 		mcpPerson: toMCPPerson(c), Birthday: c.Birthday, Deceased: c.IsDeceased, Address: c.Address, JobTitle: c.JobTitle,
-		HowWeMet: c.HowWeMet, FoodPreference: c.FoodPreference, WorkInformation: c.WorkInformation,
-		ContactInformation: c.ContactInformation, About: c.Note, CustomFields: c.CustomFields,
+		HowWeMet: clip(c.HowWeMet), FoodPreference: clip(c.FoodPreference), WorkInformation: clip(c.WorkInformation),
+		ContactInformation: clip(c.ContactInformation), About: clip(c.Note), CustomFields: map[string]string{},
 		Emails:     mapSlice(c.Emails, func(e models.ContactEmail) string { return e.Value }),
 		Phones:     mapSlice(c.Phones, func(p models.ContactPhone) string { return p.Value }),
 		Reminders:  mapSlice(c.Reminders, toMCPReminder),
 		Notes:      []mcpNote{},
 		Activities: []mcpActivity{},
+	}
+	for name, value := range c.CustomFields {
+		contact.CustomFields[name] = clip(value)
 	}
 	for _, rel := range c.Relationships {
 		contact.Relationships = append(contact.Relationships, rel.Type+": "+rel.Name)
@@ -422,14 +425,19 @@ func (s mcpSession) upcoming(in mcpUpcomingInput) (any, error) {
 		Name      string `json:"name"`
 		Birthday  string `json:"birthday"`
 		InDays    int    `json:"in_days"`
-		ContactID uint   `json:"contact_id"`
-		Of        string `json:"of,omitempty"` // whose relative this is, when not a contact
+		ContactID uint   `json:"contact_id,omitempty"`
+		// A relative who is not a contact has no id of their own: of says whose relative
+		// they are and of_contact_id is that contact, so nothing is filed under the
+		// relative's name by mistake.
+		Of          string `json:"of,omitempty"`
+		OfContactID uint   `json:"of_contact_id,omitempty"`
 	}
 	birthdays := []birthday{}
 	for _, b := range all {
 		if inDays := services.DaysUntilBirthday(b.Birthday, now); inDays <= days {
 			entry := birthday{Name: b.Name, Birthday: b.Birthday, InDays: inDays, ContactID: b.ContactID}
 			if b.Type == "relationship" {
+				entry.ContactID, entry.OfContactID = 0, b.ContactID
 				entry.Of = b.RelationshipType + " of " + b.AssociatedContactName
 			}
 			birthdays = append(birthdays, entry)

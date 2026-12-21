@@ -171,6 +171,7 @@ func TestMCPUpdateContactKeepsTheOtherFields(t *testing.T) {
 		HowWeMet: "At school", FoodPreference: "Vegetarian", WorkInformation: "Remote", ContactInformation: "Evenings", Note: "Likes tea",
 		CustomFields: map[string]string{"Shoe size": "38"}, Prefix: "Dr.", MiddleName: "Maria", Suffix: "PhD", Anniversary: "2015-06-01",
 		Organization: "Acme", Department: "R&D", JobTitle: "Engineer", Role: "Lead",
+		Archived: true, IsDeceased: true, DeceasedDate: "2024-02-03",
 	})
 
 	updated := m.ok("update_contact", map[string]any{"contact_id": before.ID, "food_preference": "Vegan", "add_phone": "+49170111222"})
@@ -220,6 +221,15 @@ func TestMCPNotesActivitiesAndReminders(t *testing.T) {
 	birthdays := upcoming["birthdays"].([]any)
 	require.Len(t, birthdays, 1)
 	assert.Equal(t, map[string]any{"name": "Anna Meyer", "birthday": "1990-03-15", "in_days": float64(5), "contact_id": float64(anna.ID)}, birthdays[0])
+
+	// A relative without a contact of their own is not given the contact's id as theirs.
+	require.NoError(t, m.db.Create(&models.Relationship{UserID: m.user.ID, ContactID: peter.ID, Name: "Mia", Type: "Child", Birthday: "2015-03-12"}).Error)
+	assert.Equal(t, map[string]any{"name": "Mia", "birthday": "2015-03-12", "in_days": float64(2), "of": "Child of Peter Schulz", "of_contact_id": float64(peter.ID)},
+		m.ok("upcoming", nil)["birthdays"].([]any)[0])
+
+	// Long texts of the contact itself are cut like those of notes.
+	require.NoError(t, m.db.Model(&anna).Updates(map[string]any{"note": strings.Repeat("x", 2000)}).Error)
+	assert.Len(t, []rune(m.ok("get_contact", map[string]any{"contact_id": anna.ID})["about"].(string)), mcpTextLength+1)
 
 	found := m.ok("search", map[string]any{"query": "hamburg"})
 	assert.Len(t, found["notes"], 1)
