@@ -524,7 +524,7 @@
   },
   "mcp": {
     "title": "Serveur MCP (assistants IA)",
-    "description": "Permet à un assistant IA comme Claude de consulter vos contacts et d'ajouter des notes, des activités et des rappels via le Model Context Protocol. Il ne peut rien supprimer. Désactivé tant que vous ne l'activez pas.",
+    "description": "Permet à un assistant IA comme Claude de consulter vos contacts et d'ajouter des notes, des activités et des rappels via le Model Context Protocol. Ses outils ne peuvent rien supprimer, mais le jeton d'API que vous lui donnez a un accès complet à votre compte : ne le donnez qu'à un assistant de confiance. Désactivé tant que vous ne l'activez pas.",
     "enable": "Autoriser les assistants IA à se connecter",
     "urlLabel": "URL du serveur",
     "tokenHint": "Ajoutez cette URL à votre assistant comme serveur MCP HTTP et donnez-lui l'un des jetons d'API ci-dessous comme jeton Bearer. Révoquer le jeton coupe l'accès de l'assistant."

@@ -40,7 +40,9 @@ To cut an assistant off, revoke its token or turn the switch off.
 | `create_contact` | Adds a contact, unless someone with a similar name exists |
 | `update_contact` | Changes some fields of a contact |
 
-It cannot delete, archive or merge anything, and it cannot empty a field. That stays in the web app.
+These tools cannot delete, archive or merge anything, and they cannot empty a field. That stays in the web app.
+
+The API token itself is not limited to these tools: like every API token it has full access to your account through the REST API, deleting included. Give it only to an assistant you trust, and revoke it when you no longer need it.
 
 ## Names
 

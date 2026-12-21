@@ -164,7 +164,9 @@ type mcpContact struct {
 	Birthday           string            `json:"birthday,omitempty"`
 	Emails             []string          `json:"emails,omitempty"`
 	Phones             []string          `json:"phones,omitempty"`
-	Address            string            `json:"address,omitempty"`
+	Addresses          []string          `json:"addresses,omitempty"`
+	Websites           []string          `json:"websites,omitempty"`
+	Messengers         []string          `json:"messengers,omitempty"`
 	JobTitle           string            `json:"job_title,omitempty"`
 	HowWeMet           string            `json:"how_we_met,omitempty"`
 	FoodPreference     string            `json:"food_preference,omitempty"`
@@ -313,11 +315,14 @@ func (s mcpSession) contact(id uint, history int) (*mcpContact, error) {
 		return nil, appErr
 	}
 	contact := &mcpContact{
-		mcpPerson: toMCPPerson(c), Birthday: c.Birthday, Address: c.Address, JobTitle: c.JobTitle,
+		mcpPerson: toMCPPerson(c), Birthday: c.Birthday, JobTitle: c.JobTitle,
 		HowWeMet: clip(c.HowWeMet), FoodPreference: clip(c.FoodPreference), WorkInformation: clip(c.WorkInformation),
 		ContactInformation: clip(c.ContactInformation), About: clip(c.Note), CustomFields: map[string]string{},
 		Emails:     mapSlice(c.Emails, func(e models.ContactEmail) string { return e.Value }),
 		Phones:     mapSlice(c.Phones, func(p models.ContactPhone) string { return p.Value }),
+		Addresses:  mapSlice(c.Addresses, models.FormatAddress),
+		Websites:   mapSlice(c.URLs, func(u models.ContactURL) string { return u.Value }),
+		Messengers: mapSlice(c.IMPPs, func(i models.ContactIMPP) string { return strings.TrimPrefix(i.Type+": "+i.Value, ": ") }),
 		Reminders:  mapSlice(c.Reminders, toMCPReminder),
 		Notes:      []mcpNote{},
 		Activities: []mcpActivity{},
@@ -463,6 +468,7 @@ func (s mcpSession) upcoming(in mcpUpcomingInput) (any, error) {
 	}
 	// today tells an assistant that does not know the date which reminders are overdue.
 	answer["today"], answer["reminders"], answer["birthdays"] = now.Format(time.DateOnly), reminders, birthdays
+	answer["days"] = days // what was looked at: a longer wish is cut to mcpMaxUpcomingDays
 	return answer, nil
 }
 

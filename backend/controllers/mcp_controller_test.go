@@ -181,6 +181,8 @@ func TestMCPUpdateContactKeepsTheOtherFields(t *testing.T) {
 	updated := m.ok("update_contact", map[string]any{"contact_id": before.ID, "food_preference": "Vegan", "add_phone": "+49170111222"})
 	assert.Equal(t, "Vegan", updated["food_preference"])
 	assert.Equal(t, []any{"+4930123456", "+49170111222"}, updated["phones"])
+	assert.Equal(t, []any{"Hauptstr. 1, Berlin"}, updated["addresses"])
+	assert.Equal(t, []any{"https://example.com"}, updated["websites"])
 
 	var after models.Contact
 	require.NoError(t, m.db.First(&after, before.ID).Error)
