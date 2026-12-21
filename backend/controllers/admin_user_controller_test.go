@@ -200,22 +200,21 @@ func TestGetUser(t *testing.T) {
 func TestGetCurrentUser(t *testing.T) {
 	db := newTestDB(t)
 	user := newTestUser(t, db, "me", false)
-	router := routerForUser(db, user.ID)
-	router.GET("/users/me", GetCurrentUser)
+	router := routerAs(db, user.ID, config.Config{})
+	mountContacts(router)
 
 	w := doRequest(router, http.MethodGet, "/users/me", nil, "")
 	require.Equal(t, http.StatusOK, w.Code)
-	assert.Equal(t, "me", decodeJSON[models.CurrentUserResponse](t, w).Username)
-	assert.False(t, decodeJSON[models.CurrentUserResponse](t, w).DemoMode)
+	assert.Equal(t, "me", decodeJSON[CurrentUser](t, w).Username)
+	assert.False(t, decodeJSON[CurrentUser](t, w).DemoMode)
 	assert.NotContains(t, strings.ToLower(w.Body.String()), "password")
 
-	demo := routerForUser(db, user.ID)
-	demo.Use(func(c *gin.Context) { c.Set("cfg", config.Config{DemoMode: true}) })
-	demo.GET("/users/me", GetCurrentUser)
-	assert.True(t, decodeJSON[models.CurrentUserResponse](t, doRequest(demo, http.MethodGet, "/users/me", nil, "")).DemoMode)
+	demo := routerAs(db, user.ID, config.Config{DemoMode: true})
+	mountContacts(demo)
+	assert.True(t, decodeJSON[CurrentUser](t, doRequest(demo, http.MethodGet, "/users/me", nil, "")).DemoMode)
 
-	gone := routerForUser(db, 9999)
-	gone.GET("/users/me", GetCurrentUser)
+	gone := routerAs(db, 9999, config.Config{})
+	mountContacts(gone)
 	assert.Equal(t, http.StatusNotFound, doRequest(gone, http.MethodGet, "/users/me", nil, "").Code)
 }
 

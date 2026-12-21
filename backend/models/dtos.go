@@ -138,45 +138,6 @@ type ContactInput struct {
 	DeceasedDate string `json:"deceased_date,omitempty" validate:"omitempty,deceased_date"`
 }
 
-// UpdateLanguageInput represents the request body for updating user language
-type UpdateLanguageInput struct {
-	Language string `json:"language" validate:"required,oneof=en de it es fr zh"`
-}
-
-// UpdateDateFormatInput represents the request body for updating user date format
-type UpdateDateFormatInput struct {
-	DateFormat string `json:"date_format" validate:"required,oneof=eu us iso"`
-}
-
-// CustomFieldNamesInput represents the DTO for updating user's custom field definitions
-type CustomFieldNamesInput struct {
-	Names []string `json:"names" validate:"dive,max=100"`
-}
-
-// represents the DTO for updating which extended contact fields are visible in the UI. A nil/absent list means "use the default set"
-type EnabledContactFieldsInput struct {
-	Fields []string `json:"fields" validate:"dive,max=50"`
-}
-
-// CircleFilterInput represents the DTO for one of the user's circle filters:
-// limit something (CardDAV sync, upcoming birthdays) to a set of circles, or hide them from it
-type CircleFilterInput struct {
-	Mode    string   `json:"mode" validate:"required,oneof=all include exclude"`
-	Circles []string `json:"circles" validate:"max=200,dive,max=100"`
-}
-
-// represents the DTO for choosing whether empty contact fields are hidden on the contact detail page
-type ContactFieldDisplayInput struct {
-	// Pointer + required so a missing key is rejected instead of silently decoding to false
-	HideEmptyContactFields *bool `json:"hide_empty_contact_fields" validate:"required"`
-}
-
-// SelfContactInput marks which contact is the user themself. Clearing the mark is a DELETE,
-// so a body without contact_id is rejected rather than read as "clear".
-type SelfContactInput struct {
-	ContactID uint `json:"contact_id" validate:"required,min=1"`
-}
-
 // UserRegistrationInput represents the DTO for user registration
 // This DTO intentionally excludes IsAdmin to prevent mass assignment attacks
 type UserRegistrationInput struct {
@@ -195,12 +156,6 @@ type PasswordResetRequestInput struct {
 type PasswordResetConfirmInput struct {
 	Token    string `json:"token" validate:"required,min=16"`
 	Password string `json:"password" validate:"required,min=8,strong_password"`
-}
-
-// ChangePasswordInput is used by authenticated users to rotate credentials
-type ChangePasswordInput struct {
-	CurrentPassword string `json:"current_password" validate:"required"`
-	NewPassword     string `json:"new_password" validate:"required,min=8,strong_password"`
 }
 
 // RelationshipInput represents the DTO for creating/updating relationships
@@ -246,36 +201,6 @@ type Birthday struct {
 	AssociatedContactName string `json:"associated_contact_name,omitempty"` // Parent contact name (for relationships)
 }
 
-// GraphNode represents a node in the network visualization (contact or activity)
-type GraphNode struct {
-	ID             string   `json:"id"`                        // "c-{contactID}" or "a-{activityID}"
-	Type           string   `json:"type"`                      // "contact" or "activity"
-	Label          string   `json:"label"`                     // Display name or activity title
-	PhotoThumbnail string   `json:"photo_thumbnail,omitempty"` // Profile picture for contacts (base64)
-	Circles        []string `json:"circles,omitempty"`         // Circles for contacts
-}
-
-// GraphEdge represents an edge in the network visualization
-type GraphEdge struct {
-	ID     string `json:"id"`     // Unique edge ID
-	Source string `json:"source"` // Source node ID
-	Target string `json:"target"` // Target node ID
-	Type   string `json:"type"`   // "relationship" or "activity"
-	Label  string `json:"label"`  // Relationship type or activity title
-	// EndDate is set on relationship edges whose relationship has ended
-	// (YYYY, YYYY-MM or YYYY-MM-DD), so the graph can draw them as ended.
-	EndDate string `json:"end_date,omitempty"`
-	// StartDate is set on relationship edges with a start date, so the graph can
-	// tell a relationship that has not begun yet (e.g. an upcoming wedding).
-	StartDate string `json:"start_date,omitempty"`
-}
-
-// GraphResponse is the API response for the network graph
-type GraphResponse struct {
-	Nodes []GraphNode `json:"nodes"`
-	Edges []GraphEdge `json:"edges"`
-}
-
 // AdminUserResponse - user data returned to admin (no password)
 type AdminUserResponse struct {
 	ID         uint      `json:"id"`
@@ -286,18 +211,6 @@ type AdminUserResponse struct {
 	IsAdmin    bool      `json:"is_admin"`
 	CreatedAt  time.Time `json:"created_at"`
 	UpdatedAt  time.Time `json:"updated_at"`
-}
-
-// /users/me payload: standard user fields plus caller's UI preferences (custom field names, enabled contact fields, empty-field display)
-type CurrentUserResponse struct {
-	AdminUserResponse
-	CustomFieldNames       []string `json:"custom_field_names"`
-	EnabledContactFields   []string `json:"enabled_contact_fields"`
-	HideEmptyContactFields bool     `json:"hide_empty_contact_fields"`
-	// The contact marked as the user themself; null when none is.
-	SelfContactID *uint `json:"self_contact_id"`
-	// The server refuses uploads in demo mode; the UI hides their controls.
-	DemoMode bool `json:"demo_mode"`
 }
 
 // AdminUserUpdateInput - DTO for admin updating a user

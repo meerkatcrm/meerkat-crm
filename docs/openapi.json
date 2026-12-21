@@ -428,6 +428,77 @@
         ],
         "type": "object"
       },
+      "ChangePasswordBody": {
+        "additionalProperties": true,
+        "properties": {
+          "current_password": {
+            "type": "string"
+          },
+          "new_password": {
+            "description": "At least 8 characters and not easy to guess. It has to differ from the current one",
+            "minLength": 8,
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "type": "object"
+      },
+      "CircleFilter": {
+        "additionalProperties": false,
+        "properties": {
+          "circles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "mode": {
+            "enum": [
+              "all",
+              "include",
+              "exclude"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "circles"
+        ],
+        "type": "object"
+      },
+      "CircleFilterBody": {
+        "additionalProperties": true,
+        "properties": {
+          "circles": {
+            "description": "Needed, with at least one circle, unless mode is all. Compared without regard to case",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "mode": {
+            "description": "all: every contact; include: only the contacts in these circles; exclude: all but those",
+            "enum": [
+              "all",
+              "include",
+              "exclude"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "type": "object"
+      },
       "ColumnMapping": {
         "additionalProperties": false,
         "properties": {
@@ -959,6 +1030,34 @@
         ],
         "type": "object"
       },
+      "ContactFieldDisplayBody": {
+        "additionalProperties": true,
+        "properties": {
+          "hide_empty_contact_fields": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hide_empty_contact_fields"
+        ],
+        "type": "object"
+      },
+      "ContactFieldDisplaySaved": {
+        "additionalProperties": false,
+        "properties": {
+          "hide_empty_contact_fields": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "hide_empty_contact_fields"
+        ],
+        "type": "object"
+      },
       "ContactIMPP": {
         "additionalProperties": false,
         "properties": {
@@ -1104,6 +1203,137 @@
         ],
         "type": "object"
       },
+      "CurrentUser": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "custom_field_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "date_format": {
+            "type": "string"
+          },
+          "demo_mode": {
+            "description": "The server refuses uploads and password changes in demo mode",
+            "type": "boolean"
+          },
+          "email": {
+            "type": "string"
+          },
+          "enabled_contact_fields": {
+            "description": "The optional contact fields that are shown; null when never set, which means the default set",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "hide_empty_contact_fields": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "is_admin": {
+            "type": "boolean"
+          },
+          "language": {
+            "type": "string"
+          },
+          "self_contact_id": {
+            "description": "The contact marked as the user themself",
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "email",
+          "language",
+          "date_format",
+          "is_admin",
+          "created_at",
+          "updated_at",
+          "custom_field_names",
+          "enabled_contact_fields",
+          "hide_empty_contact_fields",
+          "self_contact_id",
+          "demo_mode"
+        ],
+        "type": "object"
+      },
+      "CustomFieldNames": {
+        "additionalProperties": false,
+        "properties": {
+          "custom_field_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "custom_field_names"
+        ],
+        "type": "object"
+      },
+      "CustomFieldNamesBody": {
+        "additionalProperties": true,
+        "properties": {
+          "names": {
+            "description": "The names, in the order they are shown. Each at most 100 characters",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "CustomFieldNamesSaved": {
+        "additionalProperties": false,
+        "properties": {
+          "custom_field_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "custom_field_names"
+        ],
+        "type": "object"
+      },
       "DataImportCount": {
         "additionalProperties": false,
         "properties": {
@@ -1177,6 +1407,40 @@
           "custom_fields_added",
           "warnings",
           "more_warnings"
+        ],
+        "type": "object"
+      },
+      "DateFormatBody": {
+        "additionalProperties": true,
+        "properties": {
+          "date_format": {
+            "description": "eu: 31.12.2026, us: 12/31/2026, iso: 2026-12-31",
+            "enum": [
+              "eu",
+              "us",
+              "iso"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "date_format"
+        ],
+        "type": "object"
+      },
+      "DateFormatSaved": {
+        "additionalProperties": false,
+        "properties": {
+          "date_format": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "date_format"
         ],
         "type": "object"
       },
@@ -1573,6 +1837,63 @@
         ],
         "type": "object"
       },
+      "EnabledContactFields": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled_contact_fields": {
+            "description": "null when never set, which means the default set",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "enabled_contact_fields"
+        ],
+        "type": "object"
+      },
+      "EnabledContactFieldsBody": {
+        "additionalProperties": true,
+        "properties": {
+          "fields": {
+            "description": "The fields to show. Left out or null means the default set",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "EnabledContactFieldsSaved": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled_contact_fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "enabled_contact_fields"
+        ],
+        "type": "object"
+      },
       "Error": {
         "additionalProperties": false,
         "properties": {
@@ -1609,6 +1930,108 @@
         "required": [
           "code",
           "message"
+        ],
+        "type": "object"
+      },
+      "Graph": {
+        "additionalProperties": false,
+        "properties": {
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/GraphEdge"
+            },
+            "type": "array"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/GraphNode"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "nodes",
+          "edges"
+        ],
+        "type": "object"
+      },
+      "GraphEdge": {
+        "additionalProperties": false,
+        "properties": {
+          "end_date": {
+            "description": "When the relationship ended: YYYY, YYYY-MM or YYYY-MM-DD",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "description": "The relationship's type or the activity's title",
+            "type": "string"
+          },
+          "source": {
+            "description": "A node's id",
+            "type": "string"
+          },
+          "start_date": {
+            "description": "When the relationship began or will begin, in the same form",
+            "type": "string"
+          },
+          "target": {
+            "description": "A node's id",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "relationship",
+              "activity"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "target",
+          "type",
+          "label"
+        ],
+        "type": "object"
+      },
+      "GraphNode": {
+        "additionalProperties": false,
+        "properties": {
+          "circles": {
+            "description": "The contact's circles",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "description": "c-{contact id} or a-{activity id}",
+            "type": "string"
+          },
+          "label": {
+            "description": "The contact's name or the activity's title",
+            "type": "string"
+          },
+          "photo_thumbnail": {
+            "description": "Address of the contact's thumbnail",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "contact",
+              "activity"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "label"
         ],
         "type": "object"
       },
@@ -1896,6 +2319,42 @@
         },
         "required": [
           "image"
+        ],
+        "type": "object"
+      },
+      "LanguageBody": {
+        "additionalProperties": true,
+        "properties": {
+          "language": {
+            "enum": [
+              "en",
+              "de",
+              "it",
+              "es",
+              "fr",
+              "zh"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "language"
+        ],
+        "type": "object"
+      },
+      "LanguageSaved": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "language"
         ],
         "type": "object"
       },
@@ -3260,6 +3719,38 @@
         "required": [
           "text",
           "match"
+        ],
+        "type": "object"
+      },
+      "SelfContact": {
+        "additionalProperties": false,
+        "properties": {
+          "self_contact_id": {
+            "description": "null when no contact is marked",
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "self_contact_id"
+        ],
+        "type": "object"
+      },
+      "SelfContactBody": {
+        "additionalProperties": true,
+        "properties": {
+          "contact_id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "contact_id"
         ],
         "type": "object"
       },
@@ -6846,6 +7337,38 @@
         ]
       }
     },
+    "/graph": {
+      "get": {
+        "description": "Every contact that is not archived is a node. A relationship between two contacts is an edge. An activity with two or more contacts is a node with an edge to each of them.",
+        "operationId": "get-graph",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Graph"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get the network of contacts, their relationships and shared activities",
+        "tags": [
+          "graph"
+        ]
+      }
+    },
     "/ics-feed": {
       "delete": {
         "operationId": "delete-ics-feed",
@@ -7933,6 +8456,555 @@
         "summary": "Restore a deleted contact with its notes, reminders, relationships and employment history",
         "tags": [
           "trash"
+        ]
+      }
+    },
+    "/users/birthday-circle-filter": {
+      "get": {
+        "operationId": "get-birthday-circle-filter",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CircleFilter"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get which circles the upcoming birthdays come from",
+        "tags": [
+          "user settings"
+        ]
+      },
+      "patch": {
+        "operationId": "update-birthday-circle-filter",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CircleFilterBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CircleFilter"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Set which circles the upcoming birthdays come from",
+        "tags": [
+          "user settings"
+        ]
+      }
+    },
+    "/users/carddav-circle-filter": {
+      "get": {
+        "operationId": "get-carddav-circle-filter",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CircleFilter"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get which circles the built-in CardDAV server shows the user's devices",
+        "tags": [
+          "user settings"
+        ]
+      },
+      "patch": {
+        "operationId": "update-carddav-circle-filter",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CircleFilterBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CircleFilter"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Set which circles the built-in CardDAV server shows the user's devices",
+        "tags": [
+          "user settings"
+        ]
+      }
+    },
+    "/users/change-password": {
+      "post": {
+        "description": "Needs the current password. Refused in demo mode.",
+        "operationId": "change-password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Change the password",
+        "tags": [
+          "user settings"
+        ]
+      }
+    },
+    "/users/contact-field-display": {
+      "patch": {
+        "operationId": "update-contact-field-display",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactFieldDisplayBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactFieldDisplaySaved"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Set whether a contact's empty fields are hidden",
+        "tags": [
+          "user settings"
+        ]
+      }
+    },
+    "/users/custom-fields": {
+      "get": {
+        "operationId": "get-custom-field-names",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomFieldNames"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List the names of the custom contact fields",
+        "tags": [
+          "user settings"
+        ]
+      },
+      "patch": {
+        "description": "A contact keeps the values of a field whose name is removed; they are no longer shown.",
+        "operationId": "update-custom-field-names",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomFieldNamesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomFieldNamesSaved"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Replace the names of the custom contact fields",
+        "tags": [
+          "user settings"
+        ]
+      }
+    },
+    "/users/date-format": {
+      "patch": {
+        "operationId": "update-date-format",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DateFormatBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DateFormatSaved"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Set how dates are shown",
+        "tags": [
+          "user settings"
+        ]
+      }
+    },
+    "/users/enabled-contact-fields": {
+      "get": {
+        "operationId": "get-enabled-contact-fields",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnabledContactFields"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List which optional contact fields are shown",
+        "tags": [
+          "user settings"
+        ]
+      },
+      "patch": {
+        "operationId": "update-enabled-contact-fields",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnabledContactFieldsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnabledContactFieldsSaved"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Set which optional contact fields are shown",
+        "tags": [
+          "user settings"
+        ]
+      }
+    },
+    "/users/language": {
+      "patch": {
+        "operationId": "update-language",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LanguageBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LanguageSaved"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Set the language of the interface and emails",
+        "tags": [
+          "user settings"
+        ]
+      }
+    },
+    "/users/me": {
+      "get": {
+        "operationId": "get-current-user",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentUser"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get the signed-in user and their preferences",
+        "tags": [
+          "user settings"
+        ]
+      }
+    },
+    "/users/self-contact": {
+      "delete": {
+        "description": "The contact stays as it is.",
+        "operationId": "clear-self-contact",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelfContact"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Take the mark off the contact that is the user themself",
+        "tags": [
+          "user settings"
+        ]
+      },
+      "put": {
+        "description": "There is one such contact at most: marking one takes the mark off any other.",
+        "operationId": "set-self-contact",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelfContactBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelfContact"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Mark a contact as the user themself",
+        "tags": [
+          "user settings"
         ]
       }
     },
