@@ -77,6 +77,7 @@ func RegisterContactOperations(a huma.API) {
 	}, bulkUpdateContacts)
 	registerDuplicateOperations(a, tags)
 	registerPhotoOperations(a, tags)
+	registerVCardExportOperations(a, tags)
 }
 
 // ContactBody is the request body that creates or replaces a contact.

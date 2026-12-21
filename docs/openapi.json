@@ -5069,6 +5069,50 @@
         ]
       }
     },
+    "/contacts/{id}/vcf": {
+      "get": {
+        "description": "The file is named after the contact.",
+        "operationId": "export-contact-vcard",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/vcard": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The vCard file, as an attachment"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Download one contact as a vCard file",
+        "tags": [
+          "contacts"
+        ]
+      }
+    },
     "/device-auth": {
       "post": {
         "operationId": "start-device-auth",
@@ -5276,6 +5320,38 @@
         "summary": "Fetch the API token of an approved sign-in, once. Needs no authentication",
         "tags": [
           "device-auth"
+        ]
+      }
+    },
+    "/export/vcf": {
+      "get": {
+        "description": "Archived contacts included, each with its profile picture. The file can be imported again, here or in another address book.",
+        "operationId": "export-contacts-vcard",
+        "responses": {
+          "200": {
+            "content": {
+              "text/vcard": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The vCard file, as an attachment"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Download every contact as one vCard file",
+        "tags": [
+          "contacts"
         ]
       }
     },

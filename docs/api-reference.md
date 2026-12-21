@@ -218,6 +218,7 @@ Creating a contact with these fields, `PUT /contacts/:id`, importing, or a CardD
 |---|---|---|
 | `GET` | `/export` | Download all data as CSV, in sections (`=== CONTACTS ===`, `=== RELATIONSHIPS ===`, `=== ACTIVITIES ===`, `=== NOTES ===`, `=== REMINDERS ===`) that `POST /import` reads back |
 | `GET` | `/export/vcf` | Download all contacts as VCF (includes photos) |
+| `GET` | `/contacts/:id/vcf` | Download one contact as VCF, named after the contact |
 
 ### Network
 
