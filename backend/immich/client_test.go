@@ -82,6 +82,16 @@ func TestSetBirthDateFallsBackToPutBeforeVersion4(t *testing.T) {
 	assert.Equal(t, []string{http.MethodPatch, http.MethodPut}, methods)
 }
 
+func TestSetBirthDateTellsARefusedDateFromAMissingRoute(t *testing.T) {
+	var methods []string
+	c := client(t, func(w http.ResponseWriter, r *http.Request) {
+		methods = append(methods, r.Method)
+		w.WriteHeader(http.StatusBadRequest)
+	})
+	assert.ErrorIs(t, c.SetBirthDate(context.Background(), person, "1990-05-06"), ErrRejected)
+	assert.Equal(t, []string{http.MethodPatch}, methods)
+}
+
 func TestTheKeyDoesNotFollowARedirectToAnotherHost(t *testing.T) {
 	elsewhere := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		t.Errorf("the redirect was followed, with key %q", r.Header.Get("x-api-key"))

@@ -26,6 +26,12 @@ var (
 	ErrPrivateAddress = errors.New("immich: URL resolves to a private address")
 	ErrInvalidData    = errors.New("immich: response could not be parsed")
 	ErrNotFound       = errors.New("immich: not found")
+	// ErrRejected means the server refused a change as invalid.
+	ErrRejected = errors.New("immich: the server refused the change")
+
+	// errBadRequest is a 400. Immich answers it for an id it does not know, so it
+	// counts as not found, but unlike a 404 it does not mean the route is missing.
+	errBadRequest = fmt.Errorf("%w (bad request)", ErrNotFound)
 
 	errRedirect = errors.New("redirect to another host")
 )
@@ -153,8 +159,9 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
 		return nil, "", ErrUnauthorized
-	case resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusBadRequest:
-		// Immich answers 400 for an id it does not know.
+	case resp.StatusCode == http.StatusBadRequest:
+		return nil, "", errBadRequest
+	case resp.StatusCode == http.StatusNotFound:
 		return nil, "", ErrNotFound
 	case resp.StatusCode >= 500:
 		return nil, "", fmt.Errorf("%w: server error %d", ErrUnreachable, resp.StatusCode)
@@ -177,6 +184,15 @@ func (c *Client) json(ctx context.Context, method, path string, query url.Values
 		return fmt.Errorf("%w: %v", ErrInvalidData, err)
 	}
 	return nil
+}
+
+// Check tells whether the server answers as Immich and accepts the key, with one
+// small request.
+func (c *Client) Check(ctx context.Context) error {
+	var result struct {
+		People []Person `json:"people"`
+	}
+	return c.json(ctx, http.MethodGet, "/people", url.Values{"page": {"1"}, "size": {"1"}}, nil, &result)
 }
 
 // People lists the people that are not hidden, named or not.
@@ -226,8 +242,11 @@ func (c *Client) SetBirthDate(ctx context.Context, id, date string) error {
 	body := map[string]string{"birthDate": date}
 	_, _, err := c.do(ctx, http.MethodPatch, "/people/"+id, nil, body)
 	// Immich before version 4 updates a person with PUT and has no PATCH route.
-	if errors.Is(err, ErrNotFound) {
+	if errors.Is(err, ErrNotFound) && !errors.Is(err, errBadRequest) {
 		_, _, err = c.do(ctx, http.MethodPut, "/people/"+id, nil, body)
+	}
+	if errors.Is(err, errBadRequest) {
+		return ErrRejected
 	}
 	return err
 }

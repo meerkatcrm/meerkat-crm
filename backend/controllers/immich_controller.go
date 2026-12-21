@@ -32,7 +32,7 @@ func RegisterImmichOperations(a huma.API) {
 	api.Register(a, huma.Operation{
 		OperationID: "save-immich-connection", Method: http.MethodPut, Path: "/immich/connection",
 		Summary: "Set up or change the Immich connection", Tags: tags,
-		Description: "The server is asked for its people first, so a wrong address or key is refused. " +
+		Description: "The server is asked for a person first, so a wrong address or key is refused. " +
 			"The key needs the person.read permission, and person.update to write birthdays. Refused in demo mode, and with 409 while a sync runs.",
 	}, saveImmichConnection)
 	api.Register(a, huma.Operation{
@@ -232,7 +232,7 @@ func saveImmichConnection(ctx context.Context, in *struct{ Body ImmichConnection
 	if err != nil {
 		return nil, apperrors.ErrInvalidInput("base_url", "must be an http or https URL")
 	}
-	if _, err := client.People(r.c.Request.Context()); err != nil {
+	if err := client.Check(r.c.Request.Context()); err != nil {
 		return nil, immichError(r, err)
 	}
 
@@ -428,11 +428,22 @@ func linkContactImmichPerson(ctx context.Context, in *immichPersonLinkInput) (*o
 	}
 	// The photo and the birthday first: when Immich fails, the contact stays unlinked
 	// and the answer says so.
-	if err := sync.Apply(r.c.Request.Context(), &contact, person, in.Body.UsePhoto); err != nil {
+	err = sync.Apply(r.c.Request.Context(), &contact, person, in.Body.UsePhoto)
+	if errors.Is(err, services.ErrImmichNoPicture) {
+		return nil, apperrors.ErrNotFound("Immich picture")
+	}
+	if err != nil {
 		return nil, immichError(r, err)
 	}
-	if err := r.db.Model(&contact).UpdateColumn("immich_person_id", person.ID).Error; err != nil {
-		return nil, apperrors.ErrDatabase("update").WithError(err)
+	// Checked again in the write itself: a sync may have linked the person meanwhile.
+	result := r.db.Model(&contact).
+		Where("NOT EXISTS (SELECT 1 FROM contacts o WHERE o.user_id = ? AND o.immich_person_id = ? AND o.id <> ? AND o.deleted_at IS NULL)", r.userID, person.ID, contact.ID).
+		UpdateColumn("immich_person_id", person.ID)
+	if result.Error != nil {
+		return nil, apperrors.ErrDatabase("update").WithError(result.Error)
+	}
+	if result.RowsAffected == 0 {
+		return nil, apperrors.ErrConflict("the Immich person is linked to another contact")
 	}
 	// Read again: Apply wrote the photo and the birthday by column.
 	contact, appErr = loadOwned[models.Contact](r.db, r.userID, in.ID, "Contact")

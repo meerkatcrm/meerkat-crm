@@ -992,7 +992,7 @@ export interface paths {
         get: operations["get-immich-connection"];
         /**
          * Set up or change the Immich connection
-         * @description The server is asked for its people first, so a wrong address or key is refused. The key needs the person.read permission, and person.update to write birthdays. Refused in demo mode, and with 409 while a sync runs.
+         * @description The server is asked for a person first, so a wrong address or key is refused. The key needs the person.read permission, and person.update to write birthdays. Refused in demo mode, and with 409 while a sync runs.
          */
         put: operations["save-immich-connection"];
         post?: never;

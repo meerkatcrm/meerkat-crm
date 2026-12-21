@@ -34,6 +34,9 @@ var ErrImmichWriteRefused = errors.New("immich: the API key may not update peopl
 // ENCRYPTION_KEY_RESET deleted it.
 var ErrImmichKeyMissing = errors.New("immich: the stored API key is gone")
 
+// ErrImmichNoPicture means the person's picture was asked for and Immich has none.
+var ErrImmichNoPicture = errors.New("immich: the person has no picture")
+
 // ImmichSync brings contacts and the Immich people they are linked to in line.
 type ImmichSync struct {
 	DB            *gorm.DB
@@ -139,7 +142,11 @@ func (s *ImmichSync) Run(ctx context.Context, userID uint) error {
 func (s *ImmichSync) Apply(ctx context.Context, contact *models.Contact, person immich.Person, replacePhoto bool) error {
 	if contact.Photo == "" || replacePhoto {
 		data, _, err := s.Client.Thumbnail(ctx, person.ID)
-		// A person whose face picture Immich has not made yet is not a failure.
+		// A person whose face picture Immich has not made yet is not a failure, unless
+		// the picture is what was asked for.
+		if errors.Is(err, immich.ErrNotFound) && replacePhoto {
+			return ErrImmichNoPicture
+		}
 		if err != nil && !errors.Is(err, immich.ErrNotFound) {
 			return err
 		}
@@ -167,6 +174,11 @@ func (s *ImmichSync) Apply(ctx context.Context, contact *models.Contact, person 
 		err := s.Client.SetBirthDate(ctx, person.ID, contact.Birthday)
 		if errors.Is(err, immich.ErrUnauthorized) {
 			s.WriteRefused = true
+			break
+		}
+		// One birthday Immich does not take must not stop a sync.
+		if errors.Is(err, immich.ErrRejected) {
+			logger.Warn().Uint("contact_id", contact.ID).Msg("Immich refused a contact's birthday")
 			break
 		}
 		if err != nil {
@@ -314,6 +326,8 @@ func ImmichErrorMessage(err error) string {
 	switch {
 	case errors.Is(err, ErrImmichKeyMissing):
 		return "the stored API key can no longer be read - disconnect and connect again with the key"
+	case errors.Is(err, ErrImmichNoPicture):
+		return "Immich has no picture of the person yet"
 	case errors.Is(err, ErrImmichWriteRefused):
 		return "the API key may not write birthdays - give it the person.update permission, or turn writing birthdays off"
 	case errors.Is(err, immich.ErrInvalidURL):
