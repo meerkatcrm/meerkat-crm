@@ -47,6 +47,7 @@ const (
 	mcpUpcomingDays     = 14
 	mcpMaxUpcomingDays  = 28 // BirthdaysThisAndNextMonth covers no more on 31 January
 	mcpSearchResultsMax = "10"
+	mcpMaxReminders     = 50 // the most reminders upcoming lists, the longest overdue first
 )
 
 // MCPHandler serves the Model Context Protocol over HTTP: one JSON answer per POST, no
@@ -240,7 +241,9 @@ func mcpValidate(body any) error {
 	return nil
 }
 
-// people returns the contacts that name could mean, best match first.
+// people returns the contacts that name could mean, best match first. It scores every
+// contact of the user: no index knows that "Maier" sounds like Meyer. That is a few
+// milliseconds for the thousands of contacts a personal address book has.
 func people(r request, name string, atLeast float64) ([]mcpPerson, error) {
 	var contacts []models.Contact
 	if err := r.db.Select("ID", "Firstname", "Lastname", "Nickname", "MiddleName", "Organization", "Circles", "Archived", "IsDeceased").
@@ -410,8 +413,12 @@ func (s mcpSession) upcoming(in mcpUpcomingInput) (any, error) {
 	var due []models.Reminder
 	if err := r.db.Preload("Contact", participantNames(r.userID)).
 		Where("user_id = ? AND completed = ? AND remind_at < ?", r.userID, false, dayOf(now).AddDate(0, 0, days+1)).
-		Order("remind_at").Find(&due).Error; err != nil {
+		Order("remind_at").Limit(mcpMaxReminders + 1).Find(&due).Error; err != nil {
 		return nil, apperrors.ErrDatabase("Failed to retrieve reminders").WithError(err)
+	}
+	answer := map[string]any{}
+	if len(due) > mcpMaxReminders {
+		due, answer["more_reminders"] = due[:mcpMaxReminders], true
 	}
 	reminders := mapSlice(due, func(m models.Reminder) mcpReminder {
 		reminder := toMCPReminder(m)
@@ -446,7 +453,8 @@ func (s mcpSession) upcoming(in mcpUpcomingInput) (any, error) {
 		}
 	}
 	// today tells an assistant that does not know the date which reminders are overdue.
-	return map[string]any{"today": now.Format(time.DateOnly), "reminders": reminders, "birthdays": birthdays}, nil
+	answer["today"], answer["reminders"], answer["birthdays"] = now.Format(time.DateOnly), reminders, birthdays
+	return answer, nil
 }
 
 type mcpAddNoteInput struct {
@@ -542,7 +550,7 @@ type mcpContactFields struct {
 	Birthday       string   `json:"birthday,omitempty" jsonschema:"YYYY-MM-DD, or --MM-DD when the year is unknown"`
 	Organization   string   `json:"organization,omitempty" jsonschema:"The employer"`
 	JobTitle       string   `json:"job_title,omitempty"`
-	Circles        []string `json:"circles,omitempty" jsonschema:"The groups the contact is in, such as Family or Work; replaces the ones they had"`
+	Circles        []string `json:"circles,omitempty" jsonschema:"The groups the contact is in, such as Family or Work; replaces the ones they had, and an empty list is ignored"`
 	HowWeMet       string   `json:"how_we_met,omitempty"`
 	FoodPreference string   `json:"food_preference,omitempty"`
 	Email          string   `json:"add_email,omitempty" jsonschema:"An e-mail address to add"`

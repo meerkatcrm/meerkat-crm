@@ -262,3 +262,19 @@ func TestMCPUpcomingListsEveryBirthdayInTheWindow(t *testing.T) {
 	assert.Len(t, m.ok("upcoming", map[string]any{"days": 28})["birthdays"], 6)
 	assert.Empty(t, m.ok("upcoming", nil)["birthdays"])
 }
+
+// Years of ignored reminders must not flood the answer.
+func TestMCPUpcomingCapsTheReminders(t *testing.T) {
+	m := newMCPTest(t)
+	anna := m.contact(models.Contact{Firstname: "Anna"})
+	for i := range mcpMaxReminders + 3 {
+		require.NoError(t, m.db.Create(&models.Reminder{
+			UserID: m.user.ID, ContactID: &anna.ID, Message: "Old", Recurrence: "once", RemindAt: time.Date(2025, 1, 1+i, 0, 0, 0, 0, time.UTC),
+		}).Error)
+	}
+	upcoming := m.ok("upcoming", nil)
+	reminders := upcoming["reminders"].([]any)
+	assert.Len(t, reminders, mcpMaxReminders)
+	assert.Equal(t, "2025-01-01", reminders[0].(map[string]any)["due"], "the longest overdue first")
+	assert.Equal(t, true, upcoming["more_reminders"])
+}
