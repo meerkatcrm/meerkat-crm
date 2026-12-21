@@ -3,7 +3,7 @@
 Two workflows. Development runs on Claude through
 [`anthropics/claude-code-action`](https://github.com/anthropics/claude-code-action),
 pinned to the `v1` major tag (currently resolving to `v1.0.252`). Review deliberately
-runs on a different vendor's model through OpenRouter (GLM-5.3, with DeepSeek V4 Pro
+runs on a different vendor's model through OpenRouter (GLM-5.4, with GLM-5.3
 as fallback), because a reviewer from the
 same vendor as the author tends to share its blind spots.
 
@@ -179,8 +179,13 @@ spells out the test commands and why `claude.yml` sets up Go and Node and runs
   choice then fallback, the `reasoning_effort`, and the limits on how much of a PR is
   sent. Check IDs against <https://openrouter.ai/models>; changing model is a one-line
   edit. `provider_quantizations` keeps reviews off heavily quantized hosts; adding `fp4`
-  makes them cheaper, but quality may vary between runs. A model that keeps returning unusable output costs at most one call per model
-  and mode, so four with the current config. The tokens and
+  makes them cheaper, and `unknown` adds the hosts that declare nothing, but quality
+  may then vary between runs. A host that answers without reasoning, although
+  `reasoning_effort` is set, is asked again elsewhere, at most twice per review; the
+  host is named at the bottom of the summary comment, which also says so if no host
+  reasoned. `linked_context` lists files that must stay in step: when a PR changes one
+  of a group, the others are sent along as context. A model that keeps returning unusable output costs at most one call per model
+  and mode, so four with the current config, plus those two. The tokens and
   cost of each review are at the bottom of its summary comment. Near the end of the
   daily budget, OpenRouter may refuse a request whose `max_output_tokens` it could not
   cover. That counts as used up, and the review is postponed.

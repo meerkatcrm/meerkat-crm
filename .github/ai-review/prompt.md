@@ -66,8 +66,10 @@ base branch and is trusted.
 - Speculative issues. If you cannot describe the input or sequence of events that
   breaks it, do not report it.
 - Praise, line-by-line summaries, or generic advice such as "consider adding tests".
-- Anything that depends on code you cannot see. You only have the changed files. The
-  exception is item 1 above: you are given every changed file, so if a rule there needs
+- Anything that depends on code you cannot see. You only have the changed files, plus
+  any file marked `(unchanged)`, which is not part of the pull request and is there so
+  you can check it against a changed one. Report what is missing from it against the
+  changed file. The exception is item 1 above: you are given every changed file, so if a rule there needs
   a file that is not among them, such as the second allowlist or a locale, that absence
   is itself the defect. Report it.
 
