@@ -40,7 +40,7 @@ func TestDeletePathsWithForeignKeysEnforced(t *testing.T) {
 
 	// Contact delete, while other contacts' relationships still point at it.
 	userRouter := routerAs(db, victim.ID, cfg)
-	userRouter.DELETE("/contacts/:id", DeleteContact)
+	mountContacts(userRouter)
 	w := doRequest(userRouter, http.MethodDelete, fmt.Sprintf("/contacts/%d", a.ID), nil, "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 

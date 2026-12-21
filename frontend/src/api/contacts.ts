@@ -1,77 +1,31 @@
-// Contact-related API calls
+// Contact-related API calls. The contact types come from the backend's OpenAPI document.
 import { apiFetch, apiJson, API_BASE_URL, getAuthHeaders, parseErrorResponse } from './client';
+import type { components } from '../types/generated/api';
 
-export interface ContactValue {
-  type: string;
-  value: string;
-}
+type Schemas = components['schemas'];
+type ApiContact = Schemas['Contact'];
 
-export interface ContactAddress {
-  type: string;
-  street: string;
-  city: string;
-  region: string;
-  postal: string;
-  country: string;
-}
+// The server returns every part of a value; only a request may leave some out.
+export type ContactValue = Required<Schemas['ContactEmail']>;
+export type ContactAddress = Required<Schemas['ContactAddress']>;
 
-export interface Contact {
-  ID: number;
-  firstname: string;
-  lastname: string;
-  nickname?: string;
-  gender?: string;
-  pronouns?: string;
-  email?: string;
-  phone?: string;
-  birthday?: string;
-  photo?: string;
-  address?: string;
-  how_we_met?: string;
-  food_preference?: string;
-  work_information?: string;
-  contact_information?: string;
-  note?: string;
-  circles?: string[];
-  photo_thumbnail?: string;
-  custom_fields?: Record<string, string>;
-  archived?: boolean;
-  // Multi-valued vCard fields
-  emails?: ContactValue[];
-  phones?: ContactValue[];
-  addresses?: ContactAddress[];
-  urls?: ContactValue[];
-  impps?: ContactValue[];
-  // Structured name parts
-  prefix?: string;
-  middle_name?: string;
-  suffix?: string;
-  // Organizational fields
-  organization?: string;
-  department?: string;
-  job_title?: string;
-  role?: string;
-  anniversary?: string;
-  is_deceased?: boolean;
-  deceased_date?: string;
-}
+type Identity = 'ID' | 'firstname' | 'lastname';
+type ValueLists = 'emails' | 'phones' | 'urls' | 'impps' | 'addresses';
+type Associations = 'relationships' | 'activities' | 'notes' | 'reminders' | 'employment_histories';
 
-export interface Birthday {
-  type: 'contact' | 'relationship';
-  name: string;
-  birthday: string;
-  photo_thumbnail?: string;
-  contact_id: number;
-  relationship_type?: string;
-  associated_contact_name?: string;
-}
+// A contact as the app holds it. Most are loaded with ?fields= or sit half-filled in
+// a form, so only the identity is certain; the rest takes its names and types from the API.
+export type Contact = Pick<ApiContact, Identity> &
+  Partial<Omit<ApiContact, Identity | ValueLists | Associations | 'CreatedAt' | 'UpdatedAt'>> & {
+    emails?: ContactValue[];
+    phones?: ContactValue[];
+    urls?: ContactValue[];
+    impps?: ContactValue[];
+    addresses?: ContactAddress[];
+  };
 
-export interface ContactsResponse {
-  contacts: Contact[];
-  total: number;
-  page: number;
-  limit: number;
-}
+export type Birthday = Schemas['Birthday'];
+export type ContactsResponse = Omit<Schemas['ContactPage'], 'contacts'> & { contacts: Contact[] };
 
 export interface GetContactsParams {
   page?: number;
@@ -124,42 +78,19 @@ export async function getContact(
   id: string | number,
   fields?: string[]
 ): Promise<Contact> {
-  let url = `${API_BASE_URL}/contacts/${id}`;
-  if (fields && fields.length > 0) {
-    url += `?fields=${fields.join(',')}`;
-  }
-
-  const response = await apiFetch(
-    url,
-    { headers: getAuthHeaders() }
-  );
-
-  if (!response.ok) {
-    throw await parseErrorResponse(response);
-  }
-
-  return response.json();
+  const query = fields && fields.length > 0 ? `?fields=${fields.join(',')}` : '';
+  return apiJson(`/contacts/${id}${query}`);
 }
 
 // Create contact
 export async function createContact(
   data: Partial<Contact>
 ): Promise<Contact> {
-  const response = await apiFetch(
-    `${API_BASE_URL}/contacts`,
-    {
-      method: 'POST',
-      headers: getAuthHeaders(),
-      body: JSON.stringify(data),
-    }
-  );
-
-  if (!response.ok) {
-    throw await parseErrorResponse(response);
-  }
-
-  const result = await response.json();
-  return result.contact || result;
+  const result = await apiJson<{ contact: Contact }>('/contacts', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+  return result.contact;
 }
 
 // Update contact.
@@ -226,21 +157,19 @@ export async function removeProfilePicture(id: string | number): Promise<void> {
 
 // Get all circles
 export async function getCircles(): Promise<string[]> {
-  const data = await apiJson<unknown>('/contacts/circles');
-  // Backend returns array directly, not wrapped in object
-  return Array.isArray(data) ? data : [];
+  return apiJson<string[]>('/contacts/circles');
 }
 
 // Get random contacts (returns 5 contacts)
 export async function getRandomContacts(): Promise<Contact[]> {
-  const data = await apiJson<{ contacts?: Contact[] }>('/contacts/random');
-  return data.contacts || [];
+  const data = await apiJson<{ contacts: Contact[] }>('/contacts/random');
+  return data.contacts;
 }
 
 // Get upcoming birthdays (returns up to 10 birthdays for contacts and relationships)
 export async function getUpcomingBirthdays(): Promise<Birthday[]> {
-  const data = await apiJson<{ birthdays?: Birthday[] }>('/contacts/birthdays');
-  return data.birthdays || [];
+  const data = await apiJson<Schemas['UpcomingBirthdays']>('/contacts/birthdays');
+  return data.birthdays;
 }
 
 // Archive a contact (deletes all reminders)

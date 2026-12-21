@@ -48,7 +48,7 @@ func setupItemImageFixture(t *testing.T) itemImageFixture {
 	}
 	mountNotes(router)
 	router.DELETE("/activities/:id", DeleteActivity)
-	router.DELETE("/contacts/:id", DeleteContact)
+	mountContacts(router)
 
 	contact := newTestContact(t, db, user.ID, "Mine")
 	note := models.Note{UserID: user.ID, Content: "card", Date: time.Now(), ContactID: &contact.ID}

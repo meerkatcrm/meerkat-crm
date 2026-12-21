@@ -12,37 +12,37 @@ import (
 
 // ContactEmail is a single typed email address (vCard EMAIL).
 type ContactEmail struct {
-	Type  string `json:"type" validate:"max=30"`
+	Type  string `json:"type" required:"false" validate:"max=30"`
 	Value string `json:"value" validate:"required,email"`
 }
 
 // ContactPhone is a single typed phone number (vCard TEL).
 type ContactPhone struct {
-	Type  string `json:"type" validate:"max=30"`
+	Type  string `json:"type" required:"false" validate:"max=30"`
 	Value string `json:"value" validate:"required,phone"`
 }
 
 // ContactURL is a single typed website URL (vCard URL).
 type ContactURL struct {
-	Type  string `json:"type" validate:"max=30"`
+	Type  string `json:"type" required:"false" validate:"max=30"`
 	Value string `json:"value" validate:"required,max=500,safeurl"`
 }
 
 // ContactIMPP is a single instant-messaging / social handle (vCard IMPP).
 // Type holds the service (e.g. "telegram", "signal"); Value holds the handle.
 type ContactIMPP struct {
-	Type  string `json:"type" validate:"max=30"`
+	Type  string `json:"type" required:"false" validate:"max=30"`
 	Value string `json:"value" validate:"required,max=200,safeurl"`
 }
 
 // ContactAddress is a single structured postal address (vCard ADR).
 type ContactAddress struct {
-	Type    string `json:"type" validate:"max=30"`
-	Street  string `json:"street" validate:"max=500"`
-	City    string `json:"city" validate:"max=200"`
-	Region  string `json:"region" validate:"max=200"`
-	Postal  string `json:"postal" validate:"max=30"`
-	Country string `json:"country" validate:"max=100"`
+	Type    string `json:"type" required:"false" validate:"max=30"`
+	Street  string `json:"street" required:"false" validate:"max=500"`
+	City    string `json:"city" required:"false" validate:"max=200"`
+	Region  string `json:"region" required:"false" validate:"max=200"`
+	Postal  string `json:"postal" required:"false" validate:"max=30"`
+	Country string `json:"country" required:"false" validate:"max=100"`
 }
 
 // MaxNoteLength is the validation limit on Contact.Note. Text arriving from a vCard
