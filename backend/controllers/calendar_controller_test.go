@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"meerkat/config"
-	"meerkat/middleware"
 	"meerkat/models"
 	"meerkat/services"
 	"net/http"
@@ -37,13 +36,8 @@ func setupCalendarsWith(t *testing.T, cfg config.Config) calendarFixture {
 	user := newTestUser(t, db, "owner", false)
 	stranger := newTestUser(t, db, "stranger", false)
 
-	validated := middleware.ValidateJSONMiddleware(&models.CalendarSubscriptionInput{})
 	router := routerAs(db, user.ID, cfg)
-	router.GET("/calendars", ListCalendarSubscriptions)
-	router.POST("/calendars", validated, CreateCalendarSubscription)
-	router.PUT("/calendars/:id", validated, UpdateCalendarSubscription)
-	router.DELETE("/calendars/:id", DeleteCalendarSubscription)
-	router.POST("/calendars/:id/sync", SyncCalendarSubscription)
+	mountContacts(router)
 	return calendarFixture{db: db, user: user, stranger: stranger, router: router}
 }
 
@@ -73,7 +67,7 @@ func TestCreateCalendarSubscription_AppliesDefaultsAndEncrypts(t *testing.T) {
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 	assert.NotContains(t, w.Body.String(), "hunter2")
 
-	response := decodeJSON[models.CalendarSubscriptionResponse](t, w)
+	response := decodeJSON[CalendarSubscription](t, w)
 	assert.True(t, response.HasPassword)
 	assert.True(t, response.SyncEnabled)
 	assert.Equal(t, 5, response.PastDays)
@@ -93,7 +87,7 @@ func TestCreateCalendarSubscription_HonoursExplicitOptions(t *testing.T) {
 	w := doJSON(t, f.router, http.MethodPost, "/calendars", gin.H{"name": "Work", "url": "https://cal.example.com/", "past_days": 7, "future_days": 400})
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 
-	response := decodeJSON[models.CalendarSubscriptionResponse](t, w)
+	response := decodeJSON[CalendarSubscription](t, w)
 	assert.False(t, response.HasPassword)
 	stored := f.reload(t, response.ID)
 	assert.Equal(t, 7, stored.PastDays)
@@ -106,7 +100,7 @@ func TestCreateCalendarSubscription_ZeroValuesAreNotReplacedByColumnDefaults(t *
 	w := doJSON(t, f.router, http.MethodPost, "/calendars", gin.H{"name": "Work", "url": "https://cal.example.com/", "sync_enabled": false, "past_days": 0, "future_days": 0})
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 
-	stored := f.reload(t, decodeJSON[models.CalendarSubscriptionResponse](t, w).ID)
+	stored := f.reload(t, decodeJSON[CalendarSubscription](t, w).ID)
 	assert.False(t, stored.SyncEnabled, "the user opted out of background syncing")
 	assert.Zero(t, stored.PastDays)
 	assert.Zero(t, stored.FutureDays)
@@ -155,7 +149,7 @@ func TestListCalendarSubscriptions_OnlyTheUsersAndNoSecrets(t *testing.T) {
 	assert.NotContains(t, w.Body.String(), "theirs.example.com")
 	assert.NotContains(t, w.Body.String(), mine.PasswordEncrypted)
 	calendars := decodeJSON[struct {
-		Calendars []models.CalendarSubscriptionResponse
+		Calendars []CalendarSubscription
 	}](t, w).Calendars
 	require.Len(t, calendars, 1)
 	assert.Equal(t, mine.ID, calendars[0].ID)
@@ -188,7 +182,7 @@ func TestUpdateCalendarSubscription_FieldsAndPasswordHandling(t *testing.T) {
 
 	w = doJSON(t, f.router, http.MethodPut, path, gin.H{"name": "n", "url": "https://cal.example.com/", "clear_password": true})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.False(t, decodeJSON[models.CalendarSubscriptionResponse](t, w).HasPassword)
+	assert.False(t, decodeJSON[CalendarSubscription](t, w).HasPassword)
 	assert.Empty(t, f.reload(t, subscription.ID).PasswordEncrypted)
 
 	assert.Equal(t, http.StatusBadRequest, doJSON(t, f.router, http.MethodPut, path, gin.H{"name": "n", "url": "ftp://cal.example.com/"}).Code)

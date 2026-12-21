@@ -6,7 +6,6 @@ import (
 	"io"
 	"meerkat/config"
 	apperrors "meerkat/errors"
-	"meerkat/middleware"
 	"meerkat/models"
 	"meerkat/services"
 	"net/http"
@@ -41,11 +40,7 @@ func setupCardDAV(t *testing.T) carddavFixture {
 
 	build := func(userID uint) *gin.Engine {
 		router := routerAs(db, userID, cfg)
-		router.GET("/carddav/connection", GetCardDAVConnection)
-		router.PUT("/carddav/connection", middleware.ValidateJSONMiddleware(&models.CardDAVConnectionInput{}), SaveCardDAVConnection)
-		router.DELETE("/carddav/connection", DeleteCardDAVConnection)
-		router.POST("/carddav/discover", middleware.ValidateJSONMiddleware(&models.CardDAVDiscoverInput{}), DiscoverCardDAVAddressBooks)
-		router.POST("/carddav/connection/sync", SyncCardDAVConnection)
+		mountContacts(router)
 		return router
 	}
 	return carddavFixture{db: db, cfg: cfg, user: user, stranger: stranger, router: build(user.ID), strangerRouter: build(stranger.ID)}
@@ -81,7 +76,7 @@ func TestSaveCardDAVConnection_CreatesWithDefaultsAndEncryptsThePassword(t *test
 
 	assert.NotContains(t, w.Body.String(), "hunter2")
 	assert.NotContains(t, w.Body.String(), "inline-secret")
-	response := decodeJSON[models.CardDAVConnectionResponse](t, w)
+	response := decodeJSON[CardDAVConnection](t, w)
 	assert.True(t, response.HasPassword)
 	assert.Equal(t, models.CardDAVDirectionTwoWay, response.Direction)
 	assert.True(t, response.SyncEnabled)
@@ -123,7 +118,7 @@ func TestSaveCardDAVConnection_PasswordHandlingOnUpdate(t *testing.T) {
 	w := doJSON(t, f.router, http.MethodPut, "/carddav/connection", base(nil))
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.Equal(t, "original", stored(), "an empty password keeps the stored one")
-	assert.True(t, decodeJSON[models.CardDAVConnectionResponse](t, w).HasPassword)
+	assert.True(t, decodeJSON[CardDAVConnection](t, w).HasPassword)
 
 	w = doJSON(t, f.router, http.MethodPut, "/carddav/connection", base(gin.H{"password": "replaced"}))
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
@@ -132,7 +127,7 @@ func TestSaveCardDAVConnection_PasswordHandlingOnUpdate(t *testing.T) {
 	w = doJSON(t, f.router, http.MethodPut, "/carddav/connection", base(gin.H{"clear_password": true, "password": "ignored"}))
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.Empty(t, f.connection(t, f.user.ID).PasswordEncrypted, "clearing wins")
-	assert.False(t, decodeJSON[models.CardDAVConnectionResponse](t, w).HasPassword)
+	assert.False(t, decodeJSON[CardDAVConnection](t, w).HasPassword)
 }
 
 func TestSaveCardDAVConnection_ChangingServerDropsTheStoredPassword(t *testing.T) {
@@ -249,16 +244,16 @@ func TestGetCardDAVConnection_ReturnsNoSecrets(t *testing.T) {
 	assert.NotContains(t, w.Body.String(), conn.PasswordEncrypted)
 	assert.NotContains(t, w.Body.String(), "original")
 	assert.NotContains(t, w.Body.String(), "secret-token")
-	response := decodeJSON[models.CardDAVConnectionResponse](t, w)
+	response := decodeJSON[CardDAVConnection](t, w)
 	assert.True(t, response.HasPassword)
 	assert.False(t, response.SyncRunning)
-	assert.JSONEq(t, `{"errors":2}`, string(response.LastSyncStats))
+	assert.Equal(t, services.ContactSyncStats{Errors: 2}, response.LastSyncStats.ContactSyncStats)
 
 	// A corrupt stats column must not corrupt the response.
 	require.NoError(t, f.db.Model(&conn).Update("last_sync_stats", "{not json").Error)
 	w = doRequest(f.router, http.MethodGet, "/carddav/connection", nil, "")
 	require.Equal(t, http.StatusOK, w.Code)
-	assert.Equal(t, "null", string(decodeJSON[models.CardDAVConnectionResponse](t, w).LastSyncStats))
+	assert.Contains(t, w.Body.String(), `"last_sync_stats":null`)
 }
 
 func TestDeleteCardDAVConnection_KeepsContacts(t *testing.T) {
@@ -443,7 +438,7 @@ func TestSyncCardDAVConnection_SecondRequestWhileRunningConflicts(t *testing.T) 
 	assert.Equal(t, http.StatusConflict, w.Code, w.Body.String())
 
 	running := doRequest(f.router, http.MethodGet, "/carddav/connection", nil, "")
-	assert.True(t, decodeJSON[models.CardDAVConnectionResponse](t, running).SyncRunning)
+	assert.True(t, decodeJSON[CardDAVConnection](t, running).SyncRunning)
 
 	close(release)
 	waitForContactSync(t, conn.ID)
