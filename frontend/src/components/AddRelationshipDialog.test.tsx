@@ -26,6 +26,7 @@ const relationship = (over: Partial<Relationship> = {}): Relationship => ({
   name: 'Sam Doe',
   type: 'Spouse',
   contact_id: 1,
+  gender: '', birthday: '', start_date: '', end_date: '', related_contact_id: null,
   ...over,
 });
 

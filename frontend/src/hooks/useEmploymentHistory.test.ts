@@ -10,7 +10,10 @@ vi.mock('../utils/errorHandler', () => ({
 }));
 
 const mocked = vi.mocked(api);
-const entry = { ID: 5, CreatedAt: '', UpdatedAt: '', contact_id: 1, organization: 'Acme' };
+const entry = {
+  ID: 5, CreatedAt: '', UpdatedAt: '', contact_id: 1, organization: 'Acme',
+  department: '', job_title: '', role: '', start_date: '', end_date: '', notes: '',
+};
 
 beforeEach(() => {
   vi.resetAllMocks();

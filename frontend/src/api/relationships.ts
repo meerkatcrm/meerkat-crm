@@ -1,54 +1,14 @@
-// Relationship-related API calls
-import { apiFetch, apiJson, API_BASE_URL, getAuthHeaders, parseErrorResponse } from './client';
-import { Contact } from './contacts';
+// Relationship-related API calls. The types come from the backend's OpenAPI document.
+import { apiJson } from './client';
+import type { components } from '../types/generated/api';
 import { now } from '../utils/now';
 
-export interface Relationship {
-  ID: number;
-  CreatedAt: string;
-  UpdatedAt: string;
-  name: string;
-  type: string;
-  gender?: string;
-  birthday?: string;
-  start_date?: string;
-  end_date?: string;
-  contact_id: number;
-  related_contact_id?: number;
-  related_contact?: Pick<Contact, 'ID' | 'firstname' | 'lastname' | 'gender' | 'birthday'>;
-}
-
-export interface RelationshipFormData {
-  name: string;
-  type: string;
-  gender?: string;
-  birthday?: string;
-  start_date?: string;
-  end_date?: string;
-  related_contact_id?: number | null;
-}
-
-export interface RelationshipsResponse {
-  relationships: Relationship[];
-}
-
-export interface IncomingRelationship {
-  ID: number;
-  CreatedAt: string;
-  UpdatedAt: string;
-  name: string;
-  type: string;
-  gender?: string;
-  birthday?: string;
-  start_date?: string;
-  end_date?: string;
-  contact_id: number;
-  source_contact: Pick<Contact, 'ID' | 'firstname' | 'lastname'>;
-}
-
-export interface IncomingRelationshipsResponse {
-  incoming_relationships: IncomingRelationship[];
-}
+type Schemas = components['schemas'];
+export type Relationship = Schemas['Relationship'];
+export type RelationshipFormData = Schemas['RelationshipBody'];
+export type RelationshipsResponse = Schemas['RelationshipList'];
+export type IncomingRelationship = Relationship & { source_contact: Schemas['SourceContact'] };
+export type IncomingRelationshipsResponse = { incoming_relationships: IncomingRelationship[] };
 
 // Whether a relationship has ended (it carries an end date)
 export function isRelationshipEnded(rel: { end_date?: string }): boolean {
@@ -100,21 +60,11 @@ export async function createRelationship(
   contactId: number | string,
   data: RelationshipFormData
 ): Promise<Relationship> {
-  const response = await apiFetch(
-    `${API_BASE_URL}/contacts/${contactId}/relationships`,
-    {
-      method: 'POST',
-      headers: getAuthHeaders(),
-      body: JSON.stringify(data),
-    }
-  );
-
-  if (!response.ok) {
-    throw await parseErrorResponse(response);
-  }
-
-  const result = await response.json();
-  return result.relationship || result;
+  const result = await apiJson<Schemas['RelationshipSaved']>(`/contacts/${contactId}/relationships`, {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+  return result.relationship;
 }
 
 // Update an existing relationship
@@ -123,21 +73,10 @@ export async function updateRelationship(
   relationshipId: number,
   data: RelationshipFormData
 ): Promise<Relationship> {
-  const response = await apiFetch(
-    `${API_BASE_URL}/contacts/${contactId}/relationships/${relationshipId}`,
-    {
-      method: 'PUT',
-      headers: getAuthHeaders(),
-      body: JSON.stringify(data),
-    }
-  );
-
-  if (!response.ok) {
-    throw await parseErrorResponse(response);
-  }
-
-  const result = await response.json();
-  return result.relationship || result;
+  return apiJson(`/contacts/${contactId}/relationships/${relationshipId}`, {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  });
 }
 
 // Delete a relationship

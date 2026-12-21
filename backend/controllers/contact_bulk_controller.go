@@ -1,17 +1,17 @@
 package controllers
 
 import (
+	"context"
 	"errors"
+	"meerkat/api"
 	apperrors "meerkat/errors"
-	"meerkat/middleware"
 	"meerkat/models"
 	"meerkat/services"
-	"net/http"
 	"reflect"
 	"slices"
 	"strings"
 
-	"github.com/gin-gonic/gin"
+	"github.com/danielgtaylor/huma/v2"
 	"gorm.io/gorm"
 )
 
@@ -32,21 +32,29 @@ type bulkTextField struct {
 	set   func(*models.Contact, string)
 }
 
-// BulkUpdateContacts applies one change (circles added or removed, text fields set,
+// ContactBulkUpdateBody is one change and the contacts to apply it to.
+type ContactBulkUpdateBody struct {
+	api.AcceptUnknownFields
+	models.ContactBulkUpdateInput
+}
+
+func (b *ContactBulkUpdateBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {
+	return api.ValidateBody(prefix, &b.ContactBulkUpdateInput)
+}
+
+// ContactBulkUpdated is the response to a bulk update.
+type ContactBulkUpdated struct {
+	Updated int `json:"updated" doc:"How many contacts changed. One that already held every value does not count."`
+}
+
+// bulkUpdateContacts applies one change (circles added or removed, text fields set,
 // archived or restored) to every listed contact of the caller, all or nothing.
-func BulkUpdateContacts(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+func bulkUpdateContacts(ctx context.Context, in *struct{ Body ContactBulkUpdateBody }) (*out[ContactBulkUpdated], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
-
-	input, appErr := middleware.GetValidated[models.ContactBulkUpdateInput](c)
-	if appErr != nil {
-		apperrors.AbortWithError(c, appErr)
-		return
-	}
+	db, userID, input := r.db, r.userID, &in.Body.ContactBulkUpdateInput
 
 	fields := []bulkTextField{
 		{"how_we_met", input.HowWeMet, func(ct *models.Contact, v string) { ct.HowWeMet = v }},
@@ -70,19 +78,16 @@ func BulkUpdateContacts(c *gin.Context) {
 			continue
 		}
 		if strings.TrimSpace(*f.value) == "" {
-			apperrors.AbortWithError(c, apperrors.ErrInvalidInput(f.name, "must not be blank"))
-			return
+			return nil, apperrors.ErrInvalidInput(f.name, "must not be blank")
 		}
 		changes++
 	}
 	if changes == 0 {
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("request", "no change given"))
-		return
+		return nil, apperrors.ErrInvalidInput("request", "no change given")
 	}
 	for _, circle := range addCircles {
 		if containsCircle(removeCircles, circle) {
-			apperrors.AbortWithError(c, apperrors.ErrInvalidInput("circles", "a circle can't be both added and removed"))
-			return
+			return nil, apperrors.ErrInvalidInput("circles", "a circle can't be both added and removed")
 		}
 	}
 
@@ -91,7 +96,7 @@ func BulkUpdateContacts(c *gin.Context) {
 	ids = slices.Compact(ids)
 
 	var contacts, changed []models.Contact
-	err := db.Transaction(func(tx *gorm.DB) error {
+	err = db.Transaction(func(tx *gorm.DB) error {
 		// The legacy base64 thumbnail column is not needed here.
 		if err := tx.Omit(legacyThumbnailColumn).Where("user_id = ? AND id IN ?", userID, ids).Find(&contacts).Error; err != nil {
 			return apperrors.ErrDatabase("Failed to load contacts").WithError(err)
@@ -145,14 +150,12 @@ func BulkUpdateContacts(c *gin.Context) {
 	if err != nil {
 		var ae *apperrors.AppError
 		if errors.As(err, &ae) {
-			apperrors.AbortWithError(c, ae)
-		} else {
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to update contacts").WithError(err))
+			return nil, ae
 		}
-		return
+		return nil, apperrors.ErrDatabase("Failed to update contacts").WithError(err)
 	}
 
-	cfg, clk := currentConfig(c), middleware.RequestClock(c)
+	cfg, clk := r.cfg(), r.clock()
 	if len(changed) > 0 {
 		go func() {
 			for _, contact := range changed {
@@ -161,7 +164,7 @@ func BulkUpdateContacts(c *gin.Context) {
 		}()
 	}
 
-	c.JSON(http.StatusOK, gin.H{"updated": len(changed)})
+	return respond(ContactBulkUpdated{Updated: len(changed)}), nil
 }
 
 // bulkSnapshot holds the values a bulk update can change.

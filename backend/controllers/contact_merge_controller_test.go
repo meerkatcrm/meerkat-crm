@@ -20,10 +20,7 @@ func TestContactMergeEndpoints(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.GET("/contacts/duplicates", GetDuplicateContacts)
-	router.POST("/contacts/duplicates/dismiss", withValidated(func() any { return &models.DuplicateDismissInput{} }), DismissDuplicateContacts)
-	router.GET("/contacts/:id/merge-preview", GetContactMergePreview)
-	router.POST("/contacts/:id/merge", withValidated(func() any { return &models.ContactMergeInput{} }), MergeContact)
+	mountContacts(router)
 
 	target := models.Contact{UserID: user.ID, Firstname: "Anna", Lastname: "Schmidt", Nickname: "Annie"}
 	source := models.Contact{UserID: user.ID, Firstname: "anna", Lastname: "schmidt", Nickname: "Ann"}

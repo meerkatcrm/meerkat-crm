@@ -3,7 +3,6 @@ package controllers
 import (
 	"bytes"
 	"encoding/json"
-	"meerkat/middleware"
 	"meerkat/models"
 	"net/http"
 	"net/http/httptest"
@@ -19,7 +18,7 @@ func TestGetRelationships(t *testing.T) {
 
 	var user models.User
 	db.First(&user)
-	router.GET("/contacts/:id/relationships", GetRelationships)
+	mountContacts(router)
 
 	// Create a contact and relationships
 	contact := models.Contact{
@@ -64,7 +63,7 @@ func TestCreateRelationship(t *testing.T) {
 
 	var user models.User
 	db.First(&user)
-	router.POST("/contacts/:id/relationships", withValidated(func() any { return &models.RelationshipInput{} }), CreateRelationship)
+	mountContacts(router)
 
 	// Create a contact to associate with the relationship
 	contact := models.Contact{
@@ -79,7 +78,7 @@ func TestCreateRelationship(t *testing.T) {
 		UserID: user.ID,
 		Name:   "Best Friend",
 		Type:   "Friendship",
-		Gender: "Female",
+		Gender: "female",
 	}
 
 	jsonValue, _ := json.Marshal(newRelationship)
@@ -101,14 +100,15 @@ func TestUpdateRelationship(t *testing.T) {
 
 	var user models.User
 	db.First(&user)
-	router.PUT("/relationships/:rid", withValidated(func() any { return &models.RelationshipInput{} }), UpdateRelationship)
+	mountContacts(router)
 
 	// Create a relationship to update
 	existingRelationship := models.Relationship{
-		UserID: user.ID,
-		Name:   "Colleague",
-		Type:   "Work",
-		Gender: "Male",
+		UserID:    user.ID,
+		ContactID: 1,
+		Name:      "Colleague",
+		Type:      "Work",
+		Gender:    "male",
 	}
 	db.Create(&existingRelationship)
 
@@ -117,11 +117,18 @@ func TestUpdateRelationship(t *testing.T) {
 		UserID: user.ID,
 		Name:   "Close Colleague",
 		Type:   "Work",
-		Gender: "Male",
+		Gender: "male",
 	}
 	jsonValue, _ := json.Marshal(updatedRelationship)
 
-	req, _ := http.NewRequest("PUT", "/relationships/"+strconv.Itoa(int(existingRelationship.ID)), bytes.NewBuffer(jsonValue))
+	// Under another contact the relationship is not found.
+	wrong, _ := http.NewRequest("PUT", "/contacts/2/relationships/"+strconv.Itoa(int(existingRelationship.ID)), bytes.NewBuffer(jsonValue))
+	wrong.Header.Set("Content-Type", "application/json")
+	wrongW := httptest.NewRecorder()
+	router.ServeHTTP(wrongW, wrong)
+	assert.Equal(t, http.StatusNotFound, wrongW.Code)
+
+	req, _ := http.NewRequest("PUT", "/contacts/1/relationships/"+strconv.Itoa(int(existingRelationship.ID)), bytes.NewBuffer(jsonValue))
 	req.Header.Set("Content-Type", "application/json")
 
 	w := httptest.NewRecorder()
@@ -139,19 +146,26 @@ func TestDeleteRelationship(t *testing.T) {
 
 	var user models.User
 	db.First(&user)
-	router.DELETE("/relationships/:rid", DeleteRelationship)
+	mountContacts(router)
 
 	// Create a relationship to delete
 	relationshipToDelete := models.Relationship{
-		UserID: user.ID,
-		Name:   "Cousin",
-		Type:   "Family",
-		Gender: "Female",
+		UserID:    user.ID,
+		ContactID: 1,
+		Name:      "Cousin",
+		Type:      "Family",
+		Gender:    "female",
 	}
 	db.Create(&relationshipToDelete)
 
 	// Make the request to delete the relationship
-	req, _ := http.NewRequest("DELETE", "/relationships/"+strconv.Itoa(int(relationshipToDelete.ID)), nil)
+	// Under another contact the relationship is not found.
+	wrong, _ := http.NewRequest("DELETE", "/contacts/2/relationships/"+strconv.Itoa(int(relationshipToDelete.ID)), nil)
+	wrongW := httptest.NewRecorder()
+	router.ServeHTTP(wrongW, wrong)
+	assert.Equal(t, http.StatusNotFound, wrongW.Code)
+
+	req, _ := http.NewRequest("DELETE", "/contacts/1/relationships/"+strconv.Itoa(int(relationshipToDelete.ID)), nil)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 
@@ -172,8 +186,7 @@ func TestRelationshipStartAndEndDates(t *testing.T) {
 
 	var user models.User
 	db.First(&user)
-	router.POST("/contacts/:id/relationships", middleware.ValidateJSONMiddleware(&models.RelationshipInput{}), CreateRelationship)
-	router.PUT("/contacts/:id/relationships/:rid", middleware.ValidateJSONMiddleware(&models.RelationshipInput{}), UpdateRelationship)
+	mountContacts(router)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "Dana"}
 	db.Create(&contact)

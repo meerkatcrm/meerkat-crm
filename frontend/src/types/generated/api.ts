@@ -74,6 +74,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/contacts/bulk-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply one change to many contacts, all or nothing
+         * @description Adds or removes circles, sets text fields, or archives and restores. At least one change is required.
+         */
+        post: operations["bulk-update-contacts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/contacts/circles": {
         parameters: {
             query?: never;
@@ -85,6 +105,40 @@ export interface paths {
         get: operations["list-circles"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List pairs of contacts that probably describe the same person */
+        get: operations["list-duplicate-contacts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/duplicates/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark two contacts as not being duplicates of each other */
+        post: operations["dismiss-duplicate-contacts"];
         delete?: never;
         options?: never;
         head?: never;
@@ -150,6 +204,116 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/contacts/{id}/employment-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a contact's jobs, current and most recent first */
+        get: operations["list-employment-history"];
+        put?: never;
+        /**
+         * Add a job to a contact
+         * @description At least one of organization, department, job_title and role is required.
+         */
+        post: operations["create-employment-history"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/{id}/employment-history/{eid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace a job's fields */
+        put: operations["update-employment-history"];
+        post?: never;
+        /** Delete a job */
+        delete: operations["delete-employment-history"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/{id}/employment-history/{eid}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End a current job */
+        post: operations["end-employment-history"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/{id}/incoming-relationships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the relationships other contacts have to a contact */
+        get: operations["list-incoming-relationships"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/{id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge another contact into this one and delete the other
+         * @description A field only one of the two fills is kept. Where both fill it differently, resolutions names the winner; without one this contact's value stays. Lists are joined, and the other contact's notes, activities, reminders, relationships and employment history move over.
+         */
+        post: operations["merge-contact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/{id}/merge-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Show what merging another contact into this one would do */
+        get: operations["preview-contact-merge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/contacts/{id}/notes": {
         parameters: {
             query?: never;
@@ -163,6 +327,42 @@ export interface paths {
         /** Add a note about a contact */
         post: operations["create-contact-note"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/{id}/relationships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a contact's relationships to other people */
+        get: operations["list-relationships"];
+        put?: never;
+        /** Add a relationship to a contact */
+        post: operations["create-relationship"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/{id}/relationships/{rid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace a relationship's fields */
+        put: operations["update-relationship"];
+        post?: never;
+        /** Delete a relationship */
+        delete: operations["delete-relationship"];
         options?: never;
         head?: never;
         patch?: never;
@@ -572,6 +772,29 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        ContactBulkUpdateBody: {
+            add_circles?: string[] | null;
+            archived?: boolean | null;
+            city?: string | null;
+            contact_ids: number[] | null;
+            department?: string | null;
+            food_preference?: string | null;
+            how_we_met?: string | null;
+            job_title?: string | null;
+            organization?: string | null;
+            remove_circles?: string[] | null;
+            role?: string | null;
+            work_information?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        ContactBulkUpdated: {
+            /**
+             * Format: int64
+             * @description How many contacts changed. One that already held every value does not count.
+             */
+            updated: number;
+        };
         ContactEmail: {
             type?: string;
             value: string;
@@ -582,6 +805,16 @@ export interface components {
         };
         ContactList: {
             contacts: components["schemas"]["Contact"][];
+        };
+        ContactMergeBody: {
+            /** @description Per conflicting field, as the merge preview names it: target or source */
+            resolutions?: {
+                [key: string]: string;
+            } | null;
+            /** Format: int64 */
+            source_id: number;
+        } & {
+            [key: string]: unknown;
         };
         ContactNotes: {
             notes: components["schemas"]["Note"][];
@@ -657,6 +890,33 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        DuplicateContactSummary: {
+            /** Format: int64 */
+            ID: number;
+            archived: boolean;
+            email: string;
+            firstname: string;
+            lastname: string;
+            nickname: string;
+            organization: string;
+            phone: string;
+            photo_thumbnail: string;
+        };
+        DuplicateDismissBody: {
+            /** Format: int64 */
+            contact_a_id: number;
+            /** Format: int64 */
+            contact_b_id: number;
+        } & {
+            [key: string]: unknown;
+        };
+        DuplicateList: {
+            duplicates: components["schemas"]["DuplicatePair"][];
+        };
+        DuplicatePair: {
+            contacts: components["schemas"]["DuplicateContactSummary"][];
+            reasons: ("name" | "email" | "phone")[];
+        };
         EmploymentHistory: {
             /** Format: date-time */
             CreatedAt: string;
@@ -675,6 +935,23 @@ export interface components {
             role: string;
             /** @description YYYY, YYYY-MM or YYYY-MM-DD */
             start_date: string;
+        };
+        EmploymentHistoryBody: {
+            department?: string;
+            end_date?: string;
+            job_title?: string;
+            notes?: string;
+            organization?: string;
+            role?: string;
+            start_date?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        EmploymentHistoryList: {
+            employment_history: components["schemas"]["EmploymentHistory"][];
+        };
+        EmploymentHistorySaved: {
+            employment_history: components["schemas"]["EmploymentHistory"];
         };
         Error: {
             error: components["schemas"]["ErrorDetail"];
@@ -702,6 +979,32 @@ export interface components {
             feed: components["schemas"]["IcsFeed"];
             /** @description Path of the feed on this server. It holds the secret token. */
             path: string;
+        };
+        IncomingRelationshipList: {
+            incoming_relationships: components["schemas"]["Relationship"][];
+        };
+        MergeConflict: {
+            field: string;
+            source_value: string;
+            target_value: string;
+        };
+        MergeMovedCounts: {
+            /** Format: int64 */
+            activities: number;
+            /** Format: int64 */
+            employment_histories: number;
+            /** Format: int64 */
+            notes: number;
+            /** Format: int64 */
+            relationships: number;
+            /** Format: int64 */
+            reminders: number;
+        };
+        MergePreview: {
+            conflicts: components["schemas"]["MergeConflict"][];
+            moved: components["schemas"]["MergeMovedCounts"];
+            source: components["schemas"]["Contact"];
+            target: components["schemas"]["Contact"];
         };
         MessageBody: {
             message: string;
@@ -746,6 +1049,14 @@ export interface components {
             message: string;
             note: components["schemas"]["Note"];
         };
+        RelatedContact: {
+            /** Format: int64 */
+            ID: number;
+            birthday: string;
+            firstname: string;
+            gender: string;
+            lastname: string;
+        };
         Relationship: {
             /** Format: date-time */
             CreatedAt: string;
@@ -760,11 +1071,36 @@ export interface components {
             end_date: string;
             gender: string;
             name: string;
+            /** @description The contact the relationship points to, in a contact's own relationships */
+            related_contact?: components["schemas"]["RelatedContact"];
             /** Format: int64 */
             related_contact_id: number | null;
+            /** @description The contact the relationship belongs to, in the incoming relationships */
+            source_contact?: components["schemas"]["SourceContact"];
             /** @description YYYY, YYYY-MM or YYYY-MM-DD */
             start_date: string;
             type: string;
+        };
+        RelationshipBody: {
+            birthday?: string;
+            end_date?: string;
+            gender?: string;
+            name: string;
+            /**
+             * Format: int64
+             * @description The contact this person is, if they are one
+             */
+            related_contact_id?: number | null;
+            start_date?: string;
+            type: string;
+        } & {
+            [key: string]: unknown;
+        };
+        RelationshipList: {
+            relationships: components["schemas"]["Relationship"][];
+        };
+        RelationshipSaved: {
+            relationship: components["schemas"]["Relationship"];
         };
         Reminder: {
             /** Format: date-time */
@@ -857,6 +1193,12 @@ export interface components {
             /** @description The searched text was found here */
             match: boolean;
             text: string;
+        };
+        SourceContact: {
+            /** Format: int64 */
+            ID: number;
+            firstname: string;
+            lastname: string;
         };
         Trash: {
             contacts: components["schemas"]["TrashedContact"][];
@@ -1097,6 +1439,39 @@ export interface operations {
             };
         };
     };
+    "bulk-update-contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactBulkUpdateBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactBulkUpdated"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "list-circles": {
         parameters: {
             query?: never;
@@ -1113,6 +1488,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-duplicate-contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicateList"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "dismiss-duplicate-contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DuplicateDismissBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBody"];
                 };
             };
             /** @description Error */
@@ -1286,6 +1723,284 @@ export interface operations {
             };
         };
     };
+    "list-employment-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmploymentHistoryList"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "create-employment-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The contact */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmploymentHistoryBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmploymentHistorySaved"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-employment-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The contact */
+                id: number;
+                /** @description The job */
+                eid: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmploymentHistoryBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmploymentHistorySaved"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "delete-employment-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The contact */
+                id: number;
+                /** @description The job */
+                eid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "end-employment-history": {
+        parameters: {
+            query?: {
+                /** @description The job's last day, YYYY-MM-DD. Default: today in UTC */
+                date?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The contact */
+                id: number;
+                /** @description The job */
+                eid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmploymentHistorySaved"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-incoming-relationships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncomingRelationshipList"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "merge-contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The contact that stays */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactMergeBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contact"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "preview-contact-merge": {
+        parameters: {
+            query: {
+                /** @description The contact that would be merged into it */
+                source_id: number;
+            };
+            header?: never;
+            path: {
+                /** @description The contact that stays */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergePreview"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "list-contact-notes": {
         parameters: {
             query?: never;
@@ -1339,6 +2054,145 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NoteSaved"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-relationships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelationshipList"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "create-relationship": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The contact */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RelationshipBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelationshipSaved"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-relationship": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The contact */
+                id: number;
+                /** @description The relationship */
+                rid: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RelationshipBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Relationship"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "delete-relationship": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The contact */
+                id: number;
+                /** @description The relationship */
+                rid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBody"];
                 };
             };
             /** @description Error */

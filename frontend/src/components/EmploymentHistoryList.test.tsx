@@ -17,6 +17,7 @@ const entry = (over: Partial<EmploymentHistoryEntry> = {}): EmploymentHistoryEnt
   UpdatedAt: '',
   contact_id: 1,
   organization: 'Acme',
+  department: '', job_title: '', role: '', start_date: '', end_date: '', notes: '',
   ...over,
 });
 

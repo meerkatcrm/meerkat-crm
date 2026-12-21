@@ -87,13 +87,8 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			protected.PUT("/users/self-contact", middleware.ValidateJSONMiddleware(&models.SelfContactInput{}), controllers.SetSelfContact)
 			protected.DELETE("/users/self-contact", controllers.ClearSelfContact)
 
-			// Contact routes. Listing, reading and saving a contact are huma operations
-			// (controllers.RegisterContactOperations).
-			protected.GET("/contacts/duplicates", controllers.GetDuplicateContacts)
-			protected.POST("/contacts/duplicates/dismiss", middleware.ValidateJSONMiddleware(&models.DuplicateDismissInput{}), controllers.DismissDuplicateContacts)
-			protected.POST("/contacts/bulk-update", middleware.ValidateJSONMiddleware(&models.ContactBulkUpdateInput{}), controllers.BulkUpdateContacts)
-			protected.GET("/contacts/:id/merge-preview", controllers.GetContactMergePreview)
-			protected.POST("/contacts/:id/merge", middleware.ValidateJSONMiddleware(&models.ContactMergeInput{}), controllers.MergeContact)
+			// Contacts, their relationships and their employment history are huma
+			// operations (RegisterOperations).
 
 			// Contact import routes (CSV)
 			protected.POST("/contacts/import/upload", controllers.UploadCSVForImport)
@@ -119,20 +114,6 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 				controllers.ConfirmMonicaImport(c, cfg)
 			})
 			protected.DELETE("/contacts/import/monica/session", controllers.CancelMonicaImport)
-
-			// Relationship routes
-			protected.GET("/contacts/:id/relationships", controllers.GetRelationships)
-			protected.GET("/contacts/:id/incoming-relationships", controllers.GetIncomingRelationships)
-			protected.POST("/contacts/:id/relationships", middleware.ValidateJSONMiddleware(&models.RelationshipInput{}), controllers.CreateRelationship)
-			protected.PUT("/contacts/:id/relationships/:rid", middleware.ValidateJSONMiddleware(&models.RelationshipInput{}), controllers.UpdateRelationship)
-			protected.DELETE("/contacts/:id/relationships/:rid", controllers.DeleteRelationship)
-
-			// Employment history routes
-			protected.GET("/contacts/:id/employment-history", controllers.GetEmploymentHistory)
-			protected.POST("/contacts/:id/employment-history", middleware.ValidateJSONMiddleware(&models.EmploymentHistoryInput{}), controllers.CreateEmploymentHistory)
-			protected.PUT("/contacts/:id/employment-history/:eid", middleware.ValidateJSONMiddleware(&models.EmploymentHistoryInput{}), controllers.UpdateEmploymentHistory)
-			protected.DELETE("/contacts/:id/employment-history/:eid", controllers.DeleteEmploymentHistory)
-			protected.POST("/contacts/:id/employment-history/:eid/end", controllers.EndEmploymentHistory)
 
 			// Profile picture routes
 			protected.POST("/contacts/:id/profile_picture", func(c *gin.Context) {
@@ -281,6 +262,8 @@ func registerCardDAVRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB) 
 // never run.
 func RegisterOperations(public, protected, admin huma.API) {
 	controllers.RegisterContactOperations(protected)
+	controllers.RegisterRelationshipOperations(protected)
+	controllers.RegisterEmploymentHistoryOperations(protected)
 	controllers.RegisterNoteOperations(protected)
 	controllers.RegisterTrashOperations(protected)
 	controllers.RegisterIcsFeedOperations(protected)

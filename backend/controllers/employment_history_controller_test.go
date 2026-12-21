@@ -18,8 +18,7 @@ func TestCreateEmploymentHistory(t *testing.T) {
 
 	var user models.User
 	db.First(&user)
-	router.POST("/contacts/:id/employment-history",
-		withValidated(func() any { return &models.EmploymentHistoryInput{} }), CreateEmploymentHistory)
+	mountContacts(router)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "Alice"}
 	db.Create(&contact)
@@ -45,8 +44,7 @@ func TestCreateEmploymentHistory_RejectsEndDateBeforeStartDate(t *testing.T) {
 
 	var user models.User
 	db.First(&user)
-	router.POST("/contacts/:id/employment-history",
-		withValidated(func() any { return &models.EmploymentHistoryInput{} }), CreateEmploymentHistory)
+	mountContacts(router)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "Eve"}
 	db.Create(&contact)
@@ -71,7 +69,7 @@ func TestGetEmploymentHistory_OrdersMostRecentFirst(t *testing.T) {
 
 	var user models.User
 	db.First(&user)
-	router.GET("/contacts/:id/employment-history", GetEmploymentHistory)
+	mountContacts(router)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "Bob"}
 	db.Create(&contact)
@@ -96,7 +94,7 @@ func TestEndEmploymentHistory_ClosesOpenEntryAndRecomputesContact(t *testing.T) 
 
 	var user models.User
 	db.First(&user)
-	router.POST("/contacts/:id/employment-history/:eid/end", EndEmploymentHistory)
+	mountContacts(router)
 
 	// NOTE: Contact.Firstname is set without Organization here (deliberately)
 	// so Contact.AfterSave doesn't auto-create its own open EmploymentHistory
@@ -132,7 +130,7 @@ func TestEndEmploymentHistory_RejectsAlreadyClosedEntry(t *testing.T) {
 
 	var user models.User
 	db.First(&user)
-	router.POST("/contacts/:id/employment-history/:eid/end", EndEmploymentHistory)
+	mountContacts(router)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "Dana"}
 	db.Create(&contact)
@@ -158,7 +156,7 @@ func TestEndEmploymentHistory_UsesClientDate(t *testing.T) {
 
 	var user models.User
 	db.First(&user)
-	router.POST("/contacts/:id/employment-history/:eid/end", EndEmploymentHistory)
+	mountContacts(router)
 
 	contact := models.Contact{UserID: user.ID, Firstname: "Erin"}
 	db.Create(&contact)

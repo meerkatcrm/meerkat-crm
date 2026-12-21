@@ -70,6 +70,12 @@ func RegisterContactOperations(a huma.API) {
 		OperationID: "unarchive-contact", Method: http.MethodPost, Path: "/contacts/{id}/unarchive",
 		Summary: "Bring an archived contact back", Tags: tags,
 	}, unarchiveContact)
+	api.Register(a, huma.Operation{
+		OperationID: "bulk-update-contacts", Method: http.MethodPost, Path: "/contacts/bulk-update",
+		Summary: "Apply one change to many contacts, all or nothing", Tags: tags,
+		Description: "Adds or removes circles, sets text fields, or archives and restores. At least one change is required.",
+	}, bulkUpdateContacts)
+	registerDuplicateOperations(a, tags)
 }
 
 // ContactBody is the request body that creates or replaces a contact.
@@ -147,6 +153,48 @@ type Relationship struct {
 	EndDate          string    `json:"end_date" doc:"Empty while the relationship lasts"`
 	ContactID        uint      `json:"contact_id"`
 	RelatedContactID *uint     `json:"related_contact_id" nullable:"true"`
+	// Only the relationship lists carry the contact at the other end.
+	RelatedContact *RelatedContact `json:"related_contact,omitempty" doc:"The contact the relationship points to, in a contact's own relationships"`
+	SourceContact  *SourceContact  `json:"source_contact,omitempty" doc:"The contact the relationship belongs to, in the incoming relationships"`
+}
+
+// RelatedContact is what a relationship says about the contact it points to.
+type RelatedContact struct {
+	ID        uint   `json:"ID"`
+	Firstname string `json:"firstname"`
+	Lastname  string `json:"lastname"`
+	Gender    string `json:"gender"`
+	Birthday  string `json:"birthday"`
+}
+
+// SourceContact names the contact an incoming relationship belongs to.
+type SourceContact struct {
+	ID        uint   `json:"ID"`
+	Firstname string `json:"firstname"`
+	Lastname  string `json:"lastname"`
+}
+
+func toRelationship(r models.Relationship) Relationship {
+	out := Relationship{
+		ID: r.ID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		Name: r.Name, Type: r.Type, Gender: r.Gender, Birthday: r.Birthday,
+		StartDate: r.StartDate, EndDate: r.EndDate, ContactID: r.ContactID, RelatedContactID: r.RelatedContactID,
+	}
+	if c := r.RelatedContact; c != nil {
+		out.RelatedContact = &RelatedContact{ID: c.ID, Firstname: c.Firstname, Lastname: c.Lastname, Gender: c.Gender, Birthday: c.Birthday}
+	}
+	if c := r.SourceContact; c != nil {
+		out.SourceContact = &SourceContact{ID: c.ID, Firstname: c.Firstname, Lastname: c.Lastname}
+	}
+	return out
+}
+
+func toEmploymentHistory(e models.EmploymentHistory) EmploymentHistory {
+	return EmploymentHistory{
+		ID: e.ID, CreatedAt: e.CreatedAt, UpdatedAt: e.UpdatedAt, ContactID: e.ContactID,
+		Organization: e.Organization, Department: e.Department, JobTitle: e.JobTitle, Role: e.Role,
+		StartDate: e.StartDate, EndDate: e.EndDate, Notes: e.Notes,
+	}
 }
 
 // Activity is something done with one or more contacts.
@@ -225,13 +273,7 @@ func toContact(c models.Contact) Contact {
 		Organization: c.Organization, Department: c.Department, JobTitle: c.JobTitle, Role: c.Role,
 		Archived: c.Archived,
 
-		Relationships: mapSlice(c.Relationships, func(r models.Relationship) Relationship {
-			return Relationship{
-				ID: r.ID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
-				Name: r.Name, Type: r.Type, Gender: r.Gender, Birthday: r.Birthday,
-				StartDate: r.StartDate, EndDate: r.EndDate, ContactID: r.ContactID, RelatedContactID: r.RelatedContactID,
-			}
-		}),
+		Relationships: mapSlice(c.Relationships, toRelationship),
 		Activities: mapSlice(c.Activities, func(a models.Activity) Activity {
 			return Activity{
 				ID: a.ID, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt,
@@ -248,13 +290,7 @@ func toContact(c models.Contact) Contact {
 				LastSent: r.LastSent, ContactID: r.ContactID,
 			}
 		}),
-		EmploymentHistories: mapSlice(c.EmploymentHistories, func(e models.EmploymentHistory) EmploymentHistory {
-			return EmploymentHistory{
-				ID: e.ID, CreatedAt: e.CreatedAt, UpdatedAt: e.UpdatedAt, ContactID: e.ContactID,
-				Organization: e.Organization, Department: e.Department, JobTitle: e.JobTitle, Role: e.Role,
-				StartDate: e.StartDate, EndDate: e.EndDate, Notes: e.Notes,
-			}
-		}),
+		EmploymentHistories: mapSlice(c.EmploymentHistories, toEmploymentHistory),
 	}
 }
 

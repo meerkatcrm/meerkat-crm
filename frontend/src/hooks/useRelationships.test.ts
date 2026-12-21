@@ -7,7 +7,10 @@ import type { Relationship, IncomingRelationship } from '../api/relationships';
 vi.mock('../api/relationships');
 
 const mocked = vi.mocked(api);
-const outgoing: Relationship = { ID: 3, CreatedAt: '', UpdatedAt: '', name: 'Ben', type: 'Friend', contact_id: 1 };
+const outgoing: Relationship = {
+  ID: 3, CreatedAt: '', UpdatedAt: '', name: 'Ben', type: 'Friend', contact_id: 1,
+  gender: '', birthday: '', start_date: '', end_date: '', related_contact_id: null,
+};
 const incoming = { ID: 4, type: 'Friend' } as unknown as IncomingRelationship;
 const data = { name: 'Ben', type: 'Friend' };
 
