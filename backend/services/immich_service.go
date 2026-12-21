@@ -90,11 +90,18 @@ func (s *ImmichSync) Run(ctx context.Context, userID uint) error {
 	for _, p := range people {
 		contact := linked[p.ID]
 		if name := immichName(p.Name); contact == nil && name != "" && namesakes[name] == 1 && len(unlinked[name]) == 1 {
-			contact = unlinked[name][0]
-			if err := s.DB.Model(contact).UpdateColumn("immich_person_id", p.ID).Error; err != nil {
-				return err
+			// The contacts were read when the sync began: a link made by hand since
+			// then, of this contact or to this person, stays.
+			result := s.DB.Model(unlinked[name][0]).
+				Where("immich_person_id = '' AND NOT EXISTS (SELECT 1 FROM contacts o WHERE o.user_id = ? AND o.immich_person_id = ? AND o.deleted_at IS NULL)", userID, p.ID).
+				UpdateColumn("immich_person_id", p.ID)
+			if result.Error != nil {
+				return result.Error
 			}
-			s.Stats.Linked++
+			if result.RowsAffected == 1 {
+				contact = unlinked[name][0]
+				s.Stats.Linked++
+			}
 		}
 		if contact == nil {
 			continue
@@ -187,14 +194,25 @@ func IsImmichSyncRunning(userID uint) bool {
 	return running
 }
 
+// HoldImmichSync keeps a sync of the user's connection from starting until release
+// is called: for a sync itself, and for a change to the connection, which a sync
+// must not run across. ok is false while a sync runs or another change holds it.
+func HoldImmichSync(userID uint) (release func(), ok bool) {
+	if _, held := immichSyncs.LoadOrStore(userID, struct{}{}); held {
+		return nil, false
+	}
+	return func() { immichSyncs.Delete(userID) }, true
+}
+
 // StartImmichSync runs a sync in the background and stores its outcome on the
 // connection. It returns false when one is already running for the user.
 func StartImmichSync(db *gorm.DB, cfg config.Config, conn models.ImmichConnection, clk clock.Clock) bool {
-	if _, running := immichSyncs.LoadOrStore(conn.UserID, struct{}{}); running {
+	release, ok := HoldImmichSync(conn.UserID)
+	if !ok {
 		return false
 	}
 	go func() {
-		defer immichSyncs.Delete(conn.UserID)
+		defer release()
 		runImmichSync(db, cfg, conn, clk)
 	}()
 	return true
@@ -218,7 +236,7 @@ func runImmichSync(db *gorm.DB, cfg config.Config, conn models.ImmichConnection,
 		stats, _ := json.Marshal(sync.Stats)
 		outcome["last_sync_stats"] = string(stats)
 	}
-	// By id: a connection replaced or removed meanwhile keeps its own state.
+	// By id: a connection removed and set up again meanwhile keeps its own state.
 	if err := db.Model(&models.ImmichConnection{}).Where("id = ?", conn.ID).Updates(outcome).Error; err != nil {
 		logger.Error().Err(err).Msg("Storing the Immich sync outcome failed")
 	}
@@ -228,6 +246,10 @@ func runImmichSync(db *gorm.DB, cfg config.Config, conn models.ImmichConnection,
 // after the other, behind the shared job lock so rapid restarts or several instances
 // do not sync repeatedly.
 func SyncImmichWithRateLimit(db *gorm.DB, cfg config.Config, clk clock.Clock) {
+	// Demo mode keeps the demo user from writing photos and reaching other servers.
+	if cfg.DemoMode {
+		return
+	}
 	minInterval := time.Duration(cfg.ImmichSyncIntervalHours)*time.Hour - 30*time.Minute
 	acquired, err := acquireJobLock(db, models.JobNameImmichSync, minInterval, clock.Real().Now())
 	if err != nil {
@@ -248,11 +270,14 @@ func SyncImmichWithRateLimit(db *gorm.DB, cfg config.Config, clk clock.Clock) {
 	}
 	for _, conn := range connections {
 		// A sync the user started is running: that one is enough.
-		if _, running := immichSyncs.LoadOrStore(conn.UserID, struct{}{}); running {
+		release, ok := HoldImmichSync(conn.UserID)
+		if !ok {
 			continue
 		}
-		runImmichSync(db, cfg, conn, clk)
-		immichSyncs.Delete(conn.UserID)
+		func() {
+			defer release()
+			runImmichSync(db, cfg, conn, clk)
+		}()
 	}
 
 	// A user's failed sync is stored on their connection; the job itself fails only

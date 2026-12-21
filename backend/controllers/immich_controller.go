@@ -46,7 +46,7 @@ func RegisterImmichOperations(a huma.API) {
 		Description: "Links each contact to the Immich person of the same name, when the name is unique on both sides. " +
 			"A linked contact without a photo or birthday gets the person's; with push_birthdays, a person without a " +
 			"birthday gets the contact's. The server also runs this by itself, every IMMICH_SYNC_INTERVAL_HOURS. " +
-			"Answers at once; the sync runs in the background. Answers 409 while one is running.",
+			"Answers at once; the sync runs in the background. Answers 409 while one is running. Refused in demo mode.",
 	}, syncImmich)
 	api.Register(a, huma.Operation{
 		OperationID: "list-immich-people", Method: http.MethodGet, Path: "/immich/people",
@@ -63,7 +63,7 @@ func RegisterImmichOperations(a huma.API) {
 	api.Register(a, huma.Operation{
 		OperationID: "link-contact-immich-person", Method: http.MethodPut, Path: "/contacts/{id}/immich-person",
 		Summary: "Link a contact to an Immich person", Tags: tags,
-		Description: "The contact gets the person's photo and birthday as in a sync. Answers 409 when another contact is linked to the person.",
+		Description: "The contact gets the person's photo and birthday as in a sync. Answers 409 when another contact is linked to the person. Refused in demo mode.",
 	}, linkContactImmichPerson)
 	api.Register(a, huma.Operation{
 		OperationID: "unlink-contact-immich-person", Method: http.MethodDelete, Path: "/contacts/{id}/immich-person",
@@ -193,11 +193,15 @@ func saveImmichConnection(ctx context.Context, in *struct{ Body ImmichConnection
 	}
 	cfg := r.cfg()
 	if cfg.DemoMode {
-		return nil, apperrors.ErrForbidden("Immich is disabled in demo mode")
+		return nil, errImmichDemoMode()
 	}
-	if services.IsImmichSyncRunning(r.userID) {
+	// Held until the connection is stored: the checks below take a while, and a sync
+	// started meanwhile would run on the connection as it was.
+	release, ok := services.HoldImmichSync(r.userID)
+	if !ok {
 		return nil, errImmichSyncRunning()
 	}
+	defer release()
 	baseURL, err := immich.NormalizeURL(in.Body.BaseURL)
 	if err != nil {
 		return nil, apperrors.ErrInvalidInput("base_url", "must be an http or https URL")
@@ -249,7 +253,15 @@ func saveImmichConnection(ctx context.Context, in *struct{ Body ImmichConnection
 	if err != nil {
 		return nil, apperrors.ErrDatabase("save").WithError(err)
 	}
-	return respond(toImmichConnection(conn)), nil
+	saved := toImmichConnection(conn)
+	saved.SyncRunning = false // held by this request, not by a sync
+	return respond(saved), nil
+}
+
+// errImmichDemoMode answers what demo mode refuses: a sync and a link write photos
+// to disk and reach a server the demo user names.
+func errImmichDemoMode() error {
+	return apperrors.ErrForbidden("Immich is disabled in demo mode")
 }
 
 // errImmichSyncRunning answers a change to the connection during a sync, which would
@@ -270,9 +282,11 @@ func deleteImmichConnection(ctx context.Context, _ *struct{}) (*out[MessageBody]
 	if err != nil {
 		return nil, err
 	}
-	if services.IsImmichSyncRunning(r.userID) {
+	release, ok := services.HoldImmichSync(r.userID)
+	if !ok {
 		return nil, errImmichSyncRunning()
 	}
+	defer release()
 	err = r.db.Transaction(func(tx *gorm.DB) error {
 		if err := unlinkImmichPeople(tx, r.userID); err != nil {
 			return err
@@ -291,6 +305,9 @@ func syncImmich(ctx context.Context, _ *struct{}) (*out[MessageBody], error) {
 	r, err := requestOf(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if r.cfg().DemoMode {
+		return nil, errImmichDemoMode()
 	}
 	conn, found, err := immichConnectionOf(r)
 	if err != nil {
@@ -379,6 +396,9 @@ func linkContactImmichPerson(ctx context.Context, in *immichPersonLinkInput) (*o
 	if err != nil {
 		return nil, err
 	}
+	if r.cfg().DemoMode {
+		return nil, errImmichDemoMode()
+	}
 	contact, appErr := loadOwned[models.Contact](r.db, r.userID, in.ID, "Contact")
 	if appErr != nil {
 		return nil, appErr
@@ -402,11 +422,13 @@ func linkContactImmichPerson(ctx context.Context, in *immichPersonLinkInput) (*o
 	if taken > 0 {
 		return nil, apperrors.ErrConflict("the Immich person is linked to another contact")
 	}
-	if err := r.db.Model(&contact).UpdateColumn("immich_person_id", person.ID).Error; err != nil {
-		return nil, apperrors.ErrDatabase("update").WithError(err)
-	}
+	// The photo and the birthday first: when Immich fails, the contact stays unlinked
+	// and the answer says so.
 	if err := sync.Apply(r.c.Request.Context(), &contact, person, in.Body.UsePhoto); err != nil {
 		return nil, immichError(r, err)
+	}
+	if err := r.db.Model(&contact).UpdateColumn("immich_person_id", person.ID).Error; err != nil {
+		return nil, apperrors.ErrDatabase("update").WithError(err)
 	}
 	// Read again: Apply wrote the photo and the birthday by column.
 	contact, appErr = loadOwned[models.Contact](r.db, r.userID, in.ID, "Contact")

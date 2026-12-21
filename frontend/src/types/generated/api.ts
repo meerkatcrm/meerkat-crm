@@ -592,7 +592,7 @@ export interface paths {
         get?: never;
         /**
          * Link a contact to an Immich person
-         * @description The contact gets the person's photo and birthday as in a sync. Answers 409 when another contact is linked to the person.
+         * @description The contact gets the person's photo and birthday as in a sync. Answers 409 when another contact is linked to the person. Refused in demo mode.
          */
         put: operations["link-contact-immich-person"];
         post?: never;
@@ -1034,7 +1034,7 @@ export interface paths {
         put?: never;
         /**
          * Start a sync with Immich
-         * @description Links each contact to the Immich person of the same name, when the name is unique on both sides. A linked contact without a photo or birthday gets the person's; with push_birthdays, a person without a birthday gets the contact's. The server also runs this by itself, every IMMICH_SYNC_INTERVAL_HOURS. Answers at once; the sync runs in the background. Answers 409 while one is running.
+         * @description Links each contact to the Immich person of the same name, when the name is unique on both sides. A linked contact without a photo or birthday gets the person's; with push_birthdays, a person without a birthday gets the contact's. The server also runs this by itself, every IMMICH_SYNC_INTERVAL_HOURS. Answers at once; the sync runs in the background. Answers 409 while one is running. Refused in demo mode.
          */
         post: operations["sync-immich"];
         delete?: never;
