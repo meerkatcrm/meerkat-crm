@@ -1583,6 +1583,26 @@ export interface paths {
         patch: operations["update-language"];
         trace?: never;
     };
+    "/users/mcp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Turn the MCP endpoint on or off
+         * @description While off, which is the default, POST /mcp refuses the user's API tokens.
+         */
+        patch: operations["update-mcp"];
+        trace?: never;
+    };
     "/users/me": {
         parameters: {
             query?: never;
@@ -2268,6 +2288,8 @@ export interface components {
             id: number;
             is_admin: boolean;
             language: string;
+            /** @description Whether the MCP endpoint answers the user's API tokens */
+            mcp_enabled: boolean;
             /**
              * Format: int64
              * @description The contact marked as the user themself
@@ -2605,6 +2627,14 @@ export interface components {
         LanguageSaved: {
             language: string;
             message: string;
+        };
+        MCPBody: {
+            mcp_enabled: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        MCPSaved: {
+            mcp_enabled: boolean;
         };
         MergeConflict: {
             field: string;
@@ -7103,6 +7133,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LanguageSaved"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-mcp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MCPBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MCPSaved"];
                 };
             };
             /** @description Error */

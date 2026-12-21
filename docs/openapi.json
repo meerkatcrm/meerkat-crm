@@ -1795,6 +1795,10 @@
           "language": {
             "type": "string"
           },
+          "mcp_enabled": {
+            "description": "Whether the MCP endpoint answers the user's API tokens",
+            "type": "boolean"
+          },
           "self_contact_id": {
             "description": "The contact marked as the user themself",
             "format": "int64",
@@ -1825,6 +1829,7 @@
           "enabled_contact_fields",
           "hide_empty_contact_fields",
           "self_contact_id",
+          "mcp_enabled",
           "demo_mode"
         ],
         "type": "object"
@@ -2920,6 +2925,30 @@
         "required": [
           "message",
           "language"
+        ],
+        "type": "object"
+      },
+      "MCPBody": {
+        "additionalProperties": true,
+        "properties": {
+          "mcp_enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mcp_enabled"
+        ],
+        "type": "object"
+      },
+      "MCPSaved": {
+        "additionalProperties": false,
+        "properties": {
+          "mcp_enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mcp_enabled"
         ],
         "type": "object"
       },
@@ -10191,6 +10220,48 @@
           }
         },
         "summary": "Set the language of the interface and emails",
+        "tags": [
+          "user settings"
+        ]
+      }
+    },
+    "/users/mcp": {
+      "patch": {
+        "description": "While off, which is the default, POST /mcp refuses the user's API tokens.",
+        "operationId": "update-mcp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MCPBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MCPSaved"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Turn the MCP endpoint on or off",
         "tags": [
           "user settings"
         ]

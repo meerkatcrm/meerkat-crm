@@ -78,6 +78,10 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			// Image proxy route (for fetching images from external URLs)
 			protected.GET("/proxy/image", middleware.ImageProxyRateLimitMiddleware(), controllers.ProxyImage)
 
+			// MCP server for AI assistants. Off for a user until they turn it on in the
+			// settings, and for API tokens only (controllers.MCPHandler).
+			protected.Any("/mcp", controllers.MCPHandler())
+
 			// Huma operations (see package api): notes, device authorization. The
 			// administrators' ones get the same checks as the admin routes below, on a
 			// group of its own so that their paths in the spec start at /admin.

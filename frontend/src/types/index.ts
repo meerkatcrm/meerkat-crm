@@ -19,6 +19,8 @@ export interface User {
   hide_empty_contact_fields?: boolean;
   // The contact marked as the user themself ("me"); null when none is.
   self_contact_id?: number | null;
+  // Whether the MCP endpoint answers the user's API tokens. Off by default.
+  mcp_enabled?: boolean;
 }
 
 /**

@@ -522,6 +522,13 @@
     "copied": "已复制！",
     "done": "完成，我已保存"
   },
+  "mcp": {
+    "title": "MCP 服务器（AI 助手）",
+    "description": "让 Claude 等 AI 助手通过 Model Context Protocol 查找你的联系人，并添加笔记、活动和提醒。它无法删除任何内容。默认关闭，需要你手动开启。",
+    "enable": "允许 AI 助手连接",
+    "urlLabel": "服务器 URL",
+    "tokenHint": "在你的助手中将此 URL 添加为 HTTP MCP 服务器，并把下方的一个 API 令牌作为 Bearer 令牌提供给它。撤销该令牌即可切断助手的访问。"
+  },
   "search": {
     "placeholder": "搜索联系人、笔记、活动",
     "contacts": "联系人",

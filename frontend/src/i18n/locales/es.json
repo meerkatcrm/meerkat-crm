@@ -522,6 +522,13 @@
     "copied": "¡Copiado!",
     "done": "Listo, la he guardado"
   },
+  "mcp": {
+    "title": "Servidor MCP (asistentes de IA)",
+    "description": "Permite que un asistente de IA como Claude consulte tus contactos y añada notas, actividades y recordatorios mediante el Model Context Protocol. No puede eliminar nada. Desactivado hasta que lo actives.",
+    "enable": "Permitir que los asistentes de IA se conecten",
+    "urlLabel": "URL del servidor",
+    "tokenHint": "Añade esta URL a tu asistente como servidor MCP HTTP y dale uno de los tokens de API de abajo como token Bearer. Al revocar el token, el asistente pierde el acceso."
+  },
   "search": {
     "placeholder": "Buscar contactos, notas, actividades",
     "contacts": "Contactos",

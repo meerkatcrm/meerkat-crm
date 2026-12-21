@@ -90,6 +90,7 @@ Every request and response carries an `X-Request-ID` header created by the middl
 | `POST` | `/users/change-password` | Change password |
 | `PATCH` | `/users/language` | Update UI language preference |
 | `PATCH` | `/users/date-format` | Update date format preference |
+| `PATCH` | `/users/mcp` | Turn the [MCP server](mcp.md) on or off (`{"mcp_enabled": true}`). Off by default |
 | `GET` | `/users/custom-fields` | Get custom field names |
 | `PATCH` | `/users/custom-fields` | Update custom field names |
 

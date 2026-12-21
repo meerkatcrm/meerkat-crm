@@ -131,6 +131,12 @@ type AcceptUnknownFields struct {
 
 type ginContextKey struct{}
 
+// WithGin returns ctx carrying c, to call an operation's handler from a Gin handler
+// (the MCP tools do).
+func WithGin(ctx context.Context, c *gin.Context) context.Context {
+	return context.WithValue(ctx, ginContextKey{}, c)
+}
+
 // Gin returns the Gin context of the request an operation is serving.
 func Gin(ctx context.Context) *gin.Context {
 	c, _ := ctx.Value(ginContextKey{}).(*gin.Context)

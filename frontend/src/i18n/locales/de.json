@@ -522,6 +522,13 @@
     "copied": "Kopiert!",
     "done": "Fertig, ich habe sie gespeichert"
   },
+  "mcp": {
+    "title": "MCP-Server (KI-Assistenten)",
+    "description": "Damit kann ein KI-Assistent wie Claude über das Model Context Protocol deine Kontakte nachschlagen und Notizen, Aktivitäten und Erinnerungen anlegen. Löschen kann er nichts. Aus, bis du es einschaltest.",
+    "enable": "KI-Assistenten dürfen sich verbinden",
+    "urlLabel": "Server-URL",
+    "tokenHint": "Trage diese URL in deinem Assistenten als HTTP-MCP-Server ein und gib ihm eines der API-Tokens unten als Bearer-Token. Wird das Token widerrufen, hat der Assistent keinen Zugriff mehr."
+  },
   "search": {
     "placeholder": "Kontakte, Notizen, Aktivitäten suchen",
     "contacts": "Kontakte",

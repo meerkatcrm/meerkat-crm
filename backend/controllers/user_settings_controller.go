@@ -60,6 +60,11 @@ func RegisterUserSettingsOperations(a huma.API) {
 		Summary: "Set whether a contact's empty fields are hidden", Tags: tags,
 	}, updateContactFieldDisplay)
 	api.Register(a, huma.Operation{
+		OperationID: "update-mcp", Method: http.MethodPatch, Path: "/users/mcp",
+		Summary: "Turn the MCP endpoint on or off", Tags: tags,
+		Description: "While off, which is the default, POST /mcp refuses the user's API tokens.",
+	}, updateMCP)
+	api.Register(a, huma.Operation{
 		OperationID: "set-self-contact", Method: http.MethodPut, Path: "/users/self-contact",
 		Summary: "Mark a contact as the user themself", Tags: tags,
 		Description: "There is one such contact at most: marking one takes the mark off any other.",
@@ -98,6 +103,7 @@ type CurrentUser struct {
 	EnabledContactFields   []string  `json:"enabled_contact_fields" nullable:"true" doc:"The optional contact fields that are shown; null when never set, which means the default set"`
 	HideEmptyContactFields bool      `json:"hide_empty_contact_fields"`
 	SelfContactID          *uint     `json:"self_contact_id" nullable:"true" doc:"The contact marked as the user themself"`
+	MCPEnabled             bool      `json:"mcp_enabled" doc:"Whether the MCP endpoint answers the user's API tokens"`
 	DemoMode               bool      `json:"demo_mode" doc:"The server refuses uploads and password changes in demo mode"`
 }
 
@@ -128,7 +134,8 @@ func getCurrentUser(ctx context.Context, _ *struct{}) (*out[CurrentUser], error)
 		IsAdmin: user.IsAdmin, CreatedAt: user.CreatedAt, UpdatedAt: user.UpdatedAt,
 		CustomFieldNames: mapSlice(user.CustomFieldNames, same), EnabledContactFields: user.EnabledContactFields,
 		HideEmptyContactFields: user.HideEmptyContactFields, SelfContactID: user.SelfContactID,
-		DemoMode: r.cfg().DemoMode,
+		MCPEnabled: user.MCPEnabled,
+		DemoMode:   r.cfg().DemoMode,
 	}), nil
 }
 
@@ -328,6 +335,28 @@ func updateContactFieldDisplay(ctx context.Context, in *struct{ Body ContactFiel
 		return nil, err
 	}
 	return respond(ContactFieldDisplaySaved{Message: "Contact field display updated successfully", HideEmptyContactFields: hide}), nil
+}
+
+// MCPBody is the request body that turns the MCP endpoint on or off.
+type MCPBody struct {
+	api.AcceptUnknownFields
+	MCPEnabled bool `json:"mcp_enabled"`
+}
+
+// MCPSaved is the response to turning the MCP endpoint on or off.
+type MCPSaved struct {
+	MCPEnabled bool `json:"mcp_enabled"`
+}
+
+func updateMCP(ctx context.Context, in *struct{ Body MCPBody }) (*out[MCPSaved], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := updateOwnColumns(r, map[string]any{"mcp_enabled": in.Body.MCPEnabled}); err != nil {
+		return nil, err
+	}
+	return respond(MCPSaved{MCPEnabled: in.Body.MCPEnabled}), nil
 }
 
 // SelfContactBody is the request body that marks a contact as the user themself.

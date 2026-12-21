@@ -522,6 +522,13 @@
     "copied": "Copied!",
     "done": "Done, I saved it"
   },
+  "mcp": {
+    "title": "MCP server (AI assistants)",
+    "description": "Lets an AI assistant such as Claude look up your contacts and add notes, activities and reminders through the Model Context Protocol. It cannot delete anything. Off until you turn it on.",
+    "enable": "Allow AI assistants to connect",
+    "urlLabel": "Server URL",
+    "tokenHint": "Add this URL to your assistant as an HTTP MCP server and give it one of the API tokens below as the Bearer token. Revoking the token cuts the assistant off."
+  },
   "search": {
     "placeholder": "Search contacts, notes, activities",
     "contacts": "Contacts",
