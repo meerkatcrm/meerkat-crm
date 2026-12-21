@@ -33,8 +33,9 @@ import (
 
 const mcpInstructions = "Meerkat CRM holds the user's personal contacts with their notes, activities and reminders. " +
 	"Names are often misspelled or misheard. Before a tool that takes a contact_id, call find_contacts with the name as given " +
-	"and use an id it returns. When several people match about equally well, or the best match is below 0.9, " +
-	"ask the user who they mean instead of guessing. Dates are YYYY-MM-DD."
+	"and use an id it returns. A match of 1 is the name as given; anything lower is a guess, and names that only sound alike " +
+	"(Lena and Leon) still score 0.9. Before adding or changing anything, tell the user who you found and let them confirm, " +
+	"unless exactly one person matches at 1. Dates are YYYY-MM-DD."
 
 const (
 	mcpCandidates       = 8    // the most people find_contacts answers with
@@ -44,7 +45,7 @@ const (
 	mcpMaxHistory       = 50
 	mcpTextLength       = 500 // the most characters of a note or description in an answer
 	mcpUpcomingDays     = 14
-	mcpMaxUpcomingDays  = 28 // GetUpcomingBirthdays covers this month and the next
+	mcpMaxUpcomingDays  = 28 // BirthdaysThisAndNextMonth covers no more on 31 January
 	mcpSearchResultsMax = "10"
 )
 
@@ -92,27 +93,27 @@ func newMCPServer(ctx context.Context, schemas *mcp.SchemaCache) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "meerkat-crm", Title: "Meerkat CRM", Version: "1"},
 		&mcp.ServerOptions{Instructions: mcpInstructions, SchemaCache: schemas})
 	s := mcpSession{ctx}
-	mcpTool(server, "find_contacts", true, s.findContacts,
+	mcpTool(server, ctx, "find_contacts", true, s.findContacts,
 		"Find contacts by a name that may be misspelled or misheard. Answers with the best candidates and how well each matches, from 0 to 1.")
-	mcpTool(server, "get_contact", true, s.getContact,
+	mcpTool(server, ctx, "get_contact", true, s.getContact,
 		"Show a contact: details, relationships, open reminders and the latest notes and activities.")
-	mcpTool(server, "search", true, s.search,
+	mcpTool(server, ctx, "search", true, s.search,
 		"Full-text search in contacts (employer, address, circle and every other field), notes and activities. For a person's name use find_contacts.")
-	mcpTool(server, "upcoming", true, s.upcoming,
+	mcpTool(server, ctx, "upcoming", true, s.upcoming,
 		"List the reminders that are overdue or due in the next days, and the birthdays in that time.")
-	mcpTool(server, "add_note", false, s.addNote, "Add a note about a contact.")
-	mcpTool(server, "log_activity", false, s.logActivity, "Record something done with one or more contacts, such as a call, a meal or a trip.")
-	mcpTool(server, "add_reminder", false, s.addReminder, "Set a reminder about a contact.")
-	mcpTool(server, "create_contact", false, s.createContact,
+	mcpTool(server, ctx, "add_note", false, s.addNote, "Add a note about a contact.")
+	mcpTool(server, ctx, "log_activity", false, s.logActivity, "Record something done with one or more contacts, such as a call, a meal or a trip.")
+	mcpTool(server, ctx, "add_reminder", false, s.addReminder, "Set a reminder about a contact.")
+	mcpTool(server, ctx, "create_contact", false, s.createContact,
 		"Add a contact; firstname is required. When someone with a similar name exists, nothing is added and they are listed instead.")
-	mcpTool(server, "update_contact", false, s.updateContact,
+	mcpTool(server, ctx, "update_contact", false, s.updateContact,
 		"Change the given fields of a contact; the others stay as they are. A field cannot be emptied here.")
 	return server
 }
 
 // mcpTool adds a tool whose answer is compact JSON text. The tools declare no output
 // schema: it would be sent with every conversation and tell the assistant little.
-func mcpTool[In any](server *mcp.Server, name string, readOnly bool, run func(In) (any, error), description string) {
+func mcpTool[In any](server *mcp.Server, ctx context.Context, name string, readOnly bool, run func(In) (any, error), description string) {
 	no := false
 	mcp.AddTool(server, &mcp.Tool{
 		Name: name, Description: description,
@@ -120,8 +121,9 @@ func mcpTool[In any](server *mcp.Server, name string, readOnly bool, run func(In
 	}, func(_ context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, any, error) {
 		answer, err := run(in)
 		if err != nil {
-			// An AppError's message is written for the client; what caused it stays in the log.
+			// An AppError's message is written for the client; what caused it goes to the log.
 			if appErr := (*apperrors.AppError)(nil); errors.As(err, &appErr) {
+				apperrors.LogError(api.Gin(ctx), appErr)
 				err = errors.New(appErr.Message)
 			}
 			return nil, nil, err
@@ -412,7 +414,7 @@ func (s mcpSession) upcoming(in mcpUpcomingInput) (any, error) {
 		return reminder
 	})
 
-	all, err := services.GetUpcomingBirthdays(r.db, r.userID, now)
+	all, err := services.BirthdaysThisAndNextMonth(r.db, r.userID, now)
 	if err != nil {
 		return nil, apperrors.ErrDatabase("Failed to retrieve upcoming birthdays").WithError(err)
 	}

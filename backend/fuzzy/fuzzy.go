@@ -32,8 +32,9 @@ func Score(query string, names ...string) float64 {
 		var best float64
 		for i, nw := range n {
 			best = max(best, similarity(qw, nw))
-			// Dictation joins words: "Annalena" for Anna Lena.
-			if i > 0 && soundsLike(qw, n[i-1]+nw) {
+			// Dictation joins words: "Annalena" for Anna Lena. So does a name written
+			// family name first without a space: 李伟 for 伟 (given) 李 (family).
+			if i > 0 && (soundsLike(qw, n[i-1]+nw) || soundsLike(qw, nw+n[i-1])) {
 				best = max(best, joinedWords)
 			}
 		}

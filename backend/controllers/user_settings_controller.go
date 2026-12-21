@@ -62,7 +62,7 @@ func RegisterUserSettingsOperations(a huma.API) {
 	api.Register(a, huma.Operation{
 		OperationID: "update-mcp", Method: http.MethodPatch, Path: "/users/mcp",
 		Summary: "Turn the MCP endpoint on or off", Tags: tags,
-		Description: "While off, which is the default, POST /mcp refuses the user's API tokens.",
+		Description: "While off, which is the default, POST /mcp refuses the user's API tokens. Needs the session: an API token cannot let itself in.",
 	}, updateMCP)
 	api.Register(a, huma.Operation{
 		OperationID: "set-self-contact", Method: http.MethodPut, Path: "/users/self-contact",
@@ -352,6 +352,9 @@ func updateMCP(ctx context.Context, in *struct{ Body MCPBody }) (*out[MCPSaved],
 	r, err := requestOf(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if r.c.GetBool("isAPIToken") {
+		return nil, apperrors.ErrForbidden("The MCP server is turned on and off in the web app, not with an API token")
 	}
 	if err := updateOwnColumns(r, map[string]any{"mcp_enabled": in.Body.MCPEnabled}); err != nil {
 		return nil, err

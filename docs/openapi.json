@@ -10227,7 +10227,7 @@
     },
     "/users/mcp": {
       "patch": {
-        "description": "While off, which is the default, POST /mcp refuses the user's API tokens.",
+        "description": "While off, which is the default, POST /mcp refuses the user's API tokens. Needs the session: an API token cannot let itself in.",
         "operationId": "update-mcp",
         "requestBody": {
           "content": {

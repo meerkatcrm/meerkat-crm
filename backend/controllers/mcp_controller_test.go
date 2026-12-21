@@ -93,13 +93,15 @@ func TestMCPIsOffUntilTheUserTurnsItOn(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, w.Code)
 	assert.Contains(t, w.Body.String(), "switched off")
 
-	// Turned on the way the web app does it.
+	// Turned on the way the web app does it, which an API token cannot do for itself.
 	mountContacts(m.router)
+	assert.Equal(t, http.StatusForbidden, doJSON(t, m.router, http.MethodPatch, "/users/mcp", map[string]any{"mcp_enabled": true}).Code)
+	m.apiToken = false
 	assert.Equal(t, http.StatusBadRequest, doJSON(t, m.router, http.MethodPatch, "/users/mcp", map[string]any{}).Code)
 	require.Equal(t, http.StatusOK, doJSON(t, m.router, http.MethodPatch, "/users/mcp", map[string]any{"mcp_enabled": true}).Code)
 	assert.Contains(t, doRequest(m.router, http.MethodGet, "/users/me", nil, "").Body.String(), `"mcp_enabled":true`)
+	m.apiToken = true
 	w = m.post("tools/list", nil)
-	t.Logf("tools/list is %d bytes", w.Body.Len())
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	var listed struct {
 		Result struct{ Tools []struct{ Name string } }
@@ -234,4 +236,15 @@ func TestMCPNotesActivitiesAndReminders(t *testing.T) {
 		answer, failed := m.call(tool, arguments)
 		assert.True(t, failed, "%s: %s", tool, answer)
 	}
+}
+
+// The dashboard's list stops at five birthdays beyond two weeks; the tool must not.
+func TestMCPUpcomingListsEveryBirthdayInTheWindow(t *testing.T) {
+	m := newMCPTest(t)
+	for _, day := range []string{"26", "27", "28", "29", "30", "31"} { // 16 to 21 days after 10 March
+		m.contact(models.Contact{Firstname: "Born " + day, Birthday: "1990-03-" + day})
+	}
+	m.contact(models.Contact{Firstname: "Later", Birthday: "1990-04-20"})
+	assert.Len(t, m.ok("upcoming", map[string]any{"days": 28})["birthdays"], 6)
+	assert.Empty(t, m.ok("upcoming", nil)["birthdays"])
 }

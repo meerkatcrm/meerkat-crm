@@ -34,6 +34,7 @@ func TestScore(t *testing.T) {
 	// Words joined or split by dictation.
 	assert.GreaterOrEqual(t, score("Annalena", "Anna Lena", "Koch"), 0.8)
 	assert.GreaterOrEqual(t, score("Anna Lena", "Annalena", "Koch"), 0.8)
+	assert.GreaterOrEqual(t, score("李伟", "伟", "", "李"), 0.8, "family name first, without a space")
 	// A nickname counts like any other name.
 	assert.Equal(t, 1.0, score("Bobby", "Robert", "Miller", "Bobby"))
 

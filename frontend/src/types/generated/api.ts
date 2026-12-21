@@ -1598,7 +1598,7 @@ export interface paths {
         head?: never;
         /**
          * Turn the MCP endpoint on or off
-         * @description While off, which is the default, POST /mcp refuses the user's API tokens.
+         * @description While off, which is the default, POST /mcp refuses the user's API tokens. Needs the session: an API token cannot let itself in.
          */
         patch: operations["update-mcp"];
         trace?: never;
