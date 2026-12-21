@@ -48,9 +48,7 @@ func setupPhotoFixture(t *testing.T) photoFixture {
 	cfg := &config.Config{ProfilePhotoDir: dir, DemoMode: os.Getenv("DEMO_MODE") == "true"}
 
 	router := routerAs(db, user.ID, *cfg)
-	router.POST("/contacts/:id/profile_picture", func(c *gin.Context) { AddPhotoToContact(c, cfg) })
-	router.GET("/contacts/:id/profile_picture", func(c *gin.Context) { GetProfilePicture(c, cfg) })
-	router.DELETE("/contacts/:id/profile_picture", func(c *gin.Context) { RemovePhotoFromContact(c, cfg) })
+	mountContacts(router)
 
 	return photoFixture{
 		db: db, router: router, dir: dir, user: user,
@@ -225,7 +223,7 @@ func TestAddPhoto_OversizeFileBehindTheBodyLimitIsNotReportedAsSuccess(t *testin
 	cfg := &config.Config{ProfilePhotoDir: f.dir}
 	router := routerAs(f.db, f.user.ID, *cfg)
 	router.Use(middleware.DefaultBodySizeLimitMiddleware())
-	router.POST("/contacts/:id/profile_picture", func(c *gin.Context) { AddPhotoToContact(c, cfg) })
+	mountContacts(router)
 
 	w := doUpload(t, router, f.picturePath(f.contact.ID), "photo", "huge.jpg", make([]byte, 11*1024*1024))
 
@@ -428,7 +426,7 @@ func TestGetProfilePicture_RefusesPathsOutsideThePhotoDir(t *testing.T) {
 			require.NoError(t, os.MkdirAll(dir, 0o700))
 			cfg := &config.Config{ProfilePhotoDir: dir, DemoMode: os.Getenv("DEMO_MODE") == "true"}
 			router := routerAs(f.db, f.user.ID, *cfg)
-			router.GET("/contacts/:id/profile_picture", func(c *gin.Context) { GetProfilePicture(c, cfg) })
+			mountContacts(router)
 			require.NoError(t, f.db.Model(&models.Contact{}).Where("id = ?", f.contact.ID).Update("photo", photo).Error)
 
 			w := doRequest(router, http.MethodGet, f.picturePath(f.contact.ID), nil, "")

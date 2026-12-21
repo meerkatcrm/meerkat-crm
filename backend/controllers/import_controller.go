@@ -1,19 +1,18 @@
 package controllers
 
 import (
+	"context"
 	"fmt"
+	"meerkat/api"
 	"meerkat/clock"
-	"meerkat/config"
 	apperrors "meerkat/errors"
 	"meerkat/logger"
-	"meerkat/middleware"
 	"meerkat/models"
 	"meerkat/services"
 	"net/http"
 	"strings"
 
-	"github.com/gin-gonic/gin"
-	"gorm.io/gorm"
+	"github.com/danielgtaylor/huma/v2"
 )
 
 // importSessions owns all in-progress import wizard state. Controllers only validate
@@ -27,61 +26,99 @@ func SetImportClock(c clock.Clock) {
 	monicaImportSessions.SetClock(c)
 }
 
-// UploadCSVForImport handles CSV file upload and returns headers with suggested mappings
-func UploadCSVForImport(c *gin.Context) {
-	log := logger.FromContext(c)
+// RegisterImportOperations adds the contact import operations (CSV, vCard, Monica)
+// to a, the authenticated API.
+func RegisterImportOperations(a huma.API) {
+	tags := []string{"contact import"}
+	api.Register(a, huma.Operation{
+		OperationID: "upload-csv-import", Method: http.MethodPost, Path: "/contacts/import/upload",
+		Summary: "Upload a CSV file of contacts and get its columns", Tags: tags,
+		Description: "Starts an import session, which lives in memory for a limited time. Next: the preview with " +
+			"a contact field for each column, then the confirmation.",
+	}, uploadCSVImport)
+	api.Register(a, huma.Operation{
+		OperationID: "preview-csv-import", Method: http.MethodPost, Path: "/contacts/import/preview",
+		Summary: "Read the uploaded CSV rows as contacts and find duplicates", Tags: tags,
+	}, previewCSVImport)
+	api.Register(a, huma.Operation{
+		OperationID: "confirm-csv-import", Method: http.MethodPost, Path: "/contacts/import/confirm",
+		Summary: "Import the previewed CSV rows", Tags: tags,
+	}, confirmCSVImport)
+	api.Register(a, huma.Operation{
+		OperationID: "upload-vcf-import", Method: http.MethodPost, Path: "/contacts/import/vcf/upload",
+		Summary: "Upload a vCard file and get its contacts with duplicates marked", Tags: tags,
+		Description: "Starts an import session, which lives in memory for a limited time. Next: the confirmation.",
+	}, uploadVCFImport)
+	api.Register(a, huma.Operation{
+		OperationID: "confirm-vcf-import", Method: http.MethodPost, Path: "/contacts/import/vcf/confirm",
+		Summary: "Import the uploaded vCards, with their photos", Tags: tags,
+	}, confirmVCFImport)
+	registerMonicaImportOperations(a, tags)
+}
 
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+// importUploadInput is a multipart form with the file to import.
+type importUploadInput struct {
+	RawBody huma.MultipartFormFiles[struct {
+		File huma.FormFile `form:"file" contentType:"application/octet-stream" required:"true" doc:"The file to import"`
+	}]
+}
+
+// ImportPreviewBody names the contact field each CSV column goes to.
+type ImportPreviewBody struct {
+	api.AcceptUnknownFields
+	models.ImportPreviewRequest
+}
+
+func (b *ImportPreviewBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {
+	return api.ValidateBody(prefix, &b.ImportPreviewRequest)
+}
+
+// ImportConfirmBody says what to do with each previewed row.
+type ImportConfirmBody struct {
+	api.AcceptUnknownFields
+	models.ImportConfirmRequest
+}
+
+func (b *ImportConfirmBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {
+	return api.ValidateBody(prefix, &b.ImportConfirmRequest)
+}
+
+// uploadedImportFile returns the uploaded file once its size and extension are
+// checked. The caller closes it.
+func uploadedImportFile(in *importUploadInput, maxSize int64, extension, kind string) (huma.FormFile, error) {
+	file := in.RawBody.Data().File
+	if file.Size > maxSize {
+		file.Close()
+		return file, apperrors.ErrInvalidInput("file", fmt.Sprintf("File too large. Maximum size is %d MB", maxSize/(1024*1024)))
 	}
+	if !strings.HasSuffix(strings.ToLower(file.Filename), extension) {
+		file.Close()
+		return file, apperrors.ErrInvalidInput("file", "File must be a "+kind+" file")
+	}
+	return file, nil
+}
+
+func uploadCSVImport(ctx context.Context, in *importUploadInput) (*out[models.ImportUploadResponse], error) {
+	file, err := uploadedImportFile(in, services.MaxCSVSize, ".csv", "CSV")
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	log := logger.FromContext(r.c)
 
 	go importSessions.CleanupExpired()
 
-	// Get uploaded file
-	file, err := c.FormFile("file")
-	if err != nil {
-		log.Warn().Err(err).Msg("No file uploaded")
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("file", "No file uploaded"))
-		return
-	}
-
-	if file.Size > services.MaxCSVSize {
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("file", fmt.Sprintf("File too large. Maximum size is %d MB", services.MaxCSVSize/(1024*1024))))
-		return
-	}
-
-	if !strings.HasSuffix(strings.ToLower(file.Filename), ".csv") {
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("file", "File must be a CSV file"))
-		return
-	}
-
-	f, err := file.Open()
-	if err != nil {
-		log.Error().Err(err).Msg("Failed to open uploaded file")
-		apperrors.AbortWithError(c, apperrors.ErrInternal("Failed to process file"))
-		return
-	}
-	defer f.Close()
-
-	// Parse CSV using service
-	headers, dataRows, err := services.ParseCSV(f)
+	headers, dataRows, err := services.ParseCSV(file)
 	if err != nil {
 		log.Warn().Err(err).Msg("Failed to parse CSV")
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("file", err.Error()))
-		return
+		return nil, apperrors.ErrInvalidInput("file", err.Error())
 	}
 
-	sessionID := importSessions.CreateCSVSession(userID, headers, dataRows)
-
-	// Get sample data for preview
-	sampleData := make([][]string, 0, services.SampleRows)
-	for i := 0; i < len(dataRows) && i < services.SampleRows; i++ {
-		sampleData = append(sampleData, dataRows[i])
-	}
-
-	// Suggest column mappings using service
-	suggestedMappings := services.SuggestColumnMappings(headers)
+	sessionID := importSessions.CreateCSVSession(r.userID, headers, dataRows)
 
 	log.Info().
 		Str("session_id", sessionID).
@@ -89,61 +126,36 @@ func UploadCSVForImport(c *gin.Context) {
 		Int("rows", len(dataRows)).
 		Msg("CSV uploaded successfully")
 
-	c.JSON(http.StatusOK, models.ImportUploadResponse{
+	return respond(models.ImportUploadResponse{
 		SessionID:         sessionID,
 		Headers:           headers,
-		SuggestedMappings: suggestedMappings,
+		SuggestedMappings: services.SuggestColumnMappings(headers),
 		RowCount:          len(dataRows),
-		SampleData:        sampleData,
-	})
+		SampleData:        dataRows[:min(len(dataRows), services.SampleRows)],
+	}), nil
 }
 
-// UploadVCFForImport handles VCF file upload and returns preview directly (no mapping needed)
-func UploadVCFForImport(c *gin.Context, cfg *config.Config) {
-	db := c.MustGet("db").(*gorm.DB)
-	log := logger.FromContext(c)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+func uploadVCFImport(ctx context.Context, in *importUploadInput) (*out[models.ImportPreviewResponse], error) {
+	file, err := uploadedImportFile(in, services.MaxVCFSize, ".vcf", "VCF")
+	if err != nil {
+		return nil, err
 	}
+	defer file.Close()
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	log := logger.FromContext(r.c)
 
 	go importSessions.CleanupExpired()
 
-	file, err := c.FormFile("file")
-	if err != nil {
-		log.Warn().Err(err).Msg("No file uploaded")
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("file", "No file uploaded"))
-		return
-	}
-
-	if file.Size > services.MaxVCFSize {
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("file", fmt.Sprintf("File too large. Maximum size is %d MB", services.MaxVCFSize/(1024*1024))))
-		return
-	}
-
-	if !strings.HasSuffix(strings.ToLower(file.Filename), ".vcf") {
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("file", "File must be a VCF file"))
-		return
-	}
-
-	f, err := file.Open()
-	if err != nil {
-		log.Error().Err(err).Msg("Failed to open uploaded file")
-		apperrors.AbortWithError(c, apperrors.ErrInternal("Failed to process file"))
-		return
-	}
-	defer f.Close()
-
-	// Parse VCF using service
-	vcfContacts, previews, stats, err := services.ParseVCF(f, db, userID)
+	vcfContacts, previews, stats, err := services.ParseVCF(file, r.db, r.userID)
 	if err != nil {
 		log.Warn().Err(err).Msg("Failed to parse VCF")
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("file", err.Error()))
-		return
+		return nil, apperrors.ErrInvalidInput("file", err.Error())
 	}
 
-	sessionID := importSessions.CreateVCFSession(userID, vcfContacts, previews)
+	sessionID := importSessions.CreateVCFSession(r.userID, vcfContacts, previews)
 
 	log.Info().
 		Str("session_id", sessionID).
@@ -153,39 +165,28 @@ func UploadVCFForImport(c *gin.Context, cfg *config.Config) {
 		Int("errors", stats.ErrorCount).
 		Msg("VCF uploaded and parsed successfully")
 
-	c.JSON(http.StatusOK, models.ImportPreviewResponse{
+	return respond(models.ImportPreviewResponse{
 		SessionID:      sessionID,
-		Rows:           previews,
+		Rows:           mapSlice(previews, same),
 		TotalRows:      len(previews),
 		ValidRows:      stats.ValidCount,
 		DuplicateCount: stats.DuplicateCount,
 		ErrorCount:     stats.ErrorCount,
-	})
+	}), nil
 }
 
-// PreviewImport applies mappings and returns preview with duplicate detection
-func PreviewImport(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	log := logger.FromContext(c)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	request, err := middleware.GetValidated[models.ImportPreviewRequest](c)
+func previewCSVImport(ctx context.Context, in *struct{ Body ImportPreviewBody }) (*out[models.ImportPreviewResponse], error) {
+	r, err := requestOf(ctx)
 	if err != nil {
-		apperrors.AbortWithError(c, err)
-		return
+		return nil, err
 	}
-
-	response, appErr := importSessions.PreviewCSV(db, userID, *request)
+	response, appErr := importSessions.PreviewCSV(r.db, r.userID, in.Body.ImportPreviewRequest)
 	if appErr != nil {
-		apperrors.AbortWithError(c, appErr)
-		return
+		return nil, appErr
 	}
+	response.Rows = mapSlice(response.Rows, same)
 
-	log.Info().
+	logger.FromContext(r.c).Info().
 		Str("session_id", response.SessionID).
 		Int("total", response.TotalRows).
 		Int("valid", response.ValidRows).
@@ -193,57 +194,32 @@ func PreviewImport(c *gin.Context) {
 		Int("errors", response.ErrorCount).
 		Msg("Import preview generated")
 
-	c.JSON(http.StatusOK, response)
+	return respond(*response), nil
 }
 
-// ConfirmImport executes the import with user-specified actions per row
-func ConfirmImport(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	log := logger.FromContext(c)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+func confirmCSVImport(ctx context.Context, in *struct{ Body ImportConfirmBody }) (*out[models.ImportResult], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
-
-	request, validationErr := middleware.GetValidated[models.ImportConfirmRequest](c)
-	if validationErr != nil {
-		apperrors.AbortWithError(c, validationErr)
-		return
-	}
-
-	result, appErr := importSessions.Confirm(db, userID, *request, log)
+	result, appErr := importSessions.Confirm(r.db, r.userID, in.Body.ImportConfirmRequest, logger.FromContext(r.c))
 	if appErr != nil {
-		apperrors.AbortWithError(c, appErr)
-		return
+		return nil, appErr
 	}
-
-	c.JSON(http.StatusOK, result)
+	return respond(*result), nil
 }
 
-// ConfirmVCFImport executes VCF import with photo processing
-func ConfirmVCFImport(c *gin.Context, cfg *config.Config) {
-	db := c.MustGet("db").(*gorm.DB)
-	log := logger.FromContext(c)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+func confirmVCFImport(ctx context.Context, in *struct{ Body ImportConfirmBody }) (*out[models.ImportResult], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
-
-	request, validationErr := middleware.GetValidated[models.ImportConfirmRequest](c)
-	if validationErr != nil {
-		apperrors.AbortWithError(c, validationErr)
-		return
-	}
-
-	result, appErr := importSessions.ConfirmVCF(db, userID, *request, cfg, log)
+	cfg := r.cfg()
+	result, appErr := importSessions.ConfirmVCF(r.db, r.userID, in.Body.ImportConfirmRequest, &cfg, logger.FromContext(r.c))
 	if appErr != nil {
-		apperrors.AbortWithError(c, appErr)
-		return
+		return nil, appErr
 	}
-
-	c.JSON(http.StatusOK, result)
+	return respond(*result), nil
 }
 
 // CleanupImportSessions drops expired CSV, VCF and Monica import sessions. They

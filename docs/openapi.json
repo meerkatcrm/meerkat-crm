@@ -167,6 +167,27 @@
         ],
         "type": "object"
       },
+      "ColumnMapping": {
+        "additionalProperties": false,
+        "properties": {
+          "contact_field": {
+            "description": "Empty ignores the column",
+            "type": "string"
+          },
+          "csv_column": {
+            "type": "string"
+          },
+          "group": {
+            "description": "Index (from 0) of the multi-value entry, which ties a value to its label or parts",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "csv_column"
+        ],
+        "type": "object"
+      },
       "Contact": {
         "additionalProperties": false,
         "properties": {
@@ -1025,6 +1046,53 @@
         ],
         "type": "object"
       },
+      "DuplicateMatch": {
+        "additionalProperties": false,
+        "properties": {
+          "existing_contact_id": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "existing_deleted": {
+            "type": "boolean"
+          },
+          "existing_email": {
+            "type": "string"
+          },
+          "existing_firstname": {
+            "type": "string"
+          },
+          "existing_lastname": {
+            "type": "string"
+          },
+          "existing_phone": {
+            "type": "string"
+          },
+          "match_reason": {
+            "enum": [
+              "email",
+              "name",
+              "phone",
+              "vcard_uid"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "existing_contact_id",
+          "existing_firstname",
+          "existing_lastname",
+          "existing_email",
+          "existing_phone",
+          "match_reason",
+          "existing_deleted"
+        ],
+        "type": [
+          "object",
+          "null"
+        ]
+      },
       "DuplicatePair": {
         "additionalProperties": false,
         "properties": {
@@ -1253,6 +1321,218 @@
         ],
         "type": "object"
       },
+      "ImportConfirmBody": {
+        "additionalProperties": true,
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/RowImportAction"
+            },
+            "type": "array"
+          },
+          "circles": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "session_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "actions"
+        ],
+        "type": "object"
+      },
+      "ImportPreviewBody": {
+        "additionalProperties": true,
+        "properties": {
+          "mappings": {
+            "items": {
+              "$ref": "#/components/schemas/ColumnMapping"
+            },
+            "type": "array"
+          },
+          "session_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "mappings"
+        ],
+        "type": "object"
+      },
+      "ImportPreviewResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "duplicate_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "error_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ImportRowPreview"
+            },
+            "type": "array"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "total_rows": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "valid_rows": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "session_id",
+          "rows",
+          "total_rows",
+          "valid_rows",
+          "duplicate_count",
+          "error_count"
+        ],
+        "type": "object"
+      },
+      "ImportResult": {
+        "additionalProperties": false,
+        "properties": {
+          "created": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "skipped": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "skipped_rows": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedRow"
+            },
+            "type": "array"
+          },
+          "total_processed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "updated": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_processed",
+          "created",
+          "updated",
+          "skipped",
+          "errors"
+        ],
+        "type": "object"
+      },
+      "ImportRowPreview": {
+        "additionalProperties": false,
+        "properties": {
+          "duplicate_match": {
+            "$ref": "#/components/schemas/DuplicateMatch",
+            "description": "The existing contact the row probably repeats, or null"
+          },
+          "parsed_contact": {
+            "additionalProperties": {},
+            "description": "The contact's fields as read from the row",
+            "type": "object"
+          },
+          "row_index": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "suggested_action": {
+            "enum": [
+              "add",
+              "skip",
+              "update"
+            ],
+            "type": "string"
+          },
+          "validation_errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "row_index",
+          "parsed_contact",
+          "validation_errors",
+          "duplicate_match",
+          "suggested_action"
+        ],
+        "type": "object"
+      },
+      "ImportUploadResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "headers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "row_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sample_data": {
+            "description": "The first few rows",
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "type": "array"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "suggested_mappings": {
+            "items": {
+              "$ref": "#/components/schemas/ColumnMapping"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "session_id",
+          "headers",
+          "suggested_mappings",
+          "row_count",
+          "sample_data"
+        ],
+        "type": "object"
+      },
       "IncomingRelationshipList": {
         "additionalProperties": false,
         "properties": {
@@ -1357,6 +1637,457 @@
         },
         "required": [
           "message"
+        ],
+        "type": "object"
+      },
+      "MonicaConfirmBody": {
+        "additionalProperties": true,
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/RowImportAction"
+            },
+            "type": "array"
+          },
+          "session_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "actions"
+        ],
+        "type": "object"
+      },
+      "MonicaConnectBody": {
+        "additionalProperties": true,
+        "properties": {
+          "api_token": {
+            "type": "string"
+          },
+          "base_url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "base_url",
+          "api_token"
+        ],
+        "type": "object"
+      },
+      "MonicaConnectResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "estimated_fetch_seconds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/MonicaEntityCounts"
+          }
+        },
+        "required": [
+          "session_id",
+          "totals",
+          "estimated_fetch_seconds"
+        ],
+        "type": "object"
+      },
+      "MonicaEntityCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "activities": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "calls": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "contacts": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "debts": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "gifts": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "notes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reminders": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "tasks": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "contacts",
+          "activities",
+          "notes",
+          "reminders",
+          "calls",
+          "tasks",
+          "gifts",
+          "debts"
+        ],
+        "type": "object"
+      },
+      "MonicaFetchBody": {
+        "additionalProperties": true,
+        "properties": {
+          "collapse_reciprocal_relationships": {
+            "type": "boolean"
+          },
+          "include_extras": {
+            "type": "boolean"
+          },
+          "include_relationships": {
+            "type": "boolean"
+          },
+          "session_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "type": "object"
+      },
+      "MonicaImportCancelled": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "cancelled"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "MonicaImportIssue": {
+        "additionalProperties": false,
+        "properties": {
+          "contact": {
+            "type": "string"
+          },
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "entity": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "skipped",
+              "failed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "entity",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "MonicaImportResult": {
+        "additionalProperties": false,
+        "properties": {
+          "activities_created": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "created": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/MonicaImportIssue"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "notes_created": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "photos_failed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "photos_queued": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "photos_saved": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "relationships_collapsed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "relationships_created": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reminders_created": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "skipped": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "skipped_rows": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedRow"
+            },
+            "type": "array"
+          },
+          "total_processed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "updated": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "activities_created",
+          "notes_created",
+          "reminders_created",
+          "relationships_created",
+          "relationships_collapsed",
+          "photos_queued",
+          "photos_saved",
+          "photos_failed",
+          "issues",
+          "total_processed",
+          "created",
+          "updated",
+          "skipped",
+          "errors"
+        ],
+        "type": "object"
+      },
+      "MonicaImportRowPreview": {
+        "additionalProperties": false,
+        "properties": {
+          "duplicate_match": {
+            "$ref": "#/components/schemas/DuplicateMatch",
+            "description": "The existing contact the row probably repeats, or null"
+          },
+          "has_photo": {
+            "type": "boolean"
+          },
+          "parsed_contact": {
+            "additionalProperties": {},
+            "description": "The contact's fields as read from the row",
+            "type": "object"
+          },
+          "related": {
+            "$ref": "#/components/schemas/MonicaRowRelatedCounts"
+          },
+          "row_index": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "suggested_action": {
+            "enum": [
+              "add",
+              "skip",
+              "update"
+            ],
+            "type": "string"
+          },
+          "validation_errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "related",
+          "has_photo",
+          "row_index",
+          "parsed_contact",
+          "validation_errors",
+          "duplicate_match",
+          "suggested_action"
+        ],
+        "type": "object"
+      },
+      "MonicaImportStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "phase": {
+            "enum": [
+              "connecting",
+              "fetching_contacts",
+              "fetching_activities",
+              "fetching_notes",
+              "fetching_reminders",
+              "fetching_extras",
+              "fetching_relationships",
+              "building_preview",
+              "ready",
+              "importing",
+              "importing_photos",
+              "done",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "phase_done": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "phase_total": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "result": {
+            "$ref": "#/components/schemas/MonicaImportResult"
+          },
+          "session_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "phase",
+          "phase_done",
+          "phase_total"
+        ],
+        "type": "object"
+      },
+      "MonicaPreviewResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "duplicate_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "error_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/MonicaImportRowPreview"
+            },
+            "type": "array"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "total_rows": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/MonicaRowRelatedCounts"
+          },
+          "valid_rows": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "session_id",
+          "rows",
+          "total_rows",
+          "valid_rows",
+          "duplicate_count",
+          "error_count",
+          "totals"
+        ],
+        "type": "object"
+      },
+      "MonicaRowRelatedCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "activities": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "extra_notes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "notes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "relationships": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reminders": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "activities",
+          "notes",
+          "reminders",
+          "relationships",
+          "extra_notes"
+        ],
+        "type": "object"
+      },
+      "MonicaSessionRef": {
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
         ],
         "type": "object"
       },
@@ -1731,6 +2462,27 @@
         ],
         "type": "object"
       },
+      "RowImportAction": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "skip",
+              "add",
+              "update"
+            ],
+            "type": "string"
+          },
+          "row_index": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
       "SearchActivity": {
         "additionalProperties": false,
         "properties": {
@@ -2000,6 +2752,38 @@
         "required": [
           "text",
           "match"
+        ],
+        "type": "object"
+      },
+      "SkippedRow": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "skipped",
+              "invalid",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "row": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "row",
+          "name",
+          "reason"
         ],
         "type": "object"
       },
@@ -2602,6 +3386,505 @@
         "summary": "Mark two contacts as not being duplicates of each other",
         "tags": [
           "contacts"
+        ]
+      }
+    },
+    "/contacts/import/confirm": {
+      "post": {
+        "operationId": "confirm-csv-import",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportConfirmBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Import the previewed CSV rows",
+        "tags": [
+          "contact import"
+        ]
+      }
+    },
+    "/contacts/import/monica/confirm": {
+      "post": {
+        "description": "Photos are downloaded afterwards; the status reports them.",
+        "operationId": "confirm-monica-import",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonicaConfirmBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonicaImportResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Import the fetched contacts and what belongs to them",
+        "tags": [
+          "contact import"
+        ]
+      }
+    },
+    "/contacts/import/monica/connect": {
+      "post": {
+        "description": "Starts an import session. The token is kept in memory only, until the session ends or expires. Next: the fetch, its status until the phase is ready, the preview, then the confirmation.",
+        "operationId": "connect-monica-import",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonicaConnectBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonicaConnectResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Check a Monica instance and its API token, and count what it holds",
+        "tags": [
+          "contact import"
+        ]
+      }
+    },
+    "/contacts/import/monica/fetch": {
+      "post": {
+        "operationId": "fetch-monica-import",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonicaFetchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonicaSessionRef"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Start fetching the Monica account's data in the background",
+        "tags": [
+          "contact import"
+        ]
+      }
+    },
+    "/contacts/import/monica/preview": {
+      "get": {
+        "operationId": "preview-monica-import",
+        "parameters": [
+          {
+            "description": "The import session",
+            "explode": false,
+            "in": "query",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "description": "The import session",
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonicaPreviewResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List the fetched contacts with duplicates marked",
+        "tags": [
+          "contact import"
+        ]
+      }
+    },
+    "/contacts/import/monica/session": {
+      "delete": {
+        "operationId": "cancel-monica-import",
+        "parameters": [
+          {
+            "description": "The import session",
+            "explode": false,
+            "in": "query",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "description": "The import session",
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonicaImportCancelled"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "End a Monica import session and forget its API token",
+        "tags": [
+          "contact import"
+        ]
+      }
+    },
+    "/contacts/import/monica/status": {
+      "get": {
+        "operationId": "get-monica-import-status",
+        "parameters": [
+          {
+            "description": "The import session",
+            "explode": false,
+            "in": "query",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "description": "The import session",
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonicaImportStatus"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Report how far the fetch or the import is",
+        "tags": [
+          "contact import"
+        ]
+      }
+    },
+    "/contacts/import/preview": {
+      "post": {
+        "operationId": "preview-csv-import",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportPreviewBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPreviewResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Read the uploaded CSV rows as contacts and find duplicates",
+        "tags": [
+          "contact import"
+        ]
+      }
+    },
+    "/contacts/import/upload": {
+      "post": {
+        "description": "Starts an import session, which lives in memory for a limited time. Next: the preview with a contact field for each column, then the confirmation.",
+        "operationId": "upload-csv-import",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "encoding": {
+                "file": {
+                  "contentType": "application/octet-stream"
+                }
+              },
+              "schema": {
+                "properties": {
+                  "file": {
+                    "contentEncoding": "binary",
+                    "contentMediaType": "application/octet-stream",
+                    "description": "The file to import",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportUploadResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Upload a CSV file of contacts and get its columns",
+        "tags": [
+          "contact import"
+        ]
+      }
+    },
+    "/contacts/import/vcf/confirm": {
+      "post": {
+        "operationId": "confirm-vcf-import",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportConfirmBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Import the uploaded vCards, with their photos",
+        "tags": [
+          "contact import"
+        ]
+      }
+    },
+    "/contacts/import/vcf/upload": {
+      "post": {
+        "description": "Starts an import session, which lives in memory for a limited time. Next: the confirmation.",
+        "operationId": "upload-vcf-import",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "encoding": {
+                "file": {
+                  "contentType": "application/octet-stream"
+                }
+              },
+              "schema": {
+                "properties": {
+                  "file": {
+                    "contentEncoding": "binary",
+                    "contentMediaType": "application/octet-stream",
+                    "description": "The file to import",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPreviewResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Upload a vCard file and get its contacts with duplicates marked",
+        "tags": [
+          "contact import"
         ]
       }
     },
@@ -3360,6 +4643,162 @@
         "summary": "Add a note about a contact",
         "tags": [
           "notes"
+        ]
+      }
+    },
+    "/contacts/{id}/profile_picture": {
+      "delete": {
+        "description": "Refused in demo mode.",
+        "operationId": "delete-contact-photo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contact"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Remove a contact's profile picture",
+        "tags": [
+          "contacts"
+        ]
+      },
+      "get": {
+        "operationId": "get-contact-photo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "true for the 48 pixel thumbnail instead of the picture",
+            "explode": false,
+            "in": "query",
+            "name": "thumbnail",
+            "schema": {
+              "description": "true for the 48 pixel thumbnail instead of the picture",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The picture, a JPEG file"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Download a contact's profile picture",
+        "tags": [
+          "contacts"
+        ]
+      },
+      "post": {
+        "description": "Takes a JPEG, PNG or HEIC file of at most 10 MB. It is cropped to a square and stored as JPEG, with a thumbnail. Refused in demo mode.",
+        "operationId": "upload-contact-photo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "photo": {
+                    "contentMediaType": "application/octet-stream",
+                    "description": "The picture. Without it nothing changes",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contact"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Set a contact's profile picture",
+        "tags": [
+          "contacts"
         ]
       }
     },

@@ -34,8 +34,7 @@ func TestHandlers_DatabaseFailureIsAServerError(t *testing.T) {
 	router.PATCH("/admin/users/:id", adminUpdate, UpdateUser)
 	router.DELETE("/admin/users/:id", DeleteUser)
 	router.POST("/trigger", func(c *gin.Context) { TriggerReminders(c, *cfg) })
-	router.GET("/contacts/:id/picture", func(c *gin.Context) { GetProfilePicture(c, cfg) })
-	router.POST("/contacts/:id/picture", func(c *gin.Context) { AddPhotoToContact(c, cfg) })
+	mountContacts(router)
 	router.GET("/graph", GetGraph)
 	router.GET("/reminders", GetAllReminders)
 	router.GET("/reminders/upcoming", GetUpcomingReminders)
@@ -69,8 +68,8 @@ func TestHandlers_DatabaseFailureIsAServerError(t *testing.T) {
 		{http.MethodPatch, "/admin/users/2", gin.H{}},
 		{http.MethodDelete, "/admin/users/2", nil},
 		{http.MethodPost, "/trigger", nil},
-		{http.MethodGet, "/contacts/1/picture", nil},
-		{http.MethodPost, "/contacts/1/picture", nil},
+		{http.MethodGet, "/contacts/1/profile_picture", nil},
+		{http.MethodDelete, "/contacts/1/profile_picture", nil},
 		{http.MethodGet, "/graph", nil},
 		{http.MethodGet, "/reminders", nil},
 		{http.MethodGet, "/reminders/upcoming", nil},

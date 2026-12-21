@@ -22,49 +22,50 @@ var ImportableContactFields = []string{
 // ColumnMapping represents how a CSV column maps to a contact field
 type ColumnMapping struct {
 	CSVColumn    string `json:"csv_column" validate:"required"`
-	ContactField string `json:"contact_field"` // Empty means "ignore this column"
-	Group        int    `json:"group"`         // Multi-value entry index (0-based); ties value+label/parts of one entry together
+	ContactField string `json:"contact_field" required:"false" doc:"Empty ignores the column"`
+	Group        int    `json:"group" required:"false" doc:"Index (from 0) of the multi-value entry, which ties a value to its label or parts"`
 }
 
 // ImportUploadResponse is returned after CSV upload
 type ImportUploadResponse struct {
 	SessionID         string          `json:"session_id"`
-	Headers           []string        `json:"headers"`
-	SuggestedMappings []ColumnMapping `json:"suggested_mappings"`
+	Headers           []string        `json:"headers" nullable:"false"`
+	SuggestedMappings []ColumnMapping `json:"suggested_mappings" nullable:"false"`
 	RowCount          int             `json:"row_count"`
-	SampleData        [][]string      `json:"sample_data"` // First few rows for preview
+	SampleData        [][]string      `json:"sample_data" nullable:"false" doc:"The first few rows"`
 }
 
 // ImportPreviewRequest is sent to request a preview with mappings
 type ImportPreviewRequest struct {
 	SessionID string          `json:"session_id" validate:"required"`
-	Mappings  []ColumnMapping `json:"mappings" validate:"required,dive"`
+	Mappings  []ColumnMapping `json:"mappings" nullable:"false" validate:"required,dive"`
 }
 
 // DuplicateMatch describes a potential duplicate contact
 type DuplicateMatch struct {
-	ExistingContactID uint   `json:"existing_contact_id"`
-	ExistingFirstname string `json:"existing_firstname"`
-	ExistingLastname  string `json:"existing_lastname"`
-	ExistingEmail     string `json:"existing_email"`
-	ExistingPhone     string `json:"existing_phone"`
-	MatchReason       string `json:"match_reason"`     // "email", "name", "phone", or "vcard_uid"
-	ExistingDeleted   bool   `json:"existing_deleted"` // true if the matched contact is soft-deleted
+	_                 struct{} `json:"-" nullable:"true"` // null in a row that repeats no contact
+	ExistingContactID uint     `json:"existing_contact_id"`
+	ExistingFirstname string   `json:"existing_firstname"`
+	ExistingLastname  string   `json:"existing_lastname"`
+	ExistingEmail     string   `json:"existing_email"`
+	ExistingPhone     string   `json:"existing_phone"`
+	MatchReason       string   `json:"match_reason" enum:"email,name,phone,vcard_uid"`
+	ExistingDeleted   bool     `json:"existing_deleted"` // true if the matched contact is soft-deleted
 }
 
 // ImportRowPreview represents one row in the import preview
 type ImportRowPreview struct {
 	RowIndex         int                    `json:"row_index"`
-	ParsedContact    map[string]interface{} `json:"parsed_contact"`    // Parsed field values
-	ValidationErrors []string               `json:"validation_errors"` // Any validation issues
-	DuplicateMatch   *DuplicateMatch        `json:"duplicate_match"`   // Potential duplicate, if any
-	SuggestedAction  string                 `json:"suggested_action"`  // "add", "skip", or "update"
+	ParsedContact    map[string]interface{} `json:"parsed_contact" nullable:"false" doc:"The contact's fields as read from the row"`
+	ValidationErrors []string               `json:"validation_errors" nullable:"false"`
+	DuplicateMatch   *DuplicateMatch        `json:"duplicate_match" doc:"The existing contact the row probably repeats, or null"`
+	SuggestedAction  string                 `json:"suggested_action" enum:"add,skip,update"`
 }
 
 // ImportPreviewResponse contains the full preview data
 type ImportPreviewResponse struct {
 	SessionID      string             `json:"session_id"`
-	Rows           []ImportRowPreview `json:"rows"`
+	Rows           []ImportRowPreview `json:"rows" nullable:"false"`
 	TotalRows      int                `json:"total_rows"`
 	ValidRows      int                `json:"valid_rows"`
 	DuplicateCount int                `json:"duplicate_count"`
@@ -73,16 +74,16 @@ type ImportPreviewResponse struct {
 
 // RowImportAction specifies what to do with each row
 type RowImportAction struct {
-	RowIndex int    `json:"row_index" validate:"min=0"`
-	Action   string `json:"action" validate:"required,oneof=skip add update"`
+	RowIndex int    `json:"row_index,omitempty" validate:"min=0"`
+	Action   string `json:"action" enum:"skip,add,update" validate:"required,oneof=skip add update"`
 }
 
 // ImportConfirmRequest is sent to execute the import
 type ImportConfirmRequest struct {
 	SessionID string            `json:"session_id" validate:"required"`
-	Actions   []RowImportAction `json:"actions" validate:"required,dive"`
+	Actions   []RowImportAction `json:"actions" nullable:"false" validate:"required,dive"`
 	// Circles every added or updated contact joins, on top of any it brings from the file
-	Circles []string `json:"circles" validate:"omitempty,max=50,dive,min=1,max=100"`
+	Circles []string `json:"circles,omitempty" validate:"omitempty,max=50,dive,min=1,max=100"`
 }
 
 // ImportResult summarizes what happened during import
@@ -91,9 +92,9 @@ type ImportResult struct {
 	Created        int      `json:"created"`
 	Updated        int      `json:"updated"`
 	Skipped        int      `json:"skipped"`
-	Errors         []string `json:"errors"`
+	Errors         []string `json:"errors" nullable:"false"`
 	// SkippedRows lists every row counted in Skipped, so the result can say which.
-	SkippedRows []SkippedRow `json:"skipped_rows,omitempty"`
+	SkippedRows []SkippedRow `json:"skipped_rows,omitempty" nullable:"false"`
 }
 
 // The reasons a row was not imported.
@@ -107,7 +108,7 @@ const (
 type SkippedRow struct {
 	Row    int    `json:"row"` // 1-based, as the preview shows it
 	Name   string `json:"name"`
-	Reason string `json:"reason"`
+	Reason string `json:"reason" enum:"skipped,invalid,failed"`
 	Detail string `json:"detail,omitempty"`
 	// Error is this row's entry in ImportResult.Errors, when it has one, so a client
 	// can tell the errors of skipped rows from the others without parsing them.

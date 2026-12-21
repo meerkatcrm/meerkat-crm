@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"image/jpeg"
 	"image/png"
 	"io"
+	"meerkat/api"
 	"meerkat/carddav"
 	"meerkat/config"
 	apperrors "meerkat/errors"
@@ -18,214 +20,188 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 
+	"github.com/danielgtaylor/huma/v2"
 	"github.com/gen2brain/heic"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/nfnt/resize"
-	"gorm.io/gorm"
 )
 
-func GetProfilePicture(c *gin.Context, cfg *config.Config) {
-	idParam := c.Param("id")
-	contactID, err := strconv.ParseUint(idParam, 10, 64)
-	if err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrValidation("Invalid contact ID"))
-		return
+// registerPhotoOperations adds the profile picture operations.
+func registerPhotoOperations(a huma.API, tags []string) {
+	api.Register(a, huma.Operation{
+		OperationID: "get-contact-photo", Method: http.MethodGet, Path: "/contacts/{id}/profile_picture",
+		Summary: "Download a contact's profile picture", Tags: tags,
+		Responses: map[string]*huma.Response{"200": {
+			Description: "The picture, a JPEG file",
+			Content:     map[string]*huma.MediaType{"image/jpeg": {Schema: &huma.Schema{Type: "string", Format: "binary"}}},
+		}},
+	}, getContactPhoto)
+	api.Register(a, huma.Operation{
+		OperationID: "upload-contact-photo", Method: http.MethodPost, Path: "/contacts/{id}/profile_picture",
+		Summary: "Set a contact's profile picture", Tags: tags,
+		Description: "Takes a JPEG, PNG or HEIC file of at most 10 MB. It is cropped to a square and stored as JPEG, " +
+			"with a thumbnail. Refused in demo mode.",
+	}, uploadContactPhoto)
+	// The handler reads the form itself (see uploadContactPhoto), so the body is described
+	// here, after registering: huma would parse and validate a body the operation declares.
+	a.OpenAPI().Paths["/contacts/{id}/profile_picture"].Post.RequestBody = &huma.RequestBody{
+		Content: map[string]*huma.MediaType{"multipart/form-data": {Schema: &huma.Schema{
+			Type: "object",
+			Properties: map[string]*huma.Schema{"photo": {
+				Type: "string", Format: "binary", Description: "The picture. Without it nothing changes",
+			}},
+		}}},
 	}
-	var contact models.Contact
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	// Find the contact in the database
-	if err := db.Where("user_id = ?", userID).First(&contact, "id = ?", contactID).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
-			apperrors.AbortWithError(c, apperrors.ErrNotFound("Contact"))
-			return
-		}
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("find").WithError(err))
-		return
-	}
-
-	// Check if thumbnail is requested via query parameter
-	wantsThumbnail := c.Query("thumbnail") == "true"
-
-	if wantsThumbnail {
-		serveThumbnail(c, cfg, contact)
-		return
-	}
-
-	// Serve full photo from file using validated config path
-	if contact.Photo == "" {
-		apperrors.AbortWithError(c, apperrors.ErrNotFound("Photo"))
-		return
-	}
-
-	// Prevent path traversal attacks
-	if strings.Contains(contact.Photo, "..") || filepath.IsAbs(contact.Photo) {
-		apperrors.AbortWithError(c, apperrors.ErrValidation("Invalid photo path"))
-		return
-	}
-
-	filePath := filepath.Join(cfg.ProfilePhotoDir, contact.Photo)
-	logger.FromContext(c).Debug().Str("file_path", filePath).Msg("Serving profile picture")
-
-	if _, err := os.Stat(filePath); os.IsNotExist(err) {
-		apperrors.AbortWithError(c, apperrors.ErrNotFound("Image"))
-		return
-	}
-
-	c.File(filePath)
+	api.Register(a, huma.Operation{
+		OperationID: "delete-contact-photo", Method: http.MethodDelete, Path: "/contacts/{id}/profile_picture",
+		Summary: "Remove a contact's profile picture", Tags: tags,
+		Description: "Refused in demo mode.",
+	}, deleteContactPhoto)
 }
 
-func AddPhotoToContact(c *gin.Context, cfg *config.Config) {
-	// Check if demo mode is enabled - photo uploads are disabled in demo
-	if cfg.DemoMode {
-		apperrors.AbortWithError(c, apperrors.ErrForbidden("Photo uploads are disabled in demo mode"))
-		return
-	}
+type getContactPhotoInput struct {
+	ID        uint   `path:"id" minimum:"1"`
+	Thumbnail string `query:"thumbnail" doc:"true for the 48 pixel thumbnail instead of the picture"`
+}
 
-	idParam := c.Param("id")
-	contactID, err := strconv.ParseUint(idParam, 10, 64)
+// getContactPhoto serves the picture file, or the thumbnail. The file is written by
+// Gin, so that ranges, ETag and If-Modified-Since work as for any file.
+func getContactPhoto(ctx context.Context, in *getContactPhotoInput) (*huma.StreamResponse, error) {
+	r, err := requestOf(ctx)
 	if err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrValidation("Invalid contact ID"))
-		return
+		return nil, err
 	}
-	var contact models.Contact
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+	contact, appErr := loadOwned[models.Contact](r.db, r.userID, in.ID, "Contact")
+	if appErr != nil {
+		return nil, appErr
 	}
+	cfg := r.cfg()
 
-	// Find the contact in the database
-	if err := db.Where("user_id = ?", userID).First(&contact, "id = ?", contactID).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
-			apperrors.AbortWithError(c, apperrors.ErrNotFound("Contact"))
-			return
-		}
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("find").WithError(err))
-		return
+	if in.Thumbnail == "true" {
+		return &huma.StreamResponse{Body: func(huma.Context) { serveThumbnail(r.c, &cfg, contact) }}, nil
 	}
 
-	// Check if there's an uploaded file
-	file, err := c.FormFile("photo")
-	if err != nil && !errors.Is(err, http.ErrMissingFile) && !errors.Is(err, http.ErrNotMultipart) {
+	if contact.Photo == "" {
+		return nil, apperrors.ErrNotFound("Photo")
+	}
+	// Prevent path traversal attacks
+	if strings.Contains(contact.Photo, "..") || filepath.IsAbs(contact.Photo) {
+		return nil, apperrors.ErrValidation("Invalid photo path")
+	}
+	filePath := filepath.Join(cfg.ProfilePhotoDir, contact.Photo)
+	logger.FromContext(r.c).Debug().Str("file_path", filePath).Msg("Serving profile picture")
+	if _, err := os.Stat(filePath); os.IsNotExist(err) {
+		return nil, apperrors.ErrNotFound("Image")
+	}
+	return &huma.StreamResponse{Body: func(huma.Context) { r.c.File(filePath) }}, nil
+}
+
+// uploadContactPhoto reads the multipart form from the request itself, after the
+// contact is found: a request for a contact that is not the caller's answers 404
+// whatever its body, and one without a form changes nothing.
+func uploadContactPhoto(ctx context.Context, in *idInput) (*out[Contact], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	cfg := r.cfg()
+	if cfg.DemoMode {
+		return nil, apperrors.ErrForbidden("Photo uploads are disabled in demo mode")
+	}
+	contact, appErr := loadOwned[models.Contact](r.db, r.userID, in.ID, "Contact")
+	if appErr != nil {
+		return nil, appErr
+	}
+
+	file, err := r.c.FormFile("photo")
+	if errors.Is(err, http.ErrMissingFile) || errors.Is(err, http.ErrNotMultipart) {
+		// No photo uploaded: nothing to change, and writing the contact back as read could
+		// undo an edit made in the meantime.
+		return respond(toContact(contact)), nil
+	}
+	if err != nil {
 		// The form could not be read, so a photo was sent but cannot be stored.
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
-			apperrors.AbortWithError(c, apperrors.ErrValidation("File too large. Maximum size is 10MB"))
-		} else {
-			apperrors.AbortWithError(c, apperrors.ErrValidation("The uploaded file could not be read"))
+			return nil, apperrors.ErrValidation("File too large. Maximum size is 10MB")
 		}
-		return
-	}
-	if err == nil {
-		// Validate file size (10MB limit to prevent DoS)
-		const maxFileSize = 10 * 1024 * 1024 // 10MB
-		if file.Size > maxFileSize {
-			apperrors.AbortWithError(c, apperrors.ErrValidation("File too large. Maximum size is 10MB"))
-			return
-		}
-
-		// Use validated upload directory from config
-		if err := os.MkdirAll(cfg.ProfilePhotoDir, os.ModePerm); err != nil {
-			apperrors.AbortWithError(c, apperrors.ErrInternal("Failed to create upload directory").WithError(err))
-			return
-		}
-		photoPath, thumbnailPath, err := processAndSavePhoto(file, cfg.ProfilePhotoDir)
-		if err != nil {
-			if errors.Is(err, errInvalidPhoto) {
-				apperrors.AbortWithError(c, apperrors.ErrValidation("Unsupported or damaged image. Use a JPEG, PNG or HEIC file"))
-				return
-			}
-			apperrors.AbortWithError(c, apperrors.ErrInternal("Failed to process photo").WithError(err))
-			return
-		}
-		swap := carddav.NewPhotoSwap(&contact)
-		swap.Apply(&contact, photoPath, thumbnailPath)
-
-		// Only the photo columns: a full Save would write back every other field as read
-		// above and undo an edit made in the meantime. UpdatedAt still moves, so AfterSave
-		// gives the contact a new CardDAV ETag.
-		if err := db.Model(&contact).Select("photo", "photo_thumbnail_file", "photo_thumbnail").Updates(map[string]any{
-			"photo": contact.Photo, "photo_thumbnail_file": contact.PhotoThumbnailFile, "photo_thumbnail": contact.LegacyThumbnail,
-		}).Error; err != nil {
-			// Clean up the newly saved files since the DB update failed
-			swap.Rollback(cfg.ProfilePhotoDir, &contact)
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("update").WithError(err))
-			return
-		}
-
-		// Delete the old photo files after the db update
-		swap.Commit(cfg.ProfilePhotoDir)
-
-		c.JSON(http.StatusOK, contact)
-		return
+		return nil, apperrors.ErrValidation("The uploaded file could not be read")
 	}
 
-	// No photo uploaded: nothing to change, and writing the contact back as read could
-	// undo an edit made in the meantime.
-	c.JSON(http.StatusOK, contact)
+	// Validate file size (10MB limit to prevent DoS)
+	const maxFileSize = 10 * 1024 * 1024 // 10MB
+	if file.Size > maxFileSize {
+		return nil, apperrors.ErrValidation("File too large. Maximum size is 10MB")
+	}
+
+	// Use validated upload directory from config
+	if err := os.MkdirAll(cfg.ProfilePhotoDir, os.ModePerm); err != nil {
+		return nil, apperrors.ErrInternal("Failed to create upload directory").WithError(err)
+	}
+	photoPath, thumbnailPath, err := processAndSavePhoto(file, cfg.ProfilePhotoDir)
+	if err != nil {
+		if errors.Is(err, errInvalidPhoto) {
+			return nil, apperrors.ErrValidation("Unsupported or damaged image. Use a JPEG, PNG or HEIC file")
+		}
+		return nil, apperrors.ErrInternal("Failed to process photo").WithError(err)
+	}
+	swap := carddav.NewPhotoSwap(&contact)
+	swap.Apply(&contact, photoPath, thumbnailPath)
+
+	// Only the photo columns: a full Save would write back every other field as read
+	// above and undo an edit made in the meantime. UpdatedAt still moves, so AfterSave
+	// gives the contact a new CardDAV ETag.
+	if err := r.db.Model(&contact).Select("photo", "photo_thumbnail_file", "photo_thumbnail").Updates(map[string]any{
+		"photo": contact.Photo, "photo_thumbnail_file": contact.PhotoThumbnailFile, "photo_thumbnail": contact.LegacyThumbnail,
+	}).Error; err != nil {
+		// Clean up the newly saved files since the DB update failed
+		swap.Rollback(cfg.ProfilePhotoDir, &contact)
+		return nil, apperrors.ErrDatabase("update").WithError(err)
+	}
+
+	// Delete the old photo files after the db update
+	swap.Commit(cfg.ProfilePhotoDir)
+
+	return respond(toContact(contact)), nil
 }
 
-// RemovePhotoFromContact deletes a contact's profile picture without touching the
+// deleteContactPhoto deletes a contact's profile picture without touching the
 // rest of the contact. The files are removed only after the database no longer points
 // at them, so a failed update leaves the photo intact.
-func RemovePhotoFromContact(c *gin.Context, cfg *config.Config) {
+func deleteContactPhoto(ctx context.Context, in *idInput) (*out[Contact], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	cfg := r.cfg()
 	// Photo changes are disabled in demo mode, like uploads.
 	if cfg.DemoMode {
-		apperrors.AbortWithError(c, apperrors.ErrForbidden("Photo changes are disabled in demo mode"))
-		return
+		return nil, apperrors.ErrForbidden("Photo changes are disabled in demo mode")
 	}
-
-	contactID, err := strconv.ParseUint(c.Param("id"), 10, 64)
-	if err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrValidation("Invalid contact ID"))
-		return
-	}
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	var contact models.Contact
-	if err := db.Where("user_id = ?", userID).First(&contact, "id = ?", contactID).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
-			apperrors.AbortWithError(c, apperrors.ErrNotFound("Contact"))
-			return
-		}
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("find").WithError(err))
-		return
+	contact, appErr := loadOwned[models.Contact](r.db, r.userID, in.ID, "Contact")
+	if appErr != nil {
+		return nil, appErr
 	}
 
 	if contact.Photo == "" && contact.PhotoThumbnailFile == "" && contact.LegacyThumbnail == "" {
-		c.JSON(http.StatusOK, contact)
-		return
+		return respond(toContact(contact)), nil
 	}
 
 	old := contact
 	// Only the photo columns: a full Save would write back every other field as read
 	// above and undo an edit made in the meantime. UpdatedAt still moves, so AfterSave
 	// gives the contact a new CardDAV ETag.
-	if err := db.Model(&contact).Select("photo", "photo_thumbnail_file", "photo_thumbnail").
+	if err := r.db.Model(&contact).Select("photo", "photo_thumbnail_file", "photo_thumbnail").
 		Updates(map[string]any{"photo": "", "photo_thumbnail_file": "", "photo_thumbnail": ""}).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("update").WithError(err))
-		return
+		return nil, apperrors.ErrDatabase("update").WithError(err)
 	}
 
 	carddav.RemoveContactPhotoFiles(cfg.ProfilePhotoDir, old)
 
-	c.JSON(http.StatusOK, contact)
+	return respond(toContact(contact)), nil
 }
 
 // serveThumbnail sends the thumbnail file with an ETag and a long private cache: the URL

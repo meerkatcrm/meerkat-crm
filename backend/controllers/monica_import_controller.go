@@ -1,17 +1,15 @@
 package controllers
 
 import (
+	"context"
 	"net/http"
 
-	"meerkat/config"
-	apperrors "meerkat/errors"
+	"meerkat/api"
 	"meerkat/logger"
-	"meerkat/middleware"
 	"meerkat/models"
 	"meerkat/services"
 
-	"github.com/gin-gonic/gin"
-	"gorm.io/gorm"
+	"github.com/danielgtaylor/huma/v2"
 )
 
 // monicaImportSessions owns all in-progress Monica import wizard state,
@@ -19,29 +17,93 @@ import (
 // input and delegate to the manager.
 var monicaImportSessions = services.NewMonicaImportManager()
 
-// ConnectMonicaImport validates the Monica URL and API token and returns the
-// account's entity counts together with a new session ID.
-func ConnectMonicaImport(c *gin.Context, cfg *config.Config) {
-	log := logger.FromContext(c)
+func registerMonicaImportOperations(a huma.API, tags []string) {
+	api.Register(a, huma.Operation{
+		OperationID: "connect-monica-import", Method: http.MethodPost, Path: "/contacts/import/monica/connect",
+		Summary: "Check a Monica instance and its API token, and count what it holds", Tags: tags,
+		Description: "Starts an import session. The token is kept in memory only, until the session ends or expires. " +
+			"Next: the fetch, its status until the phase is ready, the preview, then the confirmation.",
+	}, connectMonicaImport)
+	api.Register(a, huma.Operation{
+		OperationID: "fetch-monica-import", Method: http.MethodPost, Path: "/contacts/import/monica/fetch", DefaultStatus: http.StatusAccepted,
+		Summary: "Start fetching the Monica account's data in the background", Tags: tags,
+	}, fetchMonicaImport)
+	api.Register(a, huma.Operation{
+		OperationID: "get-monica-import-status", Method: http.MethodGet, Path: "/contacts/import/monica/status",
+		Summary: "Report how far the fetch or the import is", Tags: tags,
+	}, getMonicaImportStatus)
+	api.Register(a, huma.Operation{
+		OperationID: "preview-monica-import", Method: http.MethodGet, Path: "/contacts/import/monica/preview",
+		Summary: "List the fetched contacts with duplicates marked", Tags: tags,
+	}, previewMonicaImport)
+	api.Register(a, huma.Operation{
+		OperationID: "confirm-monica-import", Method: http.MethodPost, Path: "/contacts/import/monica/confirm",
+		Summary: "Import the fetched contacts and what belongs to them", Tags: tags,
+		Description: "Photos are downloaded afterwards; the status reports them.",
+	}, confirmMonicaImport)
+	api.Register(a, huma.Operation{
+		OperationID: "cancel-monica-import", Method: http.MethodDelete, Path: "/contacts/import/monica/session",
+		Summary: "End a Monica import session and forget its API token", Tags: tags,
+	}, cancelMonicaImport)
+}
 
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+// MonicaConnectBody is the Monica instance to import from.
+type MonicaConnectBody struct {
+	api.AcceptUnknownFields
+	models.MonicaConnectRequest
+}
+
+func (b *MonicaConnectBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {
+	return api.ValidateBody(prefix, &b.MonicaConnectRequest)
+}
+
+// MonicaFetchBody says what to fetch besides contacts, activities, notes and reminders.
+type MonicaFetchBody struct {
+	api.AcceptUnknownFields
+	models.MonicaFetchRequest
+}
+
+func (b *MonicaFetchBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {
+	return api.ValidateBody(prefix, &b.MonicaFetchRequest)
+}
+
+// MonicaConfirmBody says what to do with each previewed contact.
+type MonicaConfirmBody struct {
+	api.AcceptUnknownFields
+	models.MonicaConfirmRequest
+}
+
+func (b *MonicaConfirmBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {
+	return api.ValidateBody(prefix, &b.MonicaConfirmRequest)
+}
+
+// MonicaSessionRef names a Monica import session.
+type MonicaSessionRef struct {
+	SessionID string `json:"session_id"`
+}
+
+// MonicaImportCancelled is the response to ending a session.
+type MonicaImportCancelled struct {
+	Status string `json:"status" enum:"cancelled"`
+}
+
+type monicaSessionInput struct {
+	SessionID string `query:"session_id" required:"true" minLength:"1" doc:"The import session"`
+}
+
+func connectMonicaImport(ctx context.Context, in *struct{ Body MonicaConnectBody }) (*out[models.MonicaConnectResponse], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
+	log := logger.FromContext(r.c)
 
 	go monicaImportSessions.CleanupExpired()
 
-	req, validationErr := middleware.GetValidated[models.MonicaConnectRequest](c)
-	if validationErr != nil {
-		apperrors.AbortWithError(c, validationErr)
-		return
-	}
-
-	resp, appErr := monicaImportSessions.Connect(c.Request.Context(), userID, *req, cfg.MonicaBlockPrivateURLs)
+	resp, appErr := monicaImportSessions.Connect(r.c.Request.Context(), r.userID, in.Body.MonicaConnectRequest, r.cfg().MonicaBlockPrivateURLs)
 	if appErr != nil {
 		log.Warn().Str("code", appErr.Code).Msg("Monica connect failed")
-		apperrors.AbortWithError(c, appErr)
-		return
+		return nil, appErr
 	}
 
 	log.Info().
@@ -49,122 +111,68 @@ func ConnectMonicaImport(c *gin.Context, cfg *config.Config) {
 		Int("contacts", resp.Totals.Contacts).
 		Msg("Monica import session connected")
 
-	c.JSON(http.StatusOK, resp)
+	return respond(*resp), nil
 }
 
-// StartMonicaFetch launches the background snapshot fetch for a session.
-func StartMonicaFetch(c *gin.Context) {
-	log := logger.FromContext(c)
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+func fetchMonicaImport(ctx context.Context, in *struct{ Body MonicaFetchBody }) (*out[MonicaSessionRef], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
-
-	req, validationErr := middleware.GetValidated[models.MonicaFetchRequest](c)
-	if validationErr != nil {
-		apperrors.AbortWithError(c, validationErr)
-		return
+	req := in.Body.MonicaFetchRequest
+	if appErr := monicaImportSessions.StartFetch(r.db, r.userID, req, logger.FromContext(r.c)); appErr != nil {
+		return nil, appErr
 	}
-
-	if appErr := monicaImportSessions.StartFetch(db, userID, *req, log); appErr != nil {
-		apperrors.AbortWithError(c, appErr)
-		return
-	}
-
-	c.JSON(http.StatusAccepted, gin.H{"session_id": req.SessionID})
+	return respond(MonicaSessionRef{SessionID: req.SessionID}), nil
 }
 
-// GetMonicaImportStatus reports fetch/import progress for polling.
-func GetMonicaImportStatus(c *gin.Context) {
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+func getMonicaImportStatus(ctx context.Context, in *monicaSessionInput) (*out[models.MonicaImportStatus], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
-
-	sessionID := c.Query("session_id")
-	if sessionID == "" {
-		apperrors.AbortWithError(c, apperrors.ErrMissingField("session_id"))
-		return
-	}
-
-	status, appErr := monicaImportSessions.Status(userID, sessionID)
+	status, appErr := monicaImportSessions.Status(r.userID, in.SessionID)
 	if appErr != nil {
-		apperrors.AbortWithError(c, appErr)
-		return
+		return nil, appErr
 	}
-
-	c.JSON(http.StatusOK, status)
+	return respond(*status), nil
 }
 
-// GetMonicaImportPreview returns the contact rows of a fetched snapshot.
-func GetMonicaImportPreview(c *gin.Context) {
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+func previewMonicaImport(ctx context.Context, in *monicaSessionInput) (*out[models.MonicaPreviewResponse], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
-
-	sessionID := c.Query("session_id")
-	if sessionID == "" {
-		apperrors.AbortWithError(c, apperrors.ErrMissingField("session_id"))
-		return
-	}
-
-	preview, appErr := monicaImportSessions.Preview(userID, sessionID)
+	preview, appErr := monicaImportSessions.Preview(r.userID, in.SessionID)
 	if appErr != nil {
-		apperrors.AbortWithError(c, appErr)
-		return
+		return nil, appErr
 	}
-
-	c.JSON(http.StatusOK, preview)
+	preview.Rows = mapSlice(preview.Rows, same)
+	return respond(*preview), nil
 }
 
-// ConfirmMonicaImport executes the import with the per-contact actions.
-func ConfirmMonicaImport(c *gin.Context, cfg *config.Config) {
-	log := logger.FromContext(c)
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+func confirmMonicaImport(ctx context.Context, in *struct{ Body MonicaConfirmBody }) (*out[models.MonicaImportResult], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
-
-	req, validationErr := middleware.GetValidated[models.MonicaConfirmRequest](c)
-	if validationErr != nil {
-		apperrors.AbortWithError(c, validationErr)
-		return
-	}
-
-	result, appErr := monicaImportSessions.Confirm(db, userID, *req, cfg, log)
+	cfg := r.cfg()
+	result, appErr := monicaImportSessions.Confirm(r.db, r.userID, in.Body.MonicaConfirmRequest, &cfg, logger.FromContext(r.c))
 	if appErr != nil {
-		apperrors.AbortWithError(c, appErr)
-		return
+		return nil, appErr
 	}
-
-	c.JSON(http.StatusOK, result)
+	return respond(*result), nil
 }
 
-// CancelMonicaImport aborts a session, cancelling any running fetch and
-// dropping the API token from memory.
-func CancelMonicaImport(c *gin.Context) {
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+func cancelMonicaImport(ctx context.Context, in *monicaSessionInput) (*out[MonicaImportCancelled], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
-
-	sessionID := c.Query("session_id")
-	if sessionID == "" {
-		apperrors.AbortWithError(c, apperrors.ErrMissingField("session_id"))
-		return
+	// Only the session's owner may end it.
+	if _, appErr := monicaImportSessions.Status(r.userID, in.SessionID); appErr != nil {
+		return nil, appErr
 	}
-
-	// Validate ownership before deleting.
-	if _, appErr := monicaImportSessions.Status(userID, sessionID); appErr != nil {
-		apperrors.AbortWithError(c, appErr)
-		return
-	}
-	monicaImportSessions.Delete(sessionID)
-
-	c.JSON(http.StatusOK, gin.H{"status": "cancelled"})
+	monicaImportSessions.Delete(in.SessionID)
+	return respond(MonicaImportCancelled{Status: "cancelled"}), nil
 }

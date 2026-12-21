@@ -1,79 +1,41 @@
 import { apiJson } from './client';
+import type { components } from '../types/generated/api';
 
-// Column mapping between CSV column and contact field
-export interface ColumnMapping {
-  csv_column: string;
-  contact_field: string;
-  // Multi-value entry index (0-based). Ties a value column to its label/parts within the
-  // same logical entry (e.g. "E-mail 1 - Value" + "E-mail 1 - Label")
-  group: number;
-}
+type Schemas = components['schemas'];
+
+// Column mapping between CSV column and contact field. `group` is the multi-value entry
+// index (0-based): it ties a value column to its label/parts within the same logical
+// entry (e.g. "E-mail 1 - Value" + "E-mail 1 - Label")
+export type ColumnMapping = Required<Schemas['ColumnMapping']>;
 
 // Response from CSV upload
-export interface ImportUploadResponse {
-  session_id: string;
-  headers: string[];
+export type ImportUploadResponse = Omit<Schemas['ImportUploadResponse'], 'suggested_mappings' | 'sample_data'> & {
   suggested_mappings: ColumnMapping[];
-  row_count: number;
   sample_data: string[][];
-}
+};
 
 // Match info for duplicate detection
-export interface DuplicateMatch {
-  existing_contact_id: number;
-  existing_firstname: string;
-  existing_lastname: string;
-  existing_email: string;
-  existing_phone: string;
-  match_reason: 'name' | 'email' | 'phone' | 'vcard_uid';
-  existing_deleted: boolean;
-}
+export type DuplicateMatch = NonNullable<Schemas['DuplicateMatch']>;
 
 // Preview row with parsed contact and status
-export interface ImportRowPreview {
-  row_index: number;
+export type ImportRowPreview = Omit<Schemas['ImportRowPreview'], 'parsed_contact'> & {
   parsed_contact: Record<string, string>;
-  validation_errors: string[];
-  duplicate_match: DuplicateMatch | null;
-  suggested_action: 'add' | 'skip' | 'update';
-}
+};
 
 // Response from preview request
-export interface ImportPreviewResponse {
-  session_id: string;
+export type ImportPreviewResponse = Omit<Schemas['ImportPreviewResponse'], 'rows'> & {
   rows: ImportRowPreview[];
-  total_rows: number;
-  valid_rows: number;
-  duplicate_count: number;
-  error_count: number;
-}
+};
 
 // Action for a specific row
-export interface RowImportAction {
-  row_index: number;
-  action: 'skip' | 'add' | 'update';
-}
+export type RowImportAction = Required<Schemas['RowImportAction']>;
 
-// Final import result
-export interface ImportResult {
-  total_processed: number;
-  created: number;
-  updated: number;
-  skipped: number;
-  errors: string[];
-  /** One entry per skipped row. */
-  skipped_rows?: SkippedRow[];
-}
+// Final import result. `skipped_rows` has one entry per skipped row.
+export type ImportResult = Schemas['ImportResult'];
 
-export interface SkippedRow {
-  /** 1-based, as the preview shows it */
-  row: number;
-  name: string;
-  reason: 'skipped' | 'invalid' | 'failed';
-  detail?: string;
-  /** This row's entry in ImportResult.errors, when it has one. */
-  error?: string;
-}
+// `row` is 1-based, as the preview shows it; `error` is this row's entry in
+// ImportResult.errors, when it has one.
+export type SkippedRow = Schemas['SkippedRow'];
 
 // Contact fields that can be imported (mirrors backend models.ImportableContactFields)
 export const IMPORTABLE_CONTACT_FIELDS = [

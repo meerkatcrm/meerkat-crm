@@ -32,15 +32,15 @@ type MonicaFetchRequest struct {
 	SessionID string `json:"session_id" validate:"required"`
 	// IncludeRelationships requires one extra API request per contact
 	// (Monica has no account-wide relationships endpoint), so it is opt-in.
-	IncludeRelationships bool `json:"include_relationships"`
+	IncludeRelationships bool `json:"include_relationships,omitempty"`
 	// IncludeExtras imports calls, tasks, gifts and debts as notes.
-	IncludeExtras bool `json:"include_extras"`
+	IncludeExtras bool `json:"include_extras,omitempty"`
 	// CollapseReciprocalRelationships imports only one row per relationship
 	// pair. Monica stores every relationship on both contacts, whereas a
 	// Meerkat relationship is directed and already surfaces on the other
 	// contact as an incoming relationship — so importing both halves shows
 	// the same relationship twice on each contact. Off keeps both halves.
-	CollapseReciprocalRelationships bool `json:"collapse_reciprocal_relationships"`
+	CollapseReciprocalRelationships bool `json:"collapse_reciprocal_relationships,omitempty"`
 }
 
 // Monica import phases, in order of progression.
@@ -63,7 +63,7 @@ const (
 // MonicaImportStatus is the polling payload for fetch and import progress.
 type MonicaImportStatus struct {
 	SessionID  string              `json:"session_id"`
-	Phase      string              `json:"phase"`
+	Phase      string              `json:"phase" enum:"connecting,fetching_contacts,fetching_activities,fetching_notes,fetching_reminders,fetching_extras,fetching_relationships,building_preview,ready,importing,importing_photos,done,failed"`
 	PhaseDone  int                 `json:"phase_done"`
 	PhaseTotal int                 `json:"phase_total"`
 	Error      string              `json:"error,omitempty"`
@@ -91,7 +91,7 @@ type MonicaImportRowPreview struct {
 // MonicaPreviewResponse contains the full preview of a fetched snapshot.
 type MonicaPreviewResponse struct {
 	SessionID      string                   `json:"session_id"`
-	Rows           []MonicaImportRowPreview `json:"rows"`
+	Rows           []MonicaImportRowPreview `json:"rows" nullable:"false"`
 	TotalRows      int                      `json:"total_rows"`
 	ValidRows      int                      `json:"valid_rows"`
 	DuplicateCount int                      `json:"duplicate_count"`
@@ -102,7 +102,7 @@ type MonicaPreviewResponse struct {
 // MonicaConfirmRequest executes the import with per-contact actions.
 type MonicaConfirmRequest struct {
 	SessionID string            `json:"session_id" validate:"required"`
-	Actions   []RowImportAction `json:"actions" validate:"required,dive"`
+	Actions   []RowImportAction `json:"actions" nullable:"false" validate:"required,dive"`
 }
 
 // MonicaImportResult extends the generic import result with counts for the
@@ -122,6 +122,7 @@ type MonicaImportResult struct {
 	// Issues lists every Monica record that was skipped or failed, or was
 	// imported without part of its data, so the summary counts can be
 	// traced back to concrete records.
+	// The status sends null here until the import is done: the list can be long.
 	Issues []MonicaImportIssue `json:"issues"`
 }
 
@@ -168,7 +169,7 @@ const (
 
 // MonicaImportIssue describes one Monica record that was not (fully) imported.
 type MonicaImportIssue struct {
-	Status  string `json:"status"`            // MonicaIssueSkipped or MonicaIssueFailed
+	Status  string `json:"status" enum:"skipped,failed"`
 	Entity  string `json:"entity"`            // contact, relationship, activity, note, reminder, call, task, gift, debt, birthday
 	Contact string `json:"contact,omitempty"` // the Monica contact the record belongs to
 	Label   string `json:"label,omitempty"`   // what the record is: a title, name or excerpt
