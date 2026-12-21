@@ -53,6 +53,10 @@ func RegisterImportOperations(a huma.API) {
 		OperationID: "confirm-vcf-import", Method: http.MethodPost, Path: "/contacts/import/vcf/confirm",
 		Summary: "Import the uploaded vCards, with their photos", Tags: tags,
 	}, confirmVCFImport)
+	// huma documents a decoded multipart body as optional; these need their file.
+	for _, path := range []string{"/contacts/import/upload", "/contacts/import/vcf/upload"} {
+		a.OpenAPI().Paths[path].Post.RequestBody.Required = true
+	}
 	registerMonicaImportOperations(a, tags)
 }
 
