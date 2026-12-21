@@ -447,12 +447,14 @@ func exportContactAsVCF(ctx context.Context, in *idInput) (*huma.StreamResponse,
 		return nil, appErr
 	}
 
+	log := logger.FromContext(r.c)
 	var buf bytes.Buffer
 	card := carddav.ContactToVCard(&contact, r.cfg().ProfilePhotoDir)
 	if err := vcard.NewEncoder(&buf).Encode(card); err != nil {
-		logger.FromContext(r.c).Error().Err(err).Uint("contact_id", contact.ID).Msg("Failed to encode contact as vCard")
+		log.Error().Err(err).Uint("contact_id", contact.ID).Msg("Failed to encode contact as vCard")
 		return nil, apperrors.ErrInternal("Failed to generate vCard")
 	}
+	log.Info().Uint("contact_id", contact.ID).Msg("Single contact VCF export completed successfully")
 	return vcardDownload(r, contactVCardDisposition(contact.Firstname, contact.Lastname), buf.Bytes()), nil
 }
 
