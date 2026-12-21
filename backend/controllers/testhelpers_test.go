@@ -79,6 +79,7 @@ func mountContacts(router *gin.Engine) {
 	RegisterWebhookOperations(a)
 	RegisterUserSettingsOperations(a)
 	RegisterGraphOperations(a)
+	RegisterAdminUserOperations(a)
 	RegisterCalendarOperations(a)
 	RegisterCardDAVConnectionOperations(a)
 }

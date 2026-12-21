@@ -22,17 +22,6 @@ export interface User {
 }
 
 /**
- * Paginated list of users for admin
- */
-export interface UsersListResponse {
-  users: User[];
-  total: number;
-  page: number;
-  limit: number;
-  total_pages: number;
-}
-
-/**
  * Input for updating a user
  */
 export interface UserUpdateInput {

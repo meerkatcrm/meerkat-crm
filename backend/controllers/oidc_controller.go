@@ -1,8 +1,10 @@
 package controllers
 
 import (
+	"context"
 	"crypto/subtle"
 	"errors"
+	"meerkat/api"
 	apperrors "meerkat/errors"
 	"meerkat/middleware"
 	"net/http"
@@ -11,37 +13,59 @@ import (
 	"meerkat/logger"
 	"meerkat/services"
 
+	"github.com/danielgtaylor/huma/v2"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
 
-// AuthConfigHandler tells the login and registration pages which sign-in methods
-// this instance offers, so they can hide controls that would only fail. It is
-// public (asked before there is a session) and carries no secrets.
-func AuthConfigHandler(cfg *config.Config) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		resp := gin.H{
-			"oidc_enabled":           cfg.OIDC.Enabled,
-			"password_login_enabled": cfg.PasswordLoginEnabled(),
-			"registration_enabled":   cfg.RegistrationEnabled(),
-		}
-		if cfg.OIDC.Enabled {
-			resp["oidc_provider_name"] = services.ProviderName(cfg.OIDC.ProviderName, cfg.OIDC.ProviderURL)
-		}
-		c.JSON(http.StatusOK, resp)
-	}
+// RegisterAuthConfigOperations adds the operations that say how to sign in to a, which
+// needs no login and has no sign-in rate limit: the login page asks on every load.
+func RegisterAuthConfigOperations(a huma.API) {
+	tags := []string{"auth"}
+	api.Register(a, huma.Operation{
+		OperationID: "get-auth-config", Method: http.MethodGet, Path: "/auth/config",
+		Summary: "Which sign-in methods the server offers. Needs no authentication", Tags: tags,
+	}, getAuthConfig)
+	api.Register(a, huma.Operation{
+		OperationID: "get-oidc-config", Method: http.MethodGet, Path: "/auth/oidc/config", Deprecated: true,
+		Summary: "Whether single sign-on is offered. Needs no authentication", Tags: tags,
+		Description: "Kept for existing clients: /auth/config says the same and more.",
+	}, getOIDCConfig)
 }
 
-// returns whether OIDC is enabled and a provider name hint. Kept for existing
-// clients; the frontend uses AuthConfigHandler.
-func OIDCConfigHandler(cfg *config.Config) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		resp := gin.H{"enabled": cfg.OIDC.Enabled}
-		if cfg.OIDC.Enabled {
-			resp["provider_name"] = services.ProviderName(cfg.OIDC.ProviderName, cfg.OIDC.ProviderURL)
-		}
-		c.JSON(http.StatusOK, resp)
+// AuthConfig is the sign-in methods the server offers.
+type AuthConfig struct {
+	OIDCEnabled          bool   `json:"oidc_enabled" doc:"Single sign-on is offered"`
+	OIDCProviderName     string `json:"oidc_provider_name,omitempty" doc:"What to call the single sign-on provider; only with oidc_enabled"`
+	PasswordLoginEnabled bool   `json:"password_login_enabled"`
+	RegistrationEnabled  bool   `json:"registration_enabled" doc:"New accounts can be registered with a password"`
+}
+
+// OIDCConfig says whether single sign-on is offered.
+type OIDCConfig struct {
+	Enabled      bool   `json:"enabled"`
+	ProviderName string `json:"provider_name,omitempty" doc:"Only with enabled"`
+}
+
+// oidcProviderName is the provider's display name, empty without single sign-on.
+func oidcProviderName(cfg config.Config) string {
+	if !cfg.OIDC.Enabled {
+		return ""
 	}
+	return services.ProviderName(cfg.OIDC.ProviderName, cfg.OIDC.ProviderURL)
+}
+
+func getAuthConfig(ctx context.Context, _ *struct{}) (*out[AuthConfig], error) {
+	cfg := currentConfig(api.Gin(ctx))
+	return respond(AuthConfig{
+		OIDCEnabled: cfg.OIDC.Enabled, OIDCProviderName: oidcProviderName(cfg),
+		PasswordLoginEnabled: cfg.PasswordLoginEnabled(), RegistrationEnabled: cfg.RegistrationEnabled(),
+	}), nil
+}
+
+func getOIDCConfig(ctx context.Context, _ *struct{}) (*out[OIDCConfig], error) {
+	cfg := currentConfig(api.Gin(ctx))
+	return respond(OIDCConfig{Enabled: cfg.OIDC.Enabled, ProviderName: oidcProviderName(cfg)}), nil
 }
 
 // generates a random state and nonce, stores in cookies, then redirects the browser

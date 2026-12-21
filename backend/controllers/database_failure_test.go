@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"meerkat/config"
-	"meerkat/models"
 	"net/http"
 	"strings"
 	"testing"
@@ -21,16 +20,8 @@ func TestHandlers_DatabaseFailureIsAServerError(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, sqlDB.Close())
 
-	cfg := &config.Config{ProfilePhotoDir: t.TempDir(), JWTSecretKey: testJWTSecret}
-	router := routerAs(db, user.ID, *cfg)
-	validated := func(factory func() any) gin.HandlerFunc { return withValidated(factory) }
-	adminUpdate := validated(func() any { return &models.AdminUserUpdateInput{} })
-
-	router.GET("/admin/users", ListUsers)
-	router.GET("/admin/users/:id", GetUser)
-	router.PATCH("/admin/users/:id", adminUpdate, UpdateUser)
-	router.DELETE("/admin/users/:id", DeleteUser)
-	router.POST("/trigger", func(c *gin.Context) { TriggerReminders(c, *cfg) })
+	cfg := config.Config{ProfilePhotoDir: t.TempDir(), JWTSecretKey: testJWTSecret}
+	router := routerAs(db, user.ID, cfg)
 	mountContacts(router)
 
 	reminderBody := gin.H{"message": "m", "recurrence": "once", "contact_id": 1, "remind_at": "2030-01-01T00:00:00Z"}
@@ -44,7 +35,7 @@ func TestHandlers_DatabaseFailureIsAServerError(t *testing.T) {
 		{http.MethodGet, "/admin/users/2", nil},
 		{http.MethodPatch, "/admin/users/2", gin.H{}},
 		{http.MethodDelete, "/admin/users/2", nil},
-		{http.MethodPost, "/trigger", nil},
+		{http.MethodPost, "/admin/trigger-reminders", nil},
 		{http.MethodGet, "/contacts/1/profile_picture", nil},
 		{http.MethodDelete, "/contacts/1/profile_picture", nil},
 		{http.MethodGet, "/graph", nil},

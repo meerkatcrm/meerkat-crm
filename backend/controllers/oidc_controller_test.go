@@ -206,27 +206,26 @@ func assertSessionFor(t *testing.T, f oidcFixture, w *httptest.ResponseRecorder,
 	assert.EqualValues(t, wantUserID, token.Claims.(jwt.MapClaims)["user_id"])
 }
 
-func TestOIDCConfigHandler(t *testing.T) {
-	router := gin.New()
-	router.GET("/disabled", OIDCConfigHandler(&config.Config{}))
+func TestOIDCConfig(t *testing.T) {
+	get := func(cfg *config.Config) map[string]any {
+		w := doRequest(authConfigRouter(cfg), http.MethodGet, "/auth/oidc/config", nil, "")
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.NotContains(t, w.Body.String(), "must-stay-private")
+		return decodeJSON[map[string]any](t, w)
+	}
+
+	assert.Equal(t, map[string]any{"enabled": false}, get(&config.Config{}))
+
 	enabled := &config.Config{}
 	enabled.OIDC.Enabled = true
 	enabled.OIDC.ProviderURL = "https://sso.example.com/realm"
 	enabled.OIDC.ClientSecret = "must-stay-private"
-	router.GET("/enabled", OIDCConfigHandler(enabled))
-
-	w := doRequest(router, http.MethodGet, "/disabled", nil, "")
-	assert.Equal(t, map[string]any{"enabled": false}, decodeJSON[map[string]any](t, w))
-
-	w = doRequest(router, http.MethodGet, "/enabled", nil, "")
-	assert.Equal(t, map[string]any{"enabled": true, "provider_name": "sso.example.com"}, decodeJSON[map[string]any](t, w))
+	assert.Equal(t, map[string]any{"enabled": true, "provider_name": "sso.example.com"}, get(enabled))
 
 	named := &config.Config{}
 	named.OIDC = enabled.OIDC
 	named.OIDC.ProviderName = "Pocket ID"
-	router.GET("/named", OIDCConfigHandler(named))
-	w = doRequest(router, http.MethodGet, "/named", nil, "")
-	assert.Equal(t, map[string]any{"enabled": true, "provider_name": "Pocket ID"}, decodeJSON[map[string]any](t, w))
+	assert.Equal(t, map[string]any{"enabled": true, "provider_name": "Pocket ID"}, get(named))
 }
 
 func TestOIDCLogin_RedirectsToProviderWithFreshStateAndNonce(t *testing.T) {

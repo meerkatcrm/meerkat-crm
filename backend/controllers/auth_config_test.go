@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"meerkat/api"
 	"meerkat/config"
 	"meerkat/models"
 	"meerkat/services"
@@ -27,11 +28,17 @@ func ssoOnlyConfig() *config.Config {
 	return cfg
 }
 
-func TestAuthConfigHandler(t *testing.T) {
+// authConfigRouter serves the sign-in method operations for an instance set up as cfg.
+func authConfigRouter(cfg *config.Config) *gin.Engine {
+	router := gin.New()
+	router.Use(func(c *gin.Context) { c.Set("cfg", *cfg) })
+	RegisterAuthConfigOperations(api.MountPublic(router, &router.RouterGroup, api.NewSpec()))
+	return router
+}
+
+func TestAuthConfig(t *testing.T) {
 	get := func(cfg *config.Config) map[string]any {
-		router := gin.New()
-		router.GET("/auth/config", AuthConfigHandler(cfg))
-		w := doRequest(router, http.MethodGet, "/auth/config", nil, "")
+		w := doRequest(authConfigRouter(cfg), http.MethodGet, "/auth/config", nil, "")
 		require.Equal(t, http.StatusOK, w.Code)
 		assert.NotContains(t, w.Body.String(), "must-stay-private")
 		return decodeJSON[map[string]any](t, w)

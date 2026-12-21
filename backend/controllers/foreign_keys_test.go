@@ -57,8 +57,8 @@ func TestDeletePathsWithForeignKeysEnforced(t *testing.T) {
 
 	// User delete hard-deletes the user row, which every user_id foreign key references.
 	adminRouter := routerAs(db, admin.ID, cfg)
-	adminRouter.DELETE("/users/:id", DeleteUser)
-	w = doRequest(adminRouter, http.MethodDelete, fmt.Sprintf("/users/%d", victim.ID), nil, "")
+	mountContacts(adminRouter)
+	w = doRequest(adminRouter, http.MethodDelete, fmt.Sprintf("/admin/users/%d", victim.ID), nil, "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	for _, model := range []any{
 		&models.User{}, &models.ApiToken{}, &models.Webhook{}, &models.CalendarSubscription{},
@@ -80,7 +80,7 @@ func TestDeletePathsWithForeignKeysEnforced(t *testing.T) {
 }
 
 // seedUserReferencingRows gives the user a row in every table whose foreign key references users
-// (and in the tables hanging off those), so a missing ON DELETE CASCADE fails DeleteUser.
+// (and in the tables hanging off those), so a missing ON DELETE CASCADE fails deleteUser.
 func seedUserReferencingRows(t *testing.T, db *gorm.DB, userID uint, contact models.Contact) {
 	t.Helper()
 	now := time.Now()

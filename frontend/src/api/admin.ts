@@ -1,6 +1,9 @@
 // Admin API calls for user management
 import { apiJson } from './client';
-import type { User, UsersListResponse, UserUpdateInput } from '../types';
+import type { components } from '../types/generated/api';
+import type { User, UserUpdateInput } from '../types';
+
+type Schemas = components['schemas'];
 
 // Get current authenticated user's information
 export async function getCurrentUser(): Promise<User> {
@@ -14,7 +17,7 @@ export async function getCurrentUser(): Promise<User> {
 export async function getUsers(
   page: number = 1,
   limit: number = 25
-): Promise<UsersListResponse> {
+): Promise<Schemas['AdminUserPage']> {
   const params = new URLSearchParams({
     page: page.toString(),
     limit: limit.toString(),
@@ -30,7 +33,7 @@ export async function getUsers(
 export async function updateUser(
   id: number,
   data: UserUpdateInput
-): Promise<User> {
+): Promise<Schemas['AdminUser']> {
   return apiJson(`/admin/users/${id}`, {
     method: 'PATCH',
     body: JSON.stringify(data),
