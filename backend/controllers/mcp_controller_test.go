@@ -190,6 +190,12 @@ func TestMCPUpdateContactKeepsTheOtherFields(t *testing.T) {
 	before.CreatedAt = after.CreatedAt // read back in another location
 	assert.Equal(t, before, after)
 
+	// A call that names no field saves nothing.
+	m.ok("update_contact", map[string]any{"contact_id": before.ID})
+	var untouched models.Contact
+	require.NoError(t, m.db.First(&untouched, before.ID).Error)
+	assert.Equal(t, after.ETag, untouched.ETag)
+
 	_, failed := m.call("update_contact", map[string]any{"contact_id": before.ID, "birthday": "17 May"})
 	assert.True(t, failed)
 }
