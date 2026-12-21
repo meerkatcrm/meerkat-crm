@@ -2472,10 +2472,7 @@
             "type": "string"
           },
           "by_mail": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           },
           "completed": {
             "type": "boolean"
@@ -2483,15 +2480,14 @@
           "contact_id": {
             "format": "int64",
             "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
+            "type": "integer"
           },
           "email_sent": {
+            "description": "Whether this occurrence was already emailed",
             "type": "boolean"
           },
           "last_sent": {
+            "description": "When the reminder was last emailed or done",
             "format": "date-time",
             "type": [
               "string",
@@ -2517,10 +2513,7 @@
             "type": "string"
           },
           "reoccur_from_completion": {
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "type": "boolean"
           }
         },
         "required": [
@@ -2536,6 +2529,167 @@
           "email_sent",
           "last_sent",
           "contact_id"
+        ],
+        "type": "object"
+      },
+      "ReminderBody": {
+        "additionalProperties": true,
+        "properties": {
+          "by_mail": {
+            "description": "Also send the reminder by email. Left out, a new reminder is not emailed and an existing one keeps its setting.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "contact_id": {
+            "description": "Ignored under /contacts/{id}/reminders. On update, the contact the reminder moves to; left out, it stays.",
+            "format": "int64",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "message": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "recurrence": {
+            "enum": [
+              "once",
+              "weekly",
+              "monthly",
+              "quarterly",
+              "six-months",
+              "yearly"
+            ],
+            "type": "string"
+          },
+          "remind_at": {
+            "description": "The day the reminder is due. The time of day is dropped.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "reoccur_from_completion": {
+            "description": "Count the next occurrence from the day the reminder is done, not from its due date. Left out, true for a new reminder and unchanged for an existing one.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "message",
+          "remind_at",
+          "recurrence"
+        ],
+        "type": "object"
+      },
+      "ReminderCompleted": {
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "reminder": {
+            "$ref": "#/components/schemas/Reminder",
+            "description": "The reminder at its next date. Left out when it happened once and is now deleted."
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "type": "object"
+      },
+      "ReminderCompletion": {
+        "additionalProperties": false,
+        "properties": {
+          "CreatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "ID": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "UpdatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "completed_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "contact_id": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "reminder_id": {
+            "description": "The reminder that was done. Left out once that reminder is gone.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ID",
+          "CreatedAt",
+          "UpdatedAt",
+          "contact_id",
+          "message",
+          "completed_at"
+        ],
+        "type": "object"
+      },
+      "ReminderCompletionList": {
+        "additionalProperties": false,
+        "properties": {
+          "completions": {
+            "items": {
+              "$ref": "#/components/schemas/ReminderCompletion"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "completions"
+        ],
+        "type": "object"
+      },
+      "ReminderList": {
+        "additionalProperties": false,
+        "properties": {
+          "reminders": {
+            "items": {
+              "$ref": "#/components/schemas/Reminder"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "reminders"
+        ],
+        "type": "object"
+      },
+      "ReminderSaved": {
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "reminder": {
+            "$ref": "#/components/schemas/Reminder"
+          }
+        },
+        "required": [
+          "message",
+          "reminder"
         ],
         "type": "object"
       },
@@ -5102,6 +5256,143 @@
         ]
       }
     },
+    "/contacts/{id}/reminder-completions": {
+      "get": {
+        "operationId": "list-contact-reminder-completions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderCompletionList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List the reminders done for a contact, the latest first",
+        "tags": [
+          "reminders"
+        ]
+      }
+    },
+    "/contacts/{id}/reminders": {
+      "get": {
+        "operationId": "list-contact-reminders",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List the reminders about a contact",
+        "tags": [
+          "reminders"
+        ]
+      },
+      "post": {
+        "operationId": "create-contact-reminder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReminderBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderSaved"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Add a reminder about a contact",
+        "tags": [
+          "reminders"
+        ]
+      }
+    },
     "/contacts/{id}/unarchive": {
       "post": {
         "operationId": "unarchive-contact",
@@ -5877,6 +6168,302 @@
         "summary": "Replace a note's content, date and contact",
         "tags": [
           "notes"
+        ]
+      }
+    },
+    "/reminder-completions/{id}": {
+      "delete": {
+        "operationId": "delete-reminder-completion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Remove a done reminder from the timeline",
+        "tags": [
+          "reminders"
+        ]
+      }
+    },
+    "/reminders": {
+      "get": {
+        "operationId": "list-reminders",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List every reminder, the earliest first",
+        "tags": [
+          "reminders"
+        ]
+      }
+    },
+    "/reminders/upcoming": {
+      "get": {
+        "description": "The open reminders that are overdue or due within seven days. When those are five or fewer, the five earliest open reminders instead.",
+        "operationId": "list-upcoming-reminders",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List the reminders that are due soon",
+        "tags": [
+          "reminders"
+        ]
+      }
+    },
+    "/reminders/{id}": {
+      "delete": {
+        "operationId": "delete-reminder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Delete a reminder",
+        "tags": [
+          "reminders"
+        ]
+      },
+      "get": {
+        "operationId": "get-reminder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reminder"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get a reminder",
+        "tags": [
+          "reminders"
+        ]
+      },
+      "put": {
+        "description": "A new date starts a new occurrence, which is emailed again.",
+        "operationId": "update-reminder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReminderBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderSaved"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Change a reminder",
+        "tags": [
+          "reminders"
+        ]
+      }
+    },
+    "/reminders/{id}/complete": {
+      "post": {
+        "description": "A reminder that happens once is deleted, and the response has no `reminder`. A recurring one moves to its next date that is not already due. Done is recorded on the contact's timeline; skipped is not.",
+        "operationId": "complete-reminder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Skip this occurrence: nothing is recorded on the contact's timeline",
+            "explode": false,
+            "in": "query",
+            "name": "skip",
+            "schema": {
+              "description": "Skip this occurrence: nothing is recorded on the contact's timeline",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderCompleted"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Mark a reminder as done, or skip it",
+        "tags": [
+          "reminders"
         ]
       }
     },

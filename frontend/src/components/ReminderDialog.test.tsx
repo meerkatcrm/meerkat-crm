@@ -20,6 +20,9 @@ const existing: Reminder = {
   completed: false,
   email_sent: false,
   contact_id: 7,
+  last_sent: null,
+  CreatedAt: '',
+  UpdatedAt: '',
 };
 
 function renderDialog(

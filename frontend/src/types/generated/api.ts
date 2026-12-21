@@ -592,6 +592,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/contacts/{id}/reminder-completions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the reminders done for a contact, the latest first */
+        get: operations["list-contact-reminder-completions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/{id}/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the reminders about a contact */
+        get: operations["list-contact-reminders"];
+        put?: never;
+        /** Add a reminder about a contact */
+        post: operations["create-contact-reminder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/contacts/{id}/unarchive": {
         parameters: {
             query?: never;
@@ -828,6 +863,102 @@ export interface paths {
         post?: never;
         /** Delete a note */
         delete: operations["delete-note"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reminder-completions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a done reminder from the timeline */
+        delete: operations["delete-reminder-completion"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List every reminder, the earliest first */
+        get: operations["list-reminders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reminders/upcoming": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the reminders that are due soon
+         * @description The open reminders that are overdue or due within seven days. When those are five or fewer, the five earliest open reminders instead.
+         */
+        get: operations["list-upcoming-reminders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reminders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a reminder */
+        get: operations["get-reminder"];
+        /**
+         * Change a reminder
+         * @description A new date starts a new occurrence, which is emailed again.
+         */
+        put: operations["update-reminder"];
+        post?: never;
+        /** Delete a reminder */
+        delete: operations["delete-reminder"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reminders/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a reminder as done, or skip it
+         * @description A reminder that happens once is deleted, and the response has no `reminder`. A recurring one moves to its next date that is not already due. Done is recorded on the contact's timeline; skipped is not.
+         */
+        post: operations["complete-reminder"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1661,19 +1792,77 @@ export interface components {
             ID: number;
             /** Format: date-time */
             UpdatedAt: string;
-            by_mail: boolean | null;
+            by_mail: boolean;
             completed: boolean;
             /** Format: int64 */
-            contact_id: number | null;
+            contact_id: number;
+            /** @description Whether this occurrence was already emailed */
             email_sent: boolean;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the reminder was last emailed or done
+             */
             last_sent: string | null;
             message: string;
             /** @enum {string} */
             recurrence: "once" | "weekly" | "monthly" | "quarterly" | "six-months" | "yearly";
             /** Format: date-time */
             remind_at: string;
-            reoccur_from_completion: boolean | null;
+            reoccur_from_completion: boolean;
+        };
+        ReminderBody: {
+            /** @description Also send the reminder by email. Left out, a new reminder is not emailed and an existing one keeps its setting. */
+            by_mail?: boolean | null;
+            /**
+             * Format: int64
+             * @description Ignored under /contacts/{id}/reminders. On update, the contact the reminder moves to; left out, it stays.
+             */
+            contact_id?: number | null;
+            message: string;
+            /** @enum {string} */
+            recurrence: "once" | "weekly" | "monthly" | "quarterly" | "six-months" | "yearly";
+            /**
+             * Format: date-time
+             * @description The day the reminder is due. The time of day is dropped.
+             */
+            remind_at: string;
+            /** @description Count the next occurrence from the day the reminder is done, not from its due date. Left out, true for a new reminder and unchanged for an existing one. */
+            reoccur_from_completion?: boolean | null;
+        } & {
+            [key: string]: unknown;
+        };
+        ReminderCompleted: {
+            message: string;
+            /** @description The reminder at its next date. Left out when it happened once and is now deleted. */
+            reminder?: components["schemas"]["Reminder"];
+        };
+        ReminderCompletion: {
+            /** Format: date-time */
+            CreatedAt: string;
+            /** Format: int64 */
+            ID: number;
+            /** Format: date-time */
+            UpdatedAt: string;
+            /** Format: date-time */
+            completed_at: string;
+            /** Format: int64 */
+            contact_id: number;
+            message: string;
+            /**
+             * Format: int64
+             * @description The reminder that was done. Left out once that reminder is gone.
+             */
+            reminder_id?: number;
+        };
+        ReminderCompletionList: {
+            completions: components["schemas"]["ReminderCompletion"][];
+        };
+        ReminderList: {
+            reminders: components["schemas"]["Reminder"][];
+        };
+        ReminderSaved: {
+            message: string;
+            reminder: components["schemas"]["Reminder"];
         };
         RowImportAction: {
             /** @enum {string} */
@@ -3254,6 +3443,103 @@ export interface operations {
             };
         };
     };
+    "list-contact-reminder-completions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderCompletionList"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-contact-reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderList"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "create-contact-reminder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderSaved"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "unarchive-contact": {
         parameters: {
             query?: never;
@@ -3823,6 +4109,226 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "delete-reminder-completion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderList"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-upcoming-reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderList"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-reminder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reminder"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-reminder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderSaved"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "delete-reminder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "complete-reminder": {
+        parameters: {
+            query?: {
+                /** @description Skip this occurrence: nothing is recorded on the contact's timeline */
+                skip?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderCompleted"];
                 };
             };
             /** @description Error */

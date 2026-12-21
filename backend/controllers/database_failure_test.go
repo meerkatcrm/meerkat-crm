@@ -24,7 +24,6 @@ func TestHandlers_DatabaseFailureIsAServerError(t *testing.T) {
 	cfg := &config.Config{ProfilePhotoDir: t.TempDir(), JWTSecretKey: testJWTSecret}
 	router := routerAs(db, user.ID, *cfg)
 	validated := func(factory func() any) gin.HandlerFunc { return withValidated(factory) }
-	reminder := validated(func() any { return &models.Reminder{} })
 	calendar := validated(func() any { return &models.CalendarSubscriptionInput{} })
 	adminUpdate := validated(func() any { return &models.AdminUserUpdateInput{} })
 
@@ -36,16 +35,6 @@ func TestHandlers_DatabaseFailureIsAServerError(t *testing.T) {
 	router.POST("/trigger", func(c *gin.Context) { TriggerReminders(c, *cfg) })
 	mountContacts(router)
 	router.GET("/graph", GetGraph)
-	router.GET("/reminders", GetAllReminders)
-	router.GET("/reminders/upcoming", GetUpcomingReminders)
-	router.GET("/reminders/:id", GetReminder)
-	router.PUT("/reminders/:id", reminder, UpdateReminder)
-	router.DELETE("/reminders/:id", DeleteReminder)
-	router.POST("/reminders/:id/complete", CompleteReminder)
-	router.POST("/contacts/:id/reminders", reminder, CreateReminder)
-	router.GET("/contacts/:id/reminders", GetRemindersForContact)
-	router.GET("/contacts/:id/completions", GetCompletionsForContact)
-	router.DELETE("/completions/:id", DeleteCompletion)
 	router.GET("/calendars", ListCalendarSubscriptions)
 	router.POST("/calendars", calendar, CreateCalendarSubscription)
 	router.PUT("/calendars/:id", calendar, UpdateCalendarSubscription)
@@ -79,8 +68,8 @@ func TestHandlers_DatabaseFailureIsAServerError(t *testing.T) {
 		{http.MethodPost, "/reminders/1/complete", nil},
 		{http.MethodPost, "/contacts/1/reminders", reminderBody},
 		{http.MethodGet, "/contacts/1/reminders", nil},
-		{http.MethodGet, "/contacts/1/completions", nil},
-		{http.MethodDelete, "/completions/1", nil},
+		{http.MethodGet, "/contacts/1/reminder-completions", nil},
+		{http.MethodDelete, "/reminder-completions/1", nil},
 		{http.MethodGet, "/calendars", nil},
 		{http.MethodPost, "/calendars", calendarBody},
 		{http.MethodPut, "/calendars/1", calendarBody},

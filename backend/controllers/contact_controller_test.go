@@ -1062,24 +1062,20 @@ func TestUpdateContact_EmploymentFieldsWhitespaceCreatesNoEntry(t *testing.T) {
 
 // Without the route-level guard, a non-numeric id must still be bound as a value
 // instead of reaching GORM as an inline (raw SQL) condition. (Huma operations,
-// such as the note, contact and relationship ones, type their ids as integers, so they cannot get one.)
+// such as the note, contact, relationship and reminder ones, type their ids as integers, so they cannot get one.)
 func TestContactHandlers_TreatANonNumericIDAsAValue(t *testing.T) {
 	db, router := setupRouter()
 	var user models.User
 	db.First(&user)
 	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Mine"}).Error)
 
-	router.GET("/contacts/:id/reminders", GetRemindersForContact)
 	router.GET("/contacts/:id/activities", GetActivitiesForContact)
-	router.GET("/reminders/:id", GetReminder)
 	router.GET("/activities/:id", GetActivity)
 
 	// True for every row: as raw SQL it would match the caller's first record.
 	injected := url.PathEscape("EXISTS(SELECT 1 FROM users)")
 	for _, path := range []string{
-		"/contacts/" + injected + "/reminders",
 		"/contacts/" + injected + "/activities",
-		"/reminders/" + injected,
 		"/activities/" + injected,
 	} {
 		req, _ := http.NewRequest("GET", path, nil)
@@ -1090,10 +1086,8 @@ func TestContactHandlers_TreatANonNumericIDAsAValue(t *testing.T) {
 
 	// Handlers that write look their row up before reading the body.
 	require.NoError(t, db.Create(&models.Relationship{UserID: user.ID, ContactID: 1, Name: "Kid", Type: "child"}).Error)
-	router.DELETE("/reminders/:id", DeleteReminder)
 	router.DELETE("/activities/:id", DeleteActivity)
 	for _, route := range [][2]string{
-		{"DELETE", "/reminders/" + injected},
 		{"DELETE", "/activities/" + injected},
 	} {
 		req, _ := http.NewRequest(route[0], route[1], nil)

@@ -24,7 +24,7 @@ const activity: Activity = {
     { ID: 9, firstname: 'Ben', lastname: 'Meyer' },
   ],
 };
-const completion: ReminderCompletion = { ID: 3, contact_id: 1, message: 'Called Anna', completed_at: date };
+const completion: ReminderCompletion = { ID: 3, contact_id: 1, message: 'Called Anna', completed_at: date, CreatedAt: '', UpdatedAt: '' };
 
 type Items = React.ComponentProps<typeof ContactTimeline>['timelineItems'];
 const noteItem = { type: 'note', data: note, date } as const;

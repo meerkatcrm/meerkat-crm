@@ -30,6 +30,9 @@ const reminder: Reminder = {
   completed: false,
   email_sent: false,
   contact_id: 1,
+  last_sent: null,
+  CreatedAt: '',
+  UpdatedAt: '',
 };
 
 let setFormat: (format: DateFormat) => void;
