@@ -1334,6 +1334,7 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 50,
             "type": [
               "array",
               "null"
@@ -2474,11 +2475,14 @@
             "type": "string"
           },
           "row_index": {
+            "description": "The row, as the preview numbers it (from 0)",
             "format": "int64",
+            "minimum": 0,
             "type": "integer"
           }
         },
         "required": [
+          "row_index",
           "action"
         ],
         "type": "object"

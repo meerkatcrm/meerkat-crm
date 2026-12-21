@@ -1572,8 +1572,11 @@ export interface components {
         RowImportAction: {
             /** @enum {string} */
             action: "skip" | "add" | "update";
-            /** Format: int64 */
-            row_index?: number;
+            /**
+             * Format: int64
+             * @description The row, as the preview numbers it (from 0)
+             */
+            row_index: number;
         };
         SearchActivity: {
             /** @description The names of the contacts that took part */

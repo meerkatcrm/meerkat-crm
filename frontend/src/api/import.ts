@@ -28,7 +28,7 @@ export type ImportPreviewResponse = Omit<Schemas['ImportPreviewResponse'], 'rows
 };
 
 // Action for a specific row
-export type RowImportAction = Required<Schemas['RowImportAction']>;
+export type RowImportAction = Schemas['RowImportAction'];
 
 // Final import result. `skipped_rows` has one entry per skipped row.
 export type ImportResult = Schemas['ImportResult'];

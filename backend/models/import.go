@@ -74,7 +74,7 @@ type ImportPreviewResponse struct {
 
 // RowImportAction specifies what to do with each row
 type RowImportAction struct {
-	RowIndex int    `json:"row_index,omitempty" validate:"min=0"`
+	RowIndex int    `json:"row_index" minimum:"0" validate:"min=0" doc:"The row, as the preview numbers it (from 0)"`
 	Action   string `json:"action" enum:"skip,add,update" validate:"required,oneof=skip add update"`
 }
 
@@ -83,7 +83,7 @@ type ImportConfirmRequest struct {
 	SessionID string            `json:"session_id" validate:"required"`
 	Actions   []RowImportAction `json:"actions" nullable:"false" validate:"required,dive"`
 	// Circles every added or updated contact joins, on top of any it brings from the file
-	Circles []string `json:"circles,omitempty" validate:"omitempty,max=50,dive,min=1,max=100"`
+	Circles []string `json:"circles,omitempty" maxItems:"50" validate:"omitempty,max=50,dive,min=1,max=100"`
 }
 
 // ImportResult summarizes what happened during import
