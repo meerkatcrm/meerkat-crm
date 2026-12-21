@@ -1,7 +1,8 @@
 package controllers
 
 import (
-	"errors"
+	"context"
+	"meerkat/api"
 	apperrors "meerkat/errors"
 	"meerkat/logger"
 	"meerkat/middleware"
@@ -10,128 +11,235 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/gin-gonic/gin"
+	"github.com/danielgtaylor/huma/v2"
 	"gorm.io/gorm"
 )
 
-func CreateReminder(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	contactID := c.Param("id")
-
-	// Find the contact by the ID
-	contact, ok := findOwned[models.Contact](c, db, userID, contactID, "Contact")
-	if !ok {
-		return
-	}
-
-	// Get the validated reminder from context (already bound by ValidateJSONMiddleware)
-	reminder, err := middleware.GetValidated[models.Reminder](c)
-	if err != nil {
-		apperrors.AbortWithError(c, err)
-		return
-	}
-
-	// Assign the ContactID to the reminder to link it to the contact. A contact nested
-	// in the body must go: on create GORM would let it override ContactID.
-	reminder.ContactID = &contact.ID
-	reminder.Contact = models.Contact{}
-	reminder.UserID = userID
-
-	// The rest of this state is the server's, whatever the body says.
-	reminder.Model = gorm.Model{}
-	reminder.Completed = false
-	reminder.EmailSent = false
-	reminder.LastSent = nil
-
-	// Set hours, minutes, seconds to 0 to ensure reminders are found when comparing for "until date"
-	reminder.RemindAt = time.Date(reminder.RemindAt.Year(),
-		reminder.RemindAt.Month(),
-		reminder.RemindAt.Day(), 0, 0, 0, 0, reminder.RemindAt.Location())
-
-	// Save the new reminder to the database
-	if err := db.Create(reminder).Error; err != nil {
-		logger.FromContext(c).Error().Err(err).Msg("Error saving reminder to database")
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to save reminder").WithError(err))
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "Reminder created successfully", "reminder": reminder})
+// RegisterReminderOperations adds the reminder operations to a, the authenticated API.
+func RegisterReminderOperations(a huma.API) {
+	tags := []string{"reminders"}
+	api.Register(a, huma.Operation{
+		OperationID: "list-reminders", Method: http.MethodGet, Path: "/reminders",
+		Summary: "List every reminder, the earliest first", Tags: tags,
+	}, listReminders)
+	api.Register(a, huma.Operation{
+		OperationID: "list-upcoming-reminders", Method: http.MethodGet, Path: "/reminders/upcoming",
+		Summary: "List the reminders that are due soon", Tags: tags,
+		Description: "The open reminders that are overdue or due within seven days. " +
+			"When those are five or fewer, the five earliest open reminders instead.",
+	}, listUpcomingReminders)
+	api.Register(a, huma.Operation{
+		OperationID: "list-contact-reminders", Method: http.MethodGet, Path: "/contacts/{id}/reminders",
+		Summary: "List the reminders about a contact", Tags: tags,
+	}, listContactReminders)
+	api.Register(a, huma.Operation{
+		OperationID: "create-contact-reminder", Method: http.MethodPost, Path: "/contacts/{id}/reminders",
+		Summary: "Add a reminder about a contact", Tags: tags,
+	}, createContactReminder)
+	api.Register(a, huma.Operation{
+		OperationID: "get-reminder", Method: http.MethodGet, Path: "/reminders/{id}",
+		Summary: "Get a reminder", Tags: tags,
+	}, getReminder)
+	api.Register(a, huma.Operation{
+		OperationID: "update-reminder", Method: http.MethodPut, Path: "/reminders/{id}",
+		Summary: "Change a reminder", Tags: tags,
+		Description: "A new date starts a new occurrence, which is emailed again.",
+	}, updateReminder)
+	api.Register(a, huma.Operation{
+		OperationID: "complete-reminder", Method: http.MethodPost, Path: "/reminders/{id}/complete",
+		Summary: "Mark a reminder as done, or skip it", Tags: tags,
+		Description: "A reminder that happens once is deleted, and the response has no `reminder`. " +
+			"A recurring one moves to its next date that is not already due. " +
+			"Done is recorded on the contact's timeline; skipped is not.",
+	}, completeReminder)
+	api.Register(a, huma.Operation{
+		OperationID: "delete-reminder", Method: http.MethodDelete, Path: "/reminders/{id}",
+		Summary: "Delete a reminder", Tags: tags,
+	}, deleteReminder)
+	api.Register(a, huma.Operation{
+		OperationID: "list-contact-reminder-completions", Method: http.MethodGet, Path: "/contacts/{id}/reminder-completions",
+		Summary: "List the reminders done for a contact, the latest first", Tags: tags,
+	}, listContactReminderCompletions)
+	api.Register(a, huma.Operation{
+		OperationID: "delete-reminder-completion", Method: http.MethodDelete, Path: "/reminder-completions/{id}",
+		Summary: "Remove a done reminder from the timeline", Tags: tags,
+	}, deleteReminderCompletion)
 }
 
-func GetReminder(c *gin.Context) {
-	id := c.Param("id")
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	reminder, ok := findOwned[models.Reminder](c, db, userID, id, "Reminder")
-	if !ok {
-		return
-	}
-
-	c.JSON(http.StatusOK, reminder)
+// ReminderBody is the request body that creates or changes a reminder.
+type ReminderBody struct {
+	api.AcceptUnknownFields
+	Message               string    `json:"message" validate:"required,min=1,max=500" maxLength:"500"`
+	ByMail                *bool     `json:"by_mail,omitempty" nullable:"true" doc:"Also send the reminder by email. Left out, a new reminder is not emailed and an existing one keeps its setting."`
+	RemindAt              time.Time `json:"remind_at" validate:"required" doc:"The day the reminder is due. The time of day is dropped."`
+	Recurrence            string    `json:"recurrence" enum:"once,weekly,monthly,quarterly,six-months,yearly" validate:"required,oneof=once weekly monthly quarterly six-months yearly"`
+	ReoccurFromCompletion *bool     `json:"reoccur_from_completion,omitempty" nullable:"true" doc:"Count the next occurrence from the day the reminder is done, not from its due date. Left out, true for a new reminder and unchanged for an existing one."`
+	ContactID             *uint     `json:"contact_id,omitempty" nullable:"true" minimum:"1" validate:"omitempty,gt=0" doc:"Ignored under /contacts/{id}/reminders. On update, the contact the reminder moves to; left out, it stays."`
 }
 
-func UpdateReminder(c *gin.Context) {
-	id := c.Param("id")
-	db := c.MustGet("db").(*gorm.DB)
+func (b *ReminderBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {
+	return api.ValidateBody(prefix, b)
+}
 
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+// Reminder is a reminder about a contact, as the API returns it.
+type Reminder struct {
+	ID                    uint       `json:"ID"`
+	CreatedAt             time.Time  `json:"CreatedAt"`
+	UpdatedAt             time.Time  `json:"UpdatedAt"`
+	Message               string     `json:"message"`
+	ByMail                bool       `json:"by_mail"`
+	RemindAt              time.Time  `json:"remind_at"`
+	Recurrence            string     `json:"recurrence" enum:"once,weekly,monthly,quarterly,six-months,yearly"`
+	ReoccurFromCompletion bool       `json:"reoccur_from_completion"`
+	Completed             bool       `json:"completed"`
+	EmailSent             bool       `json:"email_sent" doc:"Whether this occurrence was already emailed"`
+	LastSent              *time.Time `json:"last_sent" nullable:"true" doc:"When the reminder was last emailed or done"`
+	ContactID             uint       `json:"contact_id"`
+}
+
+// toReminder fills what a row leaves to the column defaults: a reminder is not emailed,
+// and reoccurs from its completion, unless it says otherwise.
+func toReminder(m models.Reminder) Reminder {
+	reminder := Reminder{
+		ID: m.ID, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
+		Message: m.Message, RemindAt: m.RemindAt, Recurrence: m.Recurrence,
+		ByMail: m.ByMail != nil && *m.ByMail, ReoccurFromCompletion: m.ReoccurFromCompletion == nil || *m.ReoccurFromCompletion,
+		Completed: m.Completed, EmailSent: m.EmailSent, LastSent: m.LastSent,
 	}
-
-	reminder, ok := findOwned[models.Reminder](c, db, userID, id, "Reminder")
-	if !ok {
-		return
+	if m.ContactID != nil {
+		reminder.ContactID = *m.ContactID
 	}
+	return reminder
+}
 
-	// Get the validated reminder from context (already bound by ValidateJSONMiddleware)
-	updatedReminder, err := middleware.GetValidated[models.Reminder](c)
+// ReminderSaved is the response to creating or changing a reminder.
+type ReminderSaved struct {
+	Message  string   `json:"message"`
+	Reminder Reminder `json:"reminder"`
+}
+
+// ReminderCompleted is the response to marking a reminder as done or skipping it.
+type ReminderCompleted struct {
+	Message  string    `json:"message"`
+	Reminder *Reminder `json:"reminder,omitempty" doc:"The reminder at its next date. Left out when it happened once and is now deleted."`
+}
+
+// ReminderList is a list of reminders.
+type ReminderList struct {
+	Reminders []Reminder `json:"reminders" nullable:"false"`
+}
+
+// ReminderCompletion is a done reminder, as the contact's timeline shows it.
+type ReminderCompletion struct {
+	ID          uint      `json:"ID"`
+	CreatedAt   time.Time `json:"CreatedAt"`
+	UpdatedAt   time.Time `json:"UpdatedAt"`
+	ReminderID  *uint     `json:"reminder_id,omitempty" doc:"The reminder that was done. Left out once that reminder is gone."`
+	ContactID   uint      `json:"contact_id"`
+	Message     string    `json:"message"`
+	CompletedAt time.Time `json:"completed_at"`
+}
+
+func toReminderCompletion(m models.ReminderCompletion) ReminderCompletion {
+	return ReminderCompletion{
+		ID: m.ID, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
+		ReminderID: m.ReminderID, ContactID: m.ContactID, Message: m.Message, CompletedAt: m.CompletedAt,
+	}
+}
+
+// ReminderCompletionList is the list of a contact's done reminders.
+type ReminderCompletionList struct {
+	Completions []ReminderCompletion `json:"completions" nullable:"false"`
+}
+
+type idReminderBodyInput struct {
+	ID   uint `path:"id" minimum:"1"`
+	Body ReminderBody
+}
+
+type completeReminderInput struct {
+	ID   uint `path:"id" minimum:"1"`
+	Skip bool `query:"skip" doc:"Skip this occurrence: nothing is recorded on the contact's timeline"`
+}
+
+// dayOf drops the time of day, so that reminders are found when compared to a date.
+func dayOf(t time.Time) time.Time {
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, t.Location())
+}
+
+func reminderList(rows []models.Reminder) *out[ReminderList] {
+	return respond(ReminderList{Reminders: mapSlice(rows, toReminder)})
+}
+
+func createContactReminder(ctx context.Context, in *idReminderBodyInput) (*out[ReminderSaved], error) {
+	r, err := requestOf(ctx)
 	if err != nil {
-		apperrors.AbortWithError(c, err)
-		return
+		return nil, err
+	}
+	contact, appErr := loadOwned[models.Contact](r.db, r.userID, in.ID, "Contact")
+	if appErr != nil {
+		return nil, appErr
 	}
 
-	// Updateable fields
-	reminder.Message = updatedReminder.Message
-	reminder.ByMail = updatedReminder.ByMail
-	remindAt := time.Date(updatedReminder.RemindAt.Year(),
-		updatedReminder.RemindAt.Month(),
-		updatedReminder.RemindAt.Day(), 0, 0, 0, 0,
-		updatedReminder.RemindAt.Location())
+	// Completed, email_sent and last_sent are the server's: a new reminder starts open.
+	reminder := models.Reminder{
+		UserID: r.userID, ContactID: &contact.ID,
+		Message: in.Body.Message, ByMail: in.Body.ByMail, RemindAt: dayOf(in.Body.RemindAt),
+		Recurrence: in.Body.Recurrence, ReoccurFromCompletion: in.Body.ReoccurFromCompletion,
+	}
+	if err := r.db.Create(&reminder).Error; err != nil {
+		logger.FromContext(r.c).Error().Err(err).Msg("Error saving reminder to database")
+		return nil, apperrors.ErrDatabase("Failed to save reminder").WithError(err)
+	}
+	return respond(ReminderSaved{Message: "Reminder created successfully", Reminder: toReminder(reminder)}), nil
+}
+
+func getReminder(ctx context.Context, in *idInput) (*out[Reminder], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	reminder, appErr := loadOwned[models.Reminder](r.db, r.userID, in.ID, "Reminder")
+	if appErr != nil {
+		return nil, appErr
+	}
+	return respond(toReminder(reminder)), nil
+}
+
+func updateReminder(ctx context.Context, in *idReminderBodyInput) (*out[ReminderSaved], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	reminder, appErr := loadOwned[models.Reminder](r.db, r.userID, in.ID, "Reminder")
+	if appErr != nil {
+		return nil, appErr
+	}
+
+	remindAt := dayOf(in.Body.RemindAt)
 	// A new date is a new occurrence, which has not been emailed yet. Compared as
 	// dates, because a stored row can have a time of day that remindAt has just lost.
 	dateChanged := remindAt.UTC().Format(time.DateOnly) != reminder.RemindAt.UTC().Format(time.DateOnly)
-	reminder.RemindAt = remindAt
-	reminder.Recurrence = updatedReminder.Recurrence
-	reminder.ReoccurFromCompletion = updatedReminder.ReoccurFromCompletion
-	reminder.ContactID = updatedReminder.ContactID
 
-	if reminder.ContactID != nil {
-		var contact models.Contact
-		if err := db.Where("user_id = ?", userID).First(&contact, *reminder.ContactID).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				apperrors.AbortWithError(c, apperrors.ErrNotFound("Contact"))
-			} else {
-				apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve contact").WithError(err))
-			}
-			return
+	reminder.Message = in.Body.Message
+	reminder.RemindAt = remindAt
+	reminder.Recurrence = in.Body.Recurrence
+	// What the request leaves out keeps its value.
+	if in.Body.ByMail != nil {
+		reminder.ByMail = in.Body.ByMail
+	}
+	if in.Body.ReoccurFromCompletion != nil {
+		reminder.ReoccurFromCompletion = in.Body.ReoccurFromCompletion
+	}
+	if in.Body.ContactID != nil {
+		if _, appErr := loadOwned[models.Contact](r.db, r.userID, *in.Body.ContactID, "Contact"); appErr != nil {
+			return nil, appErr
 		}
+		reminder.ContactID = in.Body.ContactID
 	}
 
-	// Updates skips zero values, so a field left out of the request keeps its value
-	// and the reset of email_sent needs a write of its own.
-	saveErr := db.Transaction(func(tx *gorm.DB) error {
+	// Updates skips zero values, so the reset of email_sent needs a write of its own.
+	saveErr := r.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Updates(&reminder).Error; err != nil {
 			return err
 		}
@@ -141,256 +249,160 @@ func UpdateReminder(c *gin.Context) {
 		return nil
 	})
 	if saveErr != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to update reminder").WithError(saveErr))
-		return
+		return nil, apperrors.ErrDatabase("Failed to update reminder").WithError(saveErr)
 	}
-
-	// Clear the Contact association to avoid including it in the response
-	reminder.Contact = models.Contact{}
-
-	c.JSON(http.StatusOK, gin.H{"message": "Reminder updated successfully", "reminder": reminder})
+	return respond(ReminderSaved{Message: "Reminder updated successfully", Reminder: toReminder(reminder)}), nil
 }
 
-func DeleteReminder(c *gin.Context) {
-	id := c.Param("id")
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+func deleteReminder(ctx context.Context, in *idInput) (*out[MessageBody], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
-
-	// Check if reminder exists first
-	reminder, ok := findOwned[models.Reminder](c, db, userID, id, "Reminder")
-	if !ok {
-		return
+	reminder, appErr := loadOwned[models.Reminder](r.db, r.userID, in.ID, "Reminder")
+	if appErr != nil {
+		return nil, appErr
 	}
-
-	if err := db.Delete(&reminder).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to delete reminder").WithError(err))
-		return
+	if err := r.db.Delete(&reminder).Error; err != nil {
+		return nil, apperrors.ErrDatabase("Failed to delete reminder").WithError(err)
 	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "Reminder deleted"})
+	return respond(MessageBody{Message: "Reminder deleted"}), nil
 }
 
-func GetRemindersForContact(c *gin.Context) {
-	contactID := c.Param("id")
-
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+func listContactReminders(ctx context.Context, in *idInput) (*out[ReminderList], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
-
-	contact, ok := findOwned[models.Contact](c, db.Preload("Reminders", "reminders.user_id = ?", userID), userID, contactID, "Contact")
-	if !ok {
-		return
+	contact, appErr := loadOwned[models.Contact](r.db.Preload("Reminders", "reminders.user_id = ?", r.userID), r.userID, in.ID, "Contact")
+	if appErr != nil {
+		return nil, appErr
 	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"reminders": contact.Reminders,
-	})
+	return reminderList(contact.Reminders), nil
 }
 
-// GetAllReminders returns all reminders across all contacts for the current user
-func GetAllReminders(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+func listReminders(ctx context.Context, _ *struct{}) (*out[ReminderList], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
-
 	var reminders []models.Reminder
-
-	// Get all reminders, ordered by remind_at date
-	// Don't preload Contact to avoid validation issues with invalid contact data
-	if err := db.Where("user_id = ?", userID).Order("remind_at ASC").Find(&reminders).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve reminders").WithError(err))
-		return
+	if err := r.db.Where("user_id = ?", r.userID).Order("remind_at ASC").Find(&reminders).Error; err != nil {
+		return nil, apperrors.ErrDatabase("Failed to retrieve reminders").WithError(err)
 	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"reminders": reminders,
-	})
+	return reminderList(reminders), nil
 }
 
-// GetUpcomingReminders returns all reminders due within the next 7 days when that set exceeds five, otherwise it ensures at least five upcoming reminders overall
-func GetUpcomingReminders(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+func listUpcomingReminders(ctx context.Context, _ *struct{}) (*out[ReminderList], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
+	sevenDaysFromNow := middleware.RequestNow(r.c).AddDate(0, 0, 7)
 
-	sevenDaysFromNow := middleware.RequestNow(c).AddDate(0, 0, 7)
-
-	// Get reminders due (or overdue) within the next 7 days
-	var remindersNext7Days []models.Reminder
-	if err := db.Where("user_id = ? AND remind_at <= ? AND completed = ?", userID, sevenDaysFromNow, false).
+	// Reminders due (or overdue) within the next 7 days
+	var dueSoon []models.Reminder
+	if err := r.db.Where("user_id = ? AND remind_at <= ? AND completed = ?", r.userID, sevenDaysFromNow, false).
 		Order("remind_at ASC").
-		Find(&remindersNext7Days).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve reminders").WithError(err))
-		return
+		Find(&dueSoon).Error; err != nil {
+		return nil, apperrors.ErrDatabase("Failed to retrieve reminders").WithError(err)
+	}
+	if len(dueSoon) > 5 {
+		return reminderList(dueSoon), nil
 	}
 
-	// If more than five reminders are due soon, return all of them
-	if len(remindersNext7Days) > 5 {
-		c.JSON(http.StatusOK, gin.H{
-			"reminders": remindersNext7Days,
-		})
-		return
-	}
-
-	// Otherwise, ensure we return at least the next five reminders overall
-	var remindersNext5 []models.Reminder
-	if err := db.Where("user_id = ? AND completed = ?", userID, false).
+	// Otherwise the next five overall, so that the list is not nearly empty.
+	var nextFive []models.Reminder
+	if err := r.db.Where("user_id = ? AND completed = ?", r.userID, false).
 		Order("remind_at ASC").
 		Limit(5).
-		Find(&remindersNext5).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve reminders").WithError(err))
-		return
+		Find(&nextFive).Error; err != nil {
+		return nil, apperrors.ErrDatabase("Failed to retrieve reminders").WithError(err)
 	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"reminders": remindersNext5,
-	})
+	return reminderList(nextFive), nil
 }
 
-// CompleteReminder marks a reminder as completed
-// Use ?skip=true to skip without recording in timeline (for recurring reminders, reschedules to next occurrence)
-func CompleteReminder(c *gin.Context) {
-	id := c.Param("id")
-	db := c.MustGet("db").(*gorm.DB)
-	skip := c.Query("skip") == "true"
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+func completeReminder(ctx context.Context, in *completeReminderInput) (*out[ReminderCompleted], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
-
-	reminder, ok := findOwned[models.Reminder](c, db, userID, id, "Reminder")
-	if !ok {
-		return
+	log := logger.FromContext(r.c)
+	reminder, appErr := loadOwned[models.Reminder](r.db, r.userID, in.ID, "Reminder")
+	if appErr != nil {
+		return nil, appErr
 	}
+	now := middleware.RequestNow(r.c)
 
-	// Mark as completed
-	reminder.Completed = true
-	reminder.LastSent = new(time.Time)
-	*reminder.LastSent = middleware.RequestNow(c)
-
-	// Create a completion record for the timeline (unless skipping)
-	if !skip {
+	action := "skipped"
+	if !in.Skip {
+		action = "completed"
+		// The timeline entry is a record of its own: failing to write it does not
+		// keep the reminder from being done.
 		completion := models.ReminderCompletion{
-			UserID:      userID,
-			ReminderID:  &reminder.ID,
-			ContactID:   *reminder.ContactID,
-			Message:     reminder.Message,
-			CompletedAt: middleware.RequestNow(c),
+			UserID: r.userID, ReminderID: &reminder.ID, ContactID: *reminder.ContactID,
+			Message: reminder.Message, CompletedAt: now,
 		}
-		if err := db.Create(&completion).Error; err != nil {
-			logger.FromContext(c).Error().Err(err).Msg("Failed to create reminder completion record")
-			// Don't fail the entire operation if completion record fails
+		if err := r.db.Create(&completion).Error; err != nil {
+			log.Error().Err(err).Msg("Failed to create reminder completion record")
 		}
 	}
 
-	action := "completed"
-	if skip {
-		action = "skipped"
-	}
-
-	// Recurring reminders always come back, on a date that is not already due.
-	if reminder.Recurrence != "once" {
-		cfg := currentConfig(c)
-		reminder.RemindAt = services.NextOccurrenceAfterToday(reminder, middleware.RequestNow(c), cfg.GetReminderLocation())
-		// Reset completed and email_sent flags for recurring reminders
-		reminder.Completed = false
-		reminder.EmailSent = false
-
-		logger.FromContext(c).Info().
-			Time("next_remind_at", reminder.RemindAt).
-			Uint("reminder_id", reminder.ID).
-			Str("action", action).
-			Msg("Reminder processed, next occurrence scheduled")
-	}
-
-	// Delete "once" reminders after completion
 	if reminder.Recurrence == "once" {
-		if err := db.Delete(&reminder).Error; err != nil {
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to delete 'once' reminder").WithError(err))
-			return
+		if err := r.db.Delete(&reminder).Error; err != nil {
+			return nil, apperrors.ErrDatabase("Failed to delete 'once' reminder").WithError(err)
 		}
-
-		logger.FromContext(c).Info().Uint("reminder_id", reminder.ID).Str("action", action).Msg("Deleted 'once' reminder")
-		c.JSON(http.StatusOK, gin.H{"message": "Reminder " + action + " and deleted"})
-		return
+		log.Info().Uint("reminder_id", reminder.ID).Str("action", action).Msg("Deleted 'once' reminder")
+		return respond(ReminderCompleted{Message: "Reminder " + action + " and deleted"}), nil
 	}
 
-	// Save the updated reminder
-	if err := db.Save(&reminder).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to update reminder").WithError(err))
-		return
+	// A recurring reminder always comes back, open, on a date that is not already due.
+	cfg := r.cfg()
+	reminder.LastSent = &now
+	reminder.RemindAt = services.NextOccurrenceAfterToday(reminder, now, cfg.GetReminderLocation())
+	reminder.Completed = false
+	reminder.EmailSent = false
+	if err := r.db.Save(&reminder).Error; err != nil {
+		return nil, apperrors.ErrDatabase("Failed to update reminder").WithError(err)
 	}
+	log.Info().
+		Time("next_remind_at", reminder.RemindAt).
+		Uint("reminder_id", reminder.ID).
+		Str("action", action).
+		Msg("Reminder processed, next occurrence scheduled")
 
-	// Clear the Contact association to avoid including it in the response
-	reminder.Contact = models.Contact{}
-
-	c.JSON(http.StatusOK, gin.H{
-		"message":  "Reminder " + action + " successfully",
-		"reminder": reminder,
-	})
+	next := toReminder(reminder)
+	return respond(ReminderCompleted{Message: "Reminder " + action + " successfully", Reminder: &next}), nil
 }
 
-// GetCompletionsForContact returns all reminder completions for a specific contact
-func GetCompletionsForContact(c *gin.Context) {
-	contactID := c.Param("id")
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+func listContactReminderCompletions(ctx context.Context, in *idInput) (*out[ReminderCompletionList], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
-
-	// Verify contact belongs to user
-	if _, ok := findOwned[models.Contact](c, db, userID, contactID, "Contact"); !ok {
-		return
+	if _, appErr := loadOwned[models.Contact](r.db, r.userID, in.ID, "Contact"); appErr != nil {
+		return nil, appErr
 	}
-
 	var completions []models.ReminderCompletion
-	if err := db.Where("user_id = ? AND contact_id = ?", userID, contactID).
+	if err := r.db.Where("user_id = ? AND contact_id = ?", r.userID, in.ID).
 		Order("completed_at DESC").
 		Find(&completions).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve reminder completions").WithError(err))
-		return
+		return nil, apperrors.ErrDatabase("Failed to retrieve reminder completions").WithError(err)
 	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"completions": completions,
-	})
+	return respond(ReminderCompletionList{Completions: mapSlice(completions, toReminderCompletion)}), nil
 }
 
-// DeleteCompletion deletes a reminder completion record
-func DeleteCompletion(c *gin.Context) {
-	id := c.Param("id")
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+func deleteReminderCompletion(ctx context.Context, in *idInput) (*out[MessageBody], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
-
-	completion, ok := findOwned[models.ReminderCompletion](c, db, userID, id, "Reminder completion")
-	if !ok {
-		return
+	completion, appErr := loadOwned[models.ReminderCompletion](r.db, r.userID, in.ID, "Reminder completion")
+	if appErr != nil {
+		return nil, appErr
 	}
-
-	if err := db.Delete(&completion).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to delete reminder completion").WithError(err))
-		return
+	if err := r.db.Delete(&completion).Error; err != nil {
+		return nil, apperrors.ErrDatabase("Failed to delete reminder completion").WithError(err)
 	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "Reminder completion deleted"})
+	return respond(MessageBody{Message: "Reminder completion deleted"}), nil
 }

@@ -212,22 +212,6 @@ type Activity struct {
 	Image       string     `json:"image" doc:"File name of the activity's image, empty when it has none. Served by GET /activities/{id}/image."`
 }
 
-// Reminder is a reminder about a contact.
-type Reminder struct {
-	ID                    uint       `json:"ID"`
-	CreatedAt             time.Time  `json:"CreatedAt"`
-	UpdatedAt             time.Time  `json:"UpdatedAt"`
-	Message               string     `json:"message"`
-	ByMail                *bool      `json:"by_mail" nullable:"true"`
-	RemindAt              time.Time  `json:"remind_at"`
-	Recurrence            string     `json:"recurrence" enum:"once,weekly,monthly,quarterly,six-months,yearly"`
-	ReoccurFromCompletion *bool      `json:"reoccur_from_completion" nullable:"true"`
-	Completed             bool       `json:"completed"`
-	EmailSent             bool       `json:"email_sent"`
-	LastSent              *time.Time `json:"last_sent" nullable:"true"`
-	ContactID             *uint      `json:"contact_id" nullable:"true"`
-}
-
 // EmploymentHistory is one job of a contact.
 type EmploymentHistory struct {
 	ID           uint      `json:"ID"`
@@ -283,15 +267,8 @@ func toContact(c models.Contact) Contact {
 				Date: a.Date, EndDate: a.EndDate, Image: a.Image,
 			}
 		}),
-		Notes: toNotes(c.Notes),
-		Reminders: mapSlice(c.Reminders, func(r models.Reminder) Reminder {
-			return Reminder{
-				ID: r.ID, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
-				Message: r.Message, ByMail: r.ByMail, RemindAt: r.RemindAt, Recurrence: r.Recurrence,
-				ReoccurFromCompletion: r.ReoccurFromCompletion, Completed: r.Completed, EmailSent: r.EmailSent,
-				LastSent: r.LastSent, ContactID: r.ContactID,
-			}
-		}),
+		Notes:               toNotes(c.Notes),
+		Reminders:           mapSlice(c.Reminders, toReminder),
 		EmploymentHistories: mapSlice(c.EmploymentHistories, toEmploymentHistory),
 	}
 }

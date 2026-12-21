@@ -7,7 +7,7 @@ import {
   findBirthdayReminder
 } from './birthdayReminder';
 
-// What the backend does with these requests: PUT validates a whole reminder, and
+// What the backend does with these requests: PUT needs message, date and recurrence, and
 // both POST and PUT keep only the UTC date (controllers/reminder_controller.go).
 class FakeBackend {
   reminders: Reminder[] = [];
@@ -23,12 +23,15 @@ class FakeBackend {
       ID: this.nextID++,
       remind_at: this.storedDate(data.remind_at),
       completed: false,
-      email_sent: false
+      email_sent: false,
+      last_sent: null,
+      CreatedAt: '',
+      UpdatedAt: ''
     });
   }
 
   update(id: number, data: Partial<ReminderFormData>) {
-    if (!data.message || !data.recurrence || !data.contact_id || !data.remind_at) {
+    if (!data.message || !data.recurrence || !data.remind_at) {
       throw new Error('400 VALIDATION_ERROR');
     }
     const index = this.reminders.findIndex((r) => r.ID === id);
@@ -75,7 +78,10 @@ function storedRow(remindAt: string): Reminder {
     reoccur_from_completion: false,
     completed: false,
     email_sent: false,
-    contact_id: 1
+    contact_id: 1,
+    last_sent: null,
+    CreatedAt: '',
+    UpdatedAt: '',
   };
 }
 

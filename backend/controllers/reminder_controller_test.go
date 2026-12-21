@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"meerkat/config"
-	"meerkat/middleware"
 	"meerkat/models"
 	"net/http"
 	"net/http/httptest"
@@ -24,7 +23,7 @@ func TestCreateReminder(t *testing.T) {
 
 	var user models.User
 	db.First(&user)
-	router.POST("/contacts/:id/reminders", withValidated(func() any { return &models.Reminder{} }), CreateReminder)
+	mountContacts(router)
 
 	// Helper for bool pointers
 	boolPtr := func(b bool) *bool { return &b }
@@ -43,7 +42,7 @@ func TestCreateReminder(t *testing.T) {
 		Message:    "Catch-up with Tom",
 		ByMail:     boolPtr(false),
 		RemindAt:   time.Now().Add(24 * time.Hour), // Tomorrow
-		Recurrence: "Once",
+		Recurrence: "once",
 		Contact:    contact,
 	}
 
@@ -66,7 +65,7 @@ func TestGetReminder(t *testing.T) {
 
 	var user models.User
 	db.First(&user)
-	router.GET("/reminders/:id", GetReminder)
+	mountContacts(router)
 
 	// Helper for bool pointers
 	boolPtr := func(b bool) *bool { return &b }
@@ -84,7 +83,7 @@ func TestGetReminder(t *testing.T) {
 		Message:    "Catch-up",
 		ByMail:     boolPtr(false),
 		RemindAt:   time.Now().Add(24 * 7 * time.Hour), // In 1 week
-		Recurrence: "Monthly",
+		Recurrence: "monthly",
 		Contact:    contact,
 	}
 	db.Create(&reminder)
@@ -106,7 +105,7 @@ func TestUpdateReminder(t *testing.T) {
 
 	var user models.User
 	db.First(&user)
-	router.PUT("/reminders/:id", withValidated(func() any { return &models.Reminder{} }), UpdateReminder)
+	mountContacts(router)
 
 	// Helper for bool pointers
 	boolPtr := func(b bool) *bool { return &b }
@@ -125,7 +124,7 @@ func TestUpdateReminder(t *testing.T) {
 		Message:               "Catch-up",
 		ByMail:                boolPtr(false),
 		RemindAt:              time.Now().Add(24 * 4 * 8 * time.Hour),
-		Recurrence:            "Once",
+		Recurrence:            "once",
 		ReoccurFromCompletion: boolPtr(false),
 		Contact:               contact,
 	}
@@ -139,7 +138,7 @@ func TestUpdateReminder(t *testing.T) {
 		Message:               "Catch-up with Jamie",
 		ByMail:                boolPtr(true),
 		RemindAt:              time.Now().Add(24 * 4 * 3 * time.Hour),
-		Recurrence:            "Monthly",
+		Recurrence:            "monthly",
 		ReoccurFromCompletion: boolPtr(true),
 	}
 	jsonValue, _ := json.Marshal(updatedReminder)
@@ -162,7 +161,7 @@ func TestDeleteReminder(t *testing.T) {
 
 	var user models.User
 	db.First(&user)
-	router.DELETE("/reminders/:id", DeleteReminder)
+	mountContacts(router)
 
 	// Helper for bool pointers
 	boolPtr := func(b bool) *bool { return &b }
@@ -209,7 +208,7 @@ func TestGetRemindersForContact(t *testing.T) {
 
 	var user models.User
 	db.First(&user)
-	router.GET("/contacts/:id/reminders", GetRemindersForContact)
+	mountContacts(router)
 
 	// Helper for bool pointers
 	boolPtr := func(b bool) *bool { return &b }
@@ -272,17 +271,7 @@ func setupReminders(t *testing.T) reminderFixture {
 	stranger := newTestUser(t, db, "stranger", false)
 	router := routerAs(db, user.ID, config.Config{})
 
-	validated := middleware.ValidateJSONMiddleware(&models.Reminder{})
-	router.GET("/reminders", GetAllReminders)
-	router.GET("/reminders/upcoming", GetUpcomingReminders)
-	router.GET("/contacts/:id/reminders", GetRemindersForContact)
-	router.POST("/contacts/:id/reminders", validated, CreateReminder)
-	router.GET("/reminders/:id", GetReminder)
-	router.PUT("/reminders/:id", validated, UpdateReminder)
-	router.POST("/reminders/:id/complete", CompleteReminder)
-	router.DELETE("/reminders/:id", DeleteReminder)
-	router.GET("/contacts/:id/reminder-completions", GetCompletionsForContact)
-	router.DELETE("/reminder-completions/:id", DeleteCompletion)
+	mountContacts(router)
 
 	return reminderFixture{
 		db: db, router: router, user: user, stranger: stranger,
@@ -659,8 +648,7 @@ func TestReminderCompletions_ListAndDelete(t *testing.T) {
 // the date survives as a calendar date, and a birthday change keeps the rest of the row.
 func TestBirthdayReminder_StaysOnCalendarDate(t *testing.T) {
 	db, router := setupRouter()
-	router.POST("/contacts/:id/reminders", middleware.ValidateJSONMiddleware(&models.Reminder{}), CreateReminder)
-	router.PUT("/reminders/:id", middleware.ValidateJSONMiddleware(&models.Reminder{}), UpdateReminder)
+	mountContacts(router)
 
 	var user models.User
 	db.First(&user)
@@ -703,7 +691,7 @@ func TestBirthdayReminder_StaysOnCalendarDate(t *testing.T) {
 // A reminder already emailed for its old date must email again on its new one.
 func TestUpdateReminder_ResetsEmailSentOnlyWhenTheDateChanges(t *testing.T) {
 	db, router := setupRouter()
-	router.PUT("/reminders/:id", middleware.ValidateJSONMiddleware(&models.Reminder{}), UpdateReminder)
+	mountContacts(router)
 
 	var user models.User
 	db.First(&user)
@@ -744,7 +732,7 @@ func TestUpdateReminder_ResetsEmailSentOnlyWhenTheDateChanges(t *testing.T) {
 // by_mail and reoccur_from_completion are optional, and leaving them out keeps them.
 func TestUpdateReminder_KeepsFieldsLeftOutOfTheRequest(t *testing.T) {
 	db, router := setupRouter()
-	router.PUT("/reminders/:id", middleware.ValidateJSONMiddleware(&models.Reminder{}), UpdateReminder)
+	mountContacts(router)
 
 	var user models.User
 	db.First(&user)
@@ -776,4 +764,55 @@ func TestUpdateReminder_KeepsFieldsLeftOutOfTheRequest(t *testing.T) {
 	assert.True(t, *stored.ByMail)
 	require.NotNil(t, stored.ReoccurFromCompletion)
 	assert.False(t, *stored.ReoccurFromCompletion)
+}
+
+// The contact comes from the path, and what the body leaves out takes the defaults.
+func TestCreateReminder_NeedsNoContactInTheBody(t *testing.T) {
+	f := setupReminders(t)
+
+	w := doJSON(t, f.router, http.MethodPost, fmt.Sprintf("/contacts/%d/reminders", f.contact.ID),
+		gin.H{"message": "Call", "remind_at": "2030-05-04T15:30:00Z", "recurrence": "yearly", "contact_id": f.theirs.ID})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+
+	saved := decodeJSON[ReminderSaved](t, w).Reminder
+	assert.Equal(t, f.contact.ID, saved.ContactID, "the contact_id of the body is ignored")
+	assert.False(t, saved.ByMail)
+	assert.True(t, saved.ReoccurFromCompletion)
+	assert.Equal(t, "2030-05-04T00:00:00Z", saved.RemindAt.Format(time.RFC3339), "the time of day is dropped")
+	assert.NotContains(t, w.Body.String(), `"contact":`)
+}
+
+func TestUpdateReminder_WithoutAContactStaysWhereItIs(t *testing.T) {
+	f := setupReminders(t)
+	reminder := f.newReminder(t, nil)
+	body := gin.H{"message": "Call again", "remind_at": "2030-05-04T00:00:00Z", "recurrence": "weekly"}
+
+	w := doJSON(t, f.router, http.MethodPut, fmt.Sprintf("/reminders/%d", reminder.ID), body)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, f.contact.ID, decodeJSON[ReminderSaved](t, w).Reminder.ContactID)
+
+	// Another user's contact is not a place to move it to.
+	body["contact_id"] = f.theirs.ID
+	w = doJSON(t, f.router, http.MethodPut, fmt.Sprintf("/reminders/%d", reminder.ID), body)
+	assert.Equal(t, http.StatusNotFound, w.Code, w.Body.String())
+
+	var stored models.Reminder
+	require.NoError(t, f.db.First(&stored, reminder.ID).Error)
+	assert.Equal(t, f.contact.ID, *stored.ContactID)
+}
+
+// A skip value that cannot be read must not turn into "done".
+func TestCompleteReminder_RefusesAnUnreadableSkip(t *testing.T) {
+	f := setupReminders(t)
+	reminder := f.newReminder(t, nil)
+
+	w := doRequest(f.router, http.MethodPost, fmt.Sprintf("/reminders/%d/complete?skip=maybe", reminder.ID), nil, "")
+	assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+
+	var stored models.Reminder
+	require.NoError(t, f.db.First(&stored, reminder.ID).Error)
+	assert.True(t, stored.RemindAt.Equal(reminder.RemindAt), "the reminder did not move")
+	var completions int64
+	f.db.Model(&models.ReminderCompletion{}).Count(&completions)
+	assert.Zero(t, completions)
 }

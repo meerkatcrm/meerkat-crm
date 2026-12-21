@@ -115,20 +115,6 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			protected.PUT("/activities/:id", middleware.ValidateJSONMiddleware(&models.ActivityInput{}), controllers.UpdateActivity)
 			protected.DELETE("/activities/:id", controllers.DeleteActivity)
 
-			// Reminder routes
-			protected.GET("/reminders", controllers.GetAllReminders)
-			protected.GET("/reminders/upcoming", controllers.GetUpcomingReminders)
-			protected.GET("/contacts/:id/reminders", controllers.GetRemindersForContact)
-			protected.POST("/contacts/:id/reminders", middleware.ValidateJSONMiddleware(&models.Reminder{}), controllers.CreateReminder)
-			protected.GET("/reminders/:id", controllers.GetReminder)
-			protected.PUT("/reminders/:id", middleware.ValidateJSONMiddleware(&models.Reminder{}), controllers.UpdateReminder)
-			protected.POST("/reminders/:id/complete", controllers.CompleteReminder)
-			protected.DELETE("/reminders/:id", controllers.DeleteReminder)
-
-			// Reminder completion routes (for timeline)
-			protected.GET("/contacts/:id/reminder-completions", controllers.GetCompletionsForContact)
-			protected.DELETE("/reminder-completions/:id", controllers.DeleteCompletion)
-
 			// Graph/Network visualization route
 			protected.GET("/graph", controllers.GetGraph)
 
@@ -221,6 +207,7 @@ func RegisterOperations(public, protected, admin huma.API) {
 	controllers.RegisterImportOperations(protected)
 	controllers.RegisterDataExportOperations(protected)
 	controllers.RegisterNoteOperations(protected)
+	controllers.RegisterReminderOperations(protected)
 	controllers.RegisterTrashOperations(protected)
 	controllers.RegisterIcsFeedOperations(protected)
 	controllers.RegisterSearchOperations(protected)

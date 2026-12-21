@@ -62,7 +62,8 @@ func newTestContact(t *testing.T, db *gorm.DB, userID uint, firstname string) mo
 }
 
 // mountContacts serves the operations on contacts, their relationships and employment
-// history, the contact imports and the data export on router, as routes.go does.
+// history, the contact imports, the data export and the reminders on router, as
+// routes.go does.
 func mountContacts(router *gin.Engine) {
 	a := api.Mount(router, &router.RouterGroup, api.NewSpec())
 	RegisterContactOperations(a)
@@ -70,6 +71,7 @@ func mountContacts(router *gin.Engine) {
 	RegisterEmploymentHistoryOperations(a)
 	RegisterImportOperations(a)
 	RegisterDataExportOperations(a)
+	RegisterReminderOperations(a)
 }
 
 // routerAs builds a router authenticated as userID, wired the way main.go wires db and cfg.
