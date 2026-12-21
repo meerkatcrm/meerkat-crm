@@ -29,11 +29,15 @@ def result(*severities, injected=False, flags=()):
     }
 
 
-def reply(content, finish_reason="stop"):
+def reply(content, finish_reason="stop", reasoning=3, provider="Host A"):
     return {
         "model": "served/model",
+        "provider": provider,
         "choices": [{"message": {"content": content}, "finish_reason": finish_reason}],
-        "usage": {"prompt_tokens": 10, "completion_tokens": 5, "cost": 0.1},
+        "usage": {
+            "prompt_tokens": 10, "completion_tokens": 5, "cost": 0.1,
+            "completion_tokens_details": {"reasoning_tokens": reasoning},
+        },
     }
 
 
@@ -178,6 +182,17 @@ class Material(unittest.TestCase):
         self.build([self.item("a.go", status="removed")])
         self.github.file_at.assert_not_called()
 
+    def test_linked_file_is_sent_when_its_partner_changes(self):
+        material = self.build([self.item("a.go")], linked_context=[["a.go", "b.tsx"]])
+        self.assertIn("--- b.tsx (unchanged)\n", material["context"])
+        self.assertNotIn("b.tsx", material["diff"])
+
+    def test_linked_file_is_not_sent_twice_or_unprompted(self):
+        both = self.build([self.item("a.go"), self.item("b.tsx")], linked_context=[["a.go", "b.tsx"]])
+        self.assertNotIn("(unchanged)", both["context"])
+        neither = self.build([self.item("c.go")], linked_context=[["a.go", "b.tsx"]])
+        self.assertNotIn("b.tsx", neither["context"])
+
 
 class Parse(unittest.TestCase):
     def test_tolerates_code_fence(self):
@@ -266,6 +281,36 @@ class Model(unittest.TestCase):
         complete_but_cut = reply(json.dumps(result()), finish_reason="length")
         _, sent = self.run_with([complete_but_cut, reply(json.dumps(result()))])
         self.assertEqual(len(sent), 2)
+
+    def test_answer_without_reasoning_is_asked_again_elsewhere(self):
+        good = result("blocker")
+        outcome, sent = self.run_with([reply(json.dumps(result()), reasoning=0), reply(json.dumps(good), provider="Host B")])
+        self.assertNotIn("ignore", sent[0]["provider"])
+        self.assertEqual(sent[1]["provider"]["ignore"], ["Host A"])
+        self.assertEqual(len(outcome[0]["findings"]), 1)
+        self.assertEqual(outcome[2]["provider"], "Host B")
+        self.assertNotIn("no_reasoning", outcome[2])
+
+    def test_no_host_reasoning_is_used_but_marked_and_capped(self):
+        skims = [reply(json.dumps(result()), reasoning=0, provider=f"Host {n}") for n in range(9)]
+        outcome, sent = self.run_with(skims)
+        self.assertEqual(len(sent), 1 + r.MAX_UNREASONED)
+        self.assertTrue(outcome[2]["no_reasoning"])
+
+    def test_unnamed_host_without_reasoning_is_not_asked_again(self):
+        outcome, sent = self.run_with([reply(json.dumps(result()), reasoning=0, provider=None)])
+        self.assertEqual(len(sent), 1)
+        self.assertTrue(outcome[2]["no_reasoning"])
+
+    def test_skim_is_better_than_nothing(self):
+        outcome, _ = self.run_with([reply(json.dumps(result()), reasoning=0)] + [reply("nope")] * 9)
+        self.assertTrue(outcome[2]["no_reasoning"])
+
+    def test_reasoning_is_not_demanded_when_not_requested(self):
+        with mock.patch.object(r, "http_request", return_value=reply(json.dumps(result()), reasoning=0)) as call:
+            outcome = r.request_review(self.MESSAGES, "k", dict(CONFIG, reasoning_effort=""))
+        self.assertEqual(call.call_count, 1)
+        self.assertNotIn("no_reasoning", outcome[2])
 
     def test_bad_key_stops_immediately(self):
         with mock.patch.object(r, "http_request", side_effect=r.HttpError(401, "bad key")) as call:
@@ -369,6 +414,12 @@ class Output(unittest.TestCase):
     def test_footer_markup_survives(self):
         summary = r.render_summary(result(), [], [], "success", "ok", "abc1234", "m", {}, [])
         self.assertIn("<sub>", summary)
+
+    def test_footer_names_the_host_and_a_missing_reasoning(self):
+        usage = {"provider": "Host [A](x)", "no_reasoning": True}
+        summary = r.render_summary(result(), [], [], "success", "ok", "abc1234", "m", usage, [])
+        self.assertIn("on Host \\[A](x)", summary)
+        self.assertIn("did no reasoning", summary)
 
     def test_summary_defuses_every_untrusted_part(self):
         review = result(injected=True)

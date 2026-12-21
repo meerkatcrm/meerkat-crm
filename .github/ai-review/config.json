@@ -1,8 +1,8 @@
 {
-  "models": ["z-ai/glm-5.3", "deepseek/deepseek-v4-pro-0813"],
-  "provider_quantizations": ["fp8", "fp16", "bf16", "fp32", "unknown"],
+  "models": ["z-ai/glm-5.4", "z-ai/glm-5.3"],
+  "provider_quantizations": ["fp8", "fp16", "bf16", "fp32"],
   "reasoning_effort": "high",
-  "max_output_tokens": 32000,
+  "max_output_tokens": 64000,
   "request_timeout_seconds": 600,
   "deadline_seconds": 900,
   "fail_on": "blocker",
@@ -10,6 +10,9 @@
   "max_context_chars": 300000,
   "max_context_file_chars": 60000,
   "max_description_chars": 8000,
+  "linked_context": [
+    ["backend/controllers/contact_controller.go", "frontend/src/ContactDetailPage.tsx"]
+  ],
   "max_inline_comments": 25,
   "status_context": "ai-review",
   "trigger_label": "ai-review",

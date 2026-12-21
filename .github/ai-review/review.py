@@ -35,6 +35,8 @@ BOT_LOGIN = "github-actions[bot]"
 ATTEMPTS = 3
 RETRY_DELAY_SECONDS = 5
 RETRYABLE_STATUS = {408, 429, 500, 502, 503, 504}
+# Billed retries on another host, across all models, after an answer without reasoning.
+MAX_UNREASONED = 2
 # The key is the problem, so no other model or mode can succeed.
 FATAL_OPENROUTER_STATUS = {401}
 # How OpenRouter names a spent budget, in error.metadata.limit_source. It sends these
@@ -108,6 +110,15 @@ class BudgetExhausted(Exception):
     def __init__(self, error):
         super().__init__(str(error))
         self.resets_at = error.metadata.get("resets_at")
+
+
+class Unreasoned(Exception):
+    """A host answered without reasoning, although the request asked for it."""
+
+    def __init__(self, outcome, provider):
+        super().__init__(f"{provider or 'an unnamed host'} reported no reasoning tokens")
+        self.outcome = outcome
+        self.provider = provider
 
 
 def error_metadata(text):
@@ -248,19 +259,24 @@ def build_material(github, pr, files, config):
         valid_lines[path] = valid
         reviewed.append(item)
 
-    for item in reviewed:
-        if item["status"] == "removed":
-            continue
+    # Files that must stay in step with a changed one, such as the second column
+    # allowlist. Without them the model cannot tell a forgotten edit from a needless one.
+    changed = {item["filename"] for item in files}
+    linked = [
+        path for group in config.get("linked_context", []) if changed & set(group)
+        for path in group if path not in changed
+    ]
+    wanted = [(item["filename"], "") for item in reviewed if item["status"] != "removed"]
+    for path, note in wanted + [(path, " (unchanged)") for path in linked]:
         if context_size >= config["max_context_chars"]:
             break
-        path = item["filename"]
         try:
             text = github.file_at(path, pr["head"]["sha"])
         except (HttpError,) + NETWORK_ERRORS as error:
             print(f"warning: no context for {path}: {error}", file=sys.stderr)
             continue  # Context only; the diff is what gets reviewed.
         if len(text) <= config["max_context_file_chars"] and context_size + len(text) <= config["max_context_chars"]:
-            context_parts.append(f"--- {path}\n{text}\n")
+            context_parts.append(f"--- {path}{note}\n{text}\n")
             context_size += len(text)
     return {
         "diff": "".join(diff_parts),
@@ -281,7 +297,8 @@ def build_messages(pr, material, rules, config):
     description = (pr.get("body") or "(none)")[: config["max_description_chars"]]
     user = (
         f"<{tag}>\nTitle: {pr['title']}\n\nDescription:\n{description}\n</{tag}>\n\n"
-        f"Full new version of changed files, for context only:\n<{tag}>\n{material['context']}</{tag}>\n\n"
+        "Full new version of the changed files, and of files marked (unchanged) that they "
+        f"must stay in step with, for context only:\n<{tag}>\n{material['context']}</{tag}>\n\n"
         "Annotated diff to review. The left column is the new-file line number to use for "
         f"`line`; lines starting with - were removed:\n<{tag}>\n{material['diff']}</{tag}>"
     )
@@ -319,7 +336,7 @@ def parse_review(text):
     }
 
 
-def ask_model(model, messages, api_key, config, structured, timeout):
+def ask_model(model, messages, api_key, config, structured, timeout, ignored=()):
     headers = {"Authorization": f"Bearer {api_key}", "X-Title": "Meerkat CRM review"}
     payload = {"model": model, "messages": messages, "max_tokens": config["max_output_tokens"], "usage": {"include": True}}
     if config.get("reasoning_effort"):
@@ -327,6 +344,8 @@ def ask_model(model, messages, api_key, config, structured, timeout):
     # Open-weight models are served by many hosts, the cheapest often heavily quantized,
     # and a gate should not vary in quality with whichever host a run lands on.
     payload["provider"] = {"quantizations": config["provider_quantizations"]}
+    if ignored:
+        payload["provider"]["ignore"] = sorted(ignored)
     if structured:
         payload["response_format"] = {
             "type": "json_schema",
@@ -352,7 +371,16 @@ def ask_model(model, messages, api_key, config, structured, timeout):
     choice = response["choices"][0]
     if choice.get("finish_reason") == "length":
         raise ValueError("output cut off at max_output_tokens")
-    return parse_review(choice["message"].get("content") or ""), response.get("model") or model, response.get("usage") or {}
+    provider = response.get("provider")
+    usage = dict(response.get("usage") or {}, provider=provider)
+    outcome = parse_review(choice["message"].get("content") or ""), response.get("model") or model, usage
+    # Hosts advertise the reasoning parameter and some then ignore it, which turns a
+    # review into a skim that still reads as a pass.
+    reasoning = (usage.get("completion_tokens_details") or {}).get("reasoning_tokens")
+    if config.get("reasoning_effort") and not reasoning:
+        usage["no_reasoning"] = True
+        raise Unreasoned(outcome, provider)
+    return outcome
 
 
 def is_budget_error(error):
@@ -373,11 +401,15 @@ def request_review(messages, api_key, config):
 
     Transient failures are rarely billed, so they are retried. Malformed output is
     billed, so it moves straight on, which limits the cost of a model that keeps
-    returning garbage to one call per model and mode. The deadline keeps the job's own timeout from killing the run first,
-    which would leave the status pending with no explanation.
+    returning garbage to one call per model and mode. An answer without reasoning is
+    billed too, so it is asked again on another host at most MAX_UNREASONED times in all,
+    and the last one is used, and marked as such, if nothing better comes. The deadline
+    keeps the job's own timeout from killing the run first, which would leave the status
+    pending with no explanation.
     """
     deadline = time.monotonic() + config["deadline_seconds"]
-    last_error = None
+    last_error = unreasoned = None
+    ignored = set()
     for model in config["models"]:
         for structured in (True, False):
             for attempt in range(ATTEMPTS):
@@ -388,7 +420,14 @@ def request_review(messages, api_key, config):
                     raise RuntimeError(f"ran out of time; last error: {last_error}")
                 timeout = min(config["request_timeout_seconds"], remaining)
                 try:
-                    return ask_model(model, messages, api_key, config, structured, timeout)
+                    return ask_model(model, messages, api_key, config, structured, timeout, ignored)
+                except Unreasoned as error:
+                    print(f"{model}: {error}", file=sys.stderr)
+                    unreasoned = error.outcome
+                    # Without a name there is no host to avoid, so asking again proves nothing.
+                    if not error.provider or len(ignored) >= MAX_UNREASONED:
+                        return unreasoned
+                    ignored.add(error.provider)
                 except HttpError as error:
                     last_error = error
                     print(f"{model}: {error}", file=sys.stderr)
@@ -405,6 +444,8 @@ def request_review(messages, api_key, config):
                     last_error = error
                     print(f"{model}: unusable output: {type(error).__name__}: {error}", file=sys.stderr)
                     break
+    if unreasoned:
+        return unreasoned
     raise RuntimeError(f"every model failed; last error: {last_error}")
 
 
@@ -537,7 +578,9 @@ def render_summary(review, general, omitted, state, description, sha, model, usa
     if model:
         cost = f", ${usage['cost']:.4f}" if isinstance(usage.get("cost"), (int, float)) else ""
         tokens = f"{usage.get('prompt_tokens', '?')} in / {usage.get('completion_tokens', '?')} out"
-        parts.append(f"<sub>Reviewed by `{model}` via OpenRouter ({tokens}{cost}). Automated and advisory, not an approval.</sub>")
+        host = f" on {neutralise(usage['provider'])}" if usage.get("provider") else ""
+        shallow = " The host did no reasoning, so this review is shallower than usual." if usage.get("no_reasoning") else ""
+        parts.append(f"<sub>Reviewed by `{model}` via OpenRouter{host} ({tokens}{cost}).{shallow} Automated and advisory, not an approval.</sub>")
     body = "\n\n".join(parts)
     if len(body) > MAX_COMMENT_CHARS:
         body = body[:MAX_COMMENT_CHARS] + "\n\n…cut off here. The full review is in the workflow run log."
