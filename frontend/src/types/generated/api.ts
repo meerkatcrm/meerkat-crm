@@ -592,7 +592,7 @@ export interface paths {
         get?: never;
         /**
          * Link a contact to an Immich person
-         * @description The contact gets the person's photo and birthday as in a sync. Answers 409 when another contact is linked to the person. Refused in demo mode.
+         * @description The contact gets the person's photo and birthday as in a sync. With push_birthdays, a person without a birthday gets the contact's. Answers 409 when another contact is linked to the person. Refused in demo mode.
          */
         put: operations["link-contact-immich-person"];
         post?: never;

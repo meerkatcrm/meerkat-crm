@@ -105,9 +105,11 @@ func NewClient(baseURL, apiKey string, blockPrivate bool) (*Client, error) {
 		Timeout:   30 * time.Second,
 		Transport: transport,
 		// Go resends the x-api-key header on a redirect, so one that leaves the
-		// server's host would hand the key to someone else.
+		// server's host would hand the key to someone else, and one from https to
+		// http would send it in the clear.
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if req.URL.Host != via[0].URL.Host || len(via) >= 3 {
+			downgrade := via[0].URL.Scheme == "https" && req.URL.Scheme != "https"
+			if req.URL.Host != via[0].URL.Host || downgrade || len(via) >= 3 {
 				return errRedirect
 			}
 			return nil

@@ -30,6 +30,10 @@ type ImmichSyncStats struct {
 // ErrImmichWriteRefused means the API key may read people but not change them.
 var ErrImmichWriteRefused = errors.New("immich: the API key may not update people")
 
+// ErrImmichKeyMissing means the connection has no API key left: an
+// ENCRYPTION_KEY_RESET deleted it.
+var ErrImmichKeyMissing = errors.New("immich: the stored API key is gone")
+
 // ImmichSync brings contacts and the Immich people they are linked to in line.
 type ImmichSync struct {
 	DB            *gorm.DB
@@ -46,6 +50,9 @@ func NewImmichSync(db *gorm.DB, cfg config.Config, conn models.ImmichConnection)
 	apiKey, err := DecryptCredential(CredentialKeysOf(cfg), conn.APIKeyEncrypted)
 	if err != nil {
 		return nil, err
+	}
+	if apiKey == "" {
+		return nil, ErrImmichKeyMissing
 	}
 	client, err := immich.NewClient(conn.BaseURL, apiKey, cfg.ImmichBlockPrivateURLs)
 	if err != nil {
@@ -104,6 +111,15 @@ func (s *ImmichSync) Run(ctx context.Context, userID uint) error {
 			}
 		}
 		if contact == nil {
+			continue
+		}
+		// The contacts were read when the sync began: one unlinked by hand since then
+		// gets nothing from the person any more.
+		var still int64
+		if err := s.DB.Model(&models.Contact{}).Where("id = ? AND immich_person_id = ?", contact.ID, p.ID).Count(&still).Error; err != nil {
+			return err
+		}
+		if still == 0 {
 			continue
 		}
 		if err := s.Apply(ctx, contact, p, false); err != nil {
@@ -296,6 +312,8 @@ func SyncImmichWithRateLimit(db *gorm.DB, cfg config.Config, clk clock.Clock) {
 // errors may hold internal detail and are only logged.
 func ImmichErrorMessage(err error) string {
 	switch {
+	case errors.Is(err, ErrImmichKeyMissing):
+		return "the stored API key can no longer be read - disconnect and connect again with the key"
 	case errors.Is(err, ErrImmichWriteRefused):
 		return "the API key may not write birthdays - give it the person.update permission, or turn writing birthdays off"
 	case errors.Is(err, immich.ErrInvalidURL):

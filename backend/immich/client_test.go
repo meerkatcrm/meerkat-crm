@@ -91,3 +91,13 @@ func TestTheKeyDoesNotFollowARedirectToAnotherHost(t *testing.T) {
 	_, err := c.People(context.Background())
 	assert.ErrorIs(t, err, ErrUnreachable)
 }
+
+func TestTheKeyDoesNotFollowARedirectFromHTTPSToHTTP(t *testing.T) {
+	c, err := NewClient("https://immich.example.com", "key", false)
+	require.NoError(t, err)
+	first := httptest.NewRequest(http.MethodGet, "https://immich.example.com/api/people", nil)
+	next := httptest.NewRequest(http.MethodGet, "http://immich.example.com/api/people", nil)
+	assert.Error(t, c.http.CheckRedirect(next, []*http.Request{first}))
+	// The other way is what a proxy does to an address entered with http.
+	assert.NoError(t, c.http.CheckRedirect(first, []*http.Request{next}))
+}

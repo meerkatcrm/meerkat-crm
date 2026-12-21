@@ -63,7 +63,8 @@ func RegisterImmichOperations(a huma.API) {
 	api.Register(a, huma.Operation{
 		OperationID: "link-contact-immich-person", Method: http.MethodPut, Path: "/contacts/{id}/immich-person",
 		Summary: "Link a contact to an Immich person", Tags: tags,
-		Description: "The contact gets the person's photo and birthday as in a sync. Answers 409 when another contact is linked to the person. Refused in demo mode.",
+		Description: "The contact gets the person's photo and birthday as in a sync. With push_birthdays, a person without a birthday gets the contact's. " +
+			"Answers 409 when another contact is linked to the person. Refused in demo mode.",
 	}, linkContactImmichPerson)
 	api.Register(a, huma.Operation{
 		OperationID: "unlink-contact-immich-person", Method: http.MethodDelete, Path: "/contacts/{id}/immich-person",
@@ -159,6 +160,9 @@ func immichSyncOf(r request) (*services.ImmichSync, models.ImmichConnection, err
 		return nil, conn, apperrors.ErrNotFound("Immich connection")
 	}
 	sync, err := services.NewImmichSync(r.db, r.cfg(), conn)
+	if errors.Is(err, services.ErrImmichKeyMissing) {
+		return nil, conn, apperrors.ErrConflict(services.ImmichErrorMessage(err))
+	}
 	if err != nil {
 		return nil, conn, apperrors.ErrInternal("failed to read the stored API key").WithError(err)
 	}
