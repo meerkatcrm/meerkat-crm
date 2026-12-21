@@ -135,3 +135,21 @@ func TestImmichSyncLinksByUniqueNameAndFillsWhatIsMissing(t *testing.T) {
 	assert.Empty(t, stranger.ImmichPersonID, "another user's contact is not touched")
 	assert.Empty(t, stranger.Birthday)
 }
+
+// A contact read before a sync linked it and saved after must not write the old,
+// empty link back: every save of a whole contact goes through OmitImmichLink.
+func TestSavingAWholeContactKeepsItsImmichLink(t *testing.T) {
+	db := setupTestDB(t)
+	contact := models.Contact{UserID: 1, Firstname: "Ada"}
+	require.NoError(t, db.Create(&contact).Error)
+	stale := contact
+	require.NoError(t, db.Model(&contact).UpdateColumn("immich_person_id", "person").Error)
+
+	stale.Nickname = "Countess"
+	require.NoError(t, db.Scopes(models.OmitImmichLink).Save(&stale).Error)
+
+	var stored models.Contact
+	require.NoError(t, db.First(&stored, contact.ID).Error)
+	assert.Equal(t, "person", stored.ImmichPersonID)
+	assert.Equal(t, "Countess", stored.Nickname)
+}

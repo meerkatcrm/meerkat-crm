@@ -636,7 +636,7 @@ func updateContact(ctx context.Context, in *idContactBodyInput) (*out[Contact], 
 	// Also covers a partial PUT whose merged values equal the ended job.
 	contact.RevertStaleEmployment = true
 
-	if err := r.db.Save(&contact).Error; err != nil {
+	if err := r.db.Scopes(models.OmitImmichLink).Save(&contact).Error; err != nil {
 		return nil, apperrors.ErrDatabase("Failed to update contact").WithError(err)
 	}
 

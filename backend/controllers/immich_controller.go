@@ -429,7 +429,7 @@ func linkContactImmichPerson(ctx context.Context, in *immichPersonLinkInput) (*o
 	if appErr != nil {
 		return nil, appErr
 	}
-	sync, _, err := immichSyncOf(r)
+	sync, conn, err := immichSyncOf(r)
 	if err != nil {
 		return nil, err
 	}
@@ -456,12 +456,15 @@ func linkContactImmichPerson(ctx context.Context, in *immichPersonLinkInput) (*o
 	result := r.db.Model(&contact).
 		Where("immich_person_id = ? AND NOT EXISTS (SELECT 1 FROM contacts o WHERE o.user_id = ? AND o.immich_person_id = ? AND o.id <> ? AND o.deleted_at IS NULL)",
 			before, r.userID, person.ID, contact.ID).
+		// The connection was read before Immich was asked: no link is left behind for
+		// one removed, or pointed at another server, meanwhile.
+		Where("EXISTS (SELECT 1 FROM immich_connections n WHERE n.id = ? AND n.base_url = ?)", conn.ID, conn.BaseURL).
 		UpdateColumn("immich_person_id", person.ID)
 	if result.Error != nil {
 		return nil, apperrors.ErrDatabase("update").WithError(result.Error)
 	}
 	if result.RowsAffected == 0 {
-		return nil, apperrors.ErrConflict("the contact or the Immich person was linked meanwhile - try again")
+		return nil, apperrors.ErrConflict("the contact, the Immich person or the connection changed meanwhile - try again")
 	}
 	// The link first, so nothing is taken from a person the contact did not get. Apply
 	// asks Immich before it writes: when Immich fails, the link is put back and the

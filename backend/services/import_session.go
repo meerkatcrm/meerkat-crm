@@ -316,7 +316,7 @@ func (m *ImportSessionManager) Confirm(db *gorm.DB, userID uint, req models.Impo
 				MergeImportedContact(&existing, incoming)
 				existing.Circles = AddCircles(existing.Circles, assigned)
 
-				if err := tx.Save(&existing).Error; err != nil {
+				if err := tx.Scopes(models.OmitImmichLink).Save(&existing).Error; err != nil {
 					result.FailRow(&preview, fmt.Sprintf("Failed to update contact: %v", err))
 				} else {
 					result.Updated++
@@ -448,7 +448,7 @@ func (m *ImportSessionManager) ConfirmVCF(db *gorm.DB, userID uint, req models.I
 				MergeImportedContact(&existing, vcfData.Contact)
 				existing.Circles = AddCircles(existing.Circles, assigned)
 
-				if err := tx.Save(&existing).Error; err != nil {
+				if err := tx.Scopes(models.OmitImmichLink).Save(&existing).Error; err != nil {
 					result.FailRow(&preview, fmt.Sprintf("Failed to update contact: %v", err))
 				} else {
 					result.Updated++

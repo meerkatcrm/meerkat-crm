@@ -700,7 +700,7 @@ func (m *MonicaImportManager) Confirm(db *gorm.DB, userID uint, req models.Monic
 						existing.CustomFields[key] = value
 					}
 				}
-				if err := tx.Save(&existing).Error; err != nil {
+				if err := tx.Scopes(models.OmitImmichLink).Save(&existing).Error; err != nil {
 					contactIssue(models.MonicaIssueFailed, models.MonicaReasonError, err)
 					result.Skipped++
 					continue

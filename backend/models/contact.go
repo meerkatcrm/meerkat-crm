@@ -131,7 +131,8 @@ type Contact struct {
 	ETag       string `gorm:"column:etag" json:"-"`            // Sync conflict detection
 
 	// The Immich person this contact is linked to ("" = none). Set through the Immich
-	// operations only, never by a contact save.
+	// operations only: a save of the whole contact omits it (OmitImmichLink), as it
+	// may have read the contact before a sync linked it.
 	ImmichPersonID string `gorm:"column:immich_person_id;not null;default:''" json:"immich_person_id"`
 
 	// Custom fields (user-defined string fields)
@@ -336,3 +337,6 @@ func MostRecentOpenEntry(entries []EmploymentHistory) *EmploymentHistory {
 	}
 	return best
 }
+
+// OmitImmichLink keeps a save of a whole contact from writing its Immich link.
+func OmitImmichLink(db *gorm.DB) *gorm.DB { return db.Omit("immich_person_id") }

@@ -1054,7 +1054,7 @@ func (r *contactSyncRun) pullUpdate(obj *remoteObject, link *models.CardDAVConta
 
 	var hash string
 	err := r.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Save(updated).Error; err != nil {
+		if err := tx.Scopes(models.OmitImmichLink).Save(updated).Error; err != nil {
 			return err
 		}
 		now := r.clock.Now().UTC()
