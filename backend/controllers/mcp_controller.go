@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -13,7 +14,6 @@ import (
 	"meerkat/models"
 	"meerkat/services"
 	"net/http"
-	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -645,15 +645,19 @@ func (s mcpSession) updateContact(in mcpUpdateContactInput) (any, error) {
 	if err == nil {
 		err = json.Unmarshal(current, &body.ContactInput)
 	}
+	// The input as it is now, as JSON: a copy would share its slices with what applyTo writes to.
+	var before []byte
+	if err == nil {
+		before, err = json.Marshal(body.ContactInput)
+	}
 	if err != nil {
 		return nil, apperrors.ErrInternal("Could not read the contact").WithError(err)
 	}
-	before := body.ContactInput
 	if err := in.applyTo(&body); err != nil {
 		return nil, err
 	}
 	// Nothing changed, nothing saved: a save would still tell the webhooks of an update.
-	if reflect.DeepEqual(before, body.ContactInput) {
+	if after, err := json.Marshal(body.ContactInput); err == nil && bytes.Equal(before, after) {
 		return s.contact(in.ContactID, 0)
 	}
 	if _, err := updateContact(s.ctx, &idContactBodyInput{ID: in.ContactID, Body: body}); err != nil {

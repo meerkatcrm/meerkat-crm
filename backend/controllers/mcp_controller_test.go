@@ -192,6 +192,11 @@ func TestMCPUpdateContactKeepsTheOtherFields(t *testing.T) {
 	before.CreatedAt = after.CreatedAt // read back in another location
 	assert.Equal(t, before, after)
 
+	// Circles are replaced, also by a list as long as the old one.
+	assert.Equal(t, []any{"Work"}, m.ok("update_contact", map[string]any{"contact_id": before.ID, "circles": []string{"Work"}})["circles"])
+	require.NoError(t, m.db.First(&after, before.ID).Error)
+	assert.Equal(t, []string{"Work"}, after.Circles)
+
 	// A call that names no field saves nothing.
 	m.ok("update_contact", map[string]any{"contact_id": before.ID})
 	m.ok("update_contact", map[string]any{"contact_id": before.ID, "circles": []string{}})
