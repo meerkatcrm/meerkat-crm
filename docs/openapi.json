@@ -773,6 +773,19 @@
         ],
         "type": "object"
       }
+    },
+    "securitySchemes": {
+      "bearerToken": {
+        "description": "An API token (`meerkat_...`), sent as `Authorization: Bearer \u003ctoken\u003e`. Create one in the web app under Settings, Integrations, or with POST /api-tokens. Administrators' operations refuse it.",
+        "scheme": "bearer",
+        "type": "http"
+      },
+      "sessionCookie": {
+        "description": "The session a login sets as the httpOnly `auth_token` cookie, meant for the web app. A client without a cookie jar may send the cookie's value as `Authorization: Bearer \u003cvalue\u003e` instead.",
+        "in": "cookie",
+        "name": "auth_token",
+        "type": "apiKey"
+      }
     }
   },
   "info": {
@@ -807,6 +820,11 @@
             "description": "Error"
           }
         },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
         "summary": "List the server's backups, newest first, with the schedule",
         "tags": [
           "backups"
@@ -836,6 +854,11 @@
             "description": "Error"
           }
         },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
         "summary": "Make a backup now and delete the oldest beyond the retention count",
         "tags": [
           "backups"
@@ -879,6 +902,11 @@
             "description": "Error"
           }
         },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
         "summary": "Delete one backup",
         "tags": [
           "backups"
@@ -1014,6 +1042,7 @@
             "description": "Error"
           }
         },
+        "security": [],
         "summary": "Start a native app's sign-in. Needs no authentication",
         "tags": [
           "device-auth"
@@ -1181,6 +1210,7 @@
             "description": "Error"
           }
         },
+        "security": [],
         "summary": "Fetch the API token of an approved sign-in, once. Needs no authentication",
         "tags": [
           "device-auth"
@@ -1761,6 +1791,14 @@
       }
     }
   },
+  "security": [
+    {
+      "bearerToken": []
+    },
+    {
+      "sessionCookie": []
+    }
+  ],
   "servers": [
     {
       "url": "/api/v1"
