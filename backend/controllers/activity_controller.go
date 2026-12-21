@@ -58,7 +58,7 @@ type ActivityBody struct {
 	Location    string     `json:"location,omitempty" validate:"max=300" maxLength:"300"`
 	Date        time.Time  `json:"date" validate:"required"`
 	EndDate     *time.Time `json:"end_date,omitempty" nullable:"true" doc:"Last day of an activity that spans several days. Not before date; on the same day it is dropped."`
-	ContactIDs  []uint     `json:"contact_ids" required:"false" doc:"The contacts who took part. On update, left out or null keeps them and an empty list removes them all."`
+	ContactIDs  []uint     `json:"contact_ids" required:"false" maxItems:"1000" doc:"The contacts who took part. On update, left out or null keeps them and an empty list removes them all."`
 }
 
 func (b *ActivityBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {

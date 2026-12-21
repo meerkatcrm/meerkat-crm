@@ -472,10 +472,16 @@ func TestUpdateActivity_ContactsLeftOutStay(t *testing.T) {
 	assert.Len(t, updated.Contacts, 1, "left out, the contacts stay")
 
 	// The lists name the contacts the same way.
-	listed := decodeJSON[ActivityList](t, doRequest(router, http.MethodGet, fmt.Sprintf("/contacts/%d/activities", contact.ID), nil, ""))
+	assert.NotContains(t, w.Body.String(), "ada@example.com")
+	w = doRequest(router, http.MethodGet, fmt.Sprintf("/contacts/%d/activities", contact.ID), nil, "")
+	listed := decodeJSON[ActivityList](t, w)
 	require.Len(t, listed.Activities, 1)
 	assert.Equal(t, created.Contacts, listed.Activities[0].Contacts)
 	assert.NotContains(t, w.Body.String(), "ada@example.com")
+
+	// More contacts than an activity can take are refused.
+	w = doJSON(t, router, http.MethodPut, path, gin.H{"title": "Dinner", "date": "2030-05-04T00:00:00Z", "contact_ids": make([]uint, 1001)})
+	assert.Equal(t, http.StatusBadRequest, w.Code)
 
 	w = doJSON(t, router, http.MethodPut, path, gin.H{"title": "Dinner alone", "date": "2030-05-04T00:00:00Z", "contact_ids": []uint{}})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
