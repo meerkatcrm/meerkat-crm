@@ -135,6 +135,10 @@ func TestMCPFindContactsByAMisheardName(t *testing.T) {
 	assert.Equal(t, 0.5, found[1].(map[string]any)["match"])
 
 	assert.Empty(t, m.ok("find_contacts", map[string]any{"name": "Zebedee"})["contacts"])
+
+	// A candidate who has died is marked, so that no reminder is set for them unnoticed.
+	m.contact(models.Contact{Firstname: "Otto", Lastname: "Brandt", IsDeceased: true})
+	assert.Equal(t, true, m.ok("find_contacts", map[string]any{"name": "Otto Brandt"})["contacts"].([]any)[0].(map[string]any)["deceased"])
 }
 
 func TestMCPCreateContactAsksBeforeAddingADuplicate(t *testing.T) {

@@ -119,18 +119,20 @@ func mcpTool[In any](server *mcp.Server, ctx context.Context, name string, readO
 		Name: name, Description: description,
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: readOnly, DestructiveHint: &no, OpenWorldHint: &no},
 	}, func(_ context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, any, error) {
+		var text []byte
 		answer, err := run(in)
-		if err != nil {
-			// An AppError's message is written for the client; what caused it goes to the log.
-			if appErr := (*apperrors.AppError)(nil); errors.As(err, &appErr) {
-				apperrors.LogError(api.Gin(ctx), appErr)
-				err = errors.New(appErr.Message)
-			}
-			return nil, nil, err
+		if err == nil {
+			text, err = json.Marshal(answer)
 		}
-		text, err := json.Marshal(answer)
 		if err != nil {
-			return nil, nil, err
+			// An AppError's message is written for the client; what caused it goes to
+			// the log, as does any other error, which the client is not told.
+			appErr := (*apperrors.AppError)(nil)
+			if !errors.As(err, &appErr) {
+				appErr = apperrors.ErrInternal("The tool failed").WithError(err)
+			}
+			apperrors.LogError(api.Gin(ctx), appErr)
+			return nil, nil, errors.New(appErr.Message)
 		}
 		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(text)}}}, nil, nil
 	})
@@ -146,18 +148,18 @@ type mcpPerson struct {
 	Organization string   `json:"organization,omitempty"`
 	Circles      []string `json:"circles,omitempty"`
 	Archived     bool     `json:"archived,omitempty"`
+	Deceased     bool     `json:"deceased,omitempty"`
 	Match        float64  `json:"match,omitempty"`
 }
 
 func toMCPPerson(c models.Contact) mcpPerson {
-	return mcpPerson{ID: c.ID, Name: contactName(c), Organization: c.Organization, Circles: c.Circles, Archived: c.Archived}
+	return mcpPerson{ID: c.ID, Name: contactName(c), Organization: c.Organization, Circles: c.Circles, Archived: c.Archived, Deceased: c.IsDeceased}
 }
 
 // mcpContact is a contact in full. Empty fields are left out.
 type mcpContact struct {
 	mcpPerson
 	Birthday           string            `json:"birthday,omitempty"`
-	Deceased           bool              `json:"deceased,omitempty"`
 	Emails             []string          `json:"emails,omitempty"`
 	Phones             []string          `json:"phones,omitempty"`
 	Address            string            `json:"address,omitempty"`
@@ -241,7 +243,7 @@ func mcpValidate(body any) error {
 // people returns the contacts that name could mean, best match first.
 func people(r request, name string, atLeast float64) ([]mcpPerson, error) {
 	var contacts []models.Contact
-	if err := r.db.Select("ID", "Firstname", "Lastname", "Nickname", "MiddleName", "Organization", "Circles", "Archived").
+	if err := r.db.Select("ID", "Firstname", "Lastname", "Nickname", "MiddleName", "Organization", "Circles", "Archived", "IsDeceased").
 		Where("user_id = ?", r.userID).Find(&contacts).Error; err != nil {
 		return nil, apperrors.ErrDatabase("Failed to retrieve contacts").WithError(err)
 	}
@@ -307,7 +309,7 @@ func (s mcpSession) contact(id uint, history int) (*mcpContact, error) {
 		return nil, appErr
 	}
 	contact := &mcpContact{
-		mcpPerson: toMCPPerson(c), Birthday: c.Birthday, Deceased: c.IsDeceased, Address: c.Address, JobTitle: c.JobTitle,
+		mcpPerson: toMCPPerson(c), Birthday: c.Birthday, Address: c.Address, JobTitle: c.JobTitle,
 		HowWeMet: clip(c.HowWeMet), FoodPreference: clip(c.FoodPreference), WorkInformation: clip(c.WorkInformation),
 		ContactInformation: clip(c.ContactInformation), About: clip(c.Note), CustomFields: map[string]string{},
 		Emails:     mapSlice(c.Emails, func(e models.ContactEmail) string { return e.Value }),
@@ -608,7 +610,7 @@ func (s mcpSession) updateContact(in mcpUpdateContactInput) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	contact, appErr := loadOwned[models.Contact](r.db, r.userID, in.ContactID, "Contact")
+	contact, appErr := loadOwned[models.Contact](r.db.Omit("photo", "photo_thumbnail", "vcard_extra"), r.userID, in.ContactID, "Contact")
 	if appErr != nil {
 		return nil, appErr
 	}
