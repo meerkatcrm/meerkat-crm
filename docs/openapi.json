@@ -10261,6 +10261,11 @@
             "description": "Error"
           }
         },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
         "summary": "Turn the MCP endpoint on or off",
         "tags": [
           "user settings"

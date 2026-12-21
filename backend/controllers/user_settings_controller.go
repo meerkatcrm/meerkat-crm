@@ -63,6 +63,7 @@ func RegisterUserSettingsOperations(a huma.API) {
 		OperationID: "update-mcp", Method: http.MethodPatch, Path: "/users/mcp",
 		Summary: "Turn the MCP endpoint on or off", Tags: tags,
 		Description: "While off, which is the default, POST /mcp refuses the user's API tokens. Needs the session: an API token cannot let itself in.",
+		Security:    []map[string][]string{{"sessionCookie": {}}},
 	}, updateMCP)
 	api.Register(a, huma.Operation{
 		OperationID: "set-self-contact", Method: http.MethodPut, Path: "/users/self-contact",

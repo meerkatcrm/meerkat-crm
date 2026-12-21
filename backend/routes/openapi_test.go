@@ -57,7 +57,8 @@ func TestOpenAPISpecDeclaresTheAuthenticationEachGroupEnforces(t *testing.T) {
 				if assert.NotNil(t, op.Security, "%s is public, the spec must say so", key) {
 					assert.Empty(t, *op.Security, key)
 				}
-			case strings.HasPrefix(path, "/admin/"):
+			// The MCP switch refuses API tokens too: a token must not let itself in.
+			case strings.HasPrefix(path, "/admin/"), key == "PATCH /api/v1/users/mcp":
 				if assert.NotNil(t, op.Security, "%s refuses API tokens, the spec must say so", key) {
 					assert.Equal(t, []map[string][]string{{"sessionCookie": {}}}, *op.Security, key)
 				}
