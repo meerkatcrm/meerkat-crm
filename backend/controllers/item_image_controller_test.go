@@ -47,7 +47,6 @@ func setupItemImageFixture(t *testing.T) itemImageFixture {
 		router.DELETE("/"+path+"/:id/image", func(c *gin.Context) { DeleteItemImage(c, cfg, item) })
 	}
 	mountNotes(router)
-	router.DELETE("/activities/:id", DeleteActivity)
 	mountContacts(router)
 
 	contact := newTestContact(t, db, user.ID, "Mine")

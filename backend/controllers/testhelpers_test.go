@@ -72,6 +72,7 @@ func mountContacts(router *gin.Engine) {
 	RegisterImportOperations(a)
 	RegisterDataExportOperations(a)
 	RegisterReminderOperations(a)
+	RegisterActivityOperations(a)
 }
 
 // routerAs builds a router authenticated as userID, wired the way main.go wires db and cfg.
