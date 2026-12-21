@@ -221,7 +221,11 @@ func saveImmichConnection(ctx context.Context, in *struct{ Body ImmichConnection
 	apiKey := in.Body.APIKey
 	if apiKey == "" && found {
 		if stored, urlErr := immich.NormalizeURL(conn.BaseURL); urlErr == nil && services.SameCredentialOrigin(stored, baseURL) {
-			apiKey, _ = services.DecryptCredential(keys, conn.APIKeyEncrypted)
+			// A stored key that is gone or cannot be read is told as that, not as a
+			// key the request forgot.
+			if apiKey, err = services.DecryptCredential(keys, conn.APIKeyEncrypted); err != nil || apiKey == "" {
+				return nil, apperrors.ErrConflict(services.ImmichErrorMessage(services.ErrImmichKeyMissing))
+			}
 		}
 	}
 	if apiKey == "" {
@@ -388,7 +392,8 @@ func getImmichPersonThumbnail(ctx context.Context, in *immichPersonInput) (*huma
 		return nil, apperrors.ErrExternal("Immich", "the picture could not be read")
 	}
 	return &huma.StreamResponse{Body: func(huma.Context) {
-		r.c.Header("Cache-Control", "private, max-age=3600")
+		// Short: the address carries no version, and the picture can change in Immich.
+		r.c.Header("Cache-Control", "private, max-age=300")
 		r.c.Data(http.StatusOK, "image/jpeg", picture)
 	}}, nil
 }

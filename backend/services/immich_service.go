@@ -139,7 +139,9 @@ func (s *ImmichSync) Run(ctx context.Context, userID uint) error {
 // Apply gives the contact the person's photo when it has none (or always, with
 // replacePhoto) and the person's birthday when it has none. A contact's full birthday
 // goes to a person without one when the connection allows writing to Immich.
-// What asks Immich comes first: when that fails, the contact is as it was.
+// What asks Immich comes first: when that fails, the contact is as it was. The other
+// way round is accepted: a birthday already written to Immich stays there when a
+// write to the contact then fails.
 func (s *ImmichSync) Apply(ctx context.Context, contact *models.Contact, person immich.Person, replacePhoto bool) error {
 	var picture []byte
 	gotPicture := false
@@ -221,7 +223,10 @@ func (s *ImmichSync) setPhoto(contact *models.Contact, data []byte, replace bool
 }
 
 // immichSyncs holds the ids of the users whose connection is held: true by a running
-// sync, false by a change to the connection.
+// sync, false by a change to the connection. It is kept in memory, so it holds within
+// one process: with several instances on one database, a change made through another
+// instance is not kept from running across a sync, and sync_running is that
+// instance's view.
 var immichSyncs sync.Map
 
 // IsImmichSyncRunning reports whether a sync of the user's connection is running.
@@ -266,7 +271,14 @@ func runImmichSync(db *gorm.DB, cfg config.Config, conn models.ImmichConnection,
 
 	// Read again now that it is held: the caller's copy may be from before a change,
 	// and a sync with it would link contacts to people of the server it named then.
-	if result := db.Where("id = ?", conn.ID).Limit(1).Find(&conn); result.Error != nil || result.RowsAffected == 0 {
+	result := db.Where("id = ?", conn.ID).Limit(1).Find(&conn)
+	if result.Error != nil {
+		logger.Error().Err(result.Error).Uint("user_id", conn.UserID).Msg("Reading the Immich connection for a sync failed")
+		db.Model(&models.ImmichConnection{}).Where("id = ?", conn.ID).
+			Updates(map[string]any{"last_synced_at": clk.Now(), "last_sync_error": ImmichErrorMessage(result.Error)})
+		return
+	}
+	if result.RowsAffected == 0 {
 		return
 	}
 
