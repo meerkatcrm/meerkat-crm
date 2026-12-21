@@ -46,8 +46,9 @@ type ImmichSync struct {
 	Stats         ImmichSyncStats
 	// WriteRefused is set when Immich refused a birthday: none is written after that.
 	WriteRefused bool
-	// pictureErr is the last picture a sync could not fetch, and pictureErrs how many:
-	// a few are skipped and told at the end, more than that end the sync.
+	// pictureErr is the last picture a sync (running) could not fetch, and pictureErrs
+	// how many: a few are skipped and told at the end, more than that end the sync.
+	running     bool
 	pictureErr  error
 	pictureErrs int
 }
@@ -80,6 +81,7 @@ func immichName(parts ...string) string {
 // Run links every unlinked contact to the Immich person of the same name, when
 // exactly one contact and one person carry that name, and applies every linked person.
 func (s *ImmichSync) Run(ctx context.Context, userID uint) error {
+	s.running = true
 	people, err := s.Client.People(ctx)
 	if err != nil {
 		return err
@@ -162,8 +164,8 @@ func (s *ImmichSync) Apply(ctx context.Context, contact *models.Contact, person 
 		}
 		if err != nil && !errors.Is(err, immich.ErrNotFound) {
 			// In a sync a picture that could not be fetched is skipped and told at the
-			// end, so the contacts after it still get theirs.
-			if s.pictureErrs++; replacePhoto || ctx.Err() != nil || s.pictureErrs > maxPictureErrors {
+			// end, so the contacts after it still get theirs. A link made by hand fails.
+			if s.pictureErrs++; !s.running || replacePhoto || ctx.Err() != nil || s.pictureErrs > maxPictureErrors {
 				return err
 			}
 			s.pictureErr = err
