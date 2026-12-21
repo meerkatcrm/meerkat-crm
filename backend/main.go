@@ -204,6 +204,11 @@ func main() {
 		services.SyncContactsWithRateLimit(db, *cfg, clk)
 	}
 	schedule(s.Every(cfg.CardDAVSyncIntervalHours).Hours().Do(contactSyncTask))
+	// Sync Immich connections regularly (rate-limited via job lock)
+	immichSyncTask := func() {
+		services.SyncImmichWithRateLimit(db, *cfg, clk)
+	}
+	schedule(s.Every(cfg.ImmichSyncIntervalHours).Hours().Do(immichSyncTask))
 	go s.StartBlocking()
 
 	// gin.Default(), except that gin's access log leaves out requests whose path
@@ -390,7 +395,7 @@ func prepareEncryptionKey(db *gorm.DB, cfg *config.Config) {
 			"    restart Meerkat. If you restored a backup, use the key from the time of the backup.\n"+
 			"    If the key is lost: set a new ENCRYPTION_KEY (openssl rand -base64 32) and\n"+
 			"    ENCRYPTION_KEY_RESET=true, start Meerkat once, then remove ENCRYPTION_KEY_RESET.\n"+
-			"    This deletes the stored CardDAV and calendar passwords; users must enter them again.\n"+
+			"    This deletes the stored CardDAV and calendar passwords and Immich API keys; users must enter them again.\n"+
 			"    See docs/deployment.md#encryption-key.", err)
 		logger.Fatal().Msg("ENCRYPTION_KEY does not fit the database")
 	case err != nil:
@@ -403,7 +408,7 @@ func prepareEncryptionKey(db *gorm.DB, cfg *config.Config) {
 	switch {
 	case moved.Reset:
 		log.Printf("❌ ENCRYPTION_KEY_RESET: the values of the lost key were deleted. Stored CardDAV and\n" +
-			"    calendar passwords must be entered again. Remove ENCRYPTION_KEY_RESET now.")
+			"    calendar passwords and Immich API keys must be entered again. Remove ENCRYPTION_KEY_RESET now.")
 	case cfg.EncryptionKeyReset:
 		logger.Warn().Msg("ENCRYPTION_KEY_RESET is set, but ENCRYPTION_KEY fits the database: nothing was reset. Remove ENCRYPTION_KEY_RESET")
 	}

@@ -1103,6 +1103,10 @@
           "how_we_met": {
             "type": "string"
           },
+          "immich_person_id": {
+            "description": "The linked Immich person, empty when there is none. Set with PUT /contacts/{id}/immich-person.",
+            "type": "string"
+          },
           "impps": {
             "items": {
               "$ref": "#/components/schemas/ContactIMPP"
@@ -1215,6 +1219,7 @@
           "deceased_date",
           "photo",
           "photo_thumbnail",
+          "immich_person_id",
           "how_we_met",
           "food_preference",
           "work_information",
@@ -2650,6 +2655,173 @@
           "path"
         ],
         "type": "object"
+      },
+      "ImmichConnection": {
+        "additionalProperties": false,
+        "properties": {
+          "base_url": {
+            "type": "string"
+          },
+          "connected": {
+            "description": "False when none is set up; the other fields are empty then",
+            "type": "boolean"
+          },
+          "last_sync_error": {
+            "description": "Why the last sync failed, empty when it did not",
+            "type": "string"
+          },
+          "last_sync_stats": {
+            "$ref": "#/components/schemas/ImmichSyncStats",
+            "description": "Counts of the last finished sync, null before the first"
+          },
+          "last_synced_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "push_birthdays": {
+            "type": "boolean"
+          },
+          "sync_running": {
+            "description": "A sync is running now",
+            "type": "boolean"
+          },
+          "web_url": {
+            "description": "Where a browser reaches the server: a person's page is at /people/{id}",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connected",
+          "base_url",
+          "web_url",
+          "push_birthdays",
+          "sync_running",
+          "last_synced_at",
+          "last_sync_error",
+          "last_sync_stats"
+        ],
+        "type": "object"
+      },
+      "ImmichConnectionBody": {
+        "additionalProperties": true,
+        "properties": {
+          "api_key": {
+            "description": "Empty keeps the stored key, but only for the server it was stored for",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "base_url": {
+            "description": "The server, an http or https address",
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "push_birthdays": {
+            "description": "Let a sync write birthdays to Immich people that have none",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "base_url"
+        ],
+        "type": "object"
+      },
+      "ImmichPeople": {
+        "additionalProperties": false,
+        "properties": {
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/ImmichPerson"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "people"
+        ],
+        "type": "object"
+      },
+      "ImmichPerson": {
+        "additionalProperties": false,
+        "properties": {
+          "birth_date": {
+            "description": "YYYY-MM-DD, empty when Immich has none",
+            "type": "string"
+          },
+          "contact_id": {
+            "description": "The contact linked to the person, 0 when there is none",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "birth_date",
+          "contact_id"
+        ],
+        "type": "object"
+      },
+      "ImmichPersonLinkBody": {
+        "additionalProperties": true,
+        "properties": {
+          "person_id": {
+            "description": "The person's id on the Immich server",
+            "type": "string"
+          },
+          "use_photo": {
+            "description": "Replace the contact's photo with the person's. Left out, only a contact without a photo gets it",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "person_id"
+        ],
+        "type": "object"
+      },
+      "ImmichSyncStats": {
+        "additionalProperties": false,
+        "properties": {
+          "birthdays_exported": {
+            "description": "Immich people without a birthday that got the contact's",
+            "format": "int64",
+            "type": "integer"
+          },
+          "birthdays_imported": {
+            "description": "Contacts without a birthday that got the person's",
+            "format": "int64",
+            "type": "integer"
+          },
+          "linked": {
+            "description": "Contacts newly linked to the Immich person of the same name",
+            "format": "int64",
+            "type": "integer"
+          },
+          "photos": {
+            "description": "Contacts without a photo that got the person's",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "linked",
+          "photos",
+          "birthdays_imported",
+          "birthdays_exported"
+        ],
+        "type": [
+          "object",
+          "null"
+        ]
       },
       "ImportConfirmBody": {
         "additionalProperties": true,
@@ -7534,6 +7706,102 @@
         ]
       }
     },
+    "/contacts/{id}/immich-person": {
+      "delete": {
+        "description": "The contact keeps its photo and birthday.",
+        "operationId": "unlink-contact-immich-person",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contact"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Remove a contact's link to an Immich person",
+        "tags": [
+          "immich"
+        ]
+      },
+      "put": {
+        "description": "The contact gets the person's photo and birthday as in a sync. With push_birthdays, a person without a birthday gets the contact's. Answers 409 when another contact is linked to the person. Refused in demo mode.",
+        "operationId": "link-contact-immich-person",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImmichPersonLinkBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contact"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Link a contact to an Immich person",
+        "tags": [
+          "immich"
+        ]
+      }
+    },
     "/contacts/{id}/incoming-relationships": {
       "get": {
         "operationId": "list-incoming-relationships",
@@ -8775,6 +9043,216 @@
         "summary": "Create the calendar feed, or give it a new URL (the old one stops working)",
         "tags": [
           "calendar feed"
+        ]
+      }
+    },
+    "/immich/connection": {
+      "delete": {
+        "description": "Contacts keep their photos and birthdays and lose their link to an Immich person. Answers 409 while a sync runs.",
+        "operationId": "delete-immich-connection",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Remove the Immich connection",
+        "tags": [
+          "immich"
+        ]
+      },
+      "get": {
+        "description": "While a sync runs, poll this: sync_running, then last_sync_error and last_sync_stats.",
+        "operationId": "get-immich-connection",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichConnection"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get the Immich connection",
+        "tags": [
+          "immich"
+        ]
+      },
+      "put": {
+        "description": "The server is asked for a person first, so a wrong address or key is refused. The key needs the person.read permission, and person.update to write birthdays. Refused in demo mode, and with 409 while a sync runs.",
+        "operationId": "save-immich-connection",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImmichConnectionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichConnection"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Set up or change the Immich connection",
+        "tags": [
+          "immich"
+        ]
+      }
+    },
+    "/immich/people": {
+      "get": {
+        "operationId": "list-immich-people",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichPeople"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List the named people on the Immich server",
+        "tags": [
+          "immich"
+        ]
+      }
+    },
+    "/immich/sync": {
+      "post": {
+        "description": "Links each contact to the Immich person of the same name, when the name is unique on both sides. A linked contact without a photo or birthday gets the person's; with push_birthdays, a person without a birthday gets the contact's. The server also runs this by itself, every IMMICH_SYNC_INTERVAL_HOURS. Answers at once; the sync runs in the background. Answers 409 while one is running. Refused in demo mode.",
+        "operationId": "sync-immich",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Start a sync with Immich",
+        "tags": [
+          "immich"
+        ]
+      }
+    },
+    "/immich/thumbnail": {
+      "get": {
+        "operationId": "get-immich-person-thumbnail",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The picture, a JPEG file"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Download the face picture of an Immich person",
+        "tags": [
+          "immich"
         ]
       }
     },

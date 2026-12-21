@@ -96,14 +96,15 @@ func TestRateLimitedJobsCountSkippedNotSuccess(t *testing.T) {
 	db := webhookDB(t)
 	require.NoError(t, db.AutoMigrate(&models.JobExecution{}))
 	// ran a minute ago: every wrapper must skip
-	for _, name := range []string{models.JobNameDailyReminders, models.JobNameCalendarSync, models.JobNameContactSync} {
+	for _, name := range []string{models.JobNameDailyReminders, models.JobNameCalendarSync, models.JobNameContactSync, models.JobNameImmichSync} {
 		require.NoError(t, db.Create(&models.JobExecution{JobName: name, LastRunAt: time.Now().Add(-time.Minute)}).Error)
 	}
-	cfg := config.Config{CalDAVSyncIntervalHours: 1, CardDAVSyncIntervalHours: 1}
+	cfg := config.Config{CalDAVSyncIntervalHours: 1, CardDAVSyncIntervalHours: 1, ImmichSyncIntervalHours: 1}
 	for job, run := range map[string]func(){
 		JobReminders:    func() { _ = SendRemindersWithRateLimit(db, cfg, clock.Real()) },
 		JobCalendarSync: func() { SyncCalendarsWithRateLimit(db, cfg, clock.Real()) },
 		JobContactSync:  func() { SyncContactsWithRateLimit(db, cfg, clock.Real()) },
+		JobImmichSync:   func() { SyncImmichWithRateLimit(db, cfg, clock.Real()) },
 	} {
 		skipped := `meerkat_job_runs_total{job="` + job + `",result="skipped"}`
 		success := `meerkat_job_runs_total{job="` + job + `",result="success"}`

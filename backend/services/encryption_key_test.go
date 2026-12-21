@@ -18,7 +18,7 @@ func encryptionKeyTestDB(t *testing.T) *gorm.DB {
 	require.NoError(t, err)
 	sqlDB, _ := db.DB()
 	sqlDB.SetMaxOpenConns(1)
-	require.NoError(t, db.AutoMigrate(&models.User{}, &models.CardDAVConnection{}, &models.CalendarSubscription{}, &models.EncryptionKeyCheck{}))
+	require.NoError(t, db.AutoMigrate(&models.User{}, &models.CardDAVConnection{}, &models.CalendarSubscription{}, &models.ImmichConnection{}, &models.EncryptionKeyCheck{}))
 	return db
 }
 
@@ -106,6 +106,8 @@ func TestResetDeletesWhatTheLostKeyEncrypted(t *testing.T) {
 	require.NoError(t, db.Create(&lost).Error)
 	old := models.CalendarSubscription{UserID: user.ID, Name: "c", URL: "https://cal.example.com", PasswordEncrypted: mustEncryptCredential(t, legacyKeys(), "old-pw")}
 	require.NoError(t, db.Create(&old).Error)
+	immich := models.ImmichConnection{UserID: user.ID, BaseURL: "https://immich.example.com", APIKeyEncrypted: mustEncryptCredential(t, testKeys(), "lost-key")}
+	require.NoError(t, db.Create(&immich).Error)
 
 	newKeys := NewCredentialKeys(testEncryptionKey(2), testJWTSecret)
 	_, err = PrepareCredentialKeys(db, newKeys, false)
@@ -117,6 +119,8 @@ func TestResetDeletesWhatTheLostKeyEncrypted(t *testing.T) {
 
 	require.NoError(t, db.First(&lost, lost.ID).Error)
 	assert.Empty(t, lost.PasswordEncrypted)
+	require.NoError(t, db.First(&immich, immich.ID).Error)
+	assert.Empty(t, immich.APIKeyEncrypted)
 	require.NoError(t, db.First(&old, old.ID).Error)
 	plain, err := DecryptCredential(newKeys, old.PasswordEncrypted)
 	require.NoError(t, err, "a password from before ENCRYPTION_KEY is still moved")

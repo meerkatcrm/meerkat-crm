@@ -42,7 +42,7 @@ func newTestDB(t *testing.T) *gorm.DB {
 		&models.Webhook{}, &models.WebhookDelivery{}, &models.EmailOutbox{}, &models.JobExecution{},
 		&models.CalendarSubscription{}, &models.CalendarEventLink{},
 		&models.CardDAVConnection{}, &models.CardDAVContactLink{}, &models.CardDAVSync{},
-		&models.ContactDuplicateDismissal{}, &models.DeviceAuthRequest{}, &models.IcsFeed{},
+		&models.ContactDuplicateDismissal{}, &models.DeviceAuthRequest{}, &models.IcsFeed{}, &models.ImmichConnection{},
 	))
 	return db
 }

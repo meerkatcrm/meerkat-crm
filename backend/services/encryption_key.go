@@ -12,6 +12,13 @@ import (
 
 const keyCheckText = "meerkat-encryption-key-check"
 
+// credentialColumns are the columns that hold a value encrypted with EncryptCredential.
+var credentialColumns = []struct{ table, column string }{
+	{"carddav_connections", "password_encrypted"},
+	{"calendar_subscriptions", "password_encrypted"},
+	{"immich_connections", "api_key_encrypted"},
+}
+
 var (
 	// ErrEncryptionKeyNeeded means the database holds values encrypted with ENCRYPTION_KEY and
 	// the server has none.
@@ -54,8 +61,8 @@ func PrepareCredentialKeys(db *gorm.DB, k CredentialKeys, reset bool) (KeyMigrat
 		return KeyMigration{}, err
 	}
 	err = db.Transaction(func(tx *gorm.DB) error {
-		for _, table := range []string{"carddav_connections", "calendar_subscriptions"} {
-			if err := moveToEncryptionKey(tx, k, table, &result); err != nil {
+		for _, c := range credentialColumns {
+			if err := moveToEncryptionKey(tx, k, c.table, c.column, &result); err != nil {
 				return err
 			}
 		}
@@ -65,12 +72,13 @@ func PrepareCredentialKeys(db *gorm.DB, k CredentialKeys, reset bool) (KeyMigrat
 }
 
 func encryptionKeyUsed(db *gorm.DB) (bool, error) {
+	query, args := "SELECT (SELECT COUNT(*) FROM encryption_key_check)", []any{}
+	for _, c := range credentialColumns {
+		query += fmt.Sprintf(" + (SELECT COUNT(*) FROM %s WHERE %s LIKE ?)", c.table, c.column)
+		args = append(args, credentialPrefix+"%")
+	}
 	var n int64
-	err := db.Raw(`SELECT
-		(SELECT COUNT(*) FROM encryption_key_check) +
-		(SELECT COUNT(*) FROM carddav_connections WHERE password_encrypted LIKE ?) +
-		(SELECT COUNT(*) FROM calendar_subscriptions WHERE password_encrypted LIKE ?)`,
-		credentialPrefix+"%", credentialPrefix+"%").Scan(&n).Error
+	err := db.Raw(query, args...).Scan(&n).Error
 	return n > 0, err
 }
 
@@ -96,29 +104,22 @@ func checkEncryptionKey(db *gorm.DB, k CredentialKeys) error {
 func deleteLostKeyValues(db *gorm.DB) error {
 	newFormat := credentialPrefix + "%"
 	return db.Transaction(func(tx *gorm.DB) error {
-		for _, q := range []struct {
-			sql  string
-			args []any
-		}{
-			{"UPDATE carddav_connections SET password_encrypted = '' WHERE password_encrypted LIKE ?", []any{newFormat}},
-			{"UPDATE calendar_subscriptions SET password_encrypted = '' WHERE password_encrypted LIKE ?", []any{newFormat}},
-			{"DELETE FROM encryption_key_check", nil},
-		} {
-			if err := tx.Exec(q.sql, q.args...).Error; err != nil {
+		for _, c := range credentialColumns {
+			if err := tx.Table(c.table).Where(c.column+" LIKE ?", newFormat).Update(c.column, "").Error; err != nil {
 				return err
 			}
 		}
-		return nil
+		return tx.Exec("DELETE FROM encryption_key_check").Error
 	})
 }
 
-func moveToEncryptionKey(tx *gorm.DB, k CredentialKeys, table string, result *KeyMigration) error {
+func moveToEncryptionKey(tx *gorm.DB, k CredentialKeys, table, column string, result *KeyMigration) error {
 	var rows []struct {
 		ID                uint
 		PasswordEncrypted string
 	}
-	if err := tx.Table(table).Select("id, password_encrypted").
-		Where("password_encrypted <> '' AND password_encrypted NOT LIKE ?", credentialPrefix+"%").
+	if err := tx.Table(table).Select("id, "+column+" AS password_encrypted").
+		Where(column+" <> '' AND "+column+" NOT LIKE ?", credentialPrefix+"%").
 		Scan(&rows).Error; err != nil {
 		return err
 	}
@@ -132,7 +133,7 @@ func moveToEncryptionKey(tx *gorm.DB, k CredentialKeys, table string, result *Ke
 		if err != nil {
 			return err
 		}
-		if err := tx.Table(table).Where("id = ?", row.ID).Update("password_encrypted", enc).Error; err != nil {
+		if err := tx.Table(table).Where("id = ?", row.ID).Update(column, enc).Error; err != nil {
 			return fmt.Errorf("%s %d: %w", table, row.ID, err)
 		}
 		result.Moved++
