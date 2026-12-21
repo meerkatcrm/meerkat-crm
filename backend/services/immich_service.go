@@ -158,6 +158,15 @@ func (s *ImmichSync) Apply(ctx context.Context, contact *models.Contact, person 
 		picture, gotPicture = data, err == nil
 	}
 	if s.PushBirthdays && !s.WriteRefused && person.BirthDate == "" && contact.Birthday != "" && !strings.HasPrefix(contact.Birthday, "--") {
+		// Read again: the contact was read when the sync began, and what is written to
+		// Immich cannot be taken back from here.
+		var current models.Contact
+		if err := s.DB.Select("birthday").First(&current, contact.ID).Error; err != nil {
+			return err
+		}
+		contact.Birthday = current.Birthday
+	}
+	if s.PushBirthdays && !s.WriteRefused && person.BirthDate == "" && contact.Birthday != "" && !strings.HasPrefix(contact.Birthday, "--") {
 		err := s.Client.SetBirthDate(ctx, person.ID, contact.Birthday)
 		switch {
 		case errors.Is(err, immich.ErrUnauthorized):
