@@ -129,10 +129,6 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			protected.GET("/contacts/:id/reminder-completions", controllers.GetCompletionsForContact)
 			protected.DELETE("/reminder-completions/:id", controllers.DeleteCompletion)
 
-			// Export routes
-			protected.GET("/export", controllers.ExportData)
-			protected.POST("/import", controllers.ImportData)
-
 			// Graph/Network visualization route
 			protected.GET("/graph", controllers.GetGraph)
 
@@ -223,6 +219,7 @@ func RegisterOperations(public, protected, admin huma.API) {
 	controllers.RegisterRelationshipOperations(protected)
 	controllers.RegisterEmploymentHistoryOperations(protected)
 	controllers.RegisterImportOperations(protected)
+	controllers.RegisterDataExportOperations(protected)
 	controllers.RegisterNoteOperations(protected)
 	controllers.RegisterTrashOperations(protected)
 	controllers.RegisterIcsFeedOperations(protected)

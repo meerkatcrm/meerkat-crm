@@ -22,26 +22,47 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/emersion/go-vcard"
-	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
 
-// ExportData exports all user data as CSV files in a combined format
-func ExportData(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	log := logger.FromContext(c)
+// RegisterDataExportOperations adds the export of a whole account as one CSV file,
+// and the import that reads such a file back.
+func RegisterDataExportOperations(a huma.API) {
+	tags := []string{"data export"}
+	api.Register(a, huma.Operation{
+		OperationID: "export-data", Method: http.MethodGet, Path: "/export",
+		Summary: "Download all of the account's data as one CSV file", Tags: tags,
+		Description: "The file holds one section each for contacts, relationships, activities, notes and reminders " +
+			"(`=== CONTACTS ===` and so on). `POST /import` reads it back.",
+		Responses: map[string]*huma.Response{"200": {
+			Description: "The CSV file, as an attachment",
+			Content:     map[string]*huma.MediaType{"text/csv": {Schema: &huma.Schema{Type: "string"}}},
+		}},
+	}, exportData)
+	api.Register(a, huma.Operation{
+		OperationID: "import-data", Method: http.MethodPost, Path: "/import",
+		Summary: "Import a data export into the account", Tags: tags,
+		Description: "Takes a CSV file of at most 10 MB that `GET /export` produced. What the account already holds " +
+			"is counted as existing and not added again, so the same file can be imported twice.",
+	}, importData)
+	// huma documents a decoded multipart body as optional; this one needs its file.
+	a.OpenAPI().Paths["/import"].Post.RequestBody.Required = true
+}
 
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+// exportData writes all of the caller's data as CSV sections in one file.
+func exportData(ctx context.Context, _ *struct{}) (*huma.StreamResponse, error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
+	db, userID := r.db, r.userID
+	log := logger.FromContext(r.c)
 
 	// Fetch user to get custom field names
 	var user models.User
 	if err := db.First(&user, userID).Error; err != nil {
 		log.Error().Err(err).Msg("Failed to fetch user for export")
-		apperrors.AbortWithError(c, apperrors.ErrInternal("Failed to fetch user"))
-		return
+		return nil, apperrors.ErrInternal("Failed to fetch user")
 	}
 	customFieldNames := user.CustomFieldNames
 	if customFieldNames == nil {
@@ -58,8 +79,7 @@ func ExportData(c *gin.Context) {
 		Order("firstname ASC, lastname ASC").
 		Find(&contacts).Error; err != nil {
 		log.Error().Err(err).Msg("Failed to fetch contacts for export")
-		apperrors.AbortWithError(c, apperrors.ErrInternal("Failed to fetch contacts"))
-		return
+		return nil, apperrors.ErrInternal("Failed to fetch contacts")
 	}
 
 	var activities []models.Activity
@@ -68,8 +88,7 @@ func ExportData(c *gin.Context) {
 		Order("date DESC").
 		Find(&activities).Error; err != nil {
 		log.Error().Err(err).Msg("Failed to fetch activities for export")
-		apperrors.AbortWithError(c, apperrors.ErrInternal("Failed to fetch activities"))
-		return
+		return nil, apperrors.ErrInternal("Failed to fetch activities")
 	}
 
 	var notes []models.Note
@@ -78,8 +97,7 @@ func ExportData(c *gin.Context) {
 		Order("date DESC").
 		Find(&notes).Error; err != nil {
 		log.Error().Err(err).Msg("Failed to fetch notes for export")
-		apperrors.AbortWithError(c, apperrors.ErrInternal("Failed to fetch notes"))
-		return
+		return nil, apperrors.ErrInternal("Failed to fetch notes")
 	}
 
 	var reminders []models.Reminder
@@ -88,8 +106,7 @@ func ExportData(c *gin.Context) {
 		Order("remind_at ASC").
 		Find(&reminders).Error; err != nil {
 		log.Error().Err(err).Msg("Failed to fetch reminders for export")
-		apperrors.AbortWithError(c, apperrors.ErrInternal("Failed to fetch reminders"))
-		return
+		return nil, apperrors.ErrInternal("Failed to fetch reminders")
 	}
 
 	// Generate combined CSV content
@@ -107,8 +124,7 @@ func ExportData(c *gin.Context) {
 	contactHeaders = append(contactHeaders, customFieldNames...)
 	if err := writer.Write(contactHeaders); err != nil {
 		log.Error().Err(err).Msg("Failed to write contact headers")
-		apperrors.AbortWithError(c, apperrors.ErrInternal("Failed to generate export"))
-		return
+		return nil, apperrors.ErrInternal("Failed to generate export")
 	}
 
 	for _, contact := range contacts {
@@ -158,8 +174,7 @@ func ExportData(c *gin.Context) {
 		}
 		if err := writer.Write(record); err != nil {
 			log.Error().Err(err).Msg("Failed to write contact record")
-			apperrors.AbortWithError(c, apperrors.ErrInternal("Failed to generate export"))
-			return
+			return nil, apperrors.ErrInternal("Failed to generate export")
 		}
 	}
 	writer.Flush()
@@ -175,8 +190,7 @@ func ExportData(c *gin.Context) {
 	}
 	if err := writer.Write(relationshipHeaders); err != nil {
 		log.Error().Err(err).Msg("Failed to write relationship headers")
-		apperrors.AbortWithError(c, apperrors.ErrInternal("Failed to generate export"))
-		return
+		return nil, apperrors.ErrInternal("Failed to generate export")
 	}
 
 	for _, contact := range contacts {
@@ -207,8 +221,7 @@ func ExportData(c *gin.Context) {
 			}
 			if err := writer.Write(record); err != nil {
 				log.Error().Err(err).Msg("Failed to write relationship record")
-				apperrors.AbortWithError(c, apperrors.ErrInternal("Failed to generate export"))
-				return
+				return nil, apperrors.ErrInternal("Failed to generate export")
 			}
 		}
 	}
@@ -226,8 +239,7 @@ func ExportData(c *gin.Context) {
 	}
 	if err := writer.Write(activityHeaders); err != nil {
 		log.Error().Err(err).Msg("Failed to write activity headers")
-		apperrors.AbortWithError(c, apperrors.ErrInternal("Failed to generate export"))
-		return
+		return nil, apperrors.ErrInternal("Failed to generate export")
 	}
 
 	for _, activity := range activities {
@@ -255,8 +267,7 @@ func ExportData(c *gin.Context) {
 		}
 		if err := writer.Write(record); err != nil {
 			log.Error().Err(err).Msg("Failed to write activity record")
-			apperrors.AbortWithError(c, apperrors.ErrInternal("Failed to generate export"))
-			return
+			return nil, apperrors.ErrInternal("Failed to generate export")
 		}
 	}
 	writer.Flush()
@@ -269,8 +280,7 @@ func ExportData(c *gin.Context) {
 	}
 	if err := writer.Write(noteHeaders); err != nil {
 		log.Error().Err(err).Msg("Failed to write note headers")
-		apperrors.AbortWithError(c, apperrors.ErrInternal("Failed to generate export"))
-		return
+		return nil, apperrors.ErrInternal("Failed to generate export")
 	}
 
 	for _, note := range notes {
@@ -291,8 +301,7 @@ func ExportData(c *gin.Context) {
 		}
 		if err := writer.Write(record); err != nil {
 			log.Error().Err(err).Msg("Failed to write note record")
-			apperrors.AbortWithError(c, apperrors.ErrInternal("Failed to generate export"))
-			return
+			return nil, apperrors.ErrInternal("Failed to generate export")
 		}
 	}
 	writer.Flush()
@@ -310,8 +319,7 @@ func ExportData(c *gin.Context) {
 	}
 	if err := writer.Write(reminderHeaders); err != nil {
 		log.Error().Err(err).Msg("Failed to write reminder headers")
-		apperrors.AbortWithError(c, apperrors.ErrInternal("Failed to generate export"))
-		return
+		return nil, apperrors.ErrInternal("Failed to generate export")
 	}
 
 	for _, reminder := range reminders {
@@ -354,8 +362,7 @@ func ExportData(c *gin.Context) {
 		}
 		if err := writer.Write(record); err != nil {
 			log.Error().Err(err).Msg("Failed to write reminder record")
-			apperrors.AbortWithError(c, apperrors.ErrInternal("Failed to generate export"))
-			return
+			return nil, apperrors.ErrInternal("Failed to generate export")
 		}
 	}
 	writer.Flush()
@@ -363,20 +370,8 @@ func ExportData(c *gin.Context) {
 	// Check for any CSV writer errors
 	if err := writer.Error(); err != nil {
 		log.Error().Err(err).Msg("CSV writer error")
-		apperrors.AbortWithError(c, apperrors.ErrInternal("Failed to generate export"))
-		return
+		return nil, apperrors.ErrInternal("Failed to generate export")
 	}
-
-	// Generate filename with timestamp
-	filename := fmt.Sprintf("meerkat-export-%s.csv", middleware.RequestNow(c).Format("2006-01-02"))
-
-	// Set headers for file download
-	c.Header("Content-Description", "File Transfer")
-	c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=%s", filename))
-	c.Header("Content-Type", "text/csv; charset=utf-8")
-	c.Header("Content-Length", fmt.Sprintf("%d", buf.Len()))
-
-	c.Data(http.StatusOK, "text/csv; charset=utf-8", buf.Bytes())
 
 	log.Info().
 		Int("contacts", len(contacts)).
@@ -384,6 +379,8 @@ func ExportData(c *gin.Context) {
 		Int("notes", len(notes)).
 		Int("reminders", len(reminders)).
 		Msg("Data export completed successfully")
+	filename := fmt.Sprintf("meerkat-export-%s.csv", middleware.RequestNow(r.c).Format("2006-01-02"))
+	return fileDownload(r, "text/csv; charset=utf-8", "attachment; filename="+filename, buf.Bytes()), nil
 }
 
 // registerVCardExportOperations adds the vCard downloads, of every contact and of one.
@@ -434,7 +431,7 @@ func exportContactsAsVCF(ctx context.Context, _ *struct{}) (*huma.StreamResponse
 
 	log.Info().Int("contacts", len(contacts)).Msg("VCF export completed successfully")
 	filename := fmt.Sprintf("meerkat-contacts-%s.vcf", middleware.RequestNow(r.c).Format("2006-01-02"))
-	return vcardDownload(r, "attachment; filename="+filename, buf.Bytes()), nil
+	return fileDownload(r, "text/vcard; charset=utf-8", "attachment; filename="+filename, buf.Bytes()), nil
 }
 
 func exportContactAsVCF(ctx context.Context, in *idInput) (*huma.StreamResponse, error) {
@@ -455,16 +452,16 @@ func exportContactAsVCF(ctx context.Context, in *idInput) (*huma.StreamResponse,
 		return nil, apperrors.ErrInternal("Failed to generate vCard")
 	}
 	log.Info().Uint("contact_id", contact.ID).Msg("Single contact VCF export completed successfully")
-	return vcardDownload(r, contactVCardDisposition(contact.Firstname, contact.Lastname), buf.Bytes()), nil
+	return fileDownload(r, "text/vcard; charset=utf-8", contactVCardDisposition(contact.Firstname, contact.Lastname), buf.Bytes()), nil
 }
 
-// vcardDownload answers with a vCard file that browsers save under the name in disposition.
-func vcardDownload(r request, disposition string, file []byte) *huma.StreamResponse {
+// fileDownload answers with a file that browsers save under the name in disposition.
+func fileDownload(r request, contentType, disposition string, file []byte) *huma.StreamResponse {
 	return &huma.StreamResponse{Body: func(huma.Context) {
 		r.c.Header("Content-Description", "File Transfer")
 		r.c.Header("Content-Disposition", disposition)
 		r.c.Header("Content-Length", strconv.Itoa(len(file)))
-		r.c.Data(http.StatusOK, "text/vcard; charset=utf-8", file)
+		r.c.Data(http.StatusOK, contentType, file)
 	}}
 }
 

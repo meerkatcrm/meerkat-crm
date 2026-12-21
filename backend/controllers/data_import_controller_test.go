@@ -70,7 +70,7 @@ func seedExportSource(t *testing.T, db *gorm.DB, userID uint) {
 func exportCSV(t *testing.T, db *gorm.DB, userID uint) []byte {
 	t.Helper()
 	r := routerForUser(db, userID)
-	r.GET("/export", ExportData)
+	mountContacts(r)
 	w := doRequest(r, http.MethodGet, "/export", nil, "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	return w.Body.Bytes()
@@ -79,7 +79,7 @@ func exportCSV(t *testing.T, db *gorm.DB, userID uint) []byte {
 func importCSV(t *testing.T, db *gorm.DB, userID uint, path string, content []byte) services.DataImportResult {
 	t.Helper()
 	r := routerForUser(db, userID)
-	r.POST("/import", ImportData)
+	mountContacts(r)
 	w := doUpload(t, r, path, "file", "meerkat-export.csv", content)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	return decodeJSON[services.DataImportResult](t, w)
@@ -269,7 +269,7 @@ func TestImportData_RejectsOtherFiles(t *testing.T) {
 	db := newTestDB(t)
 	user := newTestUser(t, db, "owner", false)
 	r := routerForUser(db, user.ID)
-	r.POST("/import", ImportData)
+	mountContacts(r)
 
 	w := doUpload(t, r, "/import", "file", "contacts.csv", []byte("Firstname,Lastname\nA,B\n"))
 	assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
@@ -425,7 +425,7 @@ func TestImportData_RejectsRepeatedSection(t *testing.T) {
 	db := newTestDB(t)
 	user := newTestUser(t, db, "owner", false)
 	r := routerForUser(db, user.ID)
-	r.POST("/import", ImportData)
+	mountContacts(r)
 	file := "=== CONTACTS ===\nID,Firstname\n1,Ann\n\n=== CONTACTS ===\nID,Firstname\n1,Bea\n"
 
 	w := doUpload(t, r, "/import", "file", "meerkat-export.csv", []byte(file))

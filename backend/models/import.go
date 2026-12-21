@@ -174,8 +174,8 @@ type ImportSession struct {
 // could not be imported.
 type DataImportCount struct {
 	Created  int `json:"created"`
-	Existing int `json:"existing"`
-	Skipped  int `json:"skipped"`
+	Existing int `json:"existing" doc:"Already in the account; left unchanged"`
+	Skipped  int `json:"skipped" doc:"Could not be imported; the warnings say why"`
 }
 
 // ContactExportHeaders are the fixed columns of the CONTACTS section of the data export
