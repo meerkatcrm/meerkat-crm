@@ -9,6 +9,7 @@ import (
 	"meerkat/models"
 	"meerkat/services"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -157,15 +158,16 @@ func participantNames(userID uint) func(*gorm.DB) *gorm.DB {
 }
 
 // participants loads the caller's contacts with these ids; nil for none. Every id
-// has to be one of theirs.
+// has to be one of theirs; one given twice counts once.
 func participants(r request, ids []uint) ([]models.Contact, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
+	ids = slices.Compact(slices.Sorted(slices.Values(ids)))
 	var contacts []models.Contact
 	if err := r.db.Where("user_id = ? AND id IN ?", r.userID, ids).Find(&contacts).Error; err != nil {
 		logger.FromContext(r.c).Error().Err(err).Uints("contact_ids", ids).Msg("Error finding contacts with IDs")
-		return nil, apperrors.ErrNotFound("One or more contacts")
+		return nil, apperrors.ErrDatabase("Failed to find contacts").WithError(err)
 	}
 	if len(contacts) != len(ids) {
 		return nil, apperrors.ErrNotFound("One or more contacts")

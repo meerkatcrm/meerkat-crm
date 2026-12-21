@@ -85,15 +85,7 @@ export async function createActivity(
 // Update activity
 export async function updateActivity(
   id: string | number,
-  data: {
-    title?: string;
-    description?: string;
-    location?: string;
-    date?: string;
-    /** Replaced like the other fields: leaving it out removes the end date. */
-    end_date?: string | null;
-    contact_ids?: number[];
-  }
+  data: Schemas['ActivityBody']
 ): Promise<Activity> {
   return apiJson(`/activities/${id}`, {
     method: 'PUT',

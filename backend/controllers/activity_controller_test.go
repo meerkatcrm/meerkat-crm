@@ -481,6 +481,15 @@ func TestUpdateActivity_ContactsLeftOutStay(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.NotContains(t, w.Body.String(), `"contacts"`, "an empty list removes them")
 
+	// A contact named twice takes part once.
+	w = doJSON(t, router, http.MethodPut, path, gin.H{"title": "Dinner", "date": "2030-05-04T00:00:00Z", "contact_ids": []uint{contact.ID, contact.ID}})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Len(t, decodeJSON[Activity](t, w).Contacts, 1)
+
+	// An id is a number: SQL in its place is refused, not run.
+	w = doRequest(router, http.MethodGet, "/activities/"+url.PathEscape("EXISTS(SELECT 1 FROM users)"), nil, "")
+	assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+
 	// A contact that is not the caller's cannot take part.
 	stranger := newTestUser(t, db, "stranger", false)
 	theirs := newTestContact(t, db, stranger.ID, "Theirs")
