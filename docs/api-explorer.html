@@ -1,0 +1,42 @@
+---
+title: API Explorer
+layout: null
+nav_exclude: true
+search_exclude: true
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>API Explorer | Meerkat CRM</title>
+    <link rel="icon" href="{{ '/assets/meerkat-crm-logo.svg' | relative_url }}" />
+  </head>
+  <body>
+    <noscript>
+      This page needs JavaScript. The plain document is at
+      <a href="{{ '/openapi.json' | relative_url }}">openapi.json</a>.
+    </noscript>
+    <div id="app"></div>
+    <p id="load-failed" hidden>
+      The API explorer could not be loaded. The plain document is at
+      <a href="{{ '/openapi.json' | relative_url }}">openapi.json</a>.
+    </p>
+    <!-- Pinned: bump the version and its integrity hash together, after checking the page still renders. -->
+    <script
+      src="https://cdn.jsdelivr.net/npm/redoc@2.5.4/bundles/redoc.standalone.js"
+      integrity="sha384-w447zOpYfw/1Tv/5AK9NfHTlQIqE3RVR6KY62jCyy9zNDgO64cMwGGP1Fj0zJVf5"
+      crossorigin="anonymous"
+    ></script>
+    <script>
+      // Redoc is a reference only. This site is static, so there is no Meerkat
+      // instance behind it that a "try it" button could send requests to.
+      // Redoc is missing when the CDN is unreachable or the integrity hash no longer matches.
+      if (window.Redoc) {
+        Redoc.init("{{ '/openapi.json' | relative_url }}", { hideHostname: true }, document.getElementById('app'))
+      } else {
+        document.getElementById('load-failed').hidden = false
+      }
+    </script>
+  </body>
+</html>

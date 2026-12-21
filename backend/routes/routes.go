@@ -134,7 +134,7 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			// group of its own so that their paths in the spec start at /admin.
 			adminOps := v1.Group("/")
 			adminOps.Use(middleware.APIRateLimitMiddleware(), middleware.AuthMiddleware(cfg), middleware.AdminMiddleware())
-			RegisterOperations(api.Mount(router, public, spec), api.Mount(router, protected, spec), api.Mount(router, adminOps, spec))
+			RegisterOperations(api.MountPublic(router, public, spec), api.Mount(router, protected, spec), api.MountAdmin(router, adminOps, spec))
 
 			// Note and activity image routes (one optional image each)
 			for path, item := range map[string]controllers.ImageItem{"notes": controllers.NoteImages, "activities": controllers.ActivityImages} {
@@ -278,7 +278,7 @@ func OpenAPISpec() ([]byte, error) {
 	engine := gin.New()
 	spec := api.NewSpec()
 	group := engine.Group("/api/v1")
-	RegisterOperations(api.Mount(engine, group, spec), api.Mount(engine, group, spec), api.Mount(engine, group, spec))
+	RegisterOperations(api.MountPublic(engine, group, spec), api.Mount(engine, group, spec), api.MountAdmin(engine, group, spec))
 	doc, err := json.MarshalIndent(spec, "", "  ") // sorted keys, so the output is stable
 	if err != nil {
 		return nil, err
