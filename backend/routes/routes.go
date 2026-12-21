@@ -87,44 +87,8 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			protected.PUT("/users/self-contact", middleware.ValidateJSONMiddleware(&models.SelfContactInput{}), controllers.SetSelfContact)
 			protected.DELETE("/users/self-contact", controllers.ClearSelfContact)
 
-			// Contacts, their relationships and their employment history are huma
-			// operations (RegisterOperations).
-
-			// Contact import routes (CSV)
-			protected.POST("/contacts/import/upload", controllers.UploadCSVForImport)
-			protected.POST("/contacts/import/preview", middleware.ValidateJSONMiddleware(&models.ImportPreviewRequest{}), controllers.PreviewImport)
-			protected.POST("/contacts/import/confirm", middleware.ValidateJSONMiddleware(&models.ImportConfirmRequest{}), controllers.ConfirmImport)
-
-			// Contact import routes (VCF)
-			protected.POST("/contacts/import/vcf/upload", func(c *gin.Context) {
-				controllers.UploadVCFForImport(c, cfg)
-			})
-			protected.POST("/contacts/import/vcf/confirm", middleware.ValidateJSONMiddleware(&models.ImportConfirmRequest{}), func(c *gin.Context) {
-				controllers.ConfirmVCFImport(c, cfg)
-			})
-
-			// Contact import routes (Monica CRM, via its REST API)
-			protected.POST("/contacts/import/monica/connect", middleware.ValidateJSONMiddleware(&models.MonicaConnectRequest{}), func(c *gin.Context) {
-				controllers.ConnectMonicaImport(c, cfg)
-			})
-			protected.POST("/contacts/import/monica/fetch", middleware.ValidateJSONMiddleware(&models.MonicaFetchRequest{}), controllers.StartMonicaFetch)
-			protected.GET("/contacts/import/monica/status", controllers.GetMonicaImportStatus)
-			protected.GET("/contacts/import/monica/preview", controllers.GetMonicaImportPreview)
-			protected.POST("/contacts/import/monica/confirm", middleware.ValidateJSONMiddleware(&models.MonicaConfirmRequest{}), func(c *gin.Context) {
-				controllers.ConfirmMonicaImport(c, cfg)
-			})
-			protected.DELETE("/contacts/import/monica/session", controllers.CancelMonicaImport)
-
-			// Profile picture routes
-			protected.POST("/contacts/:id/profile_picture", func(c *gin.Context) {
-				controllers.AddPhotoToContact(c, cfg)
-			})
-			protected.GET("/contacts/:id/profile_picture", func(c *gin.Context) {
-				controllers.GetProfilePicture(c, cfg)
-			})
-			protected.DELETE("/contacts/:id/profile_picture", func(c *gin.Context) {
-				controllers.RemovePhotoFromContact(c, cfg)
-			})
+			// Contacts with their pictures, relationships and employment history, and the
+			// contact imports, are huma operations (RegisterOperations).
 
 			// Image proxy route (for fetching images from external URLs)
 			protected.GET("/proxy/image", middleware.ImageProxyRateLimitMiddleware(), controllers.ProxyImage)
@@ -264,6 +228,7 @@ func RegisterOperations(public, protected, admin huma.API) {
 	controllers.RegisterContactOperations(protected)
 	controllers.RegisterRelationshipOperations(protected)
 	controllers.RegisterEmploymentHistoryOperations(protected)
+	controllers.RegisterImportOperations(protected)
 	controllers.RegisterNoteOperations(protected)
 	controllers.RegisterTrashOperations(protected)
 	controllers.RegisterIcsFeedOperations(protected)

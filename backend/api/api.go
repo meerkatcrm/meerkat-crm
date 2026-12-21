@@ -45,6 +45,9 @@ import (
 func init() {
 	// Errors huma raises itself (validation, malformed JSON) use the AppError format.
 	huma.NewError = newError
+	// Uploads are parsed in memory up to Gin's own limit, not the adapter's 8 KiB:
+	// an import file would otherwise go through a temporary file on disk.
+	humagin.MultipartMaxMemory = 32 << 20
 }
 
 // NewSpec returns the OpenAPI document that every API mounted with it adds its

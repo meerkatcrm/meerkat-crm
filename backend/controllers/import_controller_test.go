@@ -6,7 +6,6 @@ import (
 	"image/jpeg"
 	"meerkat/clock"
 	"meerkat/config"
-	"meerkat/middleware"
 	"meerkat/models"
 	"meerkat/services"
 	"net/http"
@@ -48,12 +47,7 @@ func setupImport(t *testing.T) importFixture {
 
 	build := func(userID uint) *gin.Engine {
 		router := routerAs(db, userID, *cfg)
-		confirm := middleware.ValidateJSONMiddleware(&models.ImportConfirmRequest{})
-		router.POST("/import/upload", UploadCSVForImport)
-		router.POST("/import/preview", middleware.ValidateJSONMiddleware(&models.ImportPreviewRequest{}), PreviewImport)
-		router.POST("/import/confirm", confirm, ConfirmImport)
-		router.POST("/import/vcf/upload", func(c *gin.Context) { UploadVCFForImport(c, cfg) })
-		router.POST("/import/vcf/confirm", confirm, func(c *gin.Context) { ConfirmVCFImport(c, cfg) })
+		mountContacts(router)
 		return router
 	}
 	return importFixture{db: db, dir: dir, user: user, stranger: stranger, router: build(user.ID), strangerRouter: build(stranger.ID)}
@@ -80,13 +74,13 @@ func TestImportUpload_RejectsBadFiles(t *testing.T) {
 		content               []byte
 		reason                string
 	}{
-		"csv without file":    {"/import/upload", "wrong", "a.csv", []byte(testCSV), "No file uploaded"},
-		"csv wrong extension": {"/import/upload", "file", "a.txt", []byte(testCSV), "CSV"},
-		"csv oversize":        {"/import/upload", "file", "a.csv", make([]byte, services.MaxCSVSize+1), "too large"},
-		"csv empty":           {"/import/upload", "file", "a.csv", nil, ""},
-		"vcf without file":    {"/import/vcf/upload", "wrong", "a.vcf", []byte(testVCF), "No file uploaded"},
-		"vcf wrong extension": {"/import/vcf/upload", "file", "a.txt", []byte(testVCF), "VCF"},
-		"vcf oversize":        {"/import/vcf/upload", "file", "a.vcf", make([]byte, services.MaxVCFSize+1), "too large"},
+		"csv without file":    {"/contacts/import/upload", "wrong", "a.csv", []byte(testCSV), "File required"},
+		"csv wrong extension": {"/contacts/import/upload", "file", "a.txt", []byte(testCSV), "CSV"},
+		"csv oversize":        {"/contacts/import/upload", "file", "a.csv", make([]byte, services.MaxCSVSize+1), "too large"},
+		"csv empty":           {"/contacts/import/upload", "file", "a.csv", nil, ""},
+		"vcf without file":    {"/contacts/import/vcf/upload", "wrong", "a.vcf", []byte(testVCF), "File required"},
+		"vcf wrong extension": {"/contacts/import/vcf/upload", "file", "a.txt", []byte(testVCF), "VCF"},
+		"vcf oversize":        {"/contacts/import/vcf/upload", "file", "a.vcf", make([]byte, services.MaxVCFSize+1), "too large"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := setupImport(t)
@@ -103,7 +97,7 @@ func TestImportUpload_RejectsBadFiles(t *testing.T) {
 func TestVCFImport_GarbageImportsNothing(t *testing.T) {
 	f := setupImport(t)
 
-	w := doUpload(t, f.router, "/import/vcf/upload", "file", "a.vcf", []byte("this is not a vcard\nat all\n"))
+	w := doUpload(t, f.router, "/contacts/import/vcf/upload", "file", "a.vcf", []byte("this is not a vcard\nat all\n"))
 
 	assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
 	assert.Empty(t, f.contactsOf(t, f.user.ID))
@@ -112,7 +106,7 @@ func TestVCFImport_GarbageImportsNothing(t *testing.T) {
 func TestVCFImport_SuccessfulFlow(t *testing.T) {
 	f := setupImport(t)
 
-	w := doUpload(t, f.router, "/import/vcf/upload", "file", "contacts.VCF", []byte(testVCF))
+	w := doUpload(t, f.router, "/contacts/import/vcf/upload", "file", "contacts.VCF", []byte(testVCF))
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	preview := decodeJSON[models.ImportPreviewResponse](t, w)
 	assert.NotEmpty(t, preview.SessionID)
@@ -120,7 +114,7 @@ func TestVCFImport_SuccessfulFlow(t *testing.T) {
 	assert.Equal(t, 2, preview.ValidRows)
 	assert.Empty(t, f.contactsOf(t, f.user.ID), "the upload only previews")
 
-	w = doJSON(t, f.router, http.MethodPost, "/import/vcf/confirm", models.ImportConfirmRequest{
+	w = doJSON(t, f.router, http.MethodPost, "/contacts/import/vcf/confirm", models.ImportConfirmRequest{
 		SessionID: preview.SessionID,
 		Actions:   []models.RowImportAction{{RowIndex: 0, Action: "add"}, {RowIndex: 1, Action: "skip"}},
 	})
@@ -142,12 +136,12 @@ func TestVCFImport_DuplicateIsDetectedAndMerged(t *testing.T) {
 	existing := models.Contact{UserID: f.user.ID, Firstname: "Grace", Lastname: "Hopper", VCardUID: uid}
 	require.NoError(t, f.db.Create(&existing).Error)
 
-	w := doUpload(t, f.router, "/import/vcf/upload", "file", "a.vcf", []byte(testVCF))
+	w := doUpload(t, f.router, "/contacts/import/vcf/upload", "file", "a.vcf", []byte(testVCF))
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	preview := decodeJSON[models.ImportPreviewResponse](t, w)
 	assert.Equal(t, 1, preview.DuplicateCount)
 
-	w = doJSON(t, f.router, http.MethodPost, "/import/vcf/confirm", models.ImportConfirmRequest{
+	w = doJSON(t, f.router, http.MethodPost, "/contacts/import/vcf/confirm", models.ImportConfirmRequest{
 		SessionID: preview.SessionID,
 		Actions:   []models.RowImportAction{{RowIndex: 0, Action: "update"}},
 	})
@@ -163,7 +157,7 @@ func TestVCFImport_ContactOfAnotherUserIsNotADuplicate(t *testing.T) {
 	theirs := models.Contact{UserID: f.stranger.ID, Firstname: "Grace", Lastname: "Hopper", VCardUID: uid}
 	require.NoError(t, f.db.Create(&theirs).Error)
 
-	w := doUpload(t, f.router, "/import/vcf/upload", "file", "a.vcf", []byte(testVCF))
+	w := doUpload(t, f.router, "/contacts/import/vcf/upload", "file", "a.vcf", []byte(testVCF))
 
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.Zero(t, decodeJSON[models.ImportPreviewResponse](t, w).DuplicateCount)
@@ -176,11 +170,11 @@ func TestVCFImport_EmbeddedPhotoIsSaved(t *testing.T) {
 	card := "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Pic Ture\r\nN:Ture;Pic;;;\r\nPHOTO;ENCODING=b;TYPE=JPEG:" +
 		base64.StdEncoding.EncodeToString(photo.Bytes()) + "\r\nEND:VCARD\r\n"
 
-	w := doUpload(t, f.router, "/import/vcf/upload", "file", "a.vcf", []byte(card))
+	w := doUpload(t, f.router, "/contacts/import/vcf/upload", "file", "a.vcf", []byte(card))
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	preview := decodeJSON[models.ImportPreviewResponse](t, w)
 
-	w = doJSON(t, f.router, http.MethodPost, "/import/vcf/confirm", models.ImportConfirmRequest{SessionID: preview.SessionID, Actions: addAll(1)})
+	w = doJSON(t, f.router, http.MethodPost, "/contacts/import/vcf/confirm", models.ImportConfirmRequest{SessionID: preview.SessionID, Actions: addAll(1)})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	contacts := f.contactsOf(t, f.user.ID)
@@ -193,11 +187,11 @@ func TestVCFImport_EmbeddedPhotoIsSaved(t *testing.T) {
 
 func TestVCFImport_SessionOfAnotherUserCannotBeConfirmed(t *testing.T) {
 	f := setupImport(t)
-	w := doUpload(t, f.router, "/import/vcf/upload", "file", "a.vcf", []byte(testVCF))
+	w := doUpload(t, f.router, "/contacts/import/vcf/upload", "file", "a.vcf", []byte(testVCF))
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	sessionID := decodeJSON[models.ImportPreviewResponse](t, w).SessionID
 
-	w = doJSON(t, f.strangerRouter, http.MethodPost, "/import/vcf/confirm", models.ImportConfirmRequest{SessionID: sessionID, Actions: addAll(2)})
+	w = doJSON(t, f.strangerRouter, http.MethodPost, "/contacts/import/vcf/confirm", models.ImportConfirmRequest{SessionID: sessionID, Actions: addAll(2)})
 
 	assert.GreaterOrEqual(t, w.Code, 400)
 	assert.Less(t, w.Code, 500)
@@ -208,14 +202,14 @@ func TestVCFImport_SessionOfAnotherUserCannotBeConfirmed(t *testing.T) {
 
 func TestVCFImport_UnknownSession(t *testing.T) {
 	f := setupImport(t)
-	w := doJSON(t, f.router, http.MethodPost, "/import/vcf/confirm", models.ImportConfirmRequest{SessionID: "nope", Actions: addAll(1)})
+	w := doJSON(t, f.router, http.MethodPost, "/contacts/import/vcf/confirm", models.ImportConfirmRequest{SessionID: "nope", Actions: addAll(1)})
 	assert.GreaterOrEqual(t, w.Code, 400)
 	assert.Less(t, w.Code, 500)
 }
 
 func uploadCSVAndMap(t *testing.T, f importFixture) (string, []models.ColumnMapping) {
 	t.Helper()
-	w := doUpload(t, f.router, "/import/upload", "file", "people.CSV", []byte(testCSV))
+	w := doUpload(t, f.router, "/contacts/import/upload", "file", "people.CSV", []byte(testCSV))
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	upload := decodeJSON[models.ImportUploadResponse](t, w)
 	assert.Equal(t, []string{"First Name", "Last Name", "Email"}, upload.Headers)
@@ -228,13 +222,13 @@ func TestCSVImport_SuccessfulFlow(t *testing.T) {
 	f := setupImport(t)
 	sessionID, mappings := uploadCSVAndMap(t, f)
 
-	w := doJSON(t, f.router, http.MethodPost, "/import/preview", models.ImportPreviewRequest{SessionID: sessionID, Mappings: mappings})
+	w := doJSON(t, f.router, http.MethodPost, "/contacts/import/preview", models.ImportPreviewRequest{SessionID: sessionID, Mappings: mappings})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	preview := decodeJSON[models.ImportPreviewResponse](t, w)
 	assert.Equal(t, 2, preview.TotalRows)
 	assert.Equal(t, 2, preview.ValidRows)
 
-	w = doJSON(t, f.router, http.MethodPost, "/import/confirm", models.ImportConfirmRequest{SessionID: sessionID, Actions: addAll(2)})
+	w = doJSON(t, f.router, http.MethodPost, "/contacts/import/confirm", models.ImportConfirmRequest{SessionID: sessionID, Actions: addAll(2)})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.Equal(t, 2, decodeJSON[models.ImportResult](t, w).Created)
 
@@ -248,7 +242,7 @@ func TestCSVImport_ConfirmNeedsAPreview(t *testing.T) {
 	f := setupImport(t)
 	sessionID, _ := uploadCSVAndMap(t, f)
 
-	w := doJSON(t, f.router, http.MethodPost, "/import/confirm", models.ImportConfirmRequest{SessionID: sessionID, Actions: addAll(2)})
+	w := doJSON(t, f.router, http.MethodPost, "/contacts/import/confirm", models.ImportConfirmRequest{SessionID: sessionID, Actions: addAll(2)})
 
 	assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
 	assert.Empty(t, f.contactsOf(t, f.user.ID))
@@ -258,14 +252,14 @@ func TestCSVImport_SessionOfAnotherUserIsOffLimits(t *testing.T) {
 	f := setupImport(t)
 	sessionID, mappings := uploadCSVAndMap(t, f)
 
-	w := doJSON(t, f.strangerRouter, http.MethodPost, "/import/preview", models.ImportPreviewRequest{SessionID: sessionID, Mappings: mappings})
+	w := doJSON(t, f.strangerRouter, http.MethodPost, "/contacts/import/preview", models.ImportPreviewRequest{SessionID: sessionID, Mappings: mappings})
 	assert.GreaterOrEqual(t, w.Code, 400)
 	assert.NotContains(t, w.Body.String(), "Lovelace")
 
-	w = doJSON(t, f.router, http.MethodPost, "/import/preview", models.ImportPreviewRequest{SessionID: sessionID, Mappings: mappings})
+	w = doJSON(t, f.router, http.MethodPost, "/contacts/import/preview", models.ImportPreviewRequest{SessionID: sessionID, Mappings: mappings})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
-	w = doJSON(t, f.strangerRouter, http.MethodPost, "/import/confirm", models.ImportConfirmRequest{SessionID: sessionID, Actions: addAll(2)})
+	w = doJSON(t, f.strangerRouter, http.MethodPost, "/contacts/import/confirm", models.ImportConfirmRequest{SessionID: sessionID, Actions: addAll(2)})
 	assert.GreaterOrEqual(t, w.Code, 400)
 	assert.Empty(t, f.contactsOf(t, f.stranger.ID))
 	assert.Empty(t, f.contactsOf(t, f.user.ID))
@@ -274,9 +268,9 @@ func TestCSVImport_SessionOfAnotherUserIsOffLimits(t *testing.T) {
 func TestImport_RejectsMalformedRequests(t *testing.T) {
 	f := setupImport(t)
 
-	assert.Equal(t, http.StatusBadRequest, doJSON(t, f.router, http.MethodPost, "/import/preview", gin.H{"mappings": []any{}}).Code, "session_id is required")
-	assert.Equal(t, http.StatusBadRequest, doJSON(t, f.router, http.MethodPost, "/import/confirm", gin.H{"session_id": "x"}).Code, "actions are required")
-	assert.Equal(t, http.StatusBadRequest, doJSON(t, f.router, http.MethodPost, "/import/vcf/confirm", gin.H{
+	assert.Equal(t, http.StatusBadRequest, doJSON(t, f.router, http.MethodPost, "/contacts/import/preview", gin.H{"mappings": []any{}}).Code, "session_id is required")
+	assert.Equal(t, http.StatusBadRequest, doJSON(t, f.router, http.MethodPost, "/contacts/import/confirm", gin.H{"session_id": "x"}).Code, "actions are required")
+	assert.Equal(t, http.StatusBadRequest, doJSON(t, f.router, http.MethodPost, "/contacts/import/vcf/confirm", gin.H{
 		"session_id": "x", "actions": []gin.H{{"row_index": 0, "action": "explode"}},
 	}).Code, "unknown action")
 }
@@ -296,17 +290,17 @@ func TestSetImportClockIsUsedForSessionExpiry(t *testing.T) {
 func TestCSVImport_ConfirmAssignsCircles(t *testing.T) {
 	f := setupImport(t)
 	sessionID, mappings := uploadCSVAndMap(t, f)
-	w := doJSON(t, f.router, http.MethodPost, "/import/preview", models.ImportPreviewRequest{SessionID: sessionID, Mappings: mappings})
+	w := doJSON(t, f.router, http.MethodPost, "/contacts/import/preview", models.ImportPreviewRequest{SessionID: sessionID, Mappings: mappings})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	// A blank circle name is refused before anything is written, and the session survives.
-	w = doJSON(t, f.router, http.MethodPost, "/import/confirm", map[string]any{
+	w = doJSON(t, f.router, http.MethodPost, "/contacts/import/confirm", map[string]any{
 		"session_id": sessionID, "actions": addAll(2), "circles": []string{""},
 	})
 	assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
 	assert.Empty(t, f.contactsOf(t, f.user.ID))
 
-	w = doJSON(t, f.router, http.MethodPost, "/import/confirm", map[string]any{
+	w = doJSON(t, f.router, http.MethodPost, "/contacts/import/confirm", map[string]any{
 		"session_id": sessionID, "actions": addAll(2), "circles": []string{"Mathematicians"},
 	})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())

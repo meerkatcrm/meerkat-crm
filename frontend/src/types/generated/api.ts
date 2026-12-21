@@ -145,6 +145,205 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/contacts/import/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import the previewed CSV rows */
+        post: operations["confirm-csv-import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/import/monica/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import the fetched contacts and what belongs to them
+         * @description Photos are downloaded afterwards; the status reports them.
+         */
+        post: operations["confirm-monica-import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/import/monica/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a Monica instance and its API token, and count what it holds
+         * @description Starts an import session. The token is kept in memory only, until the session ends or expires. Next: the fetch, its status until the phase is ready, the preview, then the confirmation.
+         */
+        post: operations["connect-monica-import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/import/monica/fetch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start fetching the Monica account's data in the background */
+        post: operations["fetch-monica-import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/import/monica/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the fetched contacts with duplicates marked */
+        get: operations["preview-monica-import"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/import/monica/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** End a Monica import session and forget its API token */
+        delete: operations["cancel-monica-import"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/import/monica/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Report how far the fetch or the import is */
+        get: operations["get-monica-import-status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read the uploaded CSV rows as contacts and find duplicates */
+        post: operations["preview-csv-import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/import/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a CSV file of contacts and get its columns
+         * @description Starts an import session, which lives in memory for a limited time. Next: the preview with a contact field for each column, then the confirmation.
+         */
+        post: operations["upload-csv-import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/import/vcf/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import the uploaded vCards, with their photos */
+        post: operations["confirm-vcf-import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/import/vcf/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a vCard file and get its contacts with duplicates marked
+         * @description Starts an import session, which lives in memory for a limited time. Next: the confirmation.
+         */
+        post: operations["upload-vcf-import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/contacts/random": {
         parameters: {
             query?: never;
@@ -327,6 +526,31 @@ export interface paths {
         /** Add a note about a contact */
         post: operations["create-contact-note"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/{id}/profile_picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a contact's profile picture */
+        get: operations["get-contact-photo"];
+        put?: never;
+        /**
+         * Set a contact's profile picture
+         * @description Takes a JPEG, PNG or HEIC file of at most 10 MB. It is cropped to a square and stored as JPEG, with a thumbnail. Refused in demo mode.
+         */
+        post: operations["upload-contact-photo"];
+        /**
+         * Remove a contact's profile picture
+         * @description Refused in demo mode.
+         */
+        delete: operations["delete-contact-photo"];
         options?: never;
         head?: never;
         patch?: never;
@@ -668,6 +892,16 @@ export interface components {
             /** @enum {string} */
             type: "contact" | "relationship";
         };
+        ColumnMapping: {
+            /** @description Empty ignores the column */
+            contact_field?: string;
+            csv_column: string;
+            /**
+             * Format: int64
+             * @description Index (from 0) of the multi-value entry, which ties a value to its label or parts
+             */
+            group?: number;
+        };
         Contact: {
             /** Format: date-time */
             CreatedAt: string;
@@ -913,6 +1147,17 @@ export interface components {
         DuplicateList: {
             duplicates: components["schemas"]["DuplicatePair"][];
         };
+        DuplicateMatch: {
+            /** Format: int64 */
+            existing_contact_id: number;
+            existing_deleted: boolean;
+            existing_email: string;
+            existing_firstname: string;
+            existing_lastname: string;
+            existing_phone: string;
+            /** @enum {string} */
+            match_reason: "email" | "name" | "phone" | "vcard_uid";
+        } | null;
         DuplicatePair: {
             contacts: components["schemas"]["DuplicateContactSummary"][];
             reasons: ("name" | "email" | "phone")[];
@@ -980,6 +1225,65 @@ export interface components {
             /** @description Path of the feed on this server. It holds the secret token. */
             path: string;
         };
+        ImportConfirmBody: {
+            actions: components["schemas"]["RowImportAction"][];
+            circles?: string[] | null;
+            session_id: string;
+        } & {
+            [key: string]: unknown;
+        };
+        ImportPreviewBody: {
+            mappings: components["schemas"]["ColumnMapping"][];
+            session_id: string;
+        } & {
+            [key: string]: unknown;
+        };
+        ImportPreviewResponse: {
+            /** Format: int64 */
+            duplicate_count: number;
+            /** Format: int64 */
+            error_count: number;
+            rows: components["schemas"]["ImportRowPreview"][];
+            session_id: string;
+            /** Format: int64 */
+            total_rows: number;
+            /** Format: int64 */
+            valid_rows: number;
+        };
+        ImportResult: {
+            /** Format: int64 */
+            created: number;
+            errors: string[];
+            /** Format: int64 */
+            skipped: number;
+            skipped_rows?: components["schemas"]["SkippedRow"][];
+            /** Format: int64 */
+            total_processed: number;
+            /** Format: int64 */
+            updated: number;
+        };
+        ImportRowPreview: {
+            /** @description The existing contact the row probably repeats, or null */
+            duplicate_match: components["schemas"]["DuplicateMatch"];
+            /** @description The contact's fields as read from the row */
+            parsed_contact: {
+                [key: string]: unknown;
+            };
+            /** Format: int64 */
+            row_index: number;
+            /** @enum {string} */
+            suggested_action: "add" | "skip" | "update";
+            validation_errors: string[];
+        };
+        ImportUploadResponse: {
+            headers: string[];
+            /** Format: int64 */
+            row_count: number;
+            /** @description The first few rows */
+            sample_data: (string[] | null)[];
+            session_id: string;
+            suggested_mappings: components["schemas"]["ColumnMapping"][];
+        };
         IncomingRelationshipList: {
             incoming_relationships: components["schemas"]["Relationship"][];
         };
@@ -1008,6 +1312,148 @@ export interface components {
         };
         MessageBody: {
             message: string;
+        };
+        MonicaConfirmBody: {
+            actions: components["schemas"]["RowImportAction"][];
+            session_id: string;
+        } & {
+            [key: string]: unknown;
+        };
+        MonicaConnectBody: {
+            api_token: string;
+            base_url: string;
+        } & {
+            [key: string]: unknown;
+        };
+        MonicaConnectResponse: {
+            /** Format: int64 */
+            estimated_fetch_seconds: number;
+            session_id: string;
+            totals: components["schemas"]["MonicaEntityCounts"];
+        };
+        MonicaEntityCounts: {
+            /** Format: int64 */
+            activities: number;
+            /** Format: int64 */
+            calls: number;
+            /** Format: int64 */
+            contacts: number;
+            /** Format: int64 */
+            debts: number;
+            /** Format: int64 */
+            gifts: number;
+            /** Format: int64 */
+            notes: number;
+            /** Format: int64 */
+            reminders: number;
+            /** Format: int64 */
+            tasks: number;
+        };
+        MonicaFetchBody: {
+            collapse_reciprocal_relationships?: boolean;
+            include_extras?: boolean;
+            include_relationships?: boolean;
+            session_id: string;
+        } & {
+            [key: string]: unknown;
+        };
+        MonicaImportCancelled: {
+            /** @enum {string} */
+            status: "cancelled";
+        };
+        MonicaImportIssue: {
+            contact?: string;
+            /** Format: int64 */
+            count?: number;
+            detail?: string;
+            entity: string;
+            label?: string;
+            reason: string;
+            /** @enum {string} */
+            status: "skipped" | "failed";
+        };
+        MonicaImportResult: {
+            /** Format: int64 */
+            activities_created: number;
+            /** Format: int64 */
+            created: number;
+            errors: string[];
+            issues: components["schemas"]["MonicaImportIssue"][] | null;
+            /** Format: int64 */
+            notes_created: number;
+            /** Format: int64 */
+            photos_failed: number;
+            /** Format: int64 */
+            photos_queued: number;
+            /** Format: int64 */
+            photos_saved: number;
+            /** Format: int64 */
+            relationships_collapsed: number;
+            /** Format: int64 */
+            relationships_created: number;
+            /** Format: int64 */
+            reminders_created: number;
+            /** Format: int64 */
+            skipped: number;
+            skipped_rows?: components["schemas"]["SkippedRow"][];
+            /** Format: int64 */
+            total_processed: number;
+            /** Format: int64 */
+            updated: number;
+        };
+        MonicaImportRowPreview: {
+            /** @description The existing contact the row probably repeats, or null */
+            duplicate_match: components["schemas"]["DuplicateMatch"];
+            has_photo: boolean;
+            /** @description The contact's fields as read from the row */
+            parsed_contact: {
+                [key: string]: unknown;
+            };
+            related: components["schemas"]["MonicaRowRelatedCounts"];
+            /** Format: int64 */
+            row_index: number;
+            /** @enum {string} */
+            suggested_action: "add" | "skip" | "update";
+            validation_errors: string[];
+        };
+        MonicaImportStatus: {
+            error?: string;
+            /** @enum {string} */
+            phase: "connecting" | "fetching_contacts" | "fetching_activities" | "fetching_notes" | "fetching_reminders" | "fetching_extras" | "fetching_relationships" | "building_preview" | "ready" | "importing" | "importing_photos" | "done" | "failed";
+            /** Format: int64 */
+            phase_done: number;
+            /** Format: int64 */
+            phase_total: number;
+            result?: components["schemas"]["MonicaImportResult"];
+            session_id: string;
+        };
+        MonicaPreviewResponse: {
+            /** Format: int64 */
+            duplicate_count: number;
+            /** Format: int64 */
+            error_count: number;
+            rows: components["schemas"]["MonicaImportRowPreview"][];
+            session_id: string;
+            /** Format: int64 */
+            total_rows: number;
+            totals: components["schemas"]["MonicaRowRelatedCounts"];
+            /** Format: int64 */
+            valid_rows: number;
+        };
+        MonicaRowRelatedCounts: {
+            /** Format: int64 */
+            activities: number;
+            /** Format: int64 */
+            extra_notes: number;
+            /** Format: int64 */
+            notes: number;
+            /** Format: int64 */
+            relationships: number;
+            /** Format: int64 */
+            reminders: number;
+        };
+        MonicaSessionRef: {
+            session_id: string;
         };
         Note: {
             /** Format: date-time */
@@ -1123,6 +1569,15 @@ export interface components {
             remind_at: string;
             reoccur_from_completion: boolean | null;
         };
+        RowImportAction: {
+            /** @enum {string} */
+            action: "skip" | "add" | "update";
+            /**
+             * Format: int64
+             * @description The row, as the preview numbers it (from 0)
+             */
+            row_index: number;
+        };
         SearchActivity: {
             /** @description The names of the contacts that took part */
             contacts: string[] | null;
@@ -1193,6 +1648,15 @@ export interface components {
             /** @description The searched text was found here */
             match: boolean;
             text: string;
+        };
+        SkippedRow: {
+            detail?: string;
+            error?: string;
+            name: string;
+            /** @enum {string} */
+            reason: "skipped" | "invalid" | "failed";
+            /** Format: int64 */
+            row: number;
         };
         SourceContact: {
             /** Format: int64 */
@@ -1550,6 +2014,378 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "confirm-csv-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportConfirmBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "confirm-monica-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonicaConfirmBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonicaImportResult"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "connect-monica-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonicaConnectBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonicaConnectResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "fetch-monica-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonicaFetchBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonicaSessionRef"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "preview-monica-import": {
+        parameters: {
+            query: {
+                /** @description The import session */
+                session_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonicaPreviewResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "cancel-monica-import": {
+        parameters: {
+            query: {
+                /** @description The import session */
+                session_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonicaImportCancelled"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-monica-import-status": {
+        parameters: {
+            query: {
+                /** @description The import session */
+                session_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonicaImportStatus"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "preview-csv-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportPreviewBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPreviewResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "upload-csv-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description The file to import
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportUploadResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "confirm-vcf-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportConfirmBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "upload-vcf-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description The file to import
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPreviewResponse"];
                 };
             };
             /** @description Error */
@@ -2054,6 +2890,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NoteSaved"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-contact-photo": {
+        parameters: {
+            query?: {
+                /** @description true for the 48 pixel thumbnail instead of the picture */
+                thumbnail?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture, a JPEG file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "upload-contact-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description The picture. Without it nothing changes
+                     */
+                    photo?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contact"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "delete-contact-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contact"];
                 };
             };
             /** @description Error */

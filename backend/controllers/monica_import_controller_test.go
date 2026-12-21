@@ -117,16 +117,8 @@ func setupMonicaRouter(t *testing.T) (*gorm.DB, *gin.Engine, *config.Config) {
 	db, router := setupRouter()
 	cfg := &config.Config{ProfilePhotoDir: t.TempDir()}
 
-	router.POST("/import/monica/connect", withValidated(func() any { return &models.MonicaConnectRequest{} }), func(c *gin.Context) {
-		ConnectMonicaImport(c, cfg)
-	})
-	router.POST("/import/monica/fetch", withValidated(func() any { return &models.MonicaFetchRequest{} }), StartMonicaFetch)
-	router.GET("/import/monica/status", GetMonicaImportStatus)
-	router.GET("/import/monica/preview", GetMonicaImportPreview)
-	router.POST("/import/monica/confirm", withValidated(func() any { return &models.MonicaConfirmRequest{} }), func(c *gin.Context) {
-		ConfirmMonicaImport(c, cfg)
-	})
-	router.DELETE("/import/monica/session", CancelMonicaImport)
+	router.Use(func(c *gin.Context) { c.Set("cfg", *cfg) })
+	mountContacts(router)
 
 	return db, router, cfg
 }
@@ -152,14 +144,14 @@ func getPath(router *gin.Engine, path string) *httptest.ResponseRecorder {
 func runMonicaImportFlow(t *testing.T, router *gin.Engine, serverURL string) (string, models.MonicaPreviewResponse) {
 	t.Helper()
 
-	w := postJSON(router, "/import/monica/connect", models.MonicaConnectRequest{BaseURL: serverURL, APIToken: "good-token"})
+	w := postJSON(router, "/contacts/import/monica/connect", models.MonicaConnectRequest{BaseURL: serverURL, APIToken: "good-token"})
 	assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	var connectResp models.MonicaConnectResponse
 	assert.NoError(t, json.Unmarshal(w.Body.Bytes(), &connectResp))
 	assert.Equal(t, 3, connectResp.Totals.Contacts)
 	assert.NotEmpty(t, connectResp.SessionID)
 
-	w = postJSON(router, "/import/monica/fetch", models.MonicaFetchRequest{
+	w = postJSON(router, "/contacts/import/monica/fetch", models.MonicaFetchRequest{
 		SessionID: connectResp.SessionID, IncludeRelationships: true, IncludeExtras: true,
 	})
 	assert.Equal(t, http.StatusAccepted, w.Code, w.Body.String())
@@ -167,7 +159,7 @@ func runMonicaImportFlow(t *testing.T, router *gin.Engine, serverURL string) (st
 	deadline := time.Now().Add(10 * time.Second)
 	var status models.MonicaImportStatus
 	for {
-		w = getPath(router, "/import/monica/status?session_id="+connectResp.SessionID)
+		w = getPath(router, "/contacts/import/monica/status?session_id="+connectResp.SessionID)
 		assert.Equal(t, http.StatusOK, w.Code)
 		assert.NoError(t, json.Unmarshal(w.Body.Bytes(), &status))
 		if status.Phase == models.MonicaPhaseReady || status.Phase == models.MonicaPhaseFailed {
@@ -180,7 +172,7 @@ func runMonicaImportFlow(t *testing.T, router *gin.Engine, serverURL string) (st
 	}
 	assert.Equal(t, models.MonicaPhaseReady, status.Phase, status.Error)
 
-	w = getPath(router, "/import/monica/preview?session_id="+connectResp.SessionID)
+	w = getPath(router, "/contacts/import/monica/preview?session_id="+connectResp.SessionID)
 	assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	var preview models.MonicaPreviewResponse
 	assert.NoError(t, json.Unmarshal(w.Body.Bytes(), &preview))
@@ -221,7 +213,7 @@ func TestMonicaImportEndToEnd(t *testing.T) {
 	assert.Equal(t, 1, adaRow.Related.ExtraNotes)
 
 	// Confirm: add Ada, update Bob.
-	w := postJSON(router, "/import/monica/confirm", models.MonicaConfirmRequest{
+	w := postJSON(router, "/contacts/import/monica/confirm", models.MonicaConfirmRequest{
 		SessionID: sessionID,
 		Actions: []models.RowImportAction{
 			{RowIndex: adaRow.RowIndex, Action: "add"},
@@ -297,7 +289,7 @@ func TestMonicaImportRerunIsIdempotent(t *testing.T) {
 			}
 			actions = append(actions, models.RowImportAction{RowIndex: row.RowIndex, Action: action})
 		}
-		w := postJSON(router, "/import/monica/confirm", models.MonicaConfirmRequest{SessionID: sessionID, Actions: actions})
+		w := postJSON(router, "/contacts/import/monica/confirm", models.MonicaConfirmRequest{SessionID: sessionID, Actions: actions})
 		assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	}
 
@@ -324,7 +316,7 @@ func TestMonicaConnectRejectsBadToken(t *testing.T) {
 	defer server.Close()
 
 	_, router, _ := setupMonicaRouter(t)
-	w := postJSON(router, "/import/monica/connect", models.MonicaConnectRequest{BaseURL: server.URL, APIToken: "wrong"})
+	w := postJSON(router, "/contacts/import/monica/connect", models.MonicaConnectRequest{BaseURL: server.URL, APIToken: "wrong"})
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 	assert.Contains(t, w.Body.String(), "api_token")
 }
@@ -335,7 +327,7 @@ func TestMonicaSessionOwnershipEnforced(t *testing.T) {
 
 	db, router, _ := setupMonicaRouter(t)
 
-	w := postJSON(router, "/import/monica/connect", models.MonicaConnectRequest{BaseURL: server.URL, APIToken: "good-token"})
+	w := postJSON(router, "/contacts/import/monica/connect", models.MonicaConnectRequest{BaseURL: server.URL, APIToken: "good-token"})
 	assert.Equal(t, http.StatusOK, w.Code)
 	var connectResp models.MonicaConnectResponse
 	assert.NoError(t, json.Unmarshal(w.Body.Bytes(), &connectResp))
@@ -349,13 +341,13 @@ func TestMonicaSessionOwnershipEnforced(t *testing.T) {
 		c.Set("userID", otherUser.ID)
 		c.Next()
 	})
-	otherRouter.GET("/import/monica/status", GetMonicaImportStatus)
+	mountContacts(otherRouter)
 
-	w = getPath(otherRouter, "/import/monica/status?session_id="+connectResp.SessionID)
+	w = getPath(otherRouter, "/contacts/import/monica/status?session_id="+connectResp.SessionID)
 	assert.Equal(t, http.StatusUnauthorized, w.Code)
 
 	// Unknown sessions 404.
-	w = getPath(router, "/import/monica/status?session_id=doesnotexist")
+	w = getPath(router, "/contacts/import/monica/status?session_id=doesnotexist")
 	assert.Equal(t, http.StatusNotFound, w.Code)
 }
 
@@ -365,16 +357,16 @@ func TestMonicaCancelDropsSession(t *testing.T) {
 
 	_, router, _ := setupMonicaRouter(t)
 
-	w := postJSON(router, "/import/monica/connect", models.MonicaConnectRequest{BaseURL: server.URL, APIToken: "good-token"})
+	w := postJSON(router, "/contacts/import/monica/connect", models.MonicaConnectRequest{BaseURL: server.URL, APIToken: "good-token"})
 	assert.Equal(t, http.StatusOK, w.Code)
 	var connectResp models.MonicaConnectResponse
 	assert.NoError(t, json.Unmarshal(w.Body.Bytes(), &connectResp))
 
-	req := httptest.NewRequest(http.MethodDelete, "/import/monica/session?session_id="+connectResp.SessionID, nil)
+	req := httptest.NewRequest(http.MethodDelete, "/contacts/import/monica/session?session_id="+connectResp.SessionID, nil)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
 	assert.Equal(t, http.StatusOK, rec.Code)
 
-	w = getPath(router, "/import/monica/status?session_id="+connectResp.SessionID)
+	w = getPath(router, "/contacts/import/monica/status?session_id="+connectResp.SessionID)
 	assert.Equal(t, http.StatusNotFound, w.Code)
 }

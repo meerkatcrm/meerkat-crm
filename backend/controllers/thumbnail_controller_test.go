@@ -39,9 +39,8 @@ func newThumbEnv(t *testing.T) *thumbEnv {
 	e.other = models.User{Username: "other", Email: "o@example.com", Password: "x"}
 	require.NoError(t, db.Create(&e.other).Error)
 	cfg := &config.Config{ProfilePhotoDir: e.dir}
+	r.Use(func(c *gin.Context) { c.Set("cfg", *cfg) })
 	mountContacts(r)
-	r.GET("/contacts/:id/picture", func(c *gin.Context) { GetProfilePicture(c, cfg) })
-	r.POST("/contacts/:id/picture", func(c *gin.Context) { AddPhotoToContact(c, cfg) })
 	r.GET("/graph", GetGraph)
 	return e
 }
@@ -63,7 +62,7 @@ func TestThumbnailIsServedFromItsFileWithETagAndCache(t *testing.T) {
 	theirs := models.Contact{UserID: e.other.ID, Firstname: "B", PhotoThumbnailFile: "abc_thumb.jpg"}
 	none := models.Contact{UserID: e.me.ID, Firstname: "C"}
 	require.NoError(t, e.db.Create(&[]*models.Contact{&mine, &theirs, &none}).Error)
-	path := func(id uint) string { return "/contacts/" + strconv.Itoa(int(id)) + "/picture?thumbnail=true" }
+	path := func(id uint) string { return "/contacts/" + strconv.Itoa(int(id)) + "/profile_picture?thumbnail=true" }
 
 	w := e.get(path(mine.ID))
 	require.Equal(t, http.StatusOK, w.Code)
@@ -92,7 +91,7 @@ func TestThumbnailFileNameCannotEscapeTheDirectory(t *testing.T) {
 	for _, name := range []string{"../secret.txt", secret, "sub/x.jpg", `..\secret.txt`} {
 		c := models.Contact{UserID: e.me.ID, Firstname: "X", PhotoThumbnailFile: name}
 		require.NoError(t, e.db.Create(&c).Error)
-		w := e.get("/contacts/" + strconv.Itoa(int(c.ID)) + "/picture?thumbnail=true")
+		w := e.get("/contacts/" + strconv.Itoa(int(c.ID)) + "/profile_picture?thumbnail=true")
 		assert.NotEqual(t, http.StatusOK, w.Code, name)
 		assert.NotContains(t, w.Body.String(), "secret", name)
 	}
@@ -102,7 +101,7 @@ func TestThumbnailFallsBackToTheLegacyDatabaseCopy(t *testing.T) {
 	e := newThumbEnv(t)
 	c := models.Contact{UserID: e.me.ID, Firstname: "Old", LegacyThumbnail: "data:image/jpeg;base64,anBlZ2J5dGVz"}
 	require.NoError(t, e.db.Create(&c).Error)
-	w := e.get("/contacts/" + strconv.Itoa(int(c.ID)) + "/picture?thumbnail=true")
+	w := e.get("/contacts/" + strconv.Itoa(int(c.ID)) + "/profile_picture?thumbnail=true")
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Equal(t, "jpegbytes", w.Body.String())
 }
@@ -149,7 +148,7 @@ func TestUploadWritesAThumbnailFileAndReplacingRemovesTheOldOnes(t *testing.T) {
 	upload := func() *httptest.ResponseRecorder {
 		var body bytes.Buffer
 		contentType := newMultipart(&body, img.Bytes())
-		req := httptest.NewRequest("POST", "/contacts/"+strconv.Itoa(int(c.ID))+"/picture", &body)
+		req := httptest.NewRequest("POST", "/contacts/"+strconv.Itoa(int(c.ID))+"/profile_picture", &body)
 		req.Header.Set("Content-Type", contentType)
 		w := httptest.NewRecorder()
 		e.r.ServeHTTP(w, req)

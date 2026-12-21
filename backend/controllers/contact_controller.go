@@ -76,6 +76,7 @@ func RegisterContactOperations(a huma.API) {
 		Description: "Adds or removes circles, sets text fields, or archives and restores. At least one change is required.",
 	}, bulkUpdateContacts)
 	registerDuplicateOperations(a, tags)
+	registerPhotoOperations(a, tags)
 }
 
 // ContactBody is the request body that creates or replaces a contact.
