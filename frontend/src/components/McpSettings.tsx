@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Alert,
@@ -33,7 +33,10 @@ export default function McpSettings() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
+  const copiedTimer = useRef<number | undefined>(undefined);
   const url = new URL(`${API_BASE_URL}/mcp`, window.location.origin).href;
+
+  useEffect(() => () => window.clearTimeout(copiedTimer.current), []);
 
   useEffect(() => {
     getCurrentUser()
@@ -55,7 +58,7 @@ export default function McpSettings() {
   const handleCopy = async () => {
     if (await copyToClipboard(url)) {
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      copiedTimer.current = window.setTimeout(() => setCopied(false), 2000);
     } else {
       showError(t('apiTokens.createdDialog.copyFailed'));
     }

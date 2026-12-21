@@ -47,7 +47,7 @@ const (
 	mcpUpcomingDays     = 14
 	mcpMaxUpcomingDays  = 28 // BirthdaysThisAndNextMonth covers no more on 31 January
 	mcpSearchResultsMax = "10"
-	mcpMaxReminders     = 50 // the most reminders upcoming lists; the longest overdue are left out first
+	mcpMaxReminders     = 50 // the most reminders in an answer; upcoming leaves the longest overdue out first
 )
 
 // MCPHandler serves the Model Context Protocol over HTTP: one JSON answer per POST, no
@@ -306,7 +306,7 @@ func (s mcpSession) contact(id uint, history int) (*mcpContact, error) {
 	c, appErr := loadOwned[models.Contact](r.db.Omit("photo", "photo_thumbnail", "vcard_extra").
 		Preload("Relationships", "relationships.user_id = ?", r.userID).
 		Preload("Reminders", func(db *gorm.DB) *gorm.DB {
-			return db.Where("reminders.user_id = ? AND completed = ?", r.userID, false).Order("remind_at")
+			return db.Where("reminders.user_id = ? AND completed = ?", r.userID, false).Order("remind_at").Limit(mcpMaxReminders)
 		}), r.userID, id, "Contact")
 	if appErr != nil {
 		return nil, appErr
