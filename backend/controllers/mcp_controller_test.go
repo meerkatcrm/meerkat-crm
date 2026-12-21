@@ -193,6 +193,7 @@ func TestMCPUpdateContactKeepsTheOtherFields(t *testing.T) {
 	// A call that names no field saves nothing.
 	m.ok("update_contact", map[string]any{"contact_id": before.ID})
 	m.ok("update_contact", map[string]any{"contact_id": before.ID, "circles": []string{}})
+	m.ok("update_contact", map[string]any{"contact_id": before.ID, "add_phone": "+49170111222", "food_preference": "Vegan"})
 	var untouched models.Contact
 	require.NoError(t, m.db.First(&untouched, before.ID).Error)
 	assert.Equal(t, after.ETag, untouched.ETag)
@@ -246,6 +247,13 @@ func TestMCPNotesActivitiesAndReminders(t *testing.T) {
 	assert.Len(t, found["notes"], 1)
 	assert.Equal(t, "Anna Meyer", found["notes"].([]any)[0].(map[string]any)["contact"])
 	assert.Empty(t, found["activities"])
+	assert.NotContains(t, found, "more_results")
+	for range 11 {
+		m.ok("add_note", map[string]any{"contact_id": anna.ID, "text": "Hamburg again"})
+	}
+	found = m.ok("search", map[string]any{"query": "hamburg"})
+	assert.Len(t, found["notes"], 10)
+	assert.Equal(t, true, found["more_results"])
 
 	// Wrong input and other people's contacts are refused, with a message for the assistant.
 	for tool, arguments := range map[string]map[string]any{

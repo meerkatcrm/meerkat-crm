@@ -13,6 +13,7 @@ import (
 	"meerkat/models"
 	"meerkat/services"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -392,7 +393,11 @@ func (s mcpSession) search(in mcpSearchInput) (any, error) {
 	for _, a := range found.Body.Activities.Items {
 		activities = append(activities, mcpActivity{Date: a.Date.Format(time.DateOnly), Title: text(a.Title), Text: text(a.Snippet), With: a.Contacts})
 	}
-	return map[string]any{"contacts": contacts, "notes": notes, "activities": activities}, nil
+	answer := map[string]any{"contacts": contacts, "notes": notes, "activities": activities}
+	if b := found.Body; b.Contacts.Total > int64(len(contacts)) || b.Notes.Total > int64(len(notes)) || b.Activities.Total > int64(len(activities)) {
+		answer["more_results"] = true // there is no second page: the assistant narrows the query
+	}
+	return answer, nil
 }
 
 type mcpUpcomingInput struct {
@@ -622,11 +627,6 @@ func (s mcpSession) updateContact(in mcpUpdateContactInput) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Nothing given, nothing saved: a save would still tell the webhooks of an update.
-	// Judged by what applyTo lays over the contact, so an empty circles list counts as nothing.
-	if given, err := json.Marshal(in.mcpContactFields); err == nil && string(given) == "{}" {
-		return s.contact(in.ContactID, 0)
-	}
 	contact, appErr := loadOwned[models.Contact](r.db.Omit("photo", "photo_thumbnail", "vcard_extra"), r.userID, in.ContactID, "Contact")
 	if appErr != nil {
 		return nil, appErr
@@ -642,8 +642,13 @@ func (s mcpSession) updateContact(in mcpUpdateContactInput) (any, error) {
 	if err != nil {
 		return nil, apperrors.ErrInternal("Could not read the contact").WithError(err)
 	}
+	before := body.ContactInput
 	if err := in.applyTo(&body); err != nil {
 		return nil, err
+	}
+	// Nothing changed, nothing saved: a save would still tell the webhooks of an update.
+	if reflect.DeepEqual(before, body.ContactInput) {
+		return s.contact(in.ContactID, 0)
 	}
 	if _, err := updateContact(s.ctx, &idContactBodyInput{ID: in.ContactID, Body: body}); err != nil {
 		return nil, err
