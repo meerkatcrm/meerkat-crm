@@ -1,28 +1,20 @@
 import { apiJson } from './client';
+import type { components } from '../types/generated/api';
 
-export interface Webhook {
-  id: number;
+type Schemas = components['schemas'];
+
+export type Webhook = Schemas['Webhook'];
+
+export type WebhookCreateResponse = Schemas['WebhookCreated'];
+
+export type WebhookDelivery = Schemas['WebhookDelivery'];
+
+/** The form's values. The API takes only the event names in its spec. */
+interface WebhookInput {
   name: string;
   url: string;
   events: string[];
   is_active: boolean;
-  created_at: string;
-}
-
-export interface WebhookCreateResponse extends Webhook {
-  secret: string;
-}
-
-export interface WebhookDelivery {
-  id: number;
-  event_type: string;
-  status_code: number | null;
-  error: string | null;
-  attempts: number;
-  /** pending: waiting for a (re)try; delivered; dead: gave up after the last try. */
-  status: 'pending' | 'delivered' | 'dead';
-  next_retry_at: string | null;
-  created_at: string;
 }
 
 export async function getWebhooks(): Promise<Webhook[]> {
@@ -32,12 +24,7 @@ export async function getWebhooks(): Promise<Webhook[]> {
   return data?.webhooks || [];
 }
 
-export async function createWebhook(input: {
-  name: string;
-  url: string;
-  events: string[];
-  is_active: boolean;
-}): Promise<WebhookCreateResponse> {
+export async function createWebhook(input: WebhookInput): Promise<WebhookCreateResponse> {
   return apiJson<WebhookCreateResponse>('/webhooks', {
     method: 'POST',
     body: JSON.stringify(input),
@@ -47,7 +34,7 @@ export async function createWebhook(input: {
 
 export async function updateWebhook(
   id: number,
-  input: { name: string; url: string; events: string[]; is_active: boolean }
+  input: WebhookInput
 ): Promise<Webhook> {
   return apiJson<Webhook>(`/webhooks/${id}`, {
     method: 'PUT',

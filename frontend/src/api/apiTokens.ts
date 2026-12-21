@@ -1,16 +1,11 @@
 import { apiJson } from './client';
+import type { components } from '../types/generated/api';
 
-export interface ApiToken {
-  id: number;
-  name: string;
-  created_at: string;
-  last_used_at: string | null;
-  revoked_at: string | null;
-}
+type Schemas = components['schemas'];
 
-export interface ApiTokenCreateResponse extends ApiToken {
-  token: string;
-}
+export type ApiToken = Schemas['ApiToken'];
+
+export type ApiTokenCreateResponse = Schemas['ApiTokenCreated'];
 
 export interface ApiTokensListResponse {
   tokens: ApiToken[];

@@ -1,261 +1,254 @@
 package controllers
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/base64"
-	"errors"
+	"meerkat/api"
 	apperrors "meerkat/errors"
-	"meerkat/middleware"
 	"meerkat/models"
 	"meerkat/services"
 	"net/http"
-	"strconv"
+	"time"
 
-	"github.com/gin-gonic/gin"
-	"gorm.io/gorm"
+	"github.com/danielgtaylor/huma/v2"
 )
 
-func ListWebhooks(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	var webhooks []models.Webhook
-	if err := db.Where("user_id = ?", userID).Order("created_at DESC").Find(&webhooks).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("query"))
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"webhooks": toWebhookResponses(webhooks)})
+// RegisterWebhookOperations adds the webhook operations to a, the authenticated API.
+func RegisterWebhookOperations(a huma.API) {
+	tags := []string{"webhooks"}
+	api.Register(a, huma.Operation{
+		OperationID: "list-webhooks", Method: http.MethodGet, Path: "/webhooks",
+		Summary: "List the webhooks, the newest first", Tags: tags,
+	}, listWebhooks)
+	api.Register(a, huma.Operation{
+		OperationID: "create-webhook", Method: http.MethodPost, Path: "/webhooks", DefaultStatus: http.StatusCreated,
+		Summary: "Add a webhook", Tags: tags,
+		Description: "The answer is the only place the signing secret appears. A user can have 20 webhooks.",
+	}, createWebhook)
+	api.Register(a, huma.Operation{
+		OperationID: "get-webhook", Method: http.MethodGet, Path: "/webhooks/{id}",
+		Summary: "Get a webhook", Tags: tags,
+	}, getWebhook)
+	api.Register(a, huma.Operation{
+		OperationID: "update-webhook", Method: http.MethodPut, Path: "/webhooks/{id}",
+		Summary: "Replace a webhook's name, URL and events", Tags: tags,
+		Description: "The secret stays as it is.",
+	}, updateWebhook)
+	api.Register(a, huma.Operation{
+		OperationID: "delete-webhook", Method: http.MethodDelete, Path: "/webhooks/{id}",
+		Summary: "Delete a webhook", Tags: tags,
+	}, deleteWebhook)
+	api.Register(a, huma.Operation{
+		OperationID: "test-webhook", Method: http.MethodPost, Path: "/webhooks/{id}/test",
+		Summary: "Send a test event to a webhook", Tags: tags,
+		Description: "Answers 200 with the delivery, also when the receiving server failed: see its status.",
+	}, testWebhook)
+	api.Register(a, huma.Operation{
+		OperationID: "list-webhook-deliveries", Method: http.MethodGet, Path: "/webhooks/{id}/deliveries",
+		Summary: "List a webhook's latest 50 deliveries, the newest first", Tags: tags,
+	}, listWebhookDeliveries)
 }
 
 const maxWebhooksPerUser = 20
 
-func CreateWebhook(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
+// WebhookBody is the request body that creates or replaces a webhook.
+type WebhookBody struct {
+	api.AcceptUnknownFields
+	Name     string   `json:"name" validate:"required,min=1,max=200" maxLength:"200"`
+	URL      string   `json:"url" validate:"required,http_url" doc:"Where the events are sent, an http or https address"`
+	Events   []string `json:"events" nullable:"false" minItems:"1" validate:"required,min=1" enum:"contact.created,contact.updated,contact.deleted,contact.restored,note.created,note.updated,note.deleted,activity.created,activity.updated,activity.deleted,reminder.triggered,birthday.occurred,employment_history.created,employment_history.updated,employment_history.deleted" doc:"The events to send"`
+	IsActive *bool    `json:"is_active,omitempty" nullable:"true" doc:"Left out, a new webhook is active and an existing one stays as it is"`
+}
 
+func (b *WebhookBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {
+	return api.ValidateBody(prefix, b)
+}
+
+type idWebhookBodyInput struct {
+	ID   uint `path:"id" minimum:"1"`
+	Body WebhookBody
+}
+
+// Webhook is an address that gets the user's events, without its secret.
+type Webhook struct {
+	ID        uint      `json:"id"`
+	Name      string    `json:"name"`
+	URL       string    `json:"url"`
+	Events    []string  `json:"events" nullable:"false"`
+	IsActive  bool      `json:"is_active"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+func toWebhook(wh models.Webhook) Webhook {
+	return Webhook{
+		ID: wh.ID, Name: wh.Name, URL: wh.URL, Events: mapSlice(wh.Events, same),
+		IsActive: wh.IsActive, CreatedAt: wh.CreatedAt,
+	}
+}
+
+// WebhookCreated is a new webhook with its secret, which is shown only once.
+type WebhookCreated struct {
+	ID        uint      `json:"id"`
+	Name      string    `json:"name"`
+	URL       string    `json:"url"`
+	Events    []string  `json:"events" nullable:"false"`
+	IsActive  bool      `json:"is_active"`
+	CreatedAt time.Time `json:"created_at"`
+	Secret    string    `json:"secret" doc:"The key that signs each delivery"`
+}
+
+// WebhookList is the caller's webhooks.
+type WebhookList struct {
+	Webhooks []Webhook `json:"webhooks" nullable:"false"`
+}
+
+// WebhookDelivery is one event sent, or still to be sent, to a webhook.
+type WebhookDelivery struct {
+	ID          uint       `json:"id"`
+	WebhookID   uint       `json:"webhook_id"`
+	EventType   string     `json:"event_type"`
+	StatusCode  *int       `json:"status_code" nullable:"true" doc:"The receiving server's answer, null when it gave none"`
+	Error       *string    `json:"error" nullable:"true"`
+	Attempts    int        `json:"attempts"`
+	NextRetryAt *time.Time `json:"next_retry_at" nullable:"true"`
+	Status      string     `json:"status" enum:"pending,delivered,dead" doc:"pending: waiting for a try or retry; dead: given up after the last try"`
+	CreatedAt   time.Time  `json:"created_at"`
+}
+
+func toWebhookDelivery(d models.WebhookDelivery) WebhookDelivery {
+	return WebhookDelivery{
+		ID: d.ID, WebhookID: d.WebhookID, EventType: d.EventType, StatusCode: d.StatusCode, Error: d.Error,
+		Attempts: d.Attempts, NextRetryAt: d.NextRetryAt, Status: d.Status, CreatedAt: d.CreatedAt,
+	}
+}
+
+// WebhookTested is the delivery a test made.
+type WebhookTested struct {
+	Delivery WebhookDelivery `json:"delivery"`
+}
+
+// WebhookDeliveryList is a webhook's latest deliveries.
+type WebhookDeliveryList struct {
+	Deliveries []WebhookDelivery `json:"deliveries" nullable:"false"`
+}
+
+func listWebhooks(ctx context.Context, _ *struct{}) (*out[WebhookList], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var webhooks []models.Webhook
+	if err := r.db.Where("user_id = ?", r.userID).Order("created_at DESC").Find(&webhooks).Error; err != nil {
+		return nil, apperrors.ErrDatabase("query").WithError(err)
+	}
+	return respond(WebhookList{Webhooks: mapSlice(webhooks, toWebhook)}), nil
+}
+
+func createWebhook(ctx context.Context, in *struct{ Body WebhookBody }) (*out[WebhookCreated], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
 	var count int64
-	if err := db.Model(&models.Webhook{}).Where("user_id = ? AND deleted_at IS NULL", userID).Count(&count).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("count"))
-		return
+	if err := r.db.Model(&models.Webhook{}).Where("user_id = ?", r.userID).Count(&count).Error; err != nil {
+		return nil, apperrors.ErrDatabase("count").WithError(err)
 	}
 	if count >= maxWebhooksPerUser {
-		apperrors.AbortWithError(c, apperrors.ErrConflict("maximum of 20 webhooks per user reached"))
-		return
+		return nil, apperrors.ErrConflict("maximum of 20 webhooks per user reached")
 	}
 
-	input, appErr := middleware.GetValidated[models.WebhookInput](c)
-	if appErr != nil {
-		apperrors.AbortWithError(c, appErr)
-		return
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return nil, apperrors.ErrInternal("secret generation failed")
 	}
-
-	secret, err := generateSecret()
-	if err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrInternal("secret generation failed"))
-		return
-	}
-
 	wh := models.Webhook{
-		UserID:   userID,
-		Name:     input.Name,
-		URL:      input.URL,
-		Events:   input.Events,
-		Secret:   secret,
-		IsActive: input.IsActive == nil || *input.IsActive,
+		UserID: r.userID, Name: in.Body.Name, URL: in.Body.URL, Events: in.Body.Events,
+		Secret:   base64.RawURLEncoding.EncodeToString(raw),
+		IsActive: in.Body.IsActive == nil || *in.Body.IsActive,
 	}
-	if err := db.Create(&wh).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("insert"))
-		return
+	if err := r.db.Create(&wh).Error; err != nil {
+		return nil, apperrors.ErrDatabase("insert").WithError(err)
 	}
-
-	c.JSON(http.StatusCreated, models.WebhookCreateResponse{
-		ID:        wh.ID,
-		Name:      wh.Name,
-		URL:       wh.URL,
-		Events:    wh.Events,
-		IsActive:  wh.IsActive,
-		CreatedAt: wh.CreatedAt,
-		Secret:    secret,
-	})
+	return respond(WebhookCreated{
+		ID: wh.ID, Name: wh.Name, URL: wh.URL, Events: mapSlice(wh.Events, same),
+		IsActive: wh.IsActive, CreatedAt: wh.CreatedAt, Secret: wh.Secret,
+	}), nil
 }
 
-func GetWebhook(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	wh, found := findWebhook(c, db, userID)
-	if !found {
-		return
-	}
-
-	c.JSON(http.StatusOK, toWebhookResponse(wh))
-}
-
-func UpdateWebhook(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	wh, found := findWebhook(c, db, userID)
-	if !found {
-		return
-	}
-
-	input, appErr := middleware.GetValidated[models.WebhookInput](c)
-	if appErr != nil {
-		apperrors.AbortWithError(c, appErr)
-		return
-	}
-
-	wh.Name = input.Name
-	wh.URL = input.URL
-	wh.Events = input.Events
-	if input.IsActive != nil {
-		wh.IsActive = *input.IsActive
-	}
-
-	if err := db.Save(&wh).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("update"))
-		return
-	}
-
-	c.JSON(http.StatusOK, toWebhookResponse(wh))
-}
-
-func DeleteWebhook(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	wh, found := findWebhook(c, db, userID)
-	if !found {
-		return
-	}
-
-	if err := db.Delete(&wh).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("delete"))
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "Webhook deleted"})
-}
-
-func TestWebhook(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	wh, found := findWebhook(c, db, userID)
-	if !found {
-		return
-	}
-
-	delivery := services.TestWebhookDelivery(db, currentConfig(c), wh, middleware.RequestClock(c))
-	c.JSON(http.StatusOK, gin.H{"delivery": toDeliveryResponse(delivery)})
-}
-
-func GetWebhookDeliveries(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	wh, found := findWebhook(c, db, userID)
-	if !found {
-		return
-	}
-
-	var deliveries []models.WebhookDelivery
-	if err := db.Where("webhook_id = ?", wh.ID).Order("created_at DESC").Limit(50).Find(&deliveries).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("query"))
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"deliveries": toDeliveryResponses(deliveries)})
-}
-
-func findWebhook(c *gin.Context, db *gorm.DB, userID uint) (models.Webhook, bool) {
-	idParam := c.Param("id")
-	id, err := strconv.ParseUint(idParam, 10, 64)
+func getWebhook(ctx context.Context, in *idInput) (*out[Webhook], error) {
+	r, err := requestOf(ctx)
 	if err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("id", "must be a positive integer"))
-		return models.Webhook{}, false
+		return nil, err
 	}
-
-	var wh models.Webhook
-	if err := db.Where("id = ? AND user_id = ?", id, userID).First(&wh).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			apperrors.AbortWithError(c, apperrors.ErrNotFound("Webhook"))
-		} else {
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("query"))
-		}
-		return models.Webhook{}, false
+	wh, appErr := loadOwned[models.Webhook](r.db, r.userID, in.ID, "Webhook")
+	if appErr != nil {
+		return nil, appErr
 	}
-	return wh, true
+	return respond(toWebhook(wh)), nil
 }
 
-func generateSecret() (string, error) {
-	b := make([]byte, 32)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
+func updateWebhook(ctx context.Context, in *idWebhookBodyInput) (*out[Webhook], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
-	return base64.RawURLEncoding.EncodeToString(b), nil
+	wh, appErr := loadOwned[models.Webhook](r.db, r.userID, in.ID, "Webhook")
+	if appErr != nil {
+		return nil, appErr
+	}
+	wh.Name = in.Body.Name
+	wh.URL = in.Body.URL
+	wh.Events = in.Body.Events
+	if in.Body.IsActive != nil {
+		wh.IsActive = *in.Body.IsActive
+	}
+	if err := r.db.Save(&wh).Error; err != nil {
+		return nil, apperrors.ErrDatabase("update").WithError(err)
+	}
+	return respond(toWebhook(wh)), nil
 }
 
-func toWebhookResponse(wh models.Webhook) models.WebhookResponse {
-	return models.WebhookResponse{
-		ID:        wh.ID,
-		Name:      wh.Name,
-		URL:       wh.URL,
-		Events:    wh.Events,
-		IsActive:  wh.IsActive,
-		CreatedAt: wh.CreatedAt,
+func deleteWebhook(ctx context.Context, in *idInput) (*out[MessageBody], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
+	wh, appErr := loadOwned[models.Webhook](r.db, r.userID, in.ID, "Webhook")
+	if appErr != nil {
+		return nil, appErr
+	}
+	if err := r.db.Delete(&wh).Error; err != nil {
+		return nil, apperrors.ErrDatabase("delete").WithError(err)
+	}
+	return respond(MessageBody{Message: "Webhook deleted"}), nil
 }
 
-func toWebhookResponses(whs []models.Webhook) []models.WebhookResponse {
-	out := make([]models.WebhookResponse, len(whs))
-	for i, wh := range whs {
-		out[i] = toWebhookResponse(wh)
+func testWebhook(ctx context.Context, in *idInput) (*out[WebhookTested], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
-	return out
+	wh, appErr := loadOwned[models.Webhook](r.db, r.userID, in.ID, "Webhook")
+	if appErr != nil {
+		return nil, appErr
+	}
+	delivery := services.TestWebhookDelivery(r.db, r.cfg(), wh, r.clock())
+	return respond(WebhookTested{Delivery: toWebhookDelivery(delivery)}), nil
 }
 
-func toDeliveryResponse(d models.WebhookDelivery) models.WebhookDeliveryResponse {
-	return models.WebhookDeliveryResponse{
-		ID:          d.ID,
-		WebhookID:   d.WebhookID,
-		EventType:   d.EventType,
-		StatusCode:  d.StatusCode,
-		Error:       d.Error,
-		Attempts:    d.Attempts,
-		NextRetryAt: d.NextRetryAt,
-		Status:      d.Status,
-		CreatedAt:   d.CreatedAt,
+func listWebhookDeliveries(ctx context.Context, in *idInput) (*out[WebhookDeliveryList], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
-}
-
-func toDeliveryResponses(ds []models.WebhookDelivery) []models.WebhookDeliveryResponse {
-	out := make([]models.WebhookDeliveryResponse, len(ds))
-	for i, d := range ds {
-		out[i] = toDeliveryResponse(d)
+	wh, appErr := loadOwned[models.Webhook](r.db, r.userID, in.ID, "Webhook")
+	if appErr != nil {
+		return nil, appErr
 	}
-	return out
+	var deliveries []models.WebhookDelivery
+	if err := r.db.Where("webhook_id = ?", wh.ID).Order("created_at DESC").Limit(50).Find(&deliveries).Error; err != nil {
+		return nil, apperrors.ErrDatabase("query").WithError(err)
+	}
+	return respond(WebhookDeliveryList{Deliveries: mapSlice(deliveries, toWebhookDelivery)}), nil
 }

@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/jpeg"
 	"meerkat/config"
+	apperrors "meerkat/errors"
 	"meerkat/models"
 	"net/http"
 	"net/http/httptest"
@@ -41,11 +42,6 @@ func setupItemImageFixture(t *testing.T) itemImageFixture {
 	cfg := &config.Config{ProfilePhotoDir: dir}
 
 	router := routerAs(db, user.ID, *cfg)
-	for path, item := range map[string]ImageItem{"notes": NoteImages, "activities": ActivityImages} {
-		router.GET("/"+path+"/:id/image", func(c *gin.Context) { GetItemImage(c, cfg, item) })
-		router.POST("/"+path+"/:id/image", func(c *gin.Context) { UploadItemImage(c, cfg, item) })
-		router.DELETE("/"+path+"/:id/image", func(c *gin.Context) { DeleteItemImage(c, cfg, item) })
-	}
 	mountNotes(router)
 	mountContacts(router)
 
@@ -183,8 +179,7 @@ func TestItemImage_DemoModeBlocksUploadAndDelete(t *testing.T) {
 	require.NoError(t, f.db.Model(&f.note).Update("image", "seeded_image.jpg").Error)
 	cfg := &config.Config{ProfilePhotoDir: f.dir, DemoMode: true}
 	router := routerAs(f.db, f.user.ID, *cfg)
-	router.POST("/notes/:id/image", func(c *gin.Context) { UploadItemImage(c, cfg, NoteImages) })
-	router.DELETE("/notes/:id/image", func(c *gin.Context) { DeleteItemImage(c, cfg, NoteImages) })
+	mountContacts(router)
 	path := fmt.Sprintf("/notes/%d/image", f.note.ID)
 
 	assert.Equal(t, http.StatusForbidden, doUpload(t, router, path, "image", "a.png", encodePNG(t, sidesAndCenterImage(10, 10))).Code)
@@ -278,11 +273,15 @@ func TestItemImage_StaleChangeIsRejectedAndKeepsTheOtherImage(t *testing.T) {
 	require.NoError(t, f.db.Model(&f.note).Update("image", "other_image.jpg").Error)
 	var err error
 	router := routerAs(f.db, f.user.ID, config.Config{})
-	router.POST("/notes/:id/stale", func(c *gin.Context) { err = NoteImages.setImage(c, f.db, "", "mine_image.jpg") })
+	router.POST("/stale", func(c *gin.Context) {
+		err = imageItems[0].setImage(request{c: c, db: f.db, userID: f.user.ID}, f.note.ID, "", "mine_image.jpg")
+	})
 
-	doRequest(router, http.MethodPost, fmt.Sprintf("/notes/%d/stale", f.note.ID), nil, "")
+	doRequest(router, http.MethodPost, "/stale", nil, "")
 
-	assert.ErrorIs(t, err, errImageChanged)
+	var appErr *apperrors.AppError
+	require.ErrorAs(t, err, &appErr)
+	assert.Equal(t, http.StatusConflict, appErr.HTTPStatus)
 	assert.Equal(t, "other_image.jpg", f.noteImage(t), "the other request's image stays referenced")
 }
 

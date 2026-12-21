@@ -197,7 +197,7 @@ func pollDeviceAuth(ctx context.Context, in *struct{ Body DeviceAuthPollBody }) 
 	// Approved. The token is created only now, so its plaintext goes straight into this
 	// response and is never stored. Deleting the request in the same transaction makes it
 	// single use: of two polls racing here, one deletes nothing and gets expired_token.
-	var token *models.ApiTokenCreateResponse
+	var token *ApiTokenCreated
 	err := db.Transaction(func(tx *gorm.DB) error {
 		claim := tx.Where("id = ? AND status = ?", req.ID, models.DeviceAuthApproved).Delete(&models.DeviceAuthRequest{})
 		if claim.Error != nil {
