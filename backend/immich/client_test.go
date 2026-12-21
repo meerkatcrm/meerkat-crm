@@ -25,6 +25,9 @@ func client(t *testing.T, handler http.HandlerFunc) *Client {
 func TestNormalizeURL(t *testing.T) {
 	for in, want := range map[string]string{
 		"https://photos.example.com/api/":       "https://photos.example.com",
+		"HTTPS://Photos.Example.com:443":        "https://photos.example.com",
+		"http://immich:80/":                     "http://immich",
+		"http://[::1]:80/api":                   "http://[::1]",
 		" http://user:pw@immich:2283/sub/?q=1 ": "http://immich:2283/sub",
 	} {
 		got, err := NormalizeURL(in)

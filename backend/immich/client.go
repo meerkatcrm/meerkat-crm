@@ -85,11 +85,16 @@ type Client struct {
 }
 
 // NormalizeURL returns the server's address without a trailing slash, an "/api"
-// suffix, query or inline credentials.
+// suffix, query or inline credentials, with the host in lower case and without the
+// scheme's own port: two spellings of one server are one address.
 func NormalizeURL(raw string) (*url.URL, error) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return nil, ErrInvalidURL
+	}
+	u.Host = strings.ToLower(u.Host)
+	if (u.Scheme == "http" && u.Port() == "80") || (u.Scheme == "https" && u.Port() == "443") {
+		u.Host = strings.TrimSuffix(u.Host, ":"+u.Port())
 	}
 	u.Path = strings.TrimSuffix(strings.TrimRight(u.Path, "/"), "/api")
 	u.User, u.RawQuery, u.Fragment = nil, "", ""

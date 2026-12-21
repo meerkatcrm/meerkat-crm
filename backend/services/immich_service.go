@@ -383,6 +383,8 @@ func ImmichErrorMessage(err error) string {
 	switch {
 	case errors.Is(err, ErrImmichKeyMissing):
 		return "the stored API key can no longer be read - disconnect and connect again with the key"
+	case errors.Is(err, context.DeadlineExceeded):
+		return "the server did not answer in time"
 	case errors.Is(err, ErrImmichNoPicture):
 		return "Immich has no usable picture of the person"
 	case errors.Is(err, ErrImmichWriteRefused):

@@ -150,8 +150,19 @@ func immichConnectionOf(r request) (conn models.ImmichConnection, found bool, er
 	return conn, result.RowsAffected == 1, nil
 }
 
-// immichSyncOf returns the sync of the user's connection, or the 404 to answer with.
+// immichContext bounds what one request asks Immich to below the server's write
+// timeout: past that the client has given up, while the handler would go on and write.
+func immichContext(r request) (context.Context, context.CancelFunc) {
+	limit := time.Duration(r.cfg().WriteTimeout)*time.Second - 3*time.Second
+	return context.WithTimeout(r.c.Request.Context(), max(limit, 5*time.Second))
+}
+
+// immichSyncOf returns the sync of the user's connection, or the error to answer
+// with: 404 without a connection, 403 in demo mode, which reaches no other server.
 func immichSyncOf(r request) (*services.ImmichSync, models.ImmichConnection, error) {
+	if r.cfg().DemoMode {
+		return nil, models.ImmichConnection{}, errImmichDemoMode()
+	}
 	conn, found, err := immichConnectionOf(r)
 	if err != nil {
 		return nil, conn, err
@@ -206,6 +217,8 @@ func saveImmichConnection(ctx context.Context, in *struct{ Body ImmichConnection
 		return nil, errImmichSyncRunning()
 	}
 	defer release()
+	immichCtx, cancel := immichContext(r)
+	defer cancel()
 	baseURL, err := immich.NormalizeURL(in.Body.BaseURL)
 	if err != nil {
 		return nil, apperrors.ErrInvalidInput("base_url", "must be an http or https URL")
@@ -240,10 +253,10 @@ func saveImmichConnection(ctx context.Context, in *struct{ Body ImmichConnection
 	// setting alone must not fail while Immich is down.
 	sameAsStored := found && in.Body.APIKey == "" && conn.BaseURL == baseURL.String()
 	if !sameAsStored {
-		if err := client.Check(r.c.Request.Context()); err != nil {
+		if err := client.Check(immichCtx); err != nil {
 			return nil, immichError(r, err)
 		}
-		conn.WebURL = client.WebURL(r.c.Request.Context())
+		conn.WebURL = client.WebURL(immichCtx)
 	}
 
 	if conn.APIKeyEncrypted, err = services.EncryptCredential(keys, apiKey); err != nil {
@@ -269,8 +282,8 @@ func saveImmichConnection(ctx context.Context, in *struct{ Body ImmichConnection
 	return respond(toImmichConnection(conn)), nil
 }
 
-// errImmichDemoMode answers what demo mode refuses: a sync and a link write photos
-// to disk and reach a server the demo user names.
+// errImmichDemoMode answers what demo mode refuses: everything that reaches the
+// Immich server or writes photos to disk. Removing the connection stays allowed.
 func errImmichDemoMode() error {
 	return apperrors.ErrForbidden("Immich is disabled in demo mode")
 }
@@ -342,7 +355,9 @@ func listImmichPeople(ctx context.Context, _ *struct{}) (*out[ImmichPeople], err
 	if err != nil {
 		return nil, err
 	}
-	people, err := sync.Client.People(r.c.Request.Context())
+	immichCtx, cancel := immichContext(r)
+	defer cancel()
+	people, err := sync.Client.People(immichCtx)
 	if err != nil {
 		return nil, immichError(r, err)
 	}
@@ -380,7 +395,9 @@ func getImmichPersonThumbnail(ctx context.Context, in *immichPersonInput) (*huma
 	if err != nil {
 		return nil, err
 	}
-	data, _, err := sync.Client.Thumbnail(r.c.Request.Context(), in.PersonID)
+	immichCtx, cancel := immichContext(r)
+	defer cancel()
+	data, _, err := sync.Client.Thumbnail(immichCtx, in.PersonID)
 	if errors.Is(err, immich.ErrNotFound) {
 		return nil, apperrors.ErrNotFound("Thumbnail")
 	}
@@ -408,9 +425,6 @@ func linkContactImmichPerson(ctx context.Context, in *immichPersonLinkInput) (*o
 	if err != nil {
 		return nil, err
 	}
-	if r.cfg().DemoMode {
-		return nil, errImmichDemoMode()
-	}
 	contact, appErr := loadOwned[models.Contact](r.db, r.userID, in.ID, "Contact")
 	if appErr != nil {
 		return nil, appErr
@@ -419,7 +433,9 @@ func linkContactImmichPerson(ctx context.Context, in *immichPersonLinkInput) (*o
 	if err != nil {
 		return nil, err
 	}
-	person, err := sync.Client.Person(r.c.Request.Context(), in.Body.PersonID)
+	immichCtx, cancel := immichContext(r)
+	defer cancel()
+	person, err := sync.Client.Person(immichCtx, in.Body.PersonID)
 	if errors.Is(err, immich.ErrNotFound) {
 		return nil, apperrors.ErrNotFound("Immich person")
 	}
@@ -449,8 +465,9 @@ func linkContactImmichPerson(ctx context.Context, in *immichPersonLinkInput) (*o
 	}
 	// The link first, so nothing is taken from a person the contact did not get. Apply
 	// asks Immich before it writes: when Immich fails, the link is put back and the
-	// contact is as it was.
-	if err := sync.Apply(r.c.Request.Context(), &contact, person, in.Body.UsePhoto); err != nil {
+	// contact is as it was. Only a database or disk error after that leaves a photo
+	// already written.
+	if err := sync.Apply(immichCtx, &contact, person, in.Body.UsePhoto); err != nil {
 		if undo := r.db.Model(&contact).Where("immich_person_id = ?", person.ID).UpdateColumn("immich_person_id", before).Error; undo != nil {
 			logger.FromContext(r.c).Error().Err(undo).Msg("Putting back a contact's Immich link failed")
 		}
