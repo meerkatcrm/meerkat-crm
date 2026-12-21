@@ -49,7 +49,7 @@ Set these variables in `.env` when running over HTTPS:
 
 ## Encryption key
 
-`ENCRYPTION_KEY` encrypts the CardDAV and calendar passwords stored in the database. Before it,
+`ENCRYPTION_KEY` encrypts the CardDAV and calendar passwords and the Immich API keys stored in the database. Before it,
 they used a key derived from `JWT_SECRET_KEY`, so changing the JWT secret made them unreadable.
 
 - **Make one:** `openssl rand -base64 32`. Meerkat refuses to start when the value is not 32 bytes

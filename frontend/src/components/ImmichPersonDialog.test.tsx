@@ -81,3 +81,13 @@ test('a failure stays in the dialog', async () => {
   expect(await screen.findByText('the server could not be reached')).toBeInTheDocument();
   expect(onClose).not.toHaveBeenCalled();
 });
+
+test('a link can be removed while Immich cannot be reached', async () => {
+  api.getImmichPeople.mockRejectedValue(new Error('the server could not be reached'));
+  api.unlinkImmichPerson.mockResolvedValue({ immich_person_id: '' });
+  renderDialog('ada');
+
+  expect(await screen.findByRole('button', { name: 'Use the Immich photo' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Remove link' }));
+  await waitFor(() => expect(onChanged).toHaveBeenCalledWith({ immich_person_id: '' }));
+});

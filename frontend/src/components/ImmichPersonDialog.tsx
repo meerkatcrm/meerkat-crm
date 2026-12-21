@@ -90,11 +90,12 @@ export default function ImmichPersonDialog({ open, onClose, contactId, personId,
           </Alert>
         )}
         {!people && !error && <CircularProgress size={24} />}
-        {people && personId && (
+        {/* Also without the people: removing a link needs nothing from Immich. */}
+        {personId && (people || error) && (
           <Stack spacing={1.5} sx={{ alignItems: 'flex-start' }}>
             <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
               <Avatar src={immichThumbnailUrl(personId)} sx={{ width: 64, height: 64 }} />
-              <Typography>{linked?.name || t('immich.person.missing')}</Typography>
+              <Typography>{linked?.name || (people && t('immich.person.missing'))}</Typography>
             </Stack>
             <Button
               size="small"

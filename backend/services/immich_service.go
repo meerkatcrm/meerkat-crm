@@ -121,28 +121,25 @@ func (s *ImmichSync) Apply(ctx context.Context, contact *models.Contact, person 
 			return err
 		}
 		if err == nil {
-			// No media type: Immich names none, so the picture's own bytes decide.
-			photo, thumbnail, err := carddav.SaveContactPhoto(data, "", s.PhotoDir)
-			if err != nil {
+			if err := s.setPhoto(contact, data, replacePhoto); err != nil {
 				return err
 			}
-			if err := replaceContactPhoto(s.DB, s.PhotoDir, contact.ID, photo, thumbnail); err != nil {
-				return err
-			}
-			contact.Photo = photo
-			s.Stats.Photos++
 		}
 	}
 
 	switch {
 	case contact.Birthday == "" && person.BirthDate != "":
 		// The primary key alone, so the save hooks stamp a new ETag and touch nothing else.
+		// Only while it is still empty: the contact was read when the sync began.
 		row := models.Contact{Model: gorm.Model{ID: contact.ID}}
-		if err := s.DB.Model(&row).Update("birthday", person.BirthDate).Error; err != nil {
-			return err
+		result := s.DB.Model(&row).Where("birthday = ''").Update("birthday", person.BirthDate)
+		if result.Error != nil {
+			return result.Error
 		}
-		contact.Birthday = person.BirthDate
-		s.Stats.BirthdaysImported++
+		if result.RowsAffected == 1 {
+			contact.Birthday = person.BirthDate
+			s.Stats.BirthdaysImported++
+		}
 	case s.PushBirthdays && !s.WriteRefused && person.BirthDate == "" && !strings.HasPrefix(contact.Birthday, "--") && contact.Birthday != "":
 		err := s.Client.SetBirthDate(ctx, person.ID, contact.Birthday)
 		if errors.Is(err, immich.ErrUnauthorized) {
@@ -154,6 +151,30 @@ func (s *ImmichSync) Apply(ctx context.Context, contact *models.Contact, person 
 		}
 		s.Stats.BirthdaysExported++
 	}
+	return nil
+}
+
+// setPhoto stores a person's picture as the contact's photo. A picture that is empty
+// or cannot be read is skipped: one bad picture must not stop a sync.
+func (s *ImmichSync) setPhoto(contact *models.Contact, data []byte, replace bool) error {
+	if !replace {
+		// The contact was read when the sync began: a photo set since then stays.
+		var current models.Contact
+		if err := s.DB.Select("photo").First(&current, contact.ID).Error; err != nil || current.Photo != "" {
+			return err
+		}
+	}
+	// No media type: Immich names none, so the picture's own bytes decide.
+	photo, thumbnail, err := carddav.SaveContactPhoto(data, "", s.PhotoDir)
+	if err != nil || photo == "" {
+		logger.Warn().Err(err).Uint("contact_id", contact.ID).Msg("Skipping an Immich picture that could not be read")
+		return nil
+	}
+	if err := replaceContactPhoto(s.DB, s.PhotoDir, contact.ID, photo, thumbnail); err != nil {
+		return err
+	}
+	contact.Photo = photo
+	s.Stats.Photos++
 	return nil
 }
 

@@ -57,6 +57,28 @@ func fakeImmich(t *testing.T) (*immich.Client, map[string]string) {
 	return client, written
 }
 
+func TestImmichSyncSkipsAPictureItCannotRead(t *testing.T) {
+	db := setupTestDB(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, immichBob+"/thumbnail"):
+			w.Write([]byte("not a picture"))
+		case strings.HasSuffix(r.URL.Path, "/thumbnail"): // empty
+		default:
+			w.Write([]byte(`{"people":[{"id":"` + immichBob + `","name":"Bob Builder"},{"id":"` + immichAda + `","name":"Ada Lovelace","birthDate":"1815-12-10"}]}`))
+		}
+	}))
+	t.Cleanup(server.Close)
+	client, err := immich.NewClient(server.URL, "key", false)
+	require.NoError(t, err)
+	require.NoError(t, db.Create(&models.Contact{UserID: 1, Firstname: "Bob", Lastname: "Builder"}).Error)
+	require.NoError(t, db.Create(&models.Contact{UserID: 1, Firstname: "Ada", Lastname: "Lovelace"}).Error)
+
+	sync := &ImmichSync{DB: db, Client: client, PhotoDir: t.TempDir()}
+	require.NoError(t, sync.Run(context.Background(), 1))
+	assert.Equal(t, ImmichSyncStats{Linked: 2, BirthdaysImported: 1}, sync.Stats)
+}
+
 func TestImmichSyncGoesOnWhenTheKeyMayNotWrite(t *testing.T) {
 	db := setupTestDB(t)
 	photo := []byte{}

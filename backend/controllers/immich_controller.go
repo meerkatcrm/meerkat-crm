@@ -33,12 +33,12 @@ func RegisterImmichOperations(a huma.API) {
 		OperationID: "save-immich-connection", Method: http.MethodPut, Path: "/immich/connection",
 		Summary: "Set up or change the Immich connection", Tags: tags,
 		Description: "The server is asked for its people first, so a wrong address or key is refused. " +
-			"The key needs the person.read permission, and person.update to write birthdays. Refused in demo mode.",
+			"The key needs the person.read permission, and person.update to write birthdays. Refused in demo mode, and with 409 while a sync runs.",
 	}, saveImmichConnection)
 	api.Register(a, huma.Operation{
 		OperationID: "delete-immich-connection", Method: http.MethodDelete, Path: "/immich/connection",
 		Summary: "Remove the Immich connection", Tags: tags,
-		Description: "Contacts keep their photos and birthdays and lose their link to an Immich person.",
+		Description: "Contacts keep their photos and birthdays and lose their link to an Immich person. Answers 409 while a sync runs.",
 	}, deleteImmichConnection)
 	api.Register(a, huma.Operation{
 		OperationID: "sync-immich", Method: http.MethodPost, Path: "/immich/sync", DefaultStatus: http.StatusAccepted,
@@ -63,7 +63,7 @@ func RegisterImmichOperations(a huma.API) {
 	api.Register(a, huma.Operation{
 		OperationID: "link-contact-immich-person", Method: http.MethodPut, Path: "/contacts/{id}/immich-person",
 		Summary: "Link a contact to an Immich person", Tags: tags,
-		Description: "The contact gets the person's photo and birthday as in a sync.",
+		Description: "The contact gets the person's photo and birthday as in a sync. Answers 409 when another contact is linked to the person.",
 	}, linkContactImmichPerson)
 	api.Register(a, huma.Operation{
 		OperationID: "unlink-contact-immich-person", Method: http.MethodDelete, Path: "/contacts/{id}/immich-person",
@@ -195,6 +195,9 @@ func saveImmichConnection(ctx context.Context, in *struct{ Body ImmichConnection
 	if cfg.DemoMode {
 		return nil, apperrors.ErrForbidden("Immich is disabled in demo mode")
 	}
+	if services.IsImmichSyncRunning(r.userID) {
+		return nil, errImmichSyncRunning()
+	}
 	baseURL, err := immich.NormalizeURL(in.Body.BaseURL)
 	if err != nil {
 		return nil, apperrors.ErrInvalidInput("base_url", "must be an http or https URL")
@@ -249,6 +252,12 @@ func saveImmichConnection(ctx context.Context, in *struct{ Body ImmichConnection
 	return respond(toImmichConnection(conn)), nil
 }
 
+// errImmichSyncRunning answers a change to the connection during a sync, which would
+// go on linking contacts to people of the connection as it was.
+func errImmichSyncRunning() error {
+	return apperrors.ErrConflict("a sync with Immich is running - try again when it is done")
+}
+
 // unlinkImmichPeople removes the link to an Immich person from all contacts of a
 // user, also those in the trash.
 func unlinkImmichPeople(tx *gorm.DB, userID uint) error {
@@ -260,6 +269,9 @@ func deleteImmichConnection(ctx context.Context, _ *struct{}) (*out[MessageBody]
 	r, err := requestOf(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if services.IsImmichSyncRunning(r.userID) {
+		return nil, errImmichSyncRunning()
 	}
 	err = r.db.Transaction(func(tx *gorm.DB) error {
 		if err := unlinkImmichPeople(tx, r.userID); err != nil {
@@ -381,6 +393,14 @@ func linkContactImmichPerson(ctx context.Context, in *immichPersonLinkInput) (*o
 	}
 	if err != nil {
 		return nil, immichError(r, err)
+	}
+	var taken int64
+	if err := r.db.Model(&models.Contact{}).Where("user_id = ? AND immich_person_id = ? AND id != ?", r.userID, person.ID, contact.ID).
+		Count(&taken).Error; err != nil {
+		return nil, apperrors.ErrDatabase("query").WithError(err)
+	}
+	if taken > 0 {
+		return nil, apperrors.ErrConflict("the Immich person is linked to another contact")
 	}
 	if err := r.db.Model(&contact).UpdateColumn("immich_person_id", person.ID).Error; err != nil {
 		return nil, apperrors.ErrDatabase("update").WithError(err)

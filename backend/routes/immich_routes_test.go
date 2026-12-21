@@ -177,6 +177,7 @@ func TestImmich(t *testing.T) {
 	require.Equal(t, http.StatusOK, call("a", http.MethodPut, "/contacts/3/immich-person", link, &bobs))
 	assert.NotEqual(t, "own.jpg", bobs.Photo)
 	assert.Equal(t, http.StatusNotFound, call("a", http.MethodPut, "/contacts/3/immich-person", map[string]any{"person_id": immichAda}, nil), "a person Immich does not know")
+	assert.Equal(t, http.StatusConflict, call("a", http.MethodPut, "/contacts/1/immich-person", link, nil), "a person another contact is linked to")
 	assert.Equal(t, http.StatusNotFound, call("a", http.MethodPut, "/contacts/2/immich-person", link, nil), "another user's contact")
 	require.Equal(t, http.StatusOK, call("a", http.MethodDelete, "/contacts/3/immich-person", nil, &bobs))
 	assert.Empty(t, bobs.ImmichPersonID)

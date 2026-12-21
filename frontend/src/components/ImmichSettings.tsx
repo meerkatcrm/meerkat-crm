@@ -144,7 +144,7 @@ export default function ImmichSettings() {
                 <Switch
                   size="small"
                   checked={connection.push_birthdays}
-                  disabled={busy}
+                  disabled={busy || syncing}
                   onChange={(e) => handlePushBirthdays(e.target.checked)}
                 />
               }
@@ -160,7 +160,7 @@ export default function ImmichSettings() {
               >
                 {syncing ? t('immich.syncing') : t('immich.sync')}
               </Button>
-              <Button variant="outlined" color="error" size="small" disabled={busy} onClick={handleDisconnect}>
+              <Button variant="outlined" color="error" size="small" disabled={busy || syncing} onClick={handleDisconnect}>
                 {t('immich.disconnect')}
               </Button>
             </Stack>

@@ -592,7 +592,7 @@ export interface paths {
         get?: never;
         /**
          * Link a contact to an Immich person
-         * @description The contact gets the person's photo and birthday as in a sync.
+         * @description The contact gets the person's photo and birthday as in a sync. Answers 409 when another contact is linked to the person.
          */
         put: operations["link-contact-immich-person"];
         post?: never;
@@ -992,13 +992,13 @@ export interface paths {
         get: operations["get-immich-connection"];
         /**
          * Set up or change the Immich connection
-         * @description The server is asked for its people first, so a wrong address or key is refused. The key needs the person.read permission, and person.update to write birthdays. Refused in demo mode.
+         * @description The server is asked for its people first, so a wrong address or key is refused. The key needs the person.read permission, and person.update to write birthdays. Refused in demo mode, and with 409 while a sync runs.
          */
         put: operations["save-immich-connection"];
         post?: never;
         /**
          * Remove the Immich connection
-         * @description Contacts keep their photos and birthdays and lose their link to an Immich person.
+         * @description Contacts keep their photos and birthdays and lose their link to an Immich person. Answers 409 while a sync runs.
          */
         delete: operations["delete-immich-connection"];
         options?: never;
