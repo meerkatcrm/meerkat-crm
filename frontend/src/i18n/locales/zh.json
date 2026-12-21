@@ -549,7 +549,7 @@
       "search": "搜索人物",
       "none": "未找到人物。",
       "taken": "已关联到其他联系人",
-      "missing": "此人物在 Immich 中已不存在。",
+      "missing": "此人物在 Immich 中已不可见：已被隐藏或删除。",
       "open": "在 Immich 中打开",
       "usePhoto": "使用 Immich 的照片",
       "unlink": "移除关联"

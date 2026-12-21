@@ -175,6 +175,10 @@ func (s *ImmichSync) Apply(ctx context.Context, contact *models.Contact, person 
 		// Immich cannot be taken back from here.
 		var current models.Contact
 		if err := s.DB.Select("birthday", "immich_person_id").First(&current, contact.ID).Error; err != nil {
+			// Moved to the trash meanwhile: skipped like one unlinked, not a failed sync.
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil
+			}
 			return err
 		}
 		contact.Birthday = current.Birthday
@@ -227,7 +231,11 @@ func (s *ImmichSync) setPhoto(contact *models.Contact, data []byte, replace bool
 	if !replace {
 		// The contact was read when the sync began: a photo set since then stays.
 		var current models.Contact
-		if err := s.DB.Select("photo").First(&current, contact.ID).Error; err != nil || current.Photo != "" {
+		err := s.DB.Select("photo").First(&current, contact.ID).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) || (err == nil && current.Photo != "") {
+			return nil // in the trash meanwhile, or has a photo
+		}
+		if err != nil {
 			return err
 		}
 	}

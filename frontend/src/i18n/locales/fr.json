@@ -549,7 +549,7 @@
       "search": "Rechercher des personnes",
       "none": "Aucune personne trouvée.",
       "taken": "Liée à un autre contact",
-      "missing": "Cette personne n'existe plus dans Immich.",
+      "missing": "Cette personne n'est plus visible dans Immich : masquée ou supprimée.",
       "open": "Ouvrir dans Immich",
       "usePhoto": "Utiliser la photo d'Immich",
       "unlink": "Supprimer le lien"

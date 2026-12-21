@@ -549,7 +549,7 @@
       "search": "Personen suchen",
       "none": "Keine Personen gefunden.",
       "taken": "Mit einem anderen Kontakt verknüpft",
-      "missing": "Diese Person gibt es in Immich nicht mehr.",
+      "missing": "Diese Person ist in Immich nicht mehr sichtbar: dort ausgeblendet oder gelöscht.",
       "open": "In Immich öffnen",
       "usePhoto": "Immich-Foto verwenden",
       "unlink": "Verknüpfung entfernen"
