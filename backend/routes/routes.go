@@ -85,8 +85,6 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			adminOps.Use(middleware.APIRateLimitMiddleware(), middleware.AuthMiddleware(cfg), middleware.AdminMiddleware())
 			RegisterOperations(api.MountPublic(router, public, spec), api.Mount(router, protected, spec), api.MountAdmin(router, adminOps, spec))
 
-			// Graph/Network visualization route
-
 			// Calendar subscription routes (CalDAV/iCS activity import)
 			protected.GET("/calendars", controllers.ListCalendarSubscriptions)
 			protected.POST("/calendars", middleware.ValidateJSONMiddleware(&models.CalendarSubscriptionInput{}), controllers.CreateCalendarSubscription)

@@ -421,9 +421,9 @@ func (f circleFilter) get(ctx context.Context) (*out[CircleFilter], error) {
 	if err != nil {
 		return nil, err
 	}
-	var user models.User
-	if err := r.db.First(&user, r.userID).Error; err != nil {
-		return nil, apperrors.ErrDatabase("query user").WithError(err)
+	user, err := currentUser(r)
+	if err != nil {
+		return nil, err
 	}
 	mode, circles := f.fields(&user)
 	if *mode == "" {
