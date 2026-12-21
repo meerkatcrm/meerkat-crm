@@ -164,7 +164,7 @@ func updateRelationship(ctx context.Context, in *relationshipIDBodyInput) (*out[
 	if err != nil {
 		return nil, err
 	}
-	relationship, appErr := loadOwned[models.Relationship](r.db, r.userID, in.RID, "Relationship")
+	relationship, appErr := loadOwned[models.Relationship](r.db.Where("contact_id = ?", in.ID), r.userID, in.RID, "Relationship")
 	if appErr != nil {
 		return nil, appErr
 	}
@@ -192,7 +192,7 @@ func deleteRelationship(ctx context.Context, in *relationshipIDInput) (*out[Mess
 	if err != nil {
 		return nil, err
 	}
-	relationship, appErr := loadOwned[models.Relationship](r.db, r.userID, in.RID, "Relationship")
+	relationship, appErr := loadOwned[models.Relationship](r.db.Where("contact_id = ?", in.ID), r.userID, in.RID, "Relationship")
 	if appErr != nil {
 		return nil, appErr
 	}

@@ -104,10 +104,11 @@ func TestUpdateRelationship(t *testing.T) {
 
 	// Create a relationship to update
 	existingRelationship := models.Relationship{
-		UserID: user.ID,
-		Name:   "Colleague",
-		Type:   "Work",
-		Gender: "male",
+		UserID:    user.ID,
+		ContactID: 1,
+		Name:      "Colleague",
+		Type:      "Work",
+		Gender:    "male",
 	}
 	db.Create(&existingRelationship)
 
@@ -119,6 +120,13 @@ func TestUpdateRelationship(t *testing.T) {
 		Gender: "male",
 	}
 	jsonValue, _ := json.Marshal(updatedRelationship)
+
+	// Under another contact the relationship is not found.
+	wrong, _ := http.NewRequest("PUT", "/contacts/2/relationships/"+strconv.Itoa(int(existingRelationship.ID)), bytes.NewBuffer(jsonValue))
+	wrong.Header.Set("Content-Type", "application/json")
+	wrongW := httptest.NewRecorder()
+	router.ServeHTTP(wrongW, wrong)
+	assert.Equal(t, http.StatusNotFound, wrongW.Code)
 
 	req, _ := http.NewRequest("PUT", "/contacts/1/relationships/"+strconv.Itoa(int(existingRelationship.ID)), bytes.NewBuffer(jsonValue))
 	req.Header.Set("Content-Type", "application/json")
@@ -142,14 +150,21 @@ func TestDeleteRelationship(t *testing.T) {
 
 	// Create a relationship to delete
 	relationshipToDelete := models.Relationship{
-		UserID: user.ID,
-		Name:   "Cousin",
-		Type:   "Family",
-		Gender: "female",
+		UserID:    user.ID,
+		ContactID: 1,
+		Name:      "Cousin",
+		Type:      "Family",
+		Gender:    "female",
 	}
 	db.Create(&relationshipToDelete)
 
 	// Make the request to delete the relationship
+	// Under another contact the relationship is not found.
+	wrong, _ := http.NewRequest("DELETE", "/contacts/2/relationships/"+strconv.Itoa(int(relationshipToDelete.ID)), nil)
+	wrongW := httptest.NewRecorder()
+	router.ServeHTTP(wrongW, wrong)
+	assert.Equal(t, http.StatusNotFound, wrongW.Code)
+
 	req, _ := http.NewRequest("DELETE", "/contacts/1/relationships/"+strconv.Itoa(int(relationshipToDelete.ID)), nil)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
