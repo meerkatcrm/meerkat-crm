@@ -1,55 +1,19 @@
 import { apiJson, ApiError } from './client';
+import type { components } from '../types/generated/api';
 
-export type CardDAVDirection = 'two_way' | 'pull' | 'push';
+type Schemas = components['schemas'];
 
-export interface CardDAVConnection {
-  id: number;
-  base_url: string;
-  address_book_path: string;
-  address_book_name: string;
-  username: string;
-  has_password: boolean;
-  direction: CardDAVDirection;
-  sync_enabled: boolean;
-  /** True while a sync started via startCardDAVSync is still running. */
-  sync_running: boolean;
-  last_synced_at: string | null;
-  last_sync_status: '' | 'success' | 'partial' | 'error';
-  last_sync_error: string;
-  /** Counts from the last completed run, or null before the first one. */
-  last_sync_stats: ContactSyncStats | null;
-  created_at: string;
-}
+/** `sync_running` is true while a sync started via startCardDAVSync is still running. */
+export type CardDAVConnection = Schemas['CardDAVConnection'];
 
-export interface CardDAVConnectionInput {
-  base_url: string;
-  address_book_path: string;
-  address_book_name?: string;
-  username?: string;
-  password?: string;
-  clear_password?: boolean;
-  direction?: CardDAVDirection;
-  sync_enabled?: boolean;
-}
+export type CardDAVDirection = CardDAVConnection['direction'];
 
-export interface DiscoveredAddressBook {
-  path: string;
-  name: string;
-  description: string;
-}
+export type CardDAVConnectionInput = Schemas['CardDAVConnectionBody'];
 
-export interface ContactSyncStats {
-  pulled_created: number;
-  pulled_updated: number;
-  pulled_deleted: number;
-  pushed_created: number;
-  pushed_updated: number;
-  pushed_deleted: number;
-  conflicts: number;
-  skipped: number;
-  errors: number;
-}
+export type DiscoveredAddressBook = Schemas['DiscoveredAddressBook'];
 
+/** Counts from the last completed run. */
+export type ContactSyncStats = NonNullable<Schemas['ContactSyncStats']>;
 
 // Returns null when no connection is configured yet (404).
 export async function getCardDAVConnection(): Promise<CardDAVConnection | null> {
@@ -82,12 +46,8 @@ export async function deleteCardDAVConnection(): Promise<void> {
     });
   }
 
-  export async function discoverCardDAVAddressBooks(input: {
-    base_url: string;
-    username?: string;
-    password?: string;
-  }): Promise<DiscoveredAddressBook[]> {
-    const data = await apiJson<{ address_books?: DiscoveredAddressBook[] } | undefined>('/carddav/discover', {
+  export async function discoverCardDAVAddressBooks(input: Schemas['CardDAVDiscoverBody']): Promise<DiscoveredAddressBook[]> {
+    const data = await apiJson<Schemas['CardDAVAddressBooks'] | undefined>('/carddav/discover', {
       method: 'POST',
       body: JSON.stringify(input),
       timeout: 60000,

@@ -1,40 +1,16 @@
 import { apiJson } from './client';
+import type { components } from '../types/generated/api';
 
-export interface CalendarSubscription {
-  id: number;
-  name: string;
-  url: string;
-  username: string;
-  has_password: boolean;
-  sync_enabled: boolean;
-  past_days: number;
-  future_days: number;
-  last_synced_at: string | null;
-  last_sync_status: '' | 'success' | 'error';
-  last_sync_error: string;
-  created_at: string;
-}
+type Schemas = components['schemas'];
 
-export interface CalendarSubscriptionInput {
-  name: string;
-  url: string;
-  username?: string;
-  password?: string;
-  clear_password?: boolean;
-  sync_enabled?: boolean;
-  past_days?: number;
-  future_days?: number;
-}
+export type CalendarSubscription = Schemas['CalendarSubscription'];
 
-export interface CalendarSyncResult {
-  message: string;
-  created: number;
-  updated: number;
-  skipped: number;
-}
+export type CalendarSubscriptionInput = Schemas['CalendarSubscriptionBody'];
+
+export type CalendarSyncResult = Schemas['CalendarSynced'];
 
 export async function getCalendarSubscriptions(): Promise<CalendarSubscription[]> {
-  const data = await apiJson<{ calendars?: CalendarSubscription[] } | undefined>('/calendars', {
+  const data = await apiJson<Schemas['CalendarSubscriptionList'] | undefined>('/calendars', {
     errorMessage: 'Unable to load calendar subscriptions.',
   });
   return data?.calendars || [];

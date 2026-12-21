@@ -145,6 +145,139 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/calendars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the calendar subscriptions, the oldest first */
+        get: operations["list-calendar-subscriptions"];
+        put?: never;
+        /**
+         * Subscribe to a calendar
+         * @description Its events become activities at each sync. A user can have 10 subscriptions.
+         */
+        post: operations["create-calendar-subscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calendars/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace a calendar subscription's settings
+         * @description An empty password keeps the stored one, unless the URL moves to another server: then it is dropped.
+         */
+        put: operations["update-calendar-subscription"];
+        post?: never;
+        /**
+         * Delete a calendar subscription
+         * @description The activities it imported stay.
+         */
+        delete: operations["delete-calendar-subscription"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calendars/{id}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync a calendar subscription now
+         * @description Answers when the sync is done, which can take a while for a large calendar.
+         */
+        post: operations["sync-calendar-subscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/carddav/connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the CardDAV connection
+         * @description Answers 404 when none is set up. While a sync runs, poll this: sync_running, then last_sync_status and last_sync_stats.
+         */
+        get: operations["get-carddav-connection"];
+        /**
+         * Set up or replace the CardDAV connection
+         * @description Answers 201 for a new connection and 200 for a changed one. A user has one connection. Changing the server or the address book resets the sync state; contacts pair again by their UID at the next sync.
+         */
+        put: operations["save-carddav-connection"];
+        post?: never;
+        /**
+         * Remove the CardDAV connection
+         * @description The contacts stay.
+         */
+        delete: operations["delete-carddav-connection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/carddav/connection/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a contact sync
+         * @description Answers at once; the sync runs in the background. Answers 409 while one is running.
+         */
+        post: operations["sync-carddav-connection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/carddav/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List the address books on a CardDAV server
+         * @description An empty password uses the stored one, but only for the server it was stored for.
+         */
+        post: operations["discover-carddav-address-books"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/contacts": {
         parameters: {
             query?: never;
@@ -1616,6 +1749,132 @@ export interface components {
             /** @enum {string} */
             type: "contact" | "relationship";
         };
+        CalendarSubscription: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int64 */
+            future_days: number;
+            has_password: boolean;
+            /** Format: int64 */
+            id: number;
+            last_sync_error: string;
+            /**
+             * @description Empty before the first sync
+             * @enum {string}
+             */
+            last_sync_status: "" | "success" | "error";
+            /** Format: date-time */
+            last_synced_at: string | null;
+            name: string;
+            /** Format: int64 */
+            past_days: number;
+            sync_enabled: boolean;
+            url: string;
+            username: string;
+        };
+        CalendarSubscriptionBody: {
+            /** @description Removes the stored password */
+            clear_password?: boolean;
+            /**
+             * Format: int64
+             * @description How far ahead events are imported; 10 for a new subscription
+             */
+            future_days?: number | null;
+            name: string;
+            /** @description Empty on an update keeps the stored one */
+            password?: string;
+            /**
+             * Format: int64
+             * @description How far back events are imported; 5 for a new subscription
+             */
+            past_days?: number | null;
+            /** @description Left out, a new subscription syncs and an existing one stays as it is */
+            sync_enabled?: boolean | null;
+            /** @description An http, https or webcal address */
+            url: string;
+            username?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        CalendarSubscriptionList: {
+            calendars: components["schemas"]["CalendarSubscription"][];
+        };
+        CalendarSynced: {
+            /**
+             * Format: int64
+             * @description Activities added
+             */
+            created: number;
+            message: string;
+            /**
+             * Format: int64
+             * @description Events left out
+             */
+            skipped: number;
+            /**
+             * Format: int64
+             * @description Activities changed
+             */
+            updated: number;
+        };
+        CardDAVAddressBooks: {
+            address_books: components["schemas"]["DiscoveredAddressBook"][];
+        };
+        CardDAVConnection: {
+            address_book_name: string;
+            address_book_path: string;
+            base_url: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @enum {string} */
+            direction: "two_way" | "pull" | "push";
+            has_password: boolean;
+            /** Format: int64 */
+            id: number;
+            last_sync_error: string;
+            /** @description Counts of the last finished sync, null before the first */
+            last_sync_stats: components["schemas"]["ContactSyncStats"];
+            /**
+             * @description Empty before the first sync
+             * @enum {string}
+             */
+            last_sync_status: "" | "success" | "partial" | "error";
+            /** Format: date-time */
+            last_synced_at: string | null;
+            sync_enabled: boolean;
+            /** @description A sync is running now */
+            sync_running: boolean;
+            username: string;
+        };
+        CardDAVConnectionBody: {
+            address_book_name?: string;
+            /** @description An absolute path on the server, as discovery lists it */
+            address_book_path: string;
+            /** @description The server, an http or https address */
+            base_url: string;
+            /** @description Removes the stored password */
+            clear_password?: boolean;
+            /**
+             * @description Left out, a new connection syncs both ways and an existing one stays as it is
+             * @enum {string}
+             */
+            direction?: "two_way" | "pull" | "push";
+            /** @description Empty on an update keeps the stored one */
+            password?: string;
+            /** @description Left out, a new connection syncs and an existing one stays as it is */
+            sync_enabled?: boolean | null;
+            username?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        CardDAVDiscoverBody: {
+            /** @description The server, an http or https address */
+            base_url: string;
+            password?: string;
+            username?: string;
+        } & {
+            [key: string]: unknown;
+        };
         ChangePasswordBody: {
             current_password: string;
             /** @description At least 8 characters and not easy to guess. It has to differ from the current one */
@@ -1826,6 +2085,26 @@ export interface components {
             contact: components["schemas"]["Contact"];
             message: string;
         };
+        ContactSyncStats: {
+            /** Format: int64 */
+            conflicts: number;
+            /** Format: int64 */
+            errors: number;
+            /** Format: int64 */
+            pulled_created: number;
+            /** Format: int64 */
+            pulled_deleted: number;
+            /** Format: int64 */
+            pulled_updated: number;
+            /** Format: int64 */
+            pushed_created: number;
+            /** Format: int64 */
+            pushed_deleted: number;
+            /** Format: int64 */
+            pushed_updated: number;
+            /** Format: int64 */
+            skipped: number;
+        } | null;
         ContactURL: {
             type?: string;
             value: string;
@@ -1955,6 +2234,11 @@ export interface components {
             user_code: string;
         } & {
             [key: string]: unknown;
+        };
+        DiscoveredAddressBook: {
+            description: string;
+            name: string;
+            path: string;
         };
         DuplicateContactSummary: {
             /** Format: int64 */
@@ -3174,6 +3458,327 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-calendar-subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarSubscriptionList"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "create-calendar-subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarSubscriptionBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarSubscription"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-calendar-subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarSubscriptionBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarSubscription"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "delete-calendar-subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "sync-calendar-subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarSynced"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-carddav-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardDAVConnection"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "save-carddav-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardDAVConnectionBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardDAVConnection"];
+                };
+            };
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardDAVConnection"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "delete-carddav-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "sync-carddav-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "discover-carddav-address-books": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardDAVDiscoverBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardDAVAddressBooks"];
                 };
             };
             /** @description Error */

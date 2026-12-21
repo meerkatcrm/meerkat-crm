@@ -84,20 +84,6 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			adminOps := v1.Group("/")
 			adminOps.Use(middleware.APIRateLimitMiddleware(), middleware.AuthMiddleware(cfg), middleware.AdminMiddleware())
 			RegisterOperations(api.MountPublic(router, public, spec), api.Mount(router, protected, spec), api.MountAdmin(router, adminOps, spec))
-
-			// Calendar subscription routes (CalDAV/iCS activity import)
-			protected.GET("/calendars", controllers.ListCalendarSubscriptions)
-			protected.POST("/calendars", middleware.ValidateJSONMiddleware(&models.CalendarSubscriptionInput{}), controllers.CreateCalendarSubscription)
-			protected.PUT("/calendars/:id", middleware.ValidateJSONMiddleware(&models.CalendarSubscriptionInput{}), controllers.UpdateCalendarSubscription)
-			protected.DELETE("/calendars/:id", controllers.DeleteCalendarSubscription)
-			protected.POST("/calendars/:id/sync", controllers.SyncCalendarSubscription)
-
-			// CardDAV client routes (sync contacts with an external server)
-			protected.GET("/carddav/connection", controllers.GetCardDAVConnection)
-			protected.PUT("/carddav/connection", middleware.ValidateJSONMiddleware(&models.CardDAVConnectionInput{}), controllers.SaveCardDAVConnection)
-			protected.DELETE("/carddav/connection", controllers.DeleteCardDAVConnection)
-			protected.POST("/carddav/discover", middleware.ValidateJSONMiddleware(&models.CardDAVDiscoverInput{}), controllers.DiscoverCardDAVAddressBooks)
-			protected.POST("/carddav/connection/sync", controllers.SyncCardDAVConnection)
 		}
 
 		// Admin routes (admin authentication required)
@@ -167,6 +153,8 @@ func RegisterOperations(public, protected, admin huma.API) {
 	controllers.RegisterWebhookOperations(protected)
 	controllers.RegisterUserSettingsOperations(protected)
 	controllers.RegisterGraphOperations(protected)
+	controllers.RegisterCalendarOperations(protected)
+	controllers.RegisterCardDAVConnectionOperations(protected)
 	controllers.RegisterTrashOperations(protected)
 	controllers.RegisterIcsFeedOperations(protected)
 	controllers.RegisterSearchOperations(protected)

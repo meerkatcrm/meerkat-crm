@@ -79,6 +79,8 @@ func mountContacts(router *gin.Engine) {
 	RegisterWebhookOperations(a)
 	RegisterUserSettingsOperations(a)
 	RegisterGraphOperations(a)
+	RegisterCalendarOperations(a)
+	RegisterCardDAVConnectionOperations(a)
 }
 
 // routerAs builds a router authenticated as userID, wired the way main.go wires db and cfg.

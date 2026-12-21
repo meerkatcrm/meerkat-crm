@@ -1,118 +1,182 @@
 package controllers
 
 import (
+	"context"
 	"errors"
+	"meerkat/api"
 	apperrors "meerkat/errors"
 	"meerkat/logger"
-	"meerkat/middleware"
 	"meerkat/models"
 	"meerkat/services"
 	"net/http"
-	"strconv"
+	"time"
 
-	"github.com/gin-gonic/gin"
+	"github.com/danielgtaylor/huma/v2"
 	"gorm.io/gorm"
 )
 
-const maxCalendarSubscriptionsPerUser = 10
-
-func ListCalendarSubscriptions(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	var subscriptions []models.CalendarSubscription
-	if err := db.Where("user_id = ?", userID).Order("created_at ASC").Find(&subscriptions).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("query"))
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"calendars": toCalendarResponses(subscriptions)})
+// RegisterCalendarOperations adds the calendar subscription operations to a, the
+// authenticated API.
+func RegisterCalendarOperations(a huma.API) {
+	tags := []string{"calendars"}
+	api.Register(a, huma.Operation{
+		OperationID: "list-calendar-subscriptions", Method: http.MethodGet, Path: "/calendars",
+		Summary: "List the calendar subscriptions, the oldest first", Tags: tags,
+	}, listCalendarSubscriptions)
+	api.Register(a, huma.Operation{
+		OperationID: "create-calendar-subscription", Method: http.MethodPost, Path: "/calendars", DefaultStatus: http.StatusCreated,
+		Summary: "Subscribe to a calendar", Tags: tags,
+		Description: "Its events become activities at each sync. A user can have 10 subscriptions.",
+	}, createCalendarSubscription)
+	api.Register(a, huma.Operation{
+		OperationID: "update-calendar-subscription", Method: http.MethodPut, Path: "/calendars/{id}",
+		Summary: "Replace a calendar subscription's settings", Tags: tags,
+		Description: "An empty password keeps the stored one, unless the URL moves to another server: then it is dropped.",
+	}, updateCalendarSubscription)
+	api.Register(a, huma.Operation{
+		OperationID: "delete-calendar-subscription", Method: http.MethodDelete, Path: "/calendars/{id}",
+		Summary: "Delete a calendar subscription", Tags: tags,
+		Description: "The activities it imported stay.",
+	}, deleteCalendarSubscription)
+	api.Register(a, huma.Operation{
+		OperationID: "sync-calendar-subscription", Method: http.MethodPost, Path: "/calendars/{id}/sync",
+		Summary: "Sync a calendar subscription now", Tags: tags,
+		Description: "Answers when the sync is done, which can take a while for a large calendar.",
+	}, syncCalendarSubscription)
 }
 
-func CreateCalendarSubscription(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
+const maxCalendarSubscriptionsPerUser = 10
 
+// CalendarSubscriptionBody is the request body that creates or replaces a calendar
+// subscription. The credentials are optional: a public calendar needs none.
+type CalendarSubscriptionBody struct {
+	api.AcceptUnknownFields
+	Name          string `json:"name" validate:"required,min=1,max=100" maxLength:"100"`
+	URL           string `json:"url" validate:"required,url,max=2048" maxLength:"2048" doc:"An http, https or webcal address"`
+	Username      string `json:"username,omitempty" validate:"omitempty,max=200" maxLength:"200"`
+	Password      string `json:"password,omitempty" validate:"omitempty,max=500" maxLength:"500" doc:"Empty on an update keeps the stored one"`
+	ClearPassword bool   `json:"clear_password,omitempty" doc:"Removes the stored password"`
+	SyncEnabled   *bool  `json:"sync_enabled,omitempty" nullable:"true" doc:"Left out, a new subscription syncs and an existing one stays as it is"`
+	PastDays      *int   `json:"past_days,omitempty" nullable:"true" validate:"omitempty,min=0,max=3650" minimum:"0" maximum:"3650" doc:"How far back events are imported; 5 for a new subscription"`
+	FutureDays    *int   `json:"future_days,omitempty" nullable:"true" validate:"omitempty,min=0,max=3650" minimum:"0" maximum:"3650" doc:"How far ahead events are imported; 10 for a new subscription"`
+}
+
+func (b *CalendarSubscriptionBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {
+	return api.ValidateBody(prefix, b)
+}
+
+// CalendarSubscription is a calendar whose events are imported as activities,
+// without its password.
+type CalendarSubscription struct {
+	ID             uint       `json:"id"`
+	Name           string     `json:"name"`
+	URL            string     `json:"url"`
+	Username       string     `json:"username"`
+	HasPassword    bool       `json:"has_password"`
+	SyncEnabled    bool       `json:"sync_enabled"`
+	PastDays       int        `json:"past_days"`
+	FutureDays     int        `json:"future_days"`
+	LastSyncedAt   *time.Time `json:"last_synced_at" nullable:"true"`
+	LastSyncStatus string     `json:"last_sync_status" enum:",success,error" doc:"Empty before the first sync"`
+	LastSyncError  string     `json:"last_sync_error"`
+	CreatedAt      time.Time  `json:"created_at"`
+}
+
+func toCalendarSubscription(sub models.CalendarSubscription) CalendarSubscription {
+	return CalendarSubscription{
+		ID: sub.ID, Name: sub.Name, URL: sub.URL, Username: sub.Username,
+		HasPassword: sub.PasswordEncrypted != "", SyncEnabled: sub.SyncEnabled,
+		PastDays: sub.PastDays, FutureDays: sub.FutureDays,
+		LastSyncedAt: sub.LastSyncedAt, LastSyncStatus: sub.LastSyncStatus, LastSyncError: sub.LastSyncError,
+		CreatedAt: sub.CreatedAt,
+	}
+}
+
+// CalendarSubscriptionList is the caller's calendar subscriptions.
+type CalendarSubscriptionList struct {
+	Calendars []CalendarSubscription `json:"calendars" nullable:"false"`
+}
+
+// CalendarSynced counts what a calendar sync did.
+type CalendarSynced struct {
+	Message string `json:"message"`
+	Created int    `json:"created" doc:"Activities added"`
+	Updated int    `json:"updated" doc:"Activities changed"`
+	Skipped int    `json:"skipped" doc:"Events left out"`
+}
+
+type idCalendarBodyInput struct {
+	ID   uint `path:"id" minimum:"1"`
+	Body CalendarSubscriptionBody
+}
+
+func listCalendarSubscriptions(ctx context.Context, _ *struct{}) (*out[CalendarSubscriptionList], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var subscriptions []models.CalendarSubscription
+	if err := r.db.Where("user_id = ?", r.userID).Order("created_at ASC").Find(&subscriptions).Error; err != nil {
+		return nil, apperrors.ErrDatabase("query").WithError(err)
+	}
+	return respond(CalendarSubscriptionList{Calendars: mapSlice(subscriptions, toCalendarSubscription)}), nil
+}
+
+func createCalendarSubscription(ctx context.Context, in *struct{ Body CalendarSubscriptionBody }) (*out[CalendarSubscription], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
 	var count int64
-	if err := db.Model(&models.CalendarSubscription{}).Where("user_id = ? AND deleted_at IS NULL", userID).Count(&count).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("count"))
-		return
+	if err := r.db.Model(&models.CalendarSubscription{}).Where("user_id = ? AND deleted_at IS NULL", r.userID).Count(&count).Error; err != nil {
+		return nil, apperrors.ErrDatabase("count").WithError(err)
 	}
 	if count >= maxCalendarSubscriptionsPerUser {
-		apperrors.AbortWithError(c, apperrors.ErrConflict("maximum of 10 calendar subscriptions per user reached"))
-		return
+		return nil, apperrors.ErrConflict("maximum of 10 calendar subscriptions per user reached")
 	}
 
-	input, appErr := middleware.GetValidated[models.CalendarSubscriptionInput](c)
-	if appErr != nil {
-		apperrors.AbortWithError(c, appErr)
-		return
+	body := in.Body
+	if _, err := services.NormalizeCalendarURL(body.URL); err != nil {
+		return nil, apperrors.ErrInvalidInput("url", "must be an http, https, or webcal URL")
 	}
-
-	if _, err := services.NormalizeCalendarURL(input.URL); err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("url", "must be an http, https, or webcal URL"))
-		return
-	}
-
-	passwordEncrypted, err := services.EncryptCredential(services.CredentialKeysOf(currentConfig(c)), input.Password)
+	passwordEncrypted, err := services.EncryptCredential(services.CredentialKeysOf(r.cfg()), body.Password)
 	if err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrInternal("failed to store credentials"))
-		return
+		return nil, apperrors.ErrInternal("failed to store credentials").WithError(err)
 	}
 
 	subscription := models.CalendarSubscription{
-		UserID:            userID,
-		Name:              input.Name,
-		URL:               input.URL,
-		Username:          input.Username,
+		UserID: r.userID, Name: body.Name, URL: body.URL, Username: body.Username,
 		PasswordEncrypted: passwordEncrypted,
-		SyncEnabled:       input.SyncEnabled == nil || *input.SyncEnabled,
+		SyncEnabled:       body.SyncEnabled == nil || *body.SyncEnabled,
 		PastDays:          5,
 		FutureDays:        10,
 	}
-	if input.PastDays != nil {
-		subscription.PastDays = *input.PastDays
+	if body.PastDays != nil {
+		subscription.PastDays = *body.PastDays
 	}
-	if input.FutureDays != nil {
-		subscription.FutureDays = *input.FutureDays
+	if body.FutureDays != nil {
+		subscription.FutureDays = *body.FutureDays
 	}
-
-	if err := db.Create(&subscription).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("insert"))
-		return
+	if err := r.db.Create(&subscription).Error; err != nil {
+		return nil, apperrors.ErrDatabase("insert").WithError(err)
 	}
-
-	c.JSON(http.StatusCreated, toCalendarResponse(subscription))
+	return respond(toCalendarSubscription(subscription)), nil
 }
 
-func UpdateCalendarSubscription(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	subscription, found := findCalendarSubscription(c, db, userID)
-	if !found {
-		return
-	}
-
-	input, appErr := middleware.GetValidated[models.CalendarSubscriptionInput](c)
-	if appErr != nil {
-		apperrors.AbortWithError(c, appErr)
-		return
-	}
-
-	normalized, err := services.NormalizeCalendarURL(input.URL)
+func updateCalendarSubscription(ctx context.Context, in *idCalendarBodyInput) (*out[CalendarSubscription], error) {
+	r, err := requestOf(ctx)
 	if err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("url", "must be an http, https, or webcal URL"))
-		return
+		return nil, err
+	}
+	subscription, appErr := loadOwned[models.CalendarSubscription](r.db, r.userID, in.ID, "Calendar subscription")
+	if appErr != nil {
+		return nil, appErr
+	}
+
+	body := in.Body
+	normalized, err := services.NormalizeCalendarURL(body.URL)
+	if err != nil {
+		return nil, apperrors.ErrInvalidInput("url", "must be an http, https, or webcal URL")
 	}
 
 	// The stored password belongs to the origin it was entered for, so it must not
@@ -120,91 +184,78 @@ func UpdateCalendarSubscription(c *gin.Context) {
 	storedURL, urlErr := services.NormalizeCalendarURL(subscription.URL)
 	originChanged := urlErr != nil || !services.SameCredentialOrigin(storedURL, normalized)
 
-	subscription.Name = input.Name
-	subscription.URL = input.URL
-	subscription.Username = input.Username
-	if input.SyncEnabled != nil {
-		subscription.SyncEnabled = *input.SyncEnabled
+	subscription.Name = body.Name
+	subscription.URL = body.URL
+	subscription.Username = body.Username
+	if body.SyncEnabled != nil {
+		subscription.SyncEnabled = *body.SyncEnabled
 	}
-	if input.PastDays != nil {
-		subscription.PastDays = *input.PastDays
+	if body.PastDays != nil {
+		subscription.PastDays = *body.PastDays
 	}
-	if input.FutureDays != nil {
-		subscription.FutureDays = *input.FutureDays
+	if body.FutureDays != nil {
+		subscription.FutureDays = *body.FutureDays
 	}
 
-	if input.ClearPassword || (originChanged && input.Password == "") {
+	if body.ClearPassword || (originChanged && body.Password == "") {
 		subscription.PasswordEncrypted = ""
-	} else if input.Password != "" {
-		passwordEncrypted, err := services.EncryptCredential(services.CredentialKeysOf(currentConfig(c)), input.Password)
+	} else if body.Password != "" {
+		passwordEncrypted, err := services.EncryptCredential(services.CredentialKeysOf(r.cfg()), body.Password)
 		if err != nil {
-			apperrors.AbortWithError(c, apperrors.ErrInternal("failed to store credentials"))
-			return
+			return nil, apperrors.ErrInternal("failed to store credentials").WithError(err)
 		}
 		subscription.PasswordEncrypted = passwordEncrypted
 	}
 
-	if err := db.Save(&subscription).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("update"))
-		return
+	if err := r.db.Save(&subscription).Error; err != nil {
+		return nil, apperrors.ErrDatabase("update").WithError(err)
 	}
-
-	c.JSON(http.StatusOK, toCalendarResponse(subscription))
+	return respond(toCalendarSubscription(subscription)), nil
 }
 
-func DeleteCalendarSubscription(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+func deleteCalendarSubscription(ctx context.Context, in *idInput) (*out[MessageBody], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
-
-	subscription, found := findCalendarSubscription(c, db, userID)
-	if !found {
-		return
+	subscription, appErr := loadOwned[models.CalendarSubscription](r.db, r.userID, in.ID, "Calendar subscription")
+	if appErr != nil {
+		return nil, appErr
 	}
 
 	// Imported activities stay; only the subscription and its event links go.
-	if err := db.Transaction(func(tx *gorm.DB) error {
+	if err := r.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("subscription_id = ?", subscription.ID).Delete(&models.CalendarEventLink{}).Error; err != nil {
 			return err
 		}
 		return tx.Delete(&subscription).Error
 	}); err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("delete"))
-		return
+		return nil, apperrors.ErrDatabase("delete").WithError(err)
 	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "Calendar subscription deleted"})
+	return respond(MessageBody{Message: "Calendar subscription deleted"}), nil
 }
 
-func SyncCalendarSubscription(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	subscription, found := findCalendarSubscription(c, db, userID)
-	if !found {
-		return
-	}
-
-	cfg := currentConfig(c)
-	service := services.NewCalendarSyncService(cfg.CalDAVBlockPrivateURLs)
-	stats, err := service.SyncSubscription(c.Request.Context(), db, cfg, &subscription, middleware.RequestClock(c))
+func syncCalendarSubscription(ctx context.Context, in *idInput) (*out[CalendarSynced], error) {
+	r, err := requestOf(ctx)
 	if err != nil {
-		logger.FromContext(c).Warn().Err(err).Uint("subscription_id", subscription.ID).Msg("Manual calendar sync failed")
-		apperrors.AbortWithError(c, calendarSyncError(err))
-		return
+		return nil, err
+	}
+	subscription, appErr := loadOwned[models.CalendarSubscription](r.db, r.userID, in.ID, "Calendar subscription")
+	if appErr != nil {
+		return nil, appErr
 	}
 
-	c.JSON(http.StatusOK, gin.H{
-		"message": "Calendar sync completed",
-		"created": stats.Created,
-		"updated": stats.Updated,
-		"skipped": stats.Skipped,
-	})
+	cfg := r.cfg()
+	service := services.NewCalendarSyncService(cfg.CalDAVBlockPrivateURLs)
+	stats, err := service.SyncSubscription(r.c.Request.Context(), r.db, cfg, &subscription, r.clock())
+	if err != nil {
+		logger.FromContext(r.c).Warn().Err(err).Uint("subscription_id", subscription.ID).Msg("Manual calendar sync failed")
+		return nil, calendarSyncError(err)
+	}
+	return respond(CalendarSynced{
+		Message: "Calendar sync completed",
+		Created: stats.Created, Updated: stats.Updated, Skipped: stats.Skipped,
+	}), nil
 }
 
 // calendarSyncError maps the sync service's sentinel errors to API errors.
@@ -229,48 +280,4 @@ func calendarSyncError(err error) *apperrors.AppError {
 		// (database errors, internal hostnames) must not reach the client.
 		return apperrors.ErrOperationFailed("Calendar sync", "an unexpected error occurred")
 	}
-}
-
-func findCalendarSubscription(c *gin.Context, db *gorm.DB, userID uint) (models.CalendarSubscription, bool) {
-	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
-	if err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("id", "must be a positive integer"))
-		return models.CalendarSubscription{}, false
-	}
-
-	var subscription models.CalendarSubscription
-	if err := db.Where("id = ? AND user_id = ?", id, userID).First(&subscription).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			apperrors.AbortWithError(c, apperrors.ErrNotFound("Calendar subscription"))
-		} else {
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("query"))
-		}
-		return models.CalendarSubscription{}, false
-	}
-	return subscription, true
-}
-
-func toCalendarResponse(sub models.CalendarSubscription) models.CalendarSubscriptionResponse {
-	return models.CalendarSubscriptionResponse{
-		ID:             sub.ID,
-		Name:           sub.Name,
-		URL:            sub.URL,
-		Username:       sub.Username,
-		HasPassword:    sub.PasswordEncrypted != "",
-		SyncEnabled:    sub.SyncEnabled,
-		PastDays:       sub.PastDays,
-		FutureDays:     sub.FutureDays,
-		LastSyncedAt:   sub.LastSyncedAt,
-		LastSyncStatus: sub.LastSyncStatus,
-		LastSyncError:  sub.LastSyncError,
-		CreatedAt:      sub.CreatedAt,
-	}
-}
-
-func toCalendarResponses(subs []models.CalendarSubscription) []models.CalendarSubscriptionResponse {
-	out := make([]models.CalendarSubscriptionResponse, len(subs))
-	for i, sub := range subs {
-		out[i] = toCalendarResponse(sub)
-	}
-	return out
 }

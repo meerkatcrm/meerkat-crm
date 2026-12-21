@@ -24,7 +24,6 @@ func TestHandlers_DatabaseFailureIsAServerError(t *testing.T) {
 	cfg := &config.Config{ProfilePhotoDir: t.TempDir(), JWTSecretKey: testJWTSecret}
 	router := routerAs(db, user.ID, *cfg)
 	validated := func(factory func() any) gin.HandlerFunc { return withValidated(factory) }
-	calendar := validated(func() any { return &models.CalendarSubscriptionInput{} })
 	adminUpdate := validated(func() any { return &models.AdminUserUpdateInput{} })
 
 	router.GET("/admin/users", ListUsers)
@@ -33,15 +32,6 @@ func TestHandlers_DatabaseFailureIsAServerError(t *testing.T) {
 	router.DELETE("/admin/users/:id", DeleteUser)
 	router.POST("/trigger", func(c *gin.Context) { TriggerReminders(c, *cfg) })
 	mountContacts(router)
-	router.GET("/calendars", ListCalendarSubscriptions)
-	router.POST("/calendars", calendar, CreateCalendarSubscription)
-	router.PUT("/calendars/:id", calendar, UpdateCalendarSubscription)
-	router.DELETE("/calendars/:id", DeleteCalendarSubscription)
-	router.POST("/calendars/:id/sync", SyncCalendarSubscription)
-	router.GET("/carddav", GetCardDAVConnection)
-	router.DELETE("/carddav", DeleteCardDAVConnection)
-	router.POST("/carddav/sync", SyncCardDAVConnection)
-	router.PUT("/carddav", validated(func() any { return &models.CardDAVConnectionInput{} }), SaveCardDAVConnection)
 
 	reminderBody := gin.H{"message": "m", "recurrence": "once", "contact_id": 1, "remind_at": "2030-01-01T00:00:00Z"}
 	calendarBody := gin.H{"name": "n", "url": "https://cal.example.com/"}
@@ -73,10 +63,10 @@ func TestHandlers_DatabaseFailureIsAServerError(t *testing.T) {
 		{http.MethodPut, "/calendars/1", calendarBody},
 		{http.MethodDelete, "/calendars/1", nil},
 		{http.MethodPost, "/calendars/1/sync", nil},
-		{http.MethodGet, "/carddav", nil},
-		{http.MethodDelete, "/carddav", nil},
-		{http.MethodPost, "/carddav/sync", nil},
-		{http.MethodPut, "/carddav", gin.H{"base_url": "https://dav.example.com/", "address_book_path": "/x/"}},
+		{http.MethodGet, "/carddav/connection", nil},
+		{http.MethodDelete, "/carddav/connection", nil},
+		{http.MethodPost, "/carddav/connection/sync", nil},
+		{http.MethodPut, "/carddav/connection", gin.H{"base_url": "https://dav.example.com/", "address_book_path": "/x/"}},
 	} {
 		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
 			w := doJSON(t, router, tc.method, tc.path, tc.body)
