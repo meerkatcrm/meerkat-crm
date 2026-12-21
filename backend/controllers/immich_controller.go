@@ -297,8 +297,8 @@ func errImmichSyncRunning() error {
 // unlinkImmichPeople removes the link to an Immich person from all contacts of a
 // user, also those in the trash.
 func unlinkImmichPeople(tx *gorm.DB, userID uint) error {
-	return tx.Unscoped().Model(&models.Contact{}).Where("user_id = ? AND immich_person_id != ''", userID).
-		UpdateColumn("immich_person_id", "").Error
+	return tx.Unscoped().Model(&models.Contact{}).Where("user_id = ? AND (immich_person_id != '' OR immich_unlinked)", userID).
+		UpdateColumns(map[string]any{"immich_person_id": "", "immich_unlinked": false}).Error
 }
 
 func deleteImmichConnection(ctx context.Context, _ *struct{}) (*out[MessageBody], error) {
@@ -459,7 +459,7 @@ func linkContactImmichPerson(ctx context.Context, in *immichPersonLinkInput) (*o
 		// The connection was read before Immich was asked: no link is left behind for
 		// one removed, or pointed at another server, meanwhile.
 		Where("EXISTS (SELECT 1 FROM immich_connections n WHERE n.id = ? AND n.base_url = ?)", conn.ID, conn.BaseURL).
-		UpdateColumn("immich_person_id", person.ID)
+		UpdateColumns(map[string]any{"immich_person_id": person.ID, "immich_unlinked": false})
 	if result.Error != nil {
 		return nil, apperrors.ErrDatabase("update").WithError(result.Error)
 	}
@@ -496,8 +496,10 @@ func unlinkContactImmichPerson(ctx context.Context, in *idInput) (*out[Contact],
 	if appErr != nil {
 		return nil, appErr
 	}
-	if err := r.db.Model(&contact).UpdateColumn("immich_person_id", "").Error; err != nil {
+	// Remembered, so the next sync does not link the contact by name again.
+	if err := r.db.Model(&contact).UpdateColumns(map[string]any{"immich_person_id": "", "immich_unlinked": true}).Error; err != nil {
 		return nil, apperrors.ErrDatabase("update").WithError(err)
 	}
+	contact.ImmichPersonID = ""
 	return respond(toContact(contact)), nil
 }

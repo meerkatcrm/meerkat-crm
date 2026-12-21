@@ -153,3 +153,18 @@ func TestSavingAWholeContactKeepsItsImmichLink(t *testing.T) {
 	assert.Equal(t, "person", stored.ImmichPersonID)
 	assert.Equal(t, "Countess", stored.Nickname)
 }
+
+// A link the user removed by hand is not made again by name.
+func TestImmichSyncLeavesALinkRemovedByHandAlone(t *testing.T) {
+	db := setupTestDB(t)
+	client, _ := fakeImmich(t)
+	require.NoError(t, db.Create(&models.Contact{UserID: 1, Firstname: "Ada", Lastname: "Lovelace", ImmichUnlinked: true}).Error)
+	require.NoError(t, db.Create(&models.Contact{UserID: 1, Firstname: "Bob", Lastname: "Builder"}).Error)
+
+	sync := &ImmichSync{DB: db, Client: client, PhotoDir: t.TempDir()}
+	require.NoError(t, sync.Run(context.Background(), 1))
+	assert.Equal(t, 1, sync.Stats.Linked)
+	var ada models.Contact
+	require.NoError(t, db.First(&ada, "firstname = ?", "Ada").Error)
+	assert.Empty(t, ada.ImmichPersonID)
+}

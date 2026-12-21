@@ -134,6 +134,8 @@ type Contact struct {
 	// operations only: a save of the whole contact omits it (OmitImmichLink), as it
 	// may have read the contact before a sync linked it.
 	ImmichPersonID string `gorm:"column:immich_person_id;not null;default:''" json:"immich_person_id"`
+	// Set when the user removed the link by hand: a sync does not link by name again.
+	ImmichUnlinked bool `gorm:"column:immich_unlinked;not null;default:false" json:"-"`
 
 	// Custom fields (user-defined string fields)
 	CustomFields map[string]string `gorm:"type:text;serializer:json" json:"custom_fields"`
@@ -339,4 +341,4 @@ func MostRecentOpenEntry(entries []EmploymentHistory) *EmploymentHistory {
 }
 
 // OmitImmichLink keeps a save of a whole contact from writing its Immich link.
-func OmitImmichLink(db *gorm.DB) *gorm.DB { return db.Omit("immich_person_id") }
+func OmitImmichLink(db *gorm.DB) *gorm.DB { return db.Omit("immich_person_id", "immich_unlinked") }

@@ -87,7 +87,7 @@ func (s *ImmichSync) Run(ctx context.Context, userID uint) error {
 		return err
 	}
 	var contacts []models.Contact
-	if err := s.DB.Select("id", "firstname", "lastname", "birthday", "photo", "immich_person_id").
+	if err := s.DB.Select("id", "firstname", "lastname", "birthday", "photo", "immich_person_id", "immich_unlinked").
 		Where("user_id = ?", userID).Find(&contacts).Error; err != nil {
 		return err
 	}
@@ -97,7 +97,7 @@ func (s *ImmichSync) Run(ctx context.Context, userID uint) error {
 		c := &contacts[i]
 		if c.ImmichPersonID != "" {
 			linked[c.ImmichPersonID] = c
-		} else {
+		} else if !c.ImmichUnlinked { // a link removed by hand is not made again by name
 			name := immichName(c.Firstname, c.Lastname)
 			unlinked[name] = append(unlinked[name], c)
 		}
@@ -113,7 +113,7 @@ func (s *ImmichSync) Run(ctx context.Context, userID uint) error {
 			// The contacts were read when the sync began: a link made by hand since
 			// then, of this contact or to this person, stays.
 			result := s.DB.Model(unlinked[name][0]).
-				Where("immich_person_id = '' AND NOT EXISTS (SELECT 1 FROM contacts o WHERE o.user_id = ? AND o.immich_person_id = ? AND o.deleted_at IS NULL)", userID, p.ID).
+				Where("immich_person_id = '' AND NOT immich_unlinked AND NOT EXISTS (SELECT 1 FROM contacts o WHERE o.user_id = ? AND o.immich_person_id = ? AND o.deleted_at IS NULL)", userID, p.ID).
 				UpdateColumn("immich_person_id", p.ID)
 			if result.Error != nil {
 				return result.Error
