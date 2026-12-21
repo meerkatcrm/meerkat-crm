@@ -21,7 +21,7 @@ export type ReminderCompletion = Schemas['ReminderCompletion'];
 
 export type CompletionsResponse = Schemas['ReminderCompletionList'];
 
-// Get upcoming reminders (next 7 days or at least next 10 reminders)
+// Get upcoming reminders: those due within 7 days, or the five earliest open ones if those are few
 export async function getUpcomingReminders(): Promise<Reminder[]> {
   const data = await apiJson<RemindersResponse>('/reminders/upcoming');
   return data.reminders || [];
