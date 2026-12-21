@@ -129,6 +129,7 @@ func TestImmich(t *testing.T) {
 	// An empty key keeps the stored one, but never for another server.
 	require.Equal(t, http.StatusOK, call("a", http.MethodPut, "/immich/connection", map[string]any{"base_url": server.URL, "push_birthdays": true}, &conn))
 	assert.True(t, conn.PushBirthdays)
+	assert.Equal(t, "https://photos.example.com", conn.WebURL)
 	other := strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
 	assert.Equal(t, http.StatusBadRequest, call("a", http.MethodPut, "/immich/connection", map[string]any{"base_url": other}, nil))
 

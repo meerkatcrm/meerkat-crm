@@ -190,7 +190,8 @@ func (s *ImmichSync) Apply(ctx context.Context, contact *models.Contact, person 
 }
 
 // setPhoto stores a person's picture as the contact's photo. A picture that is empty
-// or cannot be read is skipped: one bad picture must not stop a sync.
+// or cannot be read is skipped: one bad picture must not stop a sync. When the picture
+// was asked for (replace), that is ErrImmichNoPicture.
 func (s *ImmichSync) setPhoto(contact *models.Contact, data []byte, replace bool) error {
 	if !replace {
 		// The contact was read when the sync began: a photo set since then stays.
@@ -203,6 +204,9 @@ func (s *ImmichSync) setPhoto(contact *models.Contact, data []byte, replace bool
 	photo, thumbnail, err := carddav.SaveContactPhoto(data, "", s.PhotoDir)
 	if err != nil || photo == "" {
 		logger.Warn().Err(err).Uint("contact_id", contact.ID).Msg("Skipping an Immich picture that could not be read")
+		if replace {
+			return ErrImmichNoPicture
+		}
 		return nil
 	}
 	if err := replaceContactPhoto(s.DB, s.PhotoDir, contact.ID, photo, thumbnail); err != nil {
@@ -327,7 +331,7 @@ func ImmichErrorMessage(err error) string {
 	case errors.Is(err, ErrImmichKeyMissing):
 		return "the stored API key can no longer be read - disconnect and connect again with the key"
 	case errors.Is(err, ErrImmichNoPicture):
-		return "Immich has no picture of the person yet"
+		return "Immich has no usable picture of the person"
 	case errors.Is(err, ErrImmichWriteRefused):
 		return "the API key may not write birthdays - give it the person.update permission, or turn writing birthdays off"
 	case errors.Is(err, immich.ErrInvalidURL):

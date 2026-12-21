@@ -232,8 +232,14 @@ func saveImmichConnection(ctx context.Context, in *struct{ Body ImmichConnection
 	if err != nil {
 		return nil, apperrors.ErrInvalidInput("base_url", "must be an http or https URL")
 	}
-	if err := client.Check(r.c.Request.Context()); err != nil {
-		return nil, immichError(r, err)
+	// The same server with the stored key was checked when it was stored: a changed
+	// setting alone must not fail while Immich is down.
+	sameAsStored := found && in.Body.APIKey == "" && conn.BaseURL == baseURL.String()
+	if !sameAsStored {
+		if err := client.Check(r.c.Request.Context()); err != nil {
+			return nil, immichError(r, err)
+		}
+		conn.WebURL = client.WebURL(r.c.Request.Context())
 	}
 
 	if conn.APIKeyEncrypted, err = services.EncryptCredential(keys, apiKey); err != nil {
@@ -242,7 +248,6 @@ func saveImmichConnection(ctx context.Context, in *struct{ Body ImmichConnection
 	serverChanged := found && conn.BaseURL != baseURL.String()
 	conn.UserID = r.userID
 	conn.BaseURL = baseURL.String()
-	conn.WebURL = client.WebURL(r.c.Request.Context())
 	conn.PushBirthdays = in.Body.PushBirthdays
 	err = r.db.Transaction(func(tx *gorm.DB) error {
 		// Person ids mean nothing on another server.
@@ -321,7 +326,7 @@ func syncImmich(ctx context.Context, _ *struct{}) (*out[MessageBody], error) {
 		return nil, apperrors.ErrNotFound("Immich connection")
 	}
 	if !services.StartImmichSync(r.db, r.cfg(), conn, r.clock()) {
-		return nil, apperrors.ErrConflict("a sync with Immich is already running")
+		return nil, apperrors.ErrConflict("Immich is busy with a sync or a change to the connection - try again shortly")
 	}
 	return respond(MessageBody{Message: "Immich sync started"}), nil
 }
@@ -426,16 +431,8 @@ func linkContactImmichPerson(ctx context.Context, in *immichPersonLinkInput) (*o
 	if taken > 0 {
 		return nil, apperrors.ErrConflict("the Immich person is linked to another contact")
 	}
-	// The photo and the birthday first: when Immich fails, the contact stays unlinked
-	// and the answer says so.
-	err = sync.Apply(r.c.Request.Context(), &contact, person, in.Body.UsePhoto)
-	if errors.Is(err, services.ErrImmichNoPicture) {
-		return nil, apperrors.ErrNotFound("Immich picture")
-	}
-	if err != nil {
-		return nil, immichError(r, err)
-	}
 	// Checked again in the write itself: a sync may have linked the person meanwhile.
+	before := contact.ImmichPersonID
 	result := r.db.Model(&contact).
 		Where("NOT EXISTS (SELECT 1 FROM contacts o WHERE o.user_id = ? AND o.immich_person_id = ? AND o.id <> ? AND o.deleted_at IS NULL)", r.userID, person.ID, contact.ID).
 		UpdateColumn("immich_person_id", person.ID)
@@ -444,6 +441,17 @@ func linkContactImmichPerson(ctx context.Context, in *immichPersonLinkInput) (*o
 	}
 	if result.RowsAffected == 0 {
 		return nil, apperrors.ErrConflict("the Immich person is linked to another contact")
+	}
+	// The link first, so nothing is taken from a person the contact did not get. When
+	// Immich then fails, the link is put back as it was and the answer says so.
+	if err := sync.Apply(r.c.Request.Context(), &contact, person, in.Body.UsePhoto); err != nil {
+		if undo := r.db.Model(&contact).UpdateColumn("immich_person_id", before).Error; undo != nil {
+			logger.FromContext(r.c).Error().Err(undo).Msg("Putting back a contact's Immich link failed")
+		}
+		if errors.Is(err, services.ErrImmichNoPicture) {
+			return nil, apperrors.ErrNotFound("Immich picture")
+		}
+		return nil, immichError(r, err)
 	}
 	// Read again: Apply wrote the photo and the birthday by column.
 	contact, appErr = loadOwned[models.Contact](r.db, r.userID, in.ID, "Contact")

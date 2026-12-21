@@ -33,10 +33,20 @@ export function useImmichConnection(): UseImmichConnectionResult {
 
   // A sync runs in the background on the server: poll until it is done.
   const syncRunning = data?.sync_running ?? false;
+  // The next poll is set once the last one has answered, so slow answers do not pile up.
   useEffect(() => {
     if (!syncRunning) return;
-    const timer = setInterval(fetchConnection, 2000);
-    return () => clearInterval(timer);
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      await fetchConnection();
+      if (!stopped) timer = setTimeout(poll, 2000);
+    };
+    timer = setTimeout(poll, 2000);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   }, [syncRunning, fetchConnection]);
 
   return { data, loading, error, refetch: fetchConnection };
