@@ -402,7 +402,7 @@ func TestConfirmPasswordReset_Succeeds(t *testing.T) {
 }
 
 func TestChangePassword_Succeeds(t *testing.T) {
-	db, router := setupRouter()
+	db, _ := setupRouter()
 
 	initialPassword, _ := services.HashPassword(strongPassword)
 	user := models.User{
@@ -412,7 +412,7 @@ func TestChangePassword_Succeeds(t *testing.T) {
 	}
 	db.Create(&user)
 
-	router = routerAs(db, user.ID, config.Config{})
+	router := routerAs(db, user.ID, config.Config{})
 	mountContacts(router)
 
 	w := doJSON(t, router, http.MethodPost, "/users/change-password", ChangePasswordBody{CurrentPassword: strongPassword, NewPassword: strongPasswordAnother})
@@ -428,12 +428,12 @@ func TestChangePassword_Succeeds(t *testing.T) {
 }
 
 func TestUpdateLanguage_Chinese(t *testing.T) {
-	db, router := setupRouter()
+	db, _ := setupRouter()
 
 	user := models.User{Username: "polyglot", Email: "polyglot@example.com", Password: "x"}
 	db.Create(&user)
 
-	router = routerAs(db, user.ID, config.Config{})
+	router := routerAs(db, user.ID, config.Config{})
 	mountContacts(router)
 
 	body, _ := json.Marshal(map[string]string{"language": "zh"})
@@ -686,10 +686,10 @@ func TestDeleteUser_RemovesAPITokens(t *testing.T) {
 }
 
 func TestUpdateLanguageAndDateFormat_RejectUnsupportedValues(t *testing.T) {
-	db, router := setupRouter()
+	db, _ := setupRouter()
 	user := models.User{Username: "picky", Email: "picky@example.com", Password: "x", Language: "en", DateFormat: "eu"}
 	require.NoError(t, db.Create(&user).Error)
-	router = routerAs(db, user.ID, config.Config{})
+	router := routerAs(db, user.ID, config.Config{})
 	mountContacts(router)
 
 	for path, body := range map[string]string{
@@ -725,12 +725,12 @@ func TestUpdateLanguageAndDateFormat_RejectUnsupportedValues(t *testing.T) {
 // The config reaches these handlers through the request context (set for every
 // route in main.go); demo mode must be honoured from there.
 func TestChangePassword_RefusedInDemoMode(t *testing.T) {
-	db, router := setupRouter()
+	db, _ := setupRouter()
 	hash, _ := services.HashPassword(strongPassword)
 	user := models.User{Username: "demo", Email: "demo@example.com", Password: hash}
 	require.NoError(t, db.Create(&user).Error)
 
-	router = routerAs(db, user.ID, config.Config{DemoMode: true})
+	router := routerAs(db, user.ID, config.Config{DemoMode: true})
 	mountContacts(router)
 
 	w := doJSON(t, router, http.MethodPost, "/users/change-password", ChangePasswordBody{CurrentPassword: strongPassword, NewPassword: strongPasswordAnother})
