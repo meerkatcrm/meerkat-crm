@@ -130,6 +130,10 @@ type Contact struct {
 	VCardExtra string `gorm:"column:vcard_extra" json:"-"`     // JSON for unmapped vCard properties
 	ETag       string `gorm:"column:etag" json:"-"`            // Sync conflict detection
 
+	// The Immich person this contact is linked to ("" = none). Set through the Immich
+	// operations only, never by a contact save.
+	ImmichPersonID string `gorm:"column:immich_person_id;not null;default:''" json:"immich_person_id"`
+
 	// Custom fields (user-defined string fields)
 	CustomFields map[string]string `gorm:"type:text;serializer:json" json:"custom_fields"`
 

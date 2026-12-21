@@ -1,0 +1,270 @@
+package services
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"sync"
+	"time"
+
+	"meerkat/carddav"
+	"meerkat/clock"
+	"meerkat/config"
+	"meerkat/immich"
+	"meerkat/logger"
+	"meerkat/metrics"
+	"meerkat/models"
+
+	"gorm.io/gorm"
+)
+
+// ImmichSyncStats counts what a sync with Immich did.
+type ImmichSyncStats struct {
+	Linked            int `json:"linked" doc:"Contacts newly linked to the Immich person of the same name"`
+	Photos            int `json:"photos" doc:"Contacts without a photo that got the person's"`
+	BirthdaysImported int `json:"birthdays_imported" doc:"Contacts without a birthday that got the person's"`
+	BirthdaysExported int `json:"birthdays_exported" doc:"Immich people without a birthday that got the contact's"`
+}
+
+// ErrImmichWriteRefused means the API key may read people but not change them.
+var ErrImmichWriteRefused = errors.New("immich: the API key may not update people")
+
+// ImmichSync brings contacts and the Immich people they are linked to in line.
+type ImmichSync struct {
+	DB            *gorm.DB
+	Client        *immich.Client
+	PhotoDir      string
+	PushBirthdays bool
+	Stats         ImmichSyncStats
+	// WriteRefused is set when Immich refused a birthday: none is written after that.
+	WriteRefused bool
+}
+
+// NewImmichSync builds the sync of a stored connection.
+func NewImmichSync(db *gorm.DB, cfg config.Config, conn models.ImmichConnection) (*ImmichSync, error) {
+	apiKey, err := DecryptCredential(CredentialKeysOf(cfg), conn.APIKeyEncrypted)
+	if err != nil {
+		return nil, err
+	}
+	client, err := immich.NewClient(conn.BaseURL, apiKey, cfg.ImmichBlockPrivateURLs)
+	if err != nil {
+		return nil, err
+	}
+	return &ImmichSync{DB: db, Client: client, PhotoDir: cfg.ProfilePhotoDir, PushBirthdays: conn.PushBirthdays}, nil
+}
+
+// immichName is the form names are compared in: lower case, single spaces.
+func immichName(parts ...string) string {
+	return strings.ToLower(strings.Join(strings.Fields(strings.Join(parts, " ")), " "))
+}
+
+// Run links every unlinked contact to the Immich person of the same name, when
+// exactly one contact and one person carry that name, and applies every linked person.
+func (s *ImmichSync) Run(ctx context.Context, userID uint) error {
+	people, err := s.Client.People(ctx)
+	if err != nil {
+		return err
+	}
+	var contacts []models.Contact
+	if err := s.DB.Select("id", "firstname", "lastname", "birthday", "photo", "immich_person_id").
+		Where("user_id = ?", userID).Find(&contacts).Error; err != nil {
+		return err
+	}
+	linked := map[string]*models.Contact{}
+	unlinked := map[string][]*models.Contact{}
+	for i := range contacts {
+		c := &contacts[i]
+		if c.ImmichPersonID != "" {
+			linked[c.ImmichPersonID] = c
+		} else {
+			name := immichName(c.Firstname, c.Lastname)
+			unlinked[name] = append(unlinked[name], c)
+		}
+	}
+	namesakes := map[string]int{}
+	for _, p := range people {
+		namesakes[immichName(p.Name)]++
+	}
+
+	for _, p := range people {
+		contact := linked[p.ID]
+		if name := immichName(p.Name); contact == nil && name != "" && namesakes[name] == 1 && len(unlinked[name]) == 1 {
+			contact = unlinked[name][0]
+			if err := s.DB.Model(contact).UpdateColumn("immich_person_id", p.ID).Error; err != nil {
+				return err
+			}
+			s.Stats.Linked++
+		}
+		if contact == nil {
+			continue
+		}
+		if err := s.Apply(ctx, contact, p, false); err != nil {
+			return err
+		}
+	}
+	// Told at the end: photos and birthdays from Immich need no write permission.
+	if s.WriteRefused {
+		return ErrImmichWriteRefused
+	}
+	return nil
+}
+
+// Apply gives the contact the person's photo when it has none (or always, with
+// replacePhoto) and the person's birthday when it has none. A contact's full birthday
+// goes to a person without one when the connection allows writing to Immich.
+func (s *ImmichSync) Apply(ctx context.Context, contact *models.Contact, person immich.Person, replacePhoto bool) error {
+	if contact.Photo == "" || replacePhoto {
+		data, _, err := s.Client.Thumbnail(ctx, person.ID)
+		// A person whose face picture Immich has not made yet is not a failure.
+		if err != nil && !errors.Is(err, immich.ErrNotFound) {
+			return err
+		}
+		if err == nil {
+			// No media type: Immich names none, so the picture's own bytes decide.
+			photo, thumbnail, err := carddav.SaveContactPhoto(data, "", s.PhotoDir)
+			if err != nil {
+				return err
+			}
+			if err := replaceContactPhoto(s.DB, s.PhotoDir, contact.ID, photo, thumbnail); err != nil {
+				return err
+			}
+			contact.Photo = photo
+			s.Stats.Photos++
+		}
+	}
+
+	switch {
+	case contact.Birthday == "" && person.BirthDate != "":
+		// The primary key alone, so the save hooks stamp a new ETag and touch nothing else.
+		row := models.Contact{Model: gorm.Model{ID: contact.ID}}
+		if err := s.DB.Model(&row).Update("birthday", person.BirthDate).Error; err != nil {
+			return err
+		}
+		contact.Birthday = person.BirthDate
+		s.Stats.BirthdaysImported++
+	case s.PushBirthdays && !s.WriteRefused && person.BirthDate == "" && !strings.HasPrefix(contact.Birthday, "--") && contact.Birthday != "":
+		err := s.Client.SetBirthDate(ctx, person.ID, contact.Birthday)
+		if errors.Is(err, immich.ErrUnauthorized) {
+			s.WriteRefused = true
+			break
+		}
+		if err != nil {
+			return err
+		}
+		s.Stats.BirthdaysExported++
+	}
+	return nil
+}
+
+// immichSyncs holds the ids of the users whose sync is running.
+var immichSyncs sync.Map
+
+// IsImmichSyncRunning reports whether a sync of the user's connection is running.
+func IsImmichSyncRunning(userID uint) bool {
+	_, running := immichSyncs.Load(userID)
+	return running
+}
+
+// StartImmichSync runs a sync in the background and stores its outcome on the
+// connection. It returns false when one is already running for the user.
+func StartImmichSync(db *gorm.DB, cfg config.Config, conn models.ImmichConnection, clk clock.Clock) bool {
+	if _, running := immichSyncs.LoadOrStore(conn.UserID, struct{}{}); running {
+		return false
+	}
+	go func() {
+		defer immichSyncs.Delete(conn.UserID)
+		runImmichSync(db, cfg, conn, clk)
+	}()
+	return true
+}
+
+// runImmichSync runs one sync and stores its outcome on the connection.
+func runImmichSync(db *gorm.DB, cfg config.Config, conn models.ImmichConnection, clk clock.Clock) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+	defer cancel()
+
+	sync, err := NewImmichSync(db, cfg, conn)
+	if err == nil {
+		err = sync.Run(ctx, conn.UserID)
+	}
+	outcome := map[string]any{"last_synced_at": clk.Now(), "last_sync_error": "", "last_sync_stats": ""}
+	if err != nil {
+		logger.Warn().Err(err).Uint("user_id", conn.UserID).Msg("Immich sync failed")
+		outcome["last_sync_error"] = ImmichErrorMessage(err)
+	}
+	if sync != nil {
+		stats, _ := json.Marshal(sync.Stats)
+		outcome["last_sync_stats"] = string(stats)
+	}
+	// By id: a connection replaced or removed meanwhile keeps its own state.
+	if err := db.Model(&models.ImmichConnection{}).Where("id = ?", conn.ID).Updates(outcome).Error; err != nil {
+		logger.Error().Err(err).Msg("Storing the Immich sync outcome failed")
+	}
+}
+
+// SyncImmichWithRateLimit is the scheduled job: it syncs every user's connection, one
+// after the other, behind the shared job lock so rapid restarts or several instances
+// do not sync repeatedly.
+func SyncImmichWithRateLimit(db *gorm.DB, cfg config.Config, clk clock.Clock) {
+	minInterval := time.Duration(cfg.ImmichSyncIntervalHours)*time.Hour - 30*time.Minute
+	acquired, err := acquireJobLock(db, models.JobNameImmichSync, minInterval, clock.Real().Now())
+	if err != nil {
+		logger.Error().Err(err).Msg("Error checking Immich sync job lock")
+		metrics.JobResult(JobImmichSync, metrics.ResultFailure)
+		return
+	}
+	if !acquired {
+		metrics.JobResult(JobImmichSync, metrics.ResultSkipped)
+		logger.Info().Msg("Skipping Immich sync job - rate limited")
+		return
+	}
+
+	var connections []models.ImmichConnection
+	loadErr := db.Where("user_id IN (SELECT id FROM users WHERE deleted_at IS NULL)").Find(&connections).Error
+	if loadErr != nil {
+		logger.Error().Err(loadErr).Msg("Failed to load Immich connections for scheduled sync")
+	}
+	for _, conn := range connections {
+		// A sync the user started is running: that one is enough.
+		if _, running := immichSyncs.LoadOrStore(conn.UserID, struct{}{}); running {
+			continue
+		}
+		runImmichSync(db, cfg, conn, clk)
+		immichSyncs.Delete(conn.UserID)
+	}
+
+	// A user's failed sync is stored on their connection; the job itself fails only
+	// when it could not start.
+	if err := releaseJobLock(db, models.JobNameImmichSync, loadErr == nil, clock.Real().Now()); err != nil {
+		logger.Error().Err(err).Msg("Error releasing Immich sync job lock")
+	}
+	if loadErr != nil {
+		metrics.JobResult(JobImmichSync, metrics.ResultFailure)
+		return
+	}
+	metrics.JobResult(JobImmichSync, metrics.ResultSuccess)
+}
+
+// ImmichErrorMessage is what a user is told about a failed call to Immich. Other
+// errors may hold internal detail and are only logged.
+func ImmichErrorMessage(err error) string {
+	switch {
+	case errors.Is(err, ErrImmichWriteRefused):
+		return "the API key may not write birthdays - give it the person.update permission, or turn writing birthdays off"
+	case errors.Is(err, immich.ErrInvalidURL):
+		return "the URL is invalid"
+	case errors.Is(err, immich.ErrUnauthorized):
+		return "the API key was refused - check the key and its permissions"
+	case errors.Is(err, immich.ErrPrivateAddress):
+		return "the URL resolves to a blocked private address"
+	case errors.Is(err, immich.ErrNotFound):
+		return "the person was not found, or the URL is not an Immich server"
+	case errors.Is(err, immich.ErrInvalidData):
+		return "the server returned data that could not be parsed"
+	case errors.Is(err, immich.ErrUnreachable):
+		return "the server could not be reached"
+	default:
+		return "an unexpected error occurred"
+	}
+}

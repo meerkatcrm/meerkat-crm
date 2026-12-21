@@ -1,0 +1,192 @@
+package routes
+
+import (
+	"bytes"
+	"encoding/json"
+	"image"
+	"image/png"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"meerkat/middleware"
+	"meerkat/models"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+const (
+	immichAda = "00000000-0000-4000-8000-00000000000a"
+	immichBob = "00000000-0000-4000-8000-00000000000b"
+)
+
+// Immich through the real route table, against a server that knows two people and
+// the key "good": the connection, a sync, and a contact's link to a person.
+func TestImmich(t *testing.T) {
+	var picture bytes.Buffer
+	require.NoError(t, png.Encode(&picture, image.NewRGBA(image.Rect(0, 0, 8, 8))))
+	immich := http.NewServeMux()
+	immich.HandleFunc("GET /api/people", func(w http.ResponseWriter, _ *http.Request) {
+		w.Write([]byte(`{"people":[{"id":"` + immichAda + `","name":"Ada Lovelace","birthDate":"1815-12-10"},
+			{"id":"` + immichBob + `","name":"Bob Builder","birthDate":null},
+			{"id":"00000000-0000-4000-8000-00000000000c","name":"","birthDate":null}]}`))
+	})
+	immich.HandleFunc("GET /api/people/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if r.PathValue("id") != immichBob {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.Write([]byte(`{"id":"` + immichBob + `","name":"Bob Builder","birthDate":"1990-05-06"}`))
+	})
+	immich.HandleFunc("GET /api/people/{id}/thumbnail", func(w http.ResponseWriter, _ *http.Request) { w.Write(picture.Bytes()) })
+	immich.HandleFunc("GET /api/server/config", func(w http.ResponseWriter, _ *http.Request) {
+		w.Write([]byte(`{"externalDomain":"https://photos.example.com/"}`))
+	})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("x-api-key") != "good" && r.URL.Path != "/api/server/config" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		immich.ServeHTTP(w, r)
+	}))
+	t.Cleanup(server.Close)
+
+	cfg := testConfig()
+	cfg.ProfilePhotoDir = t.TempDir()
+	router, db := newRouter(t, cfg, nil)
+	require.NoError(t, db.AutoMigrate(&models.ImmichConnection{}, &models.EmploymentHistory{}, &models.Relationship{}, &models.Note{}, &models.Activity{}, &models.Reminder{}))
+	as := map[string]string{}
+	for _, name := range []string{"a", "b"} {
+		user := models.User{Username: name, Email: name + "@example.com", Password: "x"}
+		require.NoError(t, db.Create(&user).Error)
+		require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Ada", Lastname: "Lovelace"}).Error)
+		token, err := middleware.GenerateToken(user, cfg, time.Now())
+		require.NoError(t, err)
+		as[name] = token
+	}
+	require.NoError(t, db.Create(&models.Contact{UserID: 1, Firstname: "Robert", Lastname: "Builder", Photo: "own.jpg"}).Error)
+
+	// call sends a request as the user and decodes the answer into out, when given.
+	call := func(user, method, path string, body, out any) int {
+		t.Helper()
+		w := request(router, method, "/api/v1"+path, func(r *http.Request) {
+			r.Header.Set("Authorization", "Bearer "+as[user])
+			if body != nil {
+				encoded, _ := json.Marshal(body)
+				r.Body = io.NopCloser(bytes.NewReader(encoded))
+				r.Header.Set("Content-Type", "application/json")
+			}
+		})
+		if out != nil {
+			require.NoError(t, json.Unmarshal(w.Body.Bytes(), out), w.Body.String())
+		}
+		if w.Code >= 500 && w.Code != http.StatusServiceUnavailable {
+			t.Log(w.Body.String())
+		}
+		return w.Code
+	}
+	type connection struct {
+		Connected     bool   `json:"connected"`
+		BaseURL       string `json:"base_url"`
+		WebURL        string `json:"web_url"`
+		PushBirthdays bool   `json:"push_birthdays"`
+		SyncRunning   bool   `json:"sync_running"`
+		LastSyncError string `json:"last_sync_error"`
+		LastSyncStats *struct {
+			Linked int `json:"linked"`
+			Photos int `json:"photos"`
+		} `json:"last_sync_stats"`
+	}
+	type contact struct {
+		ImmichPersonID string `json:"immich_person_id"`
+		Birthday       string `json:"birthday"`
+		Photo          string `json:"photo"`
+	}
+	connect := map[string]any{"base_url": server.URL + "/api", "api_key": "good"}
+
+	// Nothing works before a connection exists, and a wrong key makes none.
+	var conn connection
+	require.Equal(t, http.StatusOK, call("a", http.MethodGet, "/immich/connection", nil, &conn))
+	assert.False(t, conn.Connected)
+	assert.Equal(t, http.StatusNotFound, call("a", http.MethodPost, "/immich/sync", nil, nil))
+	assert.Equal(t, http.StatusNotFound, call("a", http.MethodGet, "/immich/people", nil, nil))
+	assert.Equal(t, http.StatusServiceUnavailable, call("a", http.MethodPut, "/immich/connection", map[string]any{"base_url": server.URL, "api_key": "bad"}, nil))
+	assert.Equal(t, http.StatusBadRequest, call("a", http.MethodPut, "/immich/connection", map[string]any{"base_url": server.URL}, nil))
+	assert.Equal(t, http.StatusBadRequest, call("a", http.MethodPut, "/immich/connection", map[string]any{"base_url": "ftp://x", "api_key": "good"}, nil))
+
+	require.Equal(t, http.StatusOK, call("a", http.MethodPut, "/immich/connection", connect, &conn))
+	assert.True(t, conn.Connected)
+	assert.Equal(t, server.URL, conn.BaseURL, "stored without the /api suffix")
+	assert.Equal(t, "https://photos.example.com", conn.WebURL, "the external domain Immich reports")
+	var stored models.ImmichConnection
+	require.NoError(t, db.First(&stored).Error)
+	assert.NotContains(t, stored.APIKeyEncrypted, "good")
+
+	// An empty key keeps the stored one, but never for another server.
+	require.Equal(t, http.StatusOK, call("a", http.MethodPut, "/immich/connection", map[string]any{"base_url": server.URL, "push_birthdays": true}, &conn))
+	assert.True(t, conn.PushBirthdays)
+	other := strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
+	assert.Equal(t, http.StatusBadRequest, call("a", http.MethodPut, "/immich/connection", map[string]any{"base_url": other}, nil))
+
+	// A sync links by name and fills in what the contact lacks. B has no connection:
+	// B's contact of the same name stays as it is.
+	require.Equal(t, http.StatusAccepted, call("a", http.MethodPost, "/immich/sync", nil, nil))
+	require.Eventually(t, func() bool {
+		call("a", http.MethodGet, "/immich/connection", nil, &conn)
+		return !conn.SyncRunning && conn.LastSyncStats != nil
+	}, 5*time.Second, 10*time.Millisecond)
+	assert.Empty(t, conn.LastSyncError)
+	assert.Equal(t, 1, conn.LastSyncStats.Linked)
+	assert.Equal(t, 1, conn.LastSyncStats.Photos)
+	var ada, bobs, theirs contact
+	require.Equal(t, http.StatusOK, call("a", http.MethodGet, "/contacts/1", nil, &ada))
+	assert.Equal(t, contact{immichAda, "1815-12-10", ada.Photo}, ada)
+	assert.NotEmpty(t, ada.Photo)
+	require.Equal(t, http.StatusOK, call("b", http.MethodGet, "/contacts/2", nil, &theirs))
+	assert.Equal(t, contact{}, theirs)
+	assert.Equal(t, http.StatusNotFound, call("b", http.MethodGet, "/immich/people", nil, nil))
+	assert.Equal(t, http.StatusNotFound, call("b", http.MethodGet, "/immich/thumbnail?person_id="+immichAda, nil, nil))
+
+	// The people, without the unnamed one, and with the contact each is linked to.
+	var people struct {
+		People []struct {
+			Name      string `json:"name"`
+			ContactID uint   `json:"contact_id"`
+		} `json:"people"`
+	}
+	require.Equal(t, http.StatusOK, call("a", http.MethodGet, "/immich/people", nil, &people))
+	require.Len(t, people.People, 2)
+	assert.Equal(t, uint(1), people.People[0].ContactID)
+	assert.Zero(t, people.People[1].ContactID)
+	thumbnail := request(router, http.MethodGet, "/api/v1/immich/thumbnail?person_id="+immichAda, func(r *http.Request) {
+		r.Header.Set("Authorization", "Bearer "+as["a"])
+	})
+	require.Equal(t, http.StatusOK, thumbnail.Code)
+	assert.Equal(t, "image/jpeg", thumbnail.Header().Get("Content-Type"), "re-encoded, not passed on")
+	assert.Equal(t, http.StatusBadRequest, call("a", http.MethodGet, "/immich/thumbnail?person_id=1%2F..%2Fx", nil, nil))
+
+	// Linking by hand: the contact's own photo stays unless the person's is asked for.
+	link := map[string]any{"person_id": immichBob}
+	require.Equal(t, http.StatusOK, call("a", http.MethodPut, "/contacts/3/immich-person", link, &bobs))
+	assert.Equal(t, contact{immichBob, "1990-05-06", "own.jpg"}, bobs)
+	link["use_photo"] = true
+	require.Equal(t, http.StatusOK, call("a", http.MethodPut, "/contacts/3/immich-person", link, &bobs))
+	assert.NotEqual(t, "own.jpg", bobs.Photo)
+	assert.Equal(t, http.StatusNotFound, call("a", http.MethodPut, "/contacts/3/immich-person", map[string]any{"person_id": immichAda}, nil), "a person Immich does not know")
+	assert.Equal(t, http.StatusNotFound, call("a", http.MethodPut, "/contacts/2/immich-person", link, nil), "another user's contact")
+	require.Equal(t, http.StatusOK, call("a", http.MethodDelete, "/contacts/3/immich-person", nil, &bobs))
+	assert.Empty(t, bobs.ImmichPersonID)
+	assert.NotEmpty(t, bobs.Photo, "the photo outlives the link")
+
+	// Removing the connection removes the links and keeps what they brought.
+	require.Equal(t, http.StatusOK, call("a", http.MethodDelete, "/immich/connection", nil, nil))
+	require.Equal(t, http.StatusOK, call("a", http.MethodGet, "/contacts/1", nil, &ada))
+	assert.Empty(t, ada.ImmichPersonID)
+	assert.Equal(t, "1815-12-10", ada.Birthday)
+	require.Equal(t, http.StatusOK, call("a", http.MethodGet, "/immich/connection", nil, &conn))
+	assert.False(t, conn.Connected)
+}

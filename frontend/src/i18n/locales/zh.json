@@ -522,6 +522,36 @@
     "copied": "已复制！",
     "done": "完成，我已保存"
   },
+  "immich": {
+    "title": "Immich",
+    "description": "连接你的 Immich 照片库。联系人会按姓名与 Immich 在照片中识别出的人物关联，并在自己没有头像或生日时采用对方的。Meerkat 还会定期自动同步。",
+    "url": "服务器地址",
+    "apiKey": "API 密钥",
+    "apiKeyHelp": "在 Immich 的“账户设置 → API 密钥”中创建。需要 person.read 权限；写入生日还需要 person.update。",
+    "connect": "连接",
+    "connected": "已连接 Immich",
+    "connectedTo": "已连接到 {{url}}。",
+    "disconnect": "断开连接",
+    "disconnectConfirm": "联系人会保留照片和生日，但会失去与 Immich 人物的关联。",
+    "disconnected": "已断开 Immich",
+    "pushBirthdays": "将生日写入 Immich 中没有生日的人物",
+    "sync": "立即同步",
+    "syncing": "正在同步…",
+    "syncError": "上次同步出现问题：{{error}}",
+    "lastSynced": "上次同步：{{date}}。",
+    "syncStats": "已关联联系人：{{linked}} · 已导入照片：{{photos}} · 已导入生日：{{birthdays}} · 已写入 Immich 的生日：{{exported}}",
+    "person": {
+      "title": "Immich 人物",
+      "choose": "选择 Immich 中与此联系人对应的人物。",
+      "search": "搜索人物",
+      "none": "未找到人物。",
+      "taken": "已关联到其他联系人",
+      "missing": "此人物在 Immich 中已不存在。",
+      "open": "在 Immich 中打开",
+      "usePhoto": "使用 Immich 的照片",
+      "unlink": "移除关联"
+    }
+  },
   "search": {
     "placeholder": "搜索联系人、笔记、活动",
     "contacts": "联系人",

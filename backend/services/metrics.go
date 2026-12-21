@@ -15,6 +15,7 @@ const (
 	JobReminders    = "reminders"
 	JobCalendarSync = "calendar-sync"
 	JobContactSync  = "contact-sync"
+	JobImmichSync   = "immich-sync"
 	JobBackup       = "backup"
 )
 
@@ -24,10 +25,11 @@ var jobMetricName = map[string]string{
 	models.JobNameDailyReminders: JobReminders,
 	models.JobNameCalendarSync:   JobCalendarSync,
 	models.JobNameContactSync:    JobContactSync,
+	models.JobNameImmichSync:     JobImmichSync,
 }
 
 // RegisterJobMetrics adds gauges built from the job_executions table: the last successful
-// run of each job that keeps a row there (reminders, calendar-sync, contact-sync) and
+// run of each job that keeps a row there (reminders, calendar-sync, contact-sync, immich-sync) and
 // whether it holds its lock. The table is read once per scrape. Alert on a timestamp that is
 // too old. The "running" value follows the lock: a process that died mid-run leaves its lock
 // until the next run takes it over after the 5 minute lock timeout, so a crashed run can

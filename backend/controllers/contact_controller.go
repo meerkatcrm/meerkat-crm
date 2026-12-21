@@ -121,6 +121,7 @@ type Contact struct {
 	DeceasedDate       string                  `json:"deceased_date" doc:"YYYY-MM-DD"`
 	Photo              string                  `json:"photo" doc:"File name of the profile photo, empty when there is none. Served by GET /contacts/{id}/profile_picture."`
 	PhotoThumbnail     string                  `json:"photo_thumbnail" doc:"URL of the photo's thumbnail, empty when there is none"`
+	ImmichPersonID     string                  `json:"immich_person_id" doc:"The linked Immich person, empty when there is none. Set with PUT /contacts/{id}/immich-person."`
 	HowWeMet           string                  `json:"how_we_met"`
 	FoodPreference     string                  `json:"food_preference"`
 	WorkInformation    string                  `json:"work_information"`
@@ -239,7 +240,7 @@ func toContact(c models.Contact) Contact {
 		Emails: mapSlice(c.Emails, same), Phones: mapSlice(c.Phones, same), Addresses: mapSlice(c.Addresses, same),
 		URLs: mapSlice(c.URLs, same), IMPPs: mapSlice(c.IMPPs, same),
 		Birthday: c.Birthday, Anniversary: c.Anniversary, IsDeceased: c.IsDeceased, DeceasedDate: c.DeceasedDate,
-		Photo: c.Photo, PhotoThumbnail: models.ThumbnailURL(c.ID, c.PhotoThumbnailFile),
+		Photo: c.Photo, PhotoThumbnail: models.ThumbnailURL(c.ID, c.PhotoThumbnailFile), ImmichPersonID: c.ImmichPersonID,
 		HowWeMet: c.HowWeMet, FoodPreference: c.FoodPreference, WorkInformation: c.WorkInformation,
 		ContactInformation: c.ContactInformation, Note: c.Note,
 		Circles: mapSlice(c.Circles, same), CustomFields: customFields,
@@ -297,7 +298,7 @@ var contactSelectableFields = []string{
 	"circles", "photo", "photo_thumbnail", "custom_fields", "archived",
 	"emails", "phones", "addresses", "urls", "impps",
 	"prefix", "middle_name", "suffix", "organization", "department",
-	"job_title", "role", "anniversary", "is_deceased", "deceased_date",
+	"job_title", "role", "anniversary", "is_deceased", "deceased_date", "immich_person_id",
 }
 
 // contactIncludes maps a value of ?includes= to the association it preloads and

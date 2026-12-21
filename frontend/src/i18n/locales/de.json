@@ -522,6 +522,36 @@
     "copied": "Kopiert!",
     "done": "Fertig, ich habe sie gespeichert"
   },
+  "immich": {
+    "title": "Immich",
+    "description": "Verbinde deine Immich-Fotobibliothek. Kontakte werden über den Namen mit den Personen verknüpft, die Immich in deinen Fotos erkennt, und übernehmen deren Gesichtsbild und Geburtstag, wenn sie selbst keinen haben. Meerkat synchronisiert außerdem regelmäßig von selbst.",
+    "url": "Server-URL",
+    "apiKey": "API-Schlüssel",
+    "apiKeyHelp": "Erstelle ihn in Immich unter Kontoeinstellungen, API-Schlüssel. Er braucht die Berechtigung person.read und, um Geburtstage zu schreiben, person.update.",
+    "connect": "Verbinden",
+    "connected": "Mit Immich verbunden",
+    "connectedTo": "Verbunden mit {{url}}.",
+    "disconnect": "Trennen",
+    "disconnectConfirm": "Kontakte behalten ihre Fotos und Geburtstage, verlieren aber ihre Verknüpfung mit einer Immich-Person.",
+    "disconnected": "Immich getrennt",
+    "pushBirthdays": "Geburtstage nach Immich schreiben, wenn die Person dort keinen hat",
+    "sync": "Jetzt synchronisieren",
+    "syncing": "Synchronisiere…",
+    "syncError": "Problem bei der letzten Synchronisierung: {{error}}",
+    "lastSynced": "Zuletzt synchronisiert: {{date}}.",
+    "syncStats": "Kontakte verknüpft: {{linked}} · Fotos übernommen: {{photos}} · Geburtstage übernommen: {{birthdays}} · Geburtstage nach Immich geschrieben: {{exported}}",
+    "person": {
+      "title": "Immich-Person",
+      "choose": "Wähle die Person in Immich, die dieser Kontakt ist.",
+      "search": "Personen suchen",
+      "none": "Keine Personen gefunden.",
+      "taken": "Mit einem anderen Kontakt verknüpft",
+      "missing": "Diese Person gibt es in Immich nicht mehr.",
+      "open": "In Immich öffnen",
+      "usePhoto": "Immich-Foto verwenden",
+      "unlink": "Verknüpfung entfernen"
+    }
+  },
   "search": {
     "placeholder": "Kontakte, Notizen, Aktivitäten suchen",
     "contacts": "Kontakte",

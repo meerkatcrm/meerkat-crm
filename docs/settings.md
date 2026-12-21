@@ -41,6 +41,18 @@ Anyone who has the URL can read the feed, without logging in. Keep it private. M
 Reminders are exported with their next date. A reminder set to recur from completion moves forward when you complete it, but the calendar repeats it at the fixed interval from that date, so the two can drift apart after a late completion. Monthly, quarterly and six-monthly reminders that start on the 29th to 31st fall on the last day of shorter months. A birthday on 29 February falls on 28 February in other years.
 
 
+## Immich
+
+Under **Settings › Data** you can connect your [Immich](https://immich.app) photo library, so contacts take their profile photo and birthday from the people Immich recognises in your photos.
+
+1. In Immich, open **Account Settings › API Keys** and create a key with the permission `person.read`. Add `person.update` if Meerkat should write birthdays to Immich.
+2. In Meerkat, enter the address of your Immich server and the key, and click **Connect**. The address must be reachable from the Meerkat server.
+3. Click **Sync now**.
+
+A sync links each contact to the Immich person of the same first and last name. It links only when exactly one contact and one person have that name; everyone else you link by hand with the Immich button on a contact's page. A linked contact without a photo gets the person's face picture, and one without a birthday gets the person's. Photos and birthdays you set in Meerkat are never overwritten: to replace a photo, choose **Use the Immich photo** on the contact. With **Write birthdays to Immich** on, an Immich person without a birthday gets the contact's; nothing else is changed in Immich.
+
+Meerkat also syncs by itself once a day (the server's `IMMICH_SYNC_INTERVAL_HOURS`), so people you name in Immich later are picked up without a click. **Open in Immich** on a linked contact shows the person's photos in Immich. **Disconnect** removes the connection and the links; contacts keep their photos and birthdays.
+
 ## Export and Import Data
 
 **Export Data** (Settings › Data) downloads everything in your account as one CSV file: contacts, relationships, activities, notes and reminders, including custom fields. **Export Contacts as VCF** downloads your contacts as vCards, with profile photos, for use in other contact apps.

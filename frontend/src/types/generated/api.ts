@@ -582,6 +582,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/contacts/{id}/immich-person": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Link a contact to an Immich person
+         * @description The contact gets the person's photo and birthday as in a sync.
+         */
+        put: operations["link-contact-immich-person"];
+        post?: never;
+        /**
+         * Remove a contact's link to an Immich person
+         * @description The contact keeps its photo and birthday.
+         */
+        delete: operations["unlink-contact-immich-person"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/contacts/{id}/incoming-relationships": {
         parameters: {
             query?: never;
@@ -949,6 +973,88 @@ export interface paths {
         post: operations["create-ics-feed"];
         /** Revoke the calendar feed */
         delete: operations["delete-ics-feed"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/immich/connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the Immich connection
+         * @description While a sync runs, poll this: sync_running, then last_sync_error and last_sync_stats.
+         */
+        get: operations["get-immich-connection"];
+        /**
+         * Set up or change the Immich connection
+         * @description The server is asked for its people first, so a wrong address or key is refused. The key needs the person.read permission, and person.update to write birthdays. Refused in demo mode.
+         */
+        put: operations["save-immich-connection"];
+        post?: never;
+        /**
+         * Remove the Immich connection
+         * @description Contacts keep their photos and birthdays and lose their link to an Immich person.
+         */
+        delete: operations["delete-immich-connection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/immich/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the named people on the Immich server */
+        get: operations["list-immich-people"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/immich/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a sync with Immich
+         * @description Links each contact to the Immich person of the same name, when the name is unique on both sides. A linked contact without a photo or birthday gets the person's; with push_birthdays, a person without a birthday gets the contact's. The server also runs this by itself, every IMMICH_SYNC_INTERVAL_HOURS. Answers at once; the sync runs in the background. Answers 409 while one is running.
+         */
+        post: operations["sync-immich"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/immich/thumbnail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the face picture of an Immich person */
+        get: operations["get-immich-person-thumbnail"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1682,6 +1788,8 @@ export interface components {
             /** @description male, female, other, prefer_not_to_say, or the user's own wording */
             gender: string;
             how_we_met: string;
+            /** @description The linked Immich person, empty when there is none. Set with PUT /contacts/{id}/immich-person. */
+            immich_person_id: string;
             impps: components["schemas"]["ContactIMPP"][];
             is_deceased: boolean;
             job_title: string;
@@ -2102,6 +2210,76 @@ export interface components {
             /** @description Path of the feed on this server. It holds the secret token. */
             path: string;
         };
+        ImmichConnection: {
+            base_url: string;
+            /** @description False when none is set up; the other fields are empty then */
+            connected: boolean;
+            /** @description Why the last sync failed, empty when it did not */
+            last_sync_error: string;
+            /** @description Counts of the last finished sync, null before the first */
+            last_sync_stats: components["schemas"]["ImmichSyncStats"];
+            /** Format: date-time */
+            last_synced_at: string | null;
+            push_birthdays: boolean;
+            /** @description A sync is running now */
+            sync_running: boolean;
+            /** @description Where a browser reaches the server: a person's page is at /people/{id} */
+            web_url: string;
+        };
+        ImmichConnectionBody: {
+            /** @description Empty keeps the stored key, but only for the server it was stored for */
+            api_key?: string;
+            /** @description The server, an http or https address */
+            base_url: string;
+            /** @description Let a sync write birthdays to Immich people that have none */
+            push_birthdays?: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        ImmichPeople: {
+            people: components["schemas"]["ImmichPerson"][];
+        };
+        ImmichPerson: {
+            /** @description YYYY-MM-DD, empty when Immich has none */
+            birth_date: string;
+            /**
+             * Format: int64
+             * @description The contact linked to the person, 0 when there is none
+             */
+            contact_id: number;
+            id: string;
+            name: string;
+        };
+        ImmichPersonLinkBody: {
+            /** @description The person's id on the Immich server */
+            person_id: string;
+            /** @description Replace the contact's photo with the person's. Left out, only a contact without a photo gets it */
+            use_photo?: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        ImmichSyncStats: {
+            /**
+             * Format: int64
+             * @description Immich people without a birthday that got the contact's
+             */
+            birthdays_exported: number;
+            /**
+             * Format: int64
+             * @description Contacts without a birthday that got the person's
+             */
+            birthdays_imported: number;
+            /**
+             * Format: int64
+             * @description Contacts newly linked to the Immich person of the same name
+             */
+            linked: number;
+            /**
+             * Format: int64
+             * @description Contacts without a photo that got the person's
+             */
+            photos: number;
+        } | null;
         ImportConfirmBody: {
             actions: components["schemas"]["RowImportAction"][];
             circles?: string[] | null;
@@ -4162,6 +4340,72 @@ export interface operations {
             };
         };
     };
+    "link-contact-immich-person": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImmichPersonLinkBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contact"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "unlink-contact-immich-person": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contact"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "list-incoming-relationships": {
         parameters: {
             query?: never;
@@ -5058,6 +5302,186 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-immich-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImmichConnection"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "save-immich-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImmichConnectionBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImmichConnection"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "delete-immich-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-immich-people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImmichPeople"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "sync-immich": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-immich-person-thumbnail": {
+        parameters: {
+            query: {
+                person_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture, a JPEG file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
                 };
             };
             /** @description Error */

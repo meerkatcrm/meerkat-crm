@@ -45,6 +45,7 @@ func seedUserData(t *testing.T, db *gorm.DB, user models.User) {
 		&models.ReminderCompletion{UserID: user.ID, ContactID: contact.ID, Message: "m", CompletedAt: time.Now()},
 		&models.DeviceAuthRequest{UserID: &user.ID, DeviceCodeHash: "hash-" + user.Username, UserCode: user.Username, Name: "app", Status: models.DeviceAuthApproved, ExpiresAt: time.Now()},
 		&models.IcsFeed{UserID: user.ID, TokenHash: "hash-" + user.Username},
+		&models.ImmichConnection{UserID: user.ID, BaseURL: "https://immich.example.com", APIKeyEncrypted: "enc"},
 		&models.EmailOutbox{UserID: &user.ID, ToAddr: user.Email, Subject: "s", HTML: "h", Status: models.OutboxPending, NextAttemptAt: time.Now()},
 	} {
 		require.NoError(t, db.Create(row).Error)

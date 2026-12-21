@@ -204,6 +204,11 @@ func main() {
 		services.SyncContactsWithRateLimit(db, *cfg, clk)
 	}
 	schedule(s.Every(cfg.CardDAVSyncIntervalHours).Hours().Do(contactSyncTask))
+	// Sync Immich connections regularly (rate-limited via job lock)
+	immichSyncTask := func() {
+		services.SyncImmichWithRateLimit(db, *cfg, clk)
+	}
+	schedule(s.Every(cfg.ImmichSyncIntervalHours).Hours().Do(immichSyncTask))
 	go s.StartBlocking()
 
 	// gin.Default(), except that gin's access log leaves out requests whose path

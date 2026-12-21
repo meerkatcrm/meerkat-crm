@@ -138,15 +138,16 @@ and `img-src 'self' data: blob: https://api.example.com`, by editing the `spaCSP
 ## Outgoing requests
 
 Meerkat makes requests to URLs that users choose: webhooks, calendar (CalDAV/ICS) and contact
-(CardDAV) sync, the Monica import, and image URLs (the profile picture dialog, photo URLs in vCards,
+(CardDAV) sync, the Monica import, an Immich server, and image URLs (the profile picture dialog, photo URLs in vCards,
 Monica gravatars). Every one of them dials through one guard (`backend/netguard`), which checks the
 address it connects to, also after a redirect or a changed DNS answer, and never uses `HTTP_PROXY`.
 
 **Private addresses.** `BLOCK_PRIVATE_URLS=true` refuses private, loopback and link-local addresses
-for webhooks, sync and the Monica import. Set it on any instance with more than one user; Meerkat
+for webhooks, sync, the Monica import and Immich. Set it on any instance with more than one user; Meerkat
 logs a warning at startup when it is off there. It is off by default because a LAN server
 (Nextcloud, Radicale, a local Monica) is a common setup. While it is unset, the older
-`WEBHOOK_`, `CALDAV_`, `CARDDAV_` and `MONICA_BLOCK_PRIVATE_URLS` flags apply per feature.
+`WEBHOOK_`, `CALDAV_`, `CARDDAV_` and `MONICA_BLOCK_PRIVATE_URLS` flags apply per feature;
+Immich has no flag of its own and is blocked by `BLOCK_PRIVATE_URLS` only.
 
 **Image URLs** are always refused when they point to an internal address, whatever
 `BLOCK_PRIVATE_URLS` says. The decision behind the remaining rules:
@@ -210,7 +211,7 @@ If your own reverse proxy forwards everything to the backend, set a token or use
 |---|---|---|
 | `meerkat_http_requests_total{method,route,status}` | counter | Requests by route pattern (`unmatched` for 404s without a route) |
 | `meerkat_http_request_duration_seconds{method,route}` | histogram | Latency |
-| `meerkat_job_last_success_timestamp_seconds{job}` | gauge | When the job last completed a run. Jobs: `reminders`, `calendar-sync`, `contact-sync` (the ones kept in `job_executions`). Missing until the first run after upgrading to this version has completed; a run that failed or was cut short never sets it |
+| `meerkat_job_last_success_timestamp_seconds{job}` | gauge | When the job last completed a run. Jobs: `reminders`, `calendar-sync`, `contact-sync`, `immich-sync` (the ones kept in `job_executions`). Missing until the first run after upgrading to this version has completed; a run that failed or was cut short never sets it |
 | `meerkat_job_running{job}` | gauge | 1 while the job holds its lock. A process that died mid-run leaves the lock until the next run takes it over (after 5 minutes), so it can stay 1 for a while |
 | `meerkat_job_runs_total{job,result}` | counter | Runs since the process started, same job names and `backup` (the daily backup, which has no lock and so only this metric). `result` is `success`, `failure`, or `skipped` (turned away by the rate limit or another instance's lock; the sync jobs count `success` when they ran, per-connection errors are in their own status and logs) |
 | `meerkat_webhook_deliveries_total{result}` | counter | Webhook delivery attempts (every retry counts) |
@@ -237,7 +238,7 @@ scrape_configs:
 Alert ideas (adapt the thresholds):
 
 - Backend down: `up{job="meerkat"} == 0` for 5 minutes.
-- Reminders did not run for over 26 hours: `time() - meerkat_job_last_success_timestamp_seconds{job="reminders"} > 26 * 3600`. The same for `calendar-sync` and `contact-sync`, with your sync interval.
+- Reminders did not run for over 26 hours: `time() - meerkat_job_last_success_timestamp_seconds{job="reminders"} > 26 * 3600`. The same for `calendar-sync`, `contact-sync` and `immich-sync`, with your sync interval.
 - A scheduled job failed: `increase(meerkat_job_runs_total{result="failure"}[1h]) > 0` (`skipped` is normal after restarts).
 - Email failing: `increase(meerkat_emails_total{result="failure"}[1h]) > 0`.
 - Many failing webhooks: `increase(meerkat_webhook_deliveries_total{result="failure"}[1h]) > 10`.

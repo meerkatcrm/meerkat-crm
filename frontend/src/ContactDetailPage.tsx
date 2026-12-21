@@ -62,6 +62,8 @@ import { useReminderManagement } from './hooks/useReminderManagement';
 import { useRelationships } from './hooks/useRelationships';
 import AddRelationshipDialog from './components/AddRelationshipDialog';
 import MergeContactsDialog from './components/MergeContactsDialog';
+import ImmichPersonDialog from './components/ImmichPersonDialog';
+import { useImmichConnection } from './hooks/useImmichConnection';
 import { useEmploymentHistory } from './hooks/useEmploymentHistory';
 import AddEmploymentHistoryDialog from './components/AddEmploymentHistoryDialog';
 import { useSnackbar } from './context/SnackbarContext';
@@ -86,7 +88,7 @@ export const CONTACT_DETAIL_COLUMNS = [
   'circles', 'photo', 'custom_fields', 'archived',
   'emails', 'phones', 'addresses', 'urls', 'impps',
   'prefix', 'middle_name', 'suffix', 'organization', 'department',
-  'job_title', 'role', 'anniversary', 'is_deceased', 'deceased_date'
+  'job_title', 'role', 'anniversary', 'is_deceased', 'deceased_date', 'immich_person_id'
 ];
 
 // The route reuses one component instance for every contact. Keying by id resets
@@ -144,6 +146,8 @@ function ContactDetail() {
 
   // Profile picture upload state
   const [profilePictureDialogOpen, setProfilePictureDialogOpen] = useState(false);
+  const [immichDialogOpen, setImmichDialogOpen] = useState(false);
+  const { data: immich } = useImmichConnection();
   const [mergeDialogOpen, setMergeDialogOpen] = useState(false);
   // Bumped to refetch everything after this contact absorbed another one
   const [reloadKey, setReloadKey] = useState(0);
@@ -738,6 +742,25 @@ function ContactDetail() {
     }
   };
 
+  // Takes over what linking an Immich person may have changed: the link, the photo
+  // and the birthday.
+  const handleImmichChanged = async (updated: { immich_person_id: string; photo: string; birthday: string }) => {
+    if (!id || !contact) return;
+    const photoChanged = updated.photo !== (contact.photo ?? '');
+    setContact(prev =>
+      prev ? { ...prev, immich_person_id: updated.immich_person_id, photo: updated.photo, birthday: updated.birthday } : prev
+    );
+    if (photoChanged && updated.photo) {
+      const blob = await getContactProfilePicture(id);
+      if (blob) {
+        if (profilePic) {
+          URL.revokeObjectURL(profilePic);
+        }
+        setProfilePic(URL.createObjectURL(blob));
+      }
+    }
+  };
+
   // Resolves to false when the user cancels the confirmation; throws when the request fails.
   const handleRemoveProfilePicture = async (): Promise<boolean> => {
     if (!id) return false;
@@ -814,6 +837,7 @@ function ContactDetail() {
         onUnarchiveContact={contact.archived ? handleUnarchiveContact : undefined}
         onExportVcard={handleExportVcard}
         onMergeContact={() => setMergeDialogOpen(true)}
+        onImmich={immich?.connected ? () => setImmichDialogOpen(true) : undefined}
         isSelf={isSelf}
       />
 
@@ -989,6 +1013,17 @@ function ContactDetail() {
           onClose={() => setMergeDialogOpen(false)}
           contactId={contact.ID}
           onMerged={handleMerged}
+        />
+      )}
+
+      {immich?.connected && (
+        <ImmichPersonDialog
+          open={immichDialogOpen}
+          onClose={() => setImmichDialogOpen(false)}
+          contactId={contact.ID}
+          personId={contact.immich_person_id ?? ''}
+          webUrl={immich.web_url}
+          onChanged={handleImmichChanged}
         />
       )}
 

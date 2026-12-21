@@ -69,6 +69,8 @@ type Config struct {
 	TrashRetentionDays       int    // Days a deleted contact stays in the trash before it is deleted for good; 0 keeps it until deleted by hand
 	CardDAVBlockPrivateURLs  bool   // Block contact sync requests to private/loopback addresses (defaults to CALDAV_BLOCK_PRIVATE_URLS)
 	MonicaBlockPrivateURLs   bool   // Block Monica import requests to private/loopback addresses (useful for cloud deployments)
+	ImmichSyncIntervalHours  int    // Hours between scheduled Immich syncs (IMMICH_SYNC_INTERVAL_HOURS)
+	ImmichBlockPrivateURLs   bool   // Block requests to an Immich server on a private/loopback address (BLOCK_PRIVATE_URLS)
 	MetricsEnabled           bool   // Serve Prometheus metrics (off by default)
 	MetricsToken             string // Optional bearer token required to read /metrics
 	MetricsAddr              string // Optional separate listen address (e.g. 127.0.0.1:9090); empty = /metrics on the main port
@@ -159,6 +161,11 @@ func LoadConfig() *Config {
 		log.Println("WARN: CARDDAV_SYNC_INTERVAL_HOURS must be at least 1, using 1")
 		cfg.CardDAVSyncIntervalHours = 1
 	}
+	cfg.ImmichSyncIntervalHours = getIntEnv("IMMICH_SYNC_INTERVAL_HOURS", 24)
+	if cfg.ImmichSyncIntervalHours < 1 {
+		log.Println("WARN: IMMICH_SYNC_INTERVAL_HOURS must be at least 1, using 1")
+		cfg.ImmichSyncIntervalHours = 1
+	}
 	cfg.CardDAVBlockPrivateURLs = getBoolEnv("CARDDAV_BLOCK_PRIVATE_URLS", cfg.CalDAVBlockPrivateURLs)
 	applyBlockPrivateURLs(cfg)
 	cfg.MetricsEnabled = getBoolEnv("METRICS_ENABLED", false)
@@ -207,7 +214,7 @@ func getIntEnv(key string, fallback int) int {
 }
 
 // applyBlockPrivateURLs applies BLOCK_PRIVATE_URLS. When it is set it decides for every
-// outbound feature (webhooks, CalDAV, CardDAV, Monica) and overrides the older per-feature
+// outbound feature (webhooks, CalDAV, CardDAV, Monica, Immich) and overrides the older per-feature
 // flags. When it is unset the per-feature flags keep working as before. The default stays
 // off: LAN servers are a common legitimate setup. It is a security switch, so a value that
 // is not a recognised boolean fails closed: blocking is turned on and an error is logged.
@@ -225,6 +232,7 @@ func applyBlockPrivateURLs(cfg *Config) {
 	cfg.CalDAVBlockPrivateURLs = block
 	cfg.CardDAVBlockPrivateURLs = block
 	cfg.MonicaBlockPrivateURLs = block
+	cfg.ImmichBlockPrivateURLs = block
 }
 
 // parseSwitch accepts true/false, 1/0, yes/no and on/off in any case.
@@ -245,7 +253,7 @@ func (c Config) PrivateURLFeatures() []string {
 	for _, f := range []struct {
 		name    string
 		blocked bool
-	}{{"webhooks", c.WebhookBlockPrivateURLs}, {"caldav", c.CalDAVBlockPrivateURLs}, {"carddav", c.CardDAVBlockPrivateURLs}, {"monica", c.MonicaBlockPrivateURLs}} {
+	}{{"webhooks", c.WebhookBlockPrivateURLs}, {"caldav", c.CalDAVBlockPrivateURLs}, {"carddav", c.CardDAVBlockPrivateURLs}, {"monica", c.MonicaBlockPrivateURLs}, {"immich", c.ImmichBlockPrivateURLs}} {
 		if !f.blocked {
 			features = append(features, f.name)
 		}

@@ -307,6 +307,7 @@ func DeleteUser(c *gin.Context) {
 			&models.ContactDuplicateDismissal{},
 			&models.DeviceAuthRequest{},
 			&models.IcsFeed{},
+			&models.ImmichConnection{},
 		} {
 			if err := tx.Unscoped().Where("user_id = ?", userID).Delete(model).Error; err != nil {
 				return err
