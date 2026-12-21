@@ -3,7 +3,6 @@ package controllers
 import (
 	"bytes"
 	"encoding/json"
-	"meerkat/middleware"
 	"meerkat/models"
 	"net/http"
 	"net/http/httptest"
@@ -23,7 +22,7 @@ func setupBulkRouter(t *testing.T) (*gorm.DB, *gin.Engine, models.User) {
 	db, router := setupRouter()
 	var user models.User
 	require.NoError(t, db.First(&user).Error)
-	router.POST("/contacts/bulk-update", middleware.ValidateJSONMiddleware(&models.ContactBulkUpdateInput{}), BulkUpdateContacts)
+	mountContacts(router)
 	return db, router, user
 }
 

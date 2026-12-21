@@ -1,7 +1,8 @@
 package controllers
 
 import (
-	"errors"
+	"context"
+	"meerkat/api"
 	apperrors "meerkat/errors"
 	"meerkat/middleware"
 	"meerkat/models"
@@ -10,48 +11,95 @@ import (
 	"strings"
 	"time"
 
+	"github.com/danielgtaylor/huma/v2"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
 
-// The id is bound with "id = ?" rather than passed to First directly, since
-// GORM treats a non-numeric string there as a raw SQL fragment.
-func findOwnedContact(db *gorm.DB, userID uint, contactID string) (models.Contact, *apperrors.AppError) {
-	var contact models.Contact
-	if err := db.Where("user_id = ?", userID).First(&contact, "id = ?", contactID).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return contact, apperrors.ErrNotFound("Contact").WithDetails("id", contactID)
-		}
-		return contact, apperrors.ErrDatabase("Failed to retrieve contact").WithError(err)
-	}
-	return contact, nil
+// RegisterEmploymentHistoryOperations adds the employment history operations to a,
+// the authenticated API.
+func RegisterEmploymentHistoryOperations(a huma.API) {
+	tags := []string{"employment history"}
+	api.Register(a, huma.Operation{
+		OperationID: "list-employment-history", Method: http.MethodGet, Path: "/contacts/{id}/employment-history",
+		Summary: "List a contact's jobs, current and most recent first", Tags: tags,
+	}, listEmploymentHistory)
+	api.Register(a, huma.Operation{
+		OperationID: "create-employment-history", Method: http.MethodPost, Path: "/contacts/{id}/employment-history", DefaultStatus: http.StatusCreated,
+		Summary: "Add a job to a contact", Tags: tags,
+		Description: "At least one of organization, department, job_title and role is required.",
+	}, createEmploymentHistory)
+	api.Register(a, huma.Operation{
+		OperationID: "update-employment-history", Method: http.MethodPut, Path: "/contacts/{id}/employment-history/{eid}",
+		Summary: "Replace a job's fields", Tags: tags,
+	}, updateEmploymentHistory)
+	api.Register(a, huma.Operation{
+		OperationID: "delete-employment-history", Method: http.MethodDelete, Path: "/contacts/{id}/employment-history/{eid}",
+		Summary: "Delete a job", Tags: tags,
+	}, deleteEmploymentHistory)
+	api.Register(a, huma.Operation{
+		OperationID: "end-employment-history", Method: http.MethodPost, Path: "/contacts/{id}/employment-history/{eid}/end",
+		Summary: "End a current job", Tags: tags,
+	}, endEmploymentHistory)
 }
 
-// GetEmploymentHistory retrieves all employment history entries for a given
-// contact, most recent / open-ended first.
-func GetEmploymentHistory(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	contactID := c.Param("id")
+// EmploymentHistoryBody is the request body that creates or replaces a job.
+type EmploymentHistoryBody struct {
+	api.AcceptUnknownFields
+	models.EmploymentHistoryInput
+}
 
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+func (b *EmploymentHistoryBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {
+	return api.ValidateBody(prefix, &b.EmploymentHistoryInput)
+}
+
+// EmploymentHistoryList is a contact's jobs.
+type EmploymentHistoryList struct {
+	EmploymentHistory []EmploymentHistory `json:"employment_history" nullable:"false"`
+}
+
+// EmploymentHistorySaved is the response to creating or changing a job.
+type EmploymentHistorySaved struct {
+	EmploymentHistory EmploymentHistory `json:"employment_history"`
+}
+
+type employmentHistoryInput struct {
+	ID   uint `path:"id" minimum:"1" doc:"The contact"`
+	Body EmploymentHistoryBody
+}
+
+type employmentHistoryIDInput struct {
+	ID  uint `path:"id" minimum:"1" doc:"The contact"`
+	EID uint `path:"eid" minimum:"1" doc:"The job"`
+}
+
+type employmentHistoryIDBodyInput struct {
+	ID   uint `path:"id" minimum:"1" doc:"The contact"`
+	EID  uint `path:"eid" minimum:"1" doc:"The job"`
+	Body EmploymentHistoryBody
+}
+
+type endEmploymentHistoryInput struct {
+	ID   uint   `path:"id" minimum:"1" doc:"The contact"`
+	EID  uint   `path:"eid" minimum:"1" doc:"The job"`
+	Date string `query:"date" doc:"The job's last day, YYYY-MM-DD. Default: today in UTC"`
+}
+
+func listEmploymentHistory(ctx context.Context, in *idInput) (*out[EmploymentHistoryList], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
-
-	if _, appErr := findOwnedContact(db, userID, contactID); appErr != nil {
-		apperrors.AbortWithError(c, appErr)
-		return
+	if _, appErr := loadOwned[models.Contact](r.db, r.userID, in.ID, "Contact"); appErr != nil {
+		return nil, appErr
 	}
 
 	var entries []models.EmploymentHistory
-	if err := db.Where("user_id = ? AND contact_id = ?", userID, contactID).Find(&entries).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve employment history").WithError(err))
-		return
+	if err := r.db.Where("user_id = ? AND contact_id = ?", r.userID, in.ID).Find(&entries).Error; err != nil {
+		return nil, apperrors.ErrDatabase("Failed to retrieve employment history").WithError(err)
 	}
-
 	services.SortEmploymentHistory(entries)
-
-	c.JSON(http.StatusOK, gin.H{"employment_history": entries})
+	return respond(EmploymentHistoryList{EmploymentHistory: mapSlice(entries, toEmploymentHistory)}), nil
 }
 
 // validateEmploymentHistoryContent requires at least one of organization,
@@ -97,40 +145,44 @@ func validatePeriodDates(startDate, endDate string, now time.Time) *apperrors.Ap
 	return nil
 }
 
-// CreateEmploymentHistory creates a new employment history entry for a given contact.
-func CreateEmploymentHistory(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	contactID := c.Param("id")
-	contact, appErr := findOwnedContact(db, userID, contactID)
-	if appErr != nil {
-		apperrors.AbortWithError(c, appErr)
-		return
-	}
-
-	input, err := middleware.GetValidated[models.EmploymentHistoryInput](c)
-	if err != nil {
-		apperrors.AbortWithError(c, err)
-		return
-	}
-
+// checkEmploymentHistory rejects an entry with no job in it or with dates that make no period.
+func checkEmploymentHistory(r request, input *models.EmploymentHistoryInput) error {
 	if err := validateEmploymentHistoryContent(input); err != nil {
-		apperrors.AbortWithError(c, err)
-		return
+		return err
 	}
+	if err := validatePeriodDates(input.StartDate, input.EndDate, middleware.RequestNow(r.c)); err != nil {
+		return err
+	}
+	return nil
+}
 
-	if err := validatePeriodDates(input.StartDate, input.EndDate, middleware.RequestNow(c)); err != nil {
-		apperrors.AbortWithError(c, err)
-		return
+// saveEmploymentHistory runs write on the entry and brings the contact's
+// organization, department, job title and role in line with its jobs, in one transaction.
+func saveEmploymentHistory(r request, contactID uint, write func(tx *gorm.DB) error) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		if err := write(tx); err != nil {
+			return err
+		}
+		return services.RecomputeContactEmploymentScalars(tx, r.userID, contactID)
+	})
+}
+
+func createEmploymentHistory(ctx context.Context, in *employmentHistoryInput) (*out[EmploymentHistorySaved], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	contact, appErr := loadOwned[models.Contact](r.db, r.userID, in.ID, "Contact")
+	if appErr != nil {
+		return nil, appErr
+	}
+	input := &in.Body.EmploymentHistoryInput
+	if err := checkEmploymentHistory(r, input); err != nil {
+		return nil, err
 	}
 
 	entry := models.EmploymentHistory{
-		UserID:       userID,
+		UserID:       r.userID,
 		ContactID:    contact.ID,
 		Organization: input.Organization,
 		Department:   input.Department,
@@ -140,62 +192,31 @@ func CreateEmploymentHistory(c *gin.Context) {
 		EndDate:      input.EndDate,
 		Notes:        input.Notes,
 	}
-
-	txErr := db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(&entry).Error; err != nil {
-			return err
-		}
-		return services.RecomputeContactEmploymentScalars(tx, userID, contact.ID)
-	})
-	if txErr != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to save employment history entry").WithError(txErr))
-		return
-	}
-
-	go services.TriggerWebhooks(db, currentConfig(c), userID, "employment_history.created", entry, middleware.RequestClock(c))
-	c.JSON(http.StatusCreated, gin.H{"employment_history": entry})
-}
-
-func findOwnedEntry(db *gorm.DB, userID uint, contactID, entryID string) (models.EmploymentHistory, *apperrors.AppError) {
-	var entry models.EmploymentHistory
-	if err := db.Where("user_id = ? AND contact_id = ?", userID, contactID).First(&entry, "id = ?", entryID).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return entry, apperrors.ErrNotFound("Employment history entry").WithDetails("id", entryID)
-		}
-		return entry, apperrors.ErrDatabase("Failed to retrieve employment history entry").WithError(err)
-	}
-	return entry, nil
-}
-
-// UpdateEmploymentHistory updates an existing employment history entry.
-func UpdateEmploymentHistory(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	entry, appErr := findOwnedEntry(db, userID, c.Param("id"), c.Param("eid"))
-	if appErr != nil {
-		apperrors.AbortWithError(c, appErr)
-		return
-	}
-
-	input, err := middleware.GetValidated[models.EmploymentHistoryInput](c)
+	err = saveEmploymentHistory(r, contact.ID, func(tx *gorm.DB) error { return tx.Create(&entry).Error })
 	if err != nil {
-		apperrors.AbortWithError(c, err)
-		return
+		return nil, apperrors.ErrDatabase("Failed to save employment history entry").WithError(err)
 	}
 
-	if err := validateEmploymentHistoryContent(input); err != nil {
-		apperrors.AbortWithError(c, err)
-		return
-	}
+	go services.TriggerWebhooks(r.db, r.cfg(), r.userID, "employment_history.created", entry, r.clock())
+	return respond(EmploymentHistorySaved{EmploymentHistory: toEmploymentHistory(entry)}), nil
+}
 
-	if err := validatePeriodDates(input.StartDate, input.EndDate, middleware.RequestNow(c)); err != nil {
-		apperrors.AbortWithError(c, err)
-		return
+func loadOwnedEntry(r request, contactID, entryID uint) (models.EmploymentHistory, *apperrors.AppError) {
+	return loadOwned[models.EmploymentHistory](r.db.Where("contact_id = ?", contactID), r.userID, entryID, "Employment history entry")
+}
+
+func updateEmploymentHistory(ctx context.Context, in *employmentHistoryIDBodyInput) (*out[EmploymentHistorySaved], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	entry, appErr := loadOwnedEntry(r, in.ID, in.EID)
+	if appErr != nil {
+		return nil, appErr
+	}
+	input := &in.Body.EmploymentHistoryInput
+	if err := checkEmploymentHistory(r, input); err != nil {
+		return nil, err
 	}
 
 	entry.Organization = input.Organization
@@ -205,99 +226,63 @@ func UpdateEmploymentHistory(c *gin.Context) {
 	entry.StartDate = input.StartDate
 	entry.EndDate = input.EndDate
 	entry.Notes = input.Notes
-
-	txErr := db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Save(&entry).Error; err != nil {
-			return err
-		}
-		return services.RecomputeContactEmploymentScalars(tx, userID, entry.ContactID)
-	})
-	if txErr != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to update employment history entry").WithError(txErr))
-		return
-	}
-
-	go services.TriggerWebhooks(db, currentConfig(c), userID, "employment_history.updated", entry, middleware.RequestClock(c))
-	c.JSON(http.StatusOK, gin.H{"employment_history": entry})
-}
-
-// DeleteEmploymentHistory deletes an employment history entry.
-func DeleteEmploymentHistory(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	entry, appErr := findOwnedEntry(db, userID, c.Param("id"), c.Param("eid"))
-	if appErr != nil {
-		apperrors.AbortWithError(c, appErr)
-		return
-	}
-
-	contactID := entry.ContactID
-
-	err := db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Delete(&entry).Error; err != nil {
-			return err
-		}
-		return services.RecomputeContactEmploymentScalars(tx, userID, contactID)
-	})
+	err = saveEmploymentHistory(r, entry.ContactID, func(tx *gorm.DB) error { return tx.Save(&entry).Error })
 	if err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to delete employment history entry").WithError(err))
-		return
+		return nil, apperrors.ErrDatabase("Failed to update employment history entry").WithError(err)
 	}
 
-	go services.TriggerWebhooks(db, currentConfig(c), userID, "employment_history.deleted", gin.H{"id": entry.ID}, middleware.RequestClock(c))
-	c.JSON(http.StatusOK, gin.H{"message": "Employment history entry deleted"})
+	go services.TriggerWebhooks(r.db, r.cfg(), r.userID, "employment_history.updated", entry, r.clock())
+	return respond(EmploymentHistorySaved{EmploymentHistory: toEmploymentHistory(entry)}), nil
 }
 
-// EndEmploymentHistory is a convenience action that closes out a still-open
-// entry by setting its EndDate to the "date" query parameter (the client's local
-// today, YYYY-MM-DD), or to the UTC date if it is absent.
-func EndEmploymentHistory(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+func deleteEmploymentHistory(ctx context.Context, in *employmentHistoryIDInput) (*out[MessageBody], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
-
-	entry, appErr := findOwnedEntry(db, userID, c.Param("id"), c.Param("eid"))
+	entry, appErr := loadOwnedEntry(r, in.ID, in.EID)
 	if appErr != nil {
-		apperrors.AbortWithError(c, appErr)
-		return
+		return nil, appErr
+	}
+	err = saveEmploymentHistory(r, entry.ContactID, func(tx *gorm.DB) error { return tx.Delete(&entry).Error })
+	if err != nil {
+		return nil, apperrors.ErrDatabase("Failed to delete employment history entry").WithError(err)
 	}
 
+	go services.TriggerWebhooks(r.db, r.cfg(), r.userID, "employment_history.deleted", gin.H{"id": entry.ID}, r.clock())
+	return respond(MessageBody{Message: "Employment history entry deleted"}), nil
+}
+
+// endEmploymentHistory closes a still-open entry on the given day: the client's
+// local today, or the UTC date when it names none.
+func endEmploymentHistory(ctx context.Context, in *endEmploymentHistoryInput) (*out[EmploymentHistorySaved], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	entry, appErr := loadOwnedEntry(r, in.ID, in.EID)
+	if appErr != nil {
+		return nil, appErr
+	}
 	if entry.EndDate != "" {
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("end_date", "Entry is already closed"))
-		return
+		return nil, apperrors.ErrInvalidInput("end_date", "Entry is already closed")
 	}
 
-	entry.EndDate = c.Query("date")
+	now := middleware.RequestNow(r.c)
+	entry.EndDate = in.Date
 	if entry.EndDate == "" {
-		entry.EndDate = middleware.RequestNow(c).UTC().Format("2006-01-02")
+		entry.EndDate = now.UTC().Format("2006-01-02")
 	} else if _, err := time.Parse("2006-01-02", entry.EndDate); err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("date", "Date must be YYYY-MM-DD"))
-		return
+		return nil, apperrors.ErrInvalidInput("date", "Date must be YYYY-MM-DD")
 	}
-	if err := validatePeriodDates(entry.StartDate, entry.EndDate, middleware.RequestNow(c)); err != nil {
-		apperrors.AbortWithError(c, err)
-		return
+	if err := validatePeriodDates(entry.StartDate, entry.EndDate, now); err != nil {
+		return nil, err
 	}
-
-	err := db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Save(&entry).Error; err != nil {
-			return err
-		}
-		return services.RecomputeContactEmploymentScalars(tx, userID, entry.ContactID)
-	})
+	err = saveEmploymentHistory(r, entry.ContactID, func(tx *gorm.DB) error { return tx.Save(&entry).Error })
 	if err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to update employment history entry").WithError(err))
-		return
+		return nil, apperrors.ErrDatabase("Failed to update employment history entry").WithError(err)
 	}
 
-	go services.TriggerWebhooks(db, currentConfig(c), userID, "employment_history.updated", entry, middleware.RequestClock(c))
-	c.JSON(http.StatusOK, gin.H{"employment_history": entry})
+	go services.TriggerWebhooks(r.db, r.cfg(), r.userID, "employment_history.updated", entry, r.clock())
+	return respond(EmploymentHistorySaved{EmploymentHistory: toEmploymentHistory(entry)}), nil
 }

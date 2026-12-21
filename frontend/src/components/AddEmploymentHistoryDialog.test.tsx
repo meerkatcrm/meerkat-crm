@@ -5,6 +5,11 @@ import i18n from '../i18n/config';
 import { DateFormatProvider } from '../DateFormatProvider';
 import AddEmploymentHistoryDialog from './AddEmploymentHistoryDialog';
 
+const blankEntry = {
+  ID: 1, CreatedAt: '', UpdatedAt: '', contact_id: 1,
+  organization: '', department: '', job_title: '', role: '', start_date: '', end_date: '', notes: '',
+};
+
 vi.mock('../context/SnackbarContext', () => ({
   useSnackbar: () => ({ showError: vi.fn(), showSuccess: vi.fn() }),
 }));
@@ -69,7 +74,7 @@ test.each([
 ])('%s: edit mode shows stored dates in the preferred format', (format, full, partial) => {
   window.localStorage.setItem('dateFormat', format);
   renderDialog({
-    entry: { ID: 1, CreatedAt: '', UpdatedAt: '', contact_id: 1, organization: 'Acme', start_date: '2020-03-15', end_date: '2020-03' },
+    entry: { ...blankEntry, organization: 'Acme', start_date: '2020-03-15', end_date: '2020-03' },
   });
   expect(screen.getByDisplayValue(full)).toBeInTheDocument();
   expect(screen.getByDisplayValue(partial)).toBeInTheDocument();
@@ -94,7 +99,7 @@ test('saves trimmed data, omits blanks, then closes', async () => {
 
 test('edit mode prefills from the entry', () => {
   renderDialog({
-    entry: { ID: 1, CreatedAt: '', UpdatedAt: '', contact_id: 1, organization: 'Acme', job_title: 'Dev', start_date: '2019' },
+    entry: { ...blankEntry, organization: 'Acme', job_title: 'Dev', start_date: '2019' },
   });
   expect(screen.getByText('Edit Job')).toBeInTheDocument();
   expect(screen.getByDisplayValue('Acme')).toBeInTheDocument();

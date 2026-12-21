@@ -1,146 +1,155 @@
 package controllers
 
 import (
+	"context"
 	"errors"
+	"meerkat/api"
 	apperrors "meerkat/errors"
 	"meerkat/logger"
-	"meerkat/middleware"
 	"meerkat/models"
 	"meerkat/services"
 	"net/http"
-	"strconv"
 
+	"github.com/danielgtaylor/huma/v2"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
 
-// GetDuplicateContacts lists pairs of contacts that probably describe the same person.
-func GetDuplicateContacts(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	pairs, err := services.FindDuplicateContacts(db, userID)
-	if err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to detect duplicate contacts").WithError(err))
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"duplicates": pairs})
+// registerDuplicateOperations adds the operations that find and merge duplicate contacts.
+func registerDuplicateOperations(a huma.API, tags []string) {
+	api.Register(a, huma.Operation{
+		OperationID: "list-duplicate-contacts", Method: http.MethodGet, Path: "/contacts/duplicates",
+		Summary: "List pairs of contacts that probably describe the same person", Tags: tags,
+	}, listDuplicateContacts)
+	api.Register(a, huma.Operation{
+		OperationID: "dismiss-duplicate-contacts", Method: http.MethodPost, Path: "/contacts/duplicates/dismiss",
+		Summary: "Mark two contacts as not being duplicates of each other", Tags: tags,
+	}, dismissDuplicateContacts)
+	api.Register(a, huma.Operation{
+		OperationID: "preview-contact-merge", Method: http.MethodGet, Path: "/contacts/{id}/merge-preview",
+		Summary: "Show what merging another contact into this one would do", Tags: tags,
+	}, previewContactMerge)
+	api.Register(a, huma.Operation{
+		OperationID: "merge-contact", Method: http.MethodPost, Path: "/contacts/{id}/merge",
+		Summary: "Merge another contact into this one and delete the other", Tags: tags,
+		Description: "A field only one of the two fills is kept. Where both fill it differently, resolutions " +
+			"names the winner; without one this contact's value stays. Lists are joined, and the other " +
+			"contact's notes, activities, reminders, relationships and employment history move over.",
+	}, mergeContact)
 }
 
-// DismissDuplicateContacts marks two contacts as not duplicates of each other.
-func DismissDuplicateContacts(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
+// DuplicateList is the pairs of contacts that probably describe the same person.
+type DuplicateList struct {
+	Duplicates []models.DuplicatePair `json:"duplicates" nullable:"false"`
+}
 
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+// DuplicateDismissBody names the two contacts that are not duplicates.
+type DuplicateDismissBody struct {
+	api.AcceptUnknownFields
+	models.DuplicateDismissInput
+}
+
+func (b *DuplicateDismissBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {
+	return api.ValidateBody(prefix, &b.DuplicateDismissInput)
+}
+
+// ContactMergeBody names the contact to merge into the one in the path.
+type ContactMergeBody struct {
+	api.AcceptUnknownFields
+	models.ContactMergeInput
+}
+
+func (b *ContactMergeBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {
+	return api.ValidateBody(prefix, &b.ContactMergeInput)
+}
+
+// MergePreview describes what merging source into target would do.
+type MergePreview struct {
+	Target    Contact                 `json:"target"`
+	Source    Contact                 `json:"source"`
+	Conflicts []models.MergeConflict  `json:"conflicts" nullable:"false"`
+	Moved     models.MergeMovedCounts `json:"moved"`
+}
+
+func listDuplicateContacts(ctx context.Context, _ *struct{}) (*out[DuplicateList], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
-
-	input, appErr := middleware.GetValidated[models.DuplicateDismissInput](c)
-	if appErr != nil {
-		apperrors.AbortWithError(c, appErr)
-		return
+	pairs, err := services.FindDuplicateContacts(r.db, r.userID)
+	if err != nil {
+		return nil, apperrors.ErrDatabase("Failed to detect duplicate contacts").WithError(err)
 	}
+	return respond(DuplicateList{Duplicates: mapSlice(pairs, same)}), nil
+}
 
-	if err := services.DismissDuplicatePair(db, userID, input.ContactAID, input.ContactBID); err != nil {
+func dismissDuplicateContacts(ctx context.Context, in *struct{ Body DuplicateDismissBody }) (*out[MessageBody], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := services.DismissDuplicatePair(r.db, r.userID, in.Body.ContactAID, in.Body.ContactBID); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			apperrors.AbortWithError(c, apperrors.ErrNotFound("Contact"))
-		} else {
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to dismiss duplicate").WithError(err))
+			return nil, apperrors.ErrNotFound("Contact")
 		}
-		return
+		return nil, apperrors.ErrDatabase("Failed to dismiss duplicate").WithError(err)
 	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "Duplicate dismissed"})
+	return respond(MessageBody{Message: "Duplicate dismissed"}), nil
 }
 
-// GetContactMergePreview reports the conflicting fields and the data that
-// merging the contact in ?source_id= into the contact in the URL would move.
-func GetContactMergePreview(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	targetID, ok := parseIDParam(c, c.Param("id"), "id")
-	if !ok {
-		return
-	}
-	sourceID, ok := parseIDParam(c, c.Query("source_id"), "source_id")
-	if !ok {
-		return
-	}
-
-	preview, err := services.PreviewContactMerge(db, userID, targetID, sourceID)
-	if err != nil {
-		abortMergeError(c, err, "Failed to preview contact merge")
-		return
-	}
-
-	c.JSON(http.StatusOK, preview)
+type previewContactMergeInput struct {
+	ID       uint `path:"id" minimum:"1" doc:"The contact that stays"`
+	SourceID uint `query:"source_id" required:"true" minimum:"1" doc:"The contact that would be merged into it"`
 }
 
-// MergeContact merges the source contact from the body into the contact in the
-// URL and deletes the source.
-func MergeContact(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	targetID, ok := parseIDParam(c, c.Param("id"), "id")
-	if !ok {
-		return
-	}
-
-	input, appErr := middleware.GetValidated[models.ContactMergeInput](c)
-	if appErr != nil {
-		apperrors.AbortWithError(c, appErr)
-		return
-	}
-
-	result, err := services.MergeContacts(db, userID, targetID, input.SourceID, input.Resolutions)
+func previewContactMerge(ctx context.Context, in *previewContactMergeInput) (*out[MergePreview], error) {
+	r, err := requestOf(ctx)
 	if err != nil {
-		abortMergeError(c, err, "Failed to merge contacts")
-		return
+		return nil, err
+	}
+	preview, err := services.PreviewContactMerge(r.db, r.userID, in.ID, in.SourceID)
+	if err != nil {
+		return nil, mergeError(err, "Failed to preview contact merge")
+	}
+	return respond(MergePreview{
+		Target: toContact(preview.Target.Contact), Source: toContact(preview.Source.Contact),
+		Conflicts: mapSlice(preview.Conflicts, same), Moved: preview.Moved,
+	}), nil
+}
+
+type mergeContactInput struct {
+	ID   uint `path:"id" minimum:"1" doc:"The contact that stays"`
+	Body ContactMergeBody
+}
+
+func mergeContact(ctx context.Context, in *mergeContactInput) (*out[Contact], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	result, err := services.MergeContacts(r.db, r.userID, in.ID, in.Body.SourceID, in.Body.Resolutions)
+	if err != nil {
+		return nil, mergeError(err, "Failed to merge contacts")
 	}
 
 	// File deletion cannot be rolled back, so it waits for the commit.
-	deleteContactPhotos(c, result.DiscardedPhoto)
+	deleteContactPhotos(r.c, result.DiscardedPhoto)
 
-	logger.FromContext(c).Info().Uint("target_id", targetID).Uint("source_id", result.SourceID).Msg("Merged contacts")
+	logger.FromContext(r.c).Info().Uint("target_id", in.ID).Uint("source_id", result.SourceID).Msg("Merged contacts")
 
-	cfg := currentConfig(c)
-	go services.TriggerWebhooks(db, cfg, userID, "contact.updated", result.Contact, middleware.RequestClock(c))
-	go services.TriggerWebhooks(db, cfg, userID, "contact.deleted", gin.H{"id": result.SourceID}, middleware.RequestClock(c))
-	c.JSON(http.StatusOK, result.Contact)
+	cfg, clk := r.cfg(), r.clock()
+	go services.TriggerWebhooks(r.db, cfg, r.userID, "contact.updated", result.Contact, clk)
+	go services.TriggerWebhooks(r.db, cfg, r.userID, "contact.deleted", gin.H{"id": result.SourceID}, clk)
+	return respond(toContact(result.Contact)), nil
 }
 
-func parseIDParam(c *gin.Context, raw, field string) (uint, bool) {
-	id, err := strconv.ParseUint(raw, 10, 64)
-	if err != nil || id == 0 {
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput(field, "must be a positive integer"))
-		return 0, false
-	}
-	return uint(id), true
-}
-
-func abortMergeError(c *gin.Context, err error, operation string) {
+func mergeError(err error, operation string) *apperrors.AppError {
 	switch {
 	case errors.Is(err, services.ErrMergeSameContact):
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("source_id", "must differ from the target contact"))
+		return apperrors.ErrInvalidInput("source_id", "must differ from the target contact")
 	case errors.Is(err, gorm.ErrRecordNotFound):
-		apperrors.AbortWithError(c, apperrors.ErrNotFound("Contact"))
+		return apperrors.ErrNotFound("Contact")
 	default:
-		apperrors.AbortWithError(c, apperrors.ErrDatabase(operation).WithError(err))
+		return apperrors.ErrDatabase(operation).WithError(err)
 	}
 }

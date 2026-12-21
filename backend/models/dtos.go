@@ -98,13 +98,13 @@ type DiscoveredAddressBook struct {
 
 // EmploymentHistoryInput represents the DTO for creating/updating employment history entries
 type EmploymentHistoryInput struct {
-	Organization string `json:"organization" validate:"max=200"`
-	Department   string `json:"department" validate:"max=200"`
-	JobTitle     string `json:"job_title" validate:"max=200"`
-	Role         string `json:"role" validate:"max=200"`
-	StartDate    string `json:"start_date" validate:"omitempty,partialdate"`
-	EndDate      string `json:"end_date" validate:"omitempty,partialdate"`
-	Notes        string `json:"notes" validate:"max=1000"`
+	Organization string `json:"organization,omitempty" validate:"max=200"`
+	Department   string `json:"department,omitempty" validate:"max=200"`
+	JobTitle     string `json:"job_title,omitempty" validate:"max=200"`
+	Role         string `json:"role,omitempty" validate:"max=200"`
+	StartDate    string `json:"start_date,omitempty" validate:"omitempty,partialdate"`
+	EndDate      string `json:"end_date,omitempty" validate:"omitempty,partialdate"`
+	Notes        string `json:"notes,omitempty" validate:"max=1000"`
 }
 
 // ContactInput represents the DTO for creating/updating contacts
@@ -220,11 +220,11 @@ type ChangePasswordInput struct {
 type RelationshipInput struct {
 	Name             string `json:"name" validate:"required,min=1,max=100"`
 	Type             string `json:"type" validate:"required,min=1,max=50"`
-	Gender           string `json:"gender" validate:"omitempty,oneof=male female other prefer_not_to_say"`
-	Birthday         string `json:"birthday" validate:"omitempty,birthday"`
-	StartDate        string `json:"start_date" validate:"omitempty,partialdate"`
-	EndDate          string `json:"end_date" validate:"omitempty,partialdate"`
-	RelatedContactID *uint  `json:"related_contact_id"`
+	Gender           string `json:"gender,omitempty" validate:"omitempty,oneof=male female other prefer_not_to_say"`
+	Birthday         string `json:"birthday,omitempty" validate:"omitempty,birthday"`
+	StartDate        string `json:"start_date,omitempty" validate:"omitempty,partialdate"`
+	EndDate          string `json:"end_date,omitempty" validate:"omitempty,partialdate"`
+	RelatedContactID *uint  `json:"related_contact_id,omitempty" nullable:"true" doc:"The contact this person is, if they are one"`
 }
 
 // ContactMergeInput is the DTO for merging a source contact into the contact in
@@ -232,7 +232,7 @@ type RelationshipInput struct {
 // field, keyed like MergeConflict.Field; an unresolved conflict keeps the target's value.
 type ContactMergeInput struct {
 	SourceID    uint              `json:"source_id" validate:"required,gt=0"`
-	Resolutions map[string]string `json:"resolutions" validate:"omitempty,dive,oneof=target source"`
+	Resolutions map[string]string `json:"resolutions,omitempty" nullable:"true" doc:"Per conflicting field, as the merge preview names it: target or source" validate:"omitempty,dive,oneof=target source"`
 }
 
 // DuplicateDismissInput is the DTO for marking two contacts as not duplicates.
@@ -401,17 +401,17 @@ const MaxBulkContacts = 1000
 // the contact has none. Archived archives (deleting reminders) or restores.
 type ContactBulkUpdateInput struct {
 	ContactIDs    []uint   `json:"contact_ids" validate:"required,min=1,max=1000,dive,gt=0"`
-	AddCircles    []string `json:"add_circles" validate:"omitempty,max=50,dive,min=1,max=100"`
-	RemoveCircles []string `json:"remove_circles" validate:"omitempty,max=50,dive,min=1,max=100"`
+	AddCircles    []string `json:"add_circles,omitempty" validate:"omitempty,max=50,dive,min=1,max=100"`
+	RemoveCircles []string `json:"remove_circles,omitempty" validate:"omitempty,max=50,dive,min=1,max=100"`
 
-	HowWeMet        *string `json:"how_we_met" validate:"omitempty,max=1000"`
-	FoodPreference  *string `json:"food_preference" validate:"omitempty,max=500"`
-	WorkInformation *string `json:"work_information" validate:"omitempty,max=1000"`
-	Organization    *string `json:"organization" validate:"omitempty,max=200"`
-	Department      *string `json:"department" validate:"omitempty,max=200"`
-	JobTitle        *string `json:"job_title" validate:"omitempty,max=200"`
-	Role            *string `json:"role" validate:"omitempty,max=200"`
-	City            *string `json:"city" validate:"omitempty,max=200"`
+	HowWeMet        *string `json:"how_we_met,omitempty" nullable:"true" validate:"omitempty,max=1000"`
+	FoodPreference  *string `json:"food_preference,omitempty" nullable:"true" validate:"omitempty,max=500"`
+	WorkInformation *string `json:"work_information,omitempty" nullable:"true" validate:"omitempty,max=1000"`
+	Organization    *string `json:"organization,omitempty" nullable:"true" validate:"omitempty,max=200"`
+	Department      *string `json:"department,omitempty" nullable:"true" validate:"omitempty,max=200"`
+	JobTitle        *string `json:"job_title,omitempty" nullable:"true" validate:"omitempty,max=200"`
+	Role            *string `json:"role,omitempty" nullable:"true" validate:"omitempty,max=200"`
+	City            *string `json:"city,omitempty" nullable:"true" validate:"omitempty,max=200"`
 
-	Archived *bool `json:"archived"`
+	Archived *bool `json:"archived,omitempty" nullable:"true"`
 }

@@ -19,6 +19,7 @@ const rel = (over: Partial<Relationship> = {}): Relationship => ({
   name: 'Sam',
   type: 'Spouse',
   contact_id: 1,
+  gender: '', birthday: '', start_date: '', end_date: '', related_contact_id: null,
   ...over,
 });
 
@@ -72,7 +73,7 @@ test('relationship without dates shows no date line', () => {
 
 test('ended incoming relationship is marked too', () => {
   renderList([], [{
-    ID: 2, CreatedAt: '', UpdatedAt: '', name: 'Sam', type: 'Spouse', contact_id: 3, end_date: '2019',
+    ...rel({ ID: 2, contact_id: 3, end_date: '2019' }),
     source_contact: { ID: 3, firstname: 'Alex', lastname: 'Roe' },
   }]);
   expect(screen.getByText('Ended')).toBeInTheDocument();

@@ -1,113 +1,147 @@
 package controllers
 
 import (
-	"errors"
+	"context"
+	"meerkat/api"
 	apperrors "meerkat/errors"
 	"meerkat/middleware"
 	"meerkat/models"
 	"net/http"
-	"strconv"
 
-	"github.com/gin-gonic/gin"
+	"github.com/danielgtaylor/huma/v2"
 	"gorm.io/gorm"
 )
 
-// GetRelationships retrieves all relationships for a given contact
-func GetRelationships(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	contactID := c.Param("id")
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	if _, ok := findOwned[models.Contact](c, db, userID, contactID, "Contact"); !ok {
-		return
-	}
-
-	// Define a slice to hold the retrieved relationships
-	var relationships []models.Relationship
-
-	// Query the database for relationships belonging to the given contact ID, preloading related contact fields
-	if err := db.Preload("RelatedContact", func(db *gorm.DB) *gorm.DB {
-		return db.Select("ID", "Firstname", "Lastname", "Gender", "Birthday").Where("user_id = ?", userID)
-	}).Where("user_id = ? AND contact_id = ?", userID, contactID).Find(&relationships).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve relationships").WithError(err))
-		return
-	}
-
-	// Return the retrieved relationships in JSON format
-	c.JSON(http.StatusOK, gin.H{"relationships": relationships})
+// RegisterRelationshipOperations adds the relationship operations to a, the authenticated API.
+func RegisterRelationshipOperations(a huma.API) {
+	tags := []string{"relationships"}
+	api.Register(a, huma.Operation{
+		OperationID: "list-relationships", Method: http.MethodGet, Path: "/contacts/{id}/relationships",
+		Summary: "List a contact's relationships to other people", Tags: tags,
+	}, listRelationships)
+	api.Register(a, huma.Operation{
+		OperationID: "list-incoming-relationships", Method: http.MethodGet, Path: "/contacts/{id}/incoming-relationships",
+		Summary: "List the relationships other contacts have to a contact", Tags: tags,
+	}, listIncomingRelationships)
+	api.Register(a, huma.Operation{
+		OperationID: "create-relationship", Method: http.MethodPost, Path: "/contacts/{id}/relationships", DefaultStatus: http.StatusCreated,
+		Summary: "Add a relationship to a contact", Tags: tags,
+	}, createRelationship)
+	api.Register(a, huma.Operation{
+		OperationID: "update-relationship", Method: http.MethodPut, Path: "/contacts/{id}/relationships/{rid}",
+		Summary: "Replace a relationship's fields", Tags: tags,
+	}, updateRelationship)
+	api.Register(a, huma.Operation{
+		OperationID: "delete-relationship", Method: http.MethodDelete, Path: "/contacts/{id}/relationships/{rid}",
+		Summary: "Delete a relationship", Tags: tags,
+	}, deleteRelationship)
 }
 
-// GetIncomingRelationships retrieves all relationships pointing to a given contact
-func GetIncomingRelationships(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	contactID := c.Param("id")
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	if _, ok := findOwned[models.Contact](c, db, userID, contactID, "Contact"); !ok {
-		return
-	}
-
-	var incomingRelationships []models.Relationship
-
-	// Query relationships where this contact is the target (RelatedContactID)
-	if err := db.Preload("SourceContact", func(db *gorm.DB) *gorm.DB {
-		return db.Select("ID", "Firstname", "Lastname").Where("user_id = ?", userID)
-	}).Where("user_id = ? AND related_contact_id = ?", userID, contactID).Find(&incomingRelationships).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve incoming relationships").WithError(err))
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"incoming_relationships": incomingRelationships})
+// RelationshipBody is the request body that creates or replaces a relationship.
+type RelationshipBody struct {
+	api.AcceptUnknownFields
+	models.RelationshipInput
 }
 
-// CreateRelationship creates a new relationship for a given contact
-func CreateRelationship(c *gin.Context) {
-	// Retrieve the database instance from context
-	db := c.MustGet("db").(*gorm.DB)
+func (b *RelationshipBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {
+	return api.ValidateBody(prefix, &b.RelationshipInput)
+}
 
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
+// RelationshipList is a contact's relationships, each with the contact it points to, if any.
+type RelationshipList struct {
+	Relationships []Relationship `json:"relationships" nullable:"false"`
+}
 
-	// Get the contact ID from the request parameters
-	contactIDParam := c.Param("id")
-	contactID, err := strconv.ParseUint(contactIDParam, 10, 64)
+// IncomingRelationshipList is the relationships that point to a contact, each with
+// the contact it belongs to.
+type IncomingRelationshipList struct {
+	IncomingRelationships []Relationship `json:"incoming_relationships" nullable:"false"`
+}
+
+// RelationshipSaved is the response to creating a relationship.
+type RelationshipSaved struct {
+	Relationship Relationship `json:"relationship"`
+}
+
+type relationshipInput struct {
+	ID   uint `path:"id" minimum:"1" doc:"The contact"`
+	Body RelationshipBody
+}
+
+type relationshipIDInput struct {
+	ID  uint `path:"id" minimum:"1" doc:"The contact"`
+	RID uint `path:"rid" minimum:"1" doc:"The relationship"`
+}
+
+type relationshipIDBodyInput struct {
+	ID   uint `path:"id" minimum:"1" doc:"The contact"`
+	RID  uint `path:"rid" minimum:"1" doc:"The relationship"`
+	Body RelationshipBody
+}
+
+func listRelationships(ctx context.Context, in *idInput) (*out[RelationshipList], error) {
+	r, err := requestOf(ctx)
 	if err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("contact_id", "Invalid contact ID"))
-		return
+		return nil, err
+	}
+	if _, appErr := loadOwned[models.Contact](r.db, r.userID, in.ID, "Contact"); appErr != nil {
+		return nil, appErr
 	}
 
-	// Get validated input from validation middleware
-	input, validationErr := middleware.GetValidated[models.RelationshipInput](c)
-	if validationErr != nil {
-		apperrors.AbortWithError(c, validationErr)
-		return
+	var relationships []models.Relationship
+	if err := r.db.Preload("RelatedContact", func(db *gorm.DB) *gorm.DB {
+		return db.Select("ID", "Firstname", "Lastname", "Gender", "Birthday").Where("user_id = ?", r.userID)
+	}).Where("user_id = ? AND contact_id = ?", r.userID, in.ID).Find(&relationships).Error; err != nil {
+		return nil, apperrors.ErrDatabase("Failed to retrieve relationships").WithError(err)
 	}
-	if err := validatePeriodDates(input.StartDate, input.EndDate, middleware.RequestNow(c)); err != nil {
-		apperrors.AbortWithError(c, err)
-		return
+	return respond(RelationshipList{Relationships: mapSlice(relationships, toRelationship)}), nil
+}
+
+func listIncomingRelationships(ctx context.Context, in *idInput) (*out[IncomingRelationshipList], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if _, appErr := loadOwned[models.Contact](r.db, r.userID, in.ID, "Contact"); appErr != nil {
+		return nil, appErr
 	}
 
-	var contact models.Contact
-	if err := db.Where("user_id = ?", userID).First(&contact, "id = ?", contactID).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			apperrors.AbortWithError(c, apperrors.ErrNotFound("Contact").WithDetails("id", contactIDParam))
-		} else {
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve contact").WithError(err))
+	var incoming []models.Relationship
+	if err := r.db.Preload("SourceContact", func(db *gorm.DB) *gorm.DB {
+		return db.Select("ID", "Firstname", "Lastname").Where("user_id = ?", r.userID)
+	}).Where("user_id = ? AND related_contact_id = ?", r.userID, in.ID).Find(&incoming).Error; err != nil {
+		return nil, apperrors.ErrDatabase("Failed to retrieve incoming relationships").WithError(err)
+	}
+	return respond(IncomingRelationshipList{IncomingRelationships: mapSlice(incoming, toRelationship)}), nil
+}
+
+// checkRelationship rejects dates that make no period and a related contact that
+// is not the caller's.
+func checkRelationship(r request, input *models.RelationshipInput) error {
+	if err := validatePeriodDates(input.StartDate, input.EndDate, middleware.RequestNow(r.c)); err != nil {
+		return err
+	}
+	if input.RelatedContactID != nil {
+		if _, appErr := loadOwned[models.Contact](r.db, r.userID, *input.RelatedContactID, "Related contact"); appErr != nil {
+			return appErr
 		}
-		return
+	}
+	return nil
+}
+
+func createRelationship(ctx context.Context, in *relationshipInput) (*out[RelationshipSaved], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	input := &in.Body.RelationshipInput
+	if _, appErr := loadOwned[models.Contact](r.db, r.userID, in.ID, "Contact"); appErr != nil {
+		return nil, appErr
+	}
+	if err := checkRelationship(r, input); err != nil {
+		return nil, err
 	}
 
-	// Create the relationship model from input
 	relationship := models.Relationship{
 		Name:             input.Name,
 		Type:             input.Type,
@@ -116,57 +150,30 @@ func CreateRelationship(c *gin.Context) {
 		StartDate:        input.StartDate,
 		EndDate:          input.EndDate,
 		RelatedContactID: input.RelatedContactID,
-		ContactID:        uint(contactID),
-		UserID:           userID,
+		ContactID:        in.ID,
+		UserID:           r.userID,
 	}
-
-	if relationship.RelatedContactID != nil {
-		var relatedContact models.Contact
-		if err := db.Where("user_id = ?", userID).First(&relatedContact, *relationship.RelatedContactID).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				apperrors.AbortWithError(c, apperrors.ErrNotFound("Related contact").WithDetails("id", strconv.FormatUint(uint64(*relationship.RelatedContactID), 10)))
-			} else {
-				apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve related contact").WithError(err))
-			}
-			return
-		}
+	if err := r.db.Create(&relationship).Error; err != nil {
+		return nil, apperrors.ErrDatabase("Failed to save relationship").WithError(err)
 	}
-	// Save the new relationship to the database
-	if err := db.Create(&relationship).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to save relationship").WithError(err))
-		return
-	}
-
-	// Return the created relationship in JSON format
-	c.JSON(http.StatusCreated, gin.H{"relationship": relationship})
+	return respond(RelationshipSaved{Relationship: toRelationship(relationship)}), nil
 }
 
-func UpdateRelationship(c *gin.Context) {
-	id := c.Param("rid")
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	relationship, ok := findOwned[models.Relationship](c, db, userID, id, "Relationship")
-	if !ok {
-		return
-	}
-
-	// Get validated input from validation middleware
-	input, err := middleware.GetValidated[models.RelationshipInput](c)
+func updateRelationship(ctx context.Context, in *relationshipIDBodyInput) (*out[Relationship], error) {
+	r, err := requestOf(ctx)
 	if err != nil {
-		apperrors.AbortWithError(c, err)
-		return
+		return nil, err
 	}
-	if err := validatePeriodDates(input.StartDate, input.EndDate, middleware.RequestNow(c)); err != nil {
-		apperrors.AbortWithError(c, err)
-		return
+	relationship, appErr := loadOwned[models.Relationship](r.db, r.userID, in.RID, "Relationship")
+	if appErr != nil {
+		return nil, appErr
+	}
+	input := &in.Body.RelationshipInput
+	if err := checkRelationship(r, input); err != nil {
+		return nil, err
 	}
 
-	// Update fields from input (ContactID stays the same, comes from URL)
+	// The contact it belongs to stays the same.
 	relationship.Name = input.Name
 	relationship.Type = input.Type
 	relationship.Gender = input.Gender
@@ -174,46 +181,23 @@ func UpdateRelationship(c *gin.Context) {
 	relationship.StartDate = input.StartDate
 	relationship.EndDate = input.EndDate
 	relationship.RelatedContactID = input.RelatedContactID
-
-	if relationship.RelatedContactID != nil {
-		var relatedContact models.Contact
-		if err := db.Where("user_id = ?", userID).First(&relatedContact, *relationship.RelatedContactID).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				apperrors.AbortWithError(c, apperrors.ErrNotFound("Related contact").WithDetails("id", strconv.FormatUint(uint64(*relationship.RelatedContactID), 10)))
-			} else {
-				apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to retrieve related contact").WithError(err))
-			}
-			return
-		}
+	if err := r.db.Save(&relationship).Error; err != nil {
+		return nil, apperrors.ErrDatabase("Failed to update relationship").WithError(err)
 	}
-
-	if err := db.Save(&relationship).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to update relationship").WithError(err))
-		return
-	}
-
-	c.JSON(http.StatusOK, relationship)
+	return respond(toRelationship(relationship)), nil
 }
 
-func DeleteRelationship(c *gin.Context) {
-	id := c.Param("rid")
-	db := c.MustGet("db").(*gorm.DB)
-
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
+func deleteRelationship(ctx context.Context, in *relationshipIDInput) (*out[MessageBody], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
 	}
-
-	// Check if relationship exists first
-	relationship, ok := findOwned[models.Relationship](c, db, userID, id, "Relationship")
-	if !ok {
-		return
+	relationship, appErr := loadOwned[models.Relationship](r.db, r.userID, in.RID, "Relationship")
+	if appErr != nil {
+		return nil, appErr
 	}
-
-	if err := db.Delete(&relationship).Error; err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Failed to delete relationship").WithError(err))
-		return
+	if err := r.db.Delete(&relationship).Error; err != nil {
+		return nil, apperrors.ErrDatabase("Failed to delete relationship").WithError(err)
 	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "Relationship deleted"})
+	return respond(MessageBody{Message: "Relationship deleted"}), nil
 }

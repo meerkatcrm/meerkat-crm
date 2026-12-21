@@ -28,8 +28,8 @@ type DuplicateContactSummary struct {
 // DuplicatePair is two contacts that probably describe the same person.
 // Reasons lists what they share: "name", "email" and/or "phone".
 type DuplicatePair struct {
-	Contacts [2]DuplicateContactSummary `json:"contacts"`
-	Reasons  []string                   `json:"reasons"`
+	Contacts [2]DuplicateContactSummary `json:"contacts" nullable:"false" minItems:"2" maxItems:"2"`
+	Reasons  []string                   `json:"reasons" nullable:"false" enum:"name,email,phone"`
 }
 
 // MergeConflict is a field both contacts fill with different values. Field is

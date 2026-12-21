@@ -1,5 +1,5 @@
 // Contact-related API calls. The contact types come from the backend's OpenAPI document.
-import { apiFetch, apiJson, API_BASE_URL, getAuthHeaders, parseErrorResponse } from './client';
+import { apiFetch, apiJson, API_BASE_URL } from './client';
 import type { components } from '../types/generated/api';
 
 type Schemas = components['schemas'];
@@ -192,59 +192,27 @@ export async function unarchiveContact(
 
 export type DuplicateReason = 'name' | 'email' | 'phone';
 
-export interface DuplicateContactSummary {
-  ID: number;
-  firstname: string;
-  lastname: string;
-  nickname: string;
-  email: string;
-  phone: string;
-  organization: string;
-  photo_thumbnail: string;
-  archived: boolean;
-}
+export type DuplicateContactSummary = Schemas['DuplicateContactSummary'];
 
-export interface DuplicatePair {
+export type DuplicatePair = Omit<Schemas['DuplicatePair'], 'contacts'> & {
   contacts: [DuplicateContactSummary, DuplicateContactSummary];
-  reasons: DuplicateReason[];
-}
+};
 
 // A field both contacts fill with different values. `field` is the contact's
 // JSON field name, "photo", or "custom_fields.<name>".
-export interface MergeConflict {
-  field: string;
-  target_value: string;
-  source_value: string;
-}
+export type MergeConflict = Schemas['MergeConflict'];
 
-export interface MergePreview {
+export type MergePreview = Omit<Schemas['MergePreview'], 'target' | 'source'> & {
   target: Contact;
   source: Contact;
-  conflicts: MergeConflict[];
-  moved: {
-    notes: number;
-    activities: number;
-    reminders: number;
-    relationships: number;
-    employment_histories: number;
-  };
-}
+};
 
 export type MergeResolution = 'target' | 'source';
 
 // List pairs of contacts that probably describe the same person
 export async function getDuplicateContacts(): Promise<DuplicatePair[]> {
-  const response = await apiFetch(
-    `${API_BASE_URL}/contacts/duplicates`,
-    { headers: getAuthHeaders() }
-  );
-
-  if (!response.ok) {
-    throw await parseErrorResponse(response);
-  }
-
-  const result = await response.json();
-  return result.duplicates || [];
+  const result = await apiJson<{ duplicates: DuplicatePair[] }>('/contacts/duplicates');
+  return result.duplicates;
 }
 
 // Mark two contacts as not duplicates of each other
@@ -299,7 +267,7 @@ export type BulkUpdateContactsInput = {
 // Applies one change to many contacts at once; all of them or none are changed.
 export async function bulkUpdateContacts(
   input: BulkUpdateContactsInput
-): Promise<{ updated: number }> {
+): Promise<Schemas['ContactBulkUpdated']> {
   return apiJson('/contacts/bulk-update', {
     method: 'POST',
     body: JSON.stringify(input),
