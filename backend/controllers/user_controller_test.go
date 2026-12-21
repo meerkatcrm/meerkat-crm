@@ -669,7 +669,7 @@ func TestDeleteUser_RemovesAPITokens(t *testing.T) {
 	db.Create(&models.CalendarSubscription{UserID: target.ID, Name: "cal", URL: "https://example.com/cal"})
 
 	router := routerForUser(db, admin.ID)
-	router.DELETE("/admin/users/:id", DeleteUser)
+	mountContacts(router)
 
 	req, _ := http.NewRequest("DELETE", "/admin/users/"+strconv.Itoa(int(target.ID)), nil)
 	w := httptest.NewRecorder()

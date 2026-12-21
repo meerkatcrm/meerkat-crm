@@ -60,20 +60,6 @@ func setupRouter() (*gorm.DB, *gin.Engine) {
 	return db, router
 }
 
-func withValidated(factory func() any) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		payload := factory()
-		if payload != nil {
-			if err := c.ShouldBindJSON(payload); err != nil {
-				c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-				return
-			}
-			c.Set("validated", payload)
-		}
-		c.Next()
-	}
-}
-
 func TestCreateActivity(t *testing.T) {
 	db, router := setupRouter()
 

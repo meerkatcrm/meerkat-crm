@@ -104,6 +104,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/trigger-reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the reminder emails now
+         * @description Runs the daily reminder job for every user, outside its schedule.
+         */
+        post: operations["trigger-reminders"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the server's users, by id */
+        get: operations["list-users"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a user */
+        get: operations["get-user"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a user with all their data
+         * @description Answers 403 for deleting yourself or the last admin.
+         */
+        delete: operations["delete-user"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a user's name, email, password or admin status
+         * @description Only the fields sent change. Answers 403 for taking the admin status from yourself or from the last admin.
+         */
+        patch: operations["update-user"];
+        trace?: never;
+    };
     "/api-tokens": {
         parameters: {
             query?: never;
@@ -140,6 +202,44 @@ export interface paths {
          * @description The token stops working and stays in the list, marked as revoked.
          */
         delete: operations["revoke-api-token"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which sign-in methods the server offers. Needs no authentication */
+        get: operations["get-auth-config"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/oidc/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether single sign-on is offered. Needs no authentication
+         * @deprecated
+         * @description Kept for existing clients: /auth/config says the same and more.
+         */
+        get: operations["get-oidc-config"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1670,6 +1770,41 @@ export interface components {
             activity: components["schemas"]["Activity"];
             message: string;
         };
+        AdminUser: {
+            /** Format: date-time */
+            created_at: string;
+            date_format: string;
+            email: string;
+            /** Format: int64 */
+            id: number;
+            is_admin: boolean;
+            language: string;
+            /** Format: date-time */
+            updated_at: string;
+            username: string;
+        };
+        AdminUserBody: {
+            /** @description Stored in lower case */
+            email?: string | null;
+            is_admin?: boolean | null;
+            /** @description At least 8 characters, and strong enough */
+            password?: string | null;
+            /** @description Stored in lower case; no @ */
+            username?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        AdminUserPage: {
+            /** Format: int64 */
+            limit: number;
+            /** Format: int64 */
+            page: number;
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            total_pages: number;
+            users: components["schemas"]["AdminUser"][];
+        };
         ApiToken: {
             /** Format: date-time */
             created_at: string;
@@ -1705,6 +1840,15 @@ export interface components {
         };
         ApiTokenList: {
             tokens: components["schemas"]["ApiToken"][];
+        };
+        AuthConfig: {
+            /** @description Single sign-on is offered */
+            oidc_enabled: boolean;
+            /** @description What to call the single sign-on provider; only with oidc_enabled */
+            oidc_provider_name?: string;
+            password_login_enabled: boolean;
+            /** @description New accounts can be registered with a password */
+            registration_enabled: boolean;
         };
         Backup: {
             /** Format: date-time */
@@ -2670,6 +2814,11 @@ export interface components {
             message: string;
             note: components["schemas"]["Note"];
         };
+        OIDCConfig: {
+            enabled: boolean;
+            /** @description Only with enabled */
+            provider_name?: string;
+        };
         RelatedContact: {
             /** Format: int64 */
             ID: number;
@@ -3378,6 +3527,166 @@ export interface operations {
             };
         };
     };
+    "trigger-reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-users": {
+        parameters: {
+            query?: {
+                /** @description Page number, from 1 (default 1) */
+                page?: string;
+                /** @description Page size, 1 to 100 (default 25) */
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserPage"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-user": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUser"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "delete-user": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-user": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminUserBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUser"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "list-api-tokens": {
         parameters: {
             query?: never;
@@ -3458,6 +3767,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-auth-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthConfig"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-oidc-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OIDCConfig"];
                 };
             };
             /** @description Error */

@@ -1,245 +1,255 @@
 package controllers
 
 import (
+	"context"
 	"errors"
 	"net/http"
-	"strconv"
 	"strings"
+	"time"
 
-	"meerkat/config"
+	"meerkat/api"
 	apperrors "meerkat/errors"
-	"meerkat/logger"
 	"meerkat/middleware"
 	"meerkat/models"
 	"meerkat/services"
 
-	"github.com/gin-gonic/gin"
+	"github.com/danielgtaylor/huma/v2"
 	"gorm.io/gorm"
 )
 
-// TriggerReminders manually triggers the reminder email job (admin only)
-func TriggerReminders(c *gin.Context, cfg config.Config) {
-	log := logger.FromContext(c)
-	db := c.MustGet("db").(*gorm.DB)
-
-	if err := services.SendReminders(db, cfg, middleware.RequestClock(c)); err != nil {
-		log.Error().Err(err).Msg("Failed to trigger reminder emails")
-		apperrors.AbortWithError(c, apperrors.ErrInternal("Failed to send reminder emails").WithError(err))
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "Reminder emails sent successfully"})
+// RegisterAdminUserOperations adds the user management and the reminder trigger to a,
+// the administrators' API.
+func RegisterAdminUserOperations(a huma.API) {
+	tags := []string{"admin"}
+	api.Register(a, huma.Operation{
+		OperationID: "list-users", Method: http.MethodGet, Path: "/admin/users",
+		Summary: "List the server's users, by id", Tags: tags,
+	}, listUsers)
+	api.Register(a, huma.Operation{
+		OperationID: "get-user", Method: http.MethodGet, Path: "/admin/users/{id}",
+		Summary: "Get a user", Tags: tags,
+	}, getUser)
+	api.Register(a, huma.Operation{
+		OperationID: "update-user", Method: http.MethodPatch, Path: "/admin/users/{id}",
+		Summary: "Change a user's name, email, password or admin status", Tags: tags,
+		Description: "Only the fields sent change. Answers 403 for taking the admin status from yourself or from the last admin.",
+	}, updateUser)
+	api.Register(a, huma.Operation{
+		OperationID: "delete-user", Method: http.MethodDelete, Path: "/admin/users/{id}",
+		Summary: "Delete a user with all their data", Tags: tags,
+		Description: "Answers 403 for deleting yourself or the last admin.",
+	}, deleteUser)
+	api.Register(a, huma.Operation{
+		OperationID: "trigger-reminders", Method: http.MethodPost, Path: "/admin/trigger-reminders",
+		Summary: "Send the reminder emails now", Tags: tags,
+		Description: "Runs the daily reminder job for every user, outside its schedule.",
+	}, triggerReminders)
 }
 
-// ListUsers returns a paginated list of all users (admin only)
-func ListUsers(c *gin.Context) {
-	log := logger.FromContext(c)
-	db := c.MustGet("db").(*gorm.DB)
-	pagination := GetPaginationParams(c)
+// AdminUser is a user as an administrator sees them, without the password.
+type AdminUser struct {
+	ID         uint      `json:"id"`
+	Username   string    `json:"username"`
+	Email      string    `json:"email"`
+	Language   string    `json:"language"`
+	DateFormat string    `json:"date_format"`
+	IsAdmin    bool      `json:"is_admin"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+func toAdminUser(user models.User) AdminUser {
+	return AdminUser{
+		ID: user.ID, Username: user.Username, Email: user.Email, Language: user.Language,
+		DateFormat: user.DateFormat, IsAdmin: user.IsAdmin, CreatedAt: user.CreatedAt, UpdatedAt: user.UpdatedAt,
+	}
+}
+
+// AdminUserPage is one page of the server's users.
+type AdminUserPage struct {
+	Users      []AdminUser `json:"users" nullable:"false"`
+	Total      int64       `json:"total"`
+	Page       int         `json:"page"`
+	Limit      int         `json:"limit"`
+	TotalPages int         `json:"total_pages"`
+}
+
+// AdminUserBody is the request body that changes a user. A field left out stays as
+// it is.
+type AdminUserBody struct {
+	api.AcceptUnknownFields
+	Username *string `json:"username,omitempty" nullable:"true" validate:"omitempty,min=1,max=50,no_at_sign" maxLength:"50" doc:"Stored in lower case; no @"`
+	Email    *string `json:"email,omitempty" nullable:"true" validate:"omitempty,email" doc:"Stored in lower case"`
+	Password *string `json:"password,omitempty" nullable:"true" validate:"omitempty,min=8,strong_password" doc:"At least 8 characters, and strong enough"`
+	IsAdmin  *bool   `json:"is_admin,omitempty" nullable:"true"`
+}
+
+func (b *AdminUserBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {
+	return api.ValidateBody(prefix, b)
+}
+
+type adminUserBodyInput struct {
+	ID   uint `path:"id" minimum:"1"`
+	Body AdminUserBody
+}
+
+type adminUserListInput struct {
+	Page  string `query:"page" doc:"Page number, from 1 (default 1)"`
+	Limit string `query:"limit" doc:"Page size, 1 to 100 (default 25)"`
+}
+
+// anyUser loads a user of any account, or the 404 to answer with.
+func anyUser(r request, id uint) (models.User, error) {
+	var user models.User
+	if err := r.db.First(&user, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return user, apperrors.ErrNotFound("User")
+		}
+		return user, apperrors.ErrDatabase("get user").WithError(err)
+	}
+	return user, nil
+}
+
+// lastAdmin reports whether the server has no more than one administrator.
+func lastAdmin(r request) (bool, error) {
+	var count int64
+	if err := r.db.Model(&models.User{}).Where("is_admin = ?", true).Count(&count).Error; err != nil {
+		return false, apperrors.ErrDatabase("count admins").WithError(err)
+	}
+	return count <= 1, nil
+}
+
+func triggerReminders(ctx context.Context, _ *struct{}) (*out[MessageBody], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := services.SendReminders(r.db, r.cfg(), r.clock()); err != nil {
+		return nil, apperrors.ErrInternal("Failed to send reminder emails").WithError(err)
+	}
+	return respond(MessageBody{Message: "Reminder emails sent successfully"}), nil
+}
+
+func listUsers(ctx context.Context, in *adminUserListInput) (*out[AdminUserPage], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	pagination := paginationOf(in.Page, in.Limit)
 
 	var total int64
-	if err := db.Model(&models.User{}).Count(&total).Error; err != nil {
-		log.Error().Err(err).Msg("Failed to count users")
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("count users").WithError(err))
-		return
+	if err := r.db.Model(&models.User{}).Count(&total).Error; err != nil {
+		return nil, apperrors.ErrDatabase("count users").WithError(err)
 	}
-
 	var users []models.User
-	if err := db.Order("id ASC").Offset(pagination.Offset).Limit(pagination.Limit).Find(&users).Error; err != nil {
-		log.Error().Err(err).Msg("Failed to list users")
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("list users").WithError(err))
-		return
-	}
-
-	userResponses := make([]models.AdminUserResponse, len(users))
-	for i, user := range users {
-		userResponses[i] = toAdminUserResponse(user)
+	if err := r.db.Order("id ASC").Offset(pagination.Offset).Limit(pagination.Limit).Find(&users).Error; err != nil {
+		return nil, apperrors.ErrDatabase("list users").WithError(err)
 	}
 
 	totalPages := int(total) / pagination.Limit
 	if int(total)%pagination.Limit > 0 {
 		totalPages++
 	}
-
-	c.JSON(http.StatusOK, models.AdminUsersListResponse{
-		Users:      userResponses,
-		Total:      total,
-		Page:       pagination.Page,
-		Limit:      pagination.Limit,
-		TotalPages: totalPages,
-	})
+	return respond(AdminUserPage{
+		Users: mapSlice(users, toAdminUser), Total: total,
+		Page: pagination.Page, Limit: pagination.Limit, TotalPages: totalPages,
+	}), nil
 }
 
-// GetUser returns a single user by ID (admin only)
-func GetUser(c *gin.Context) {
-	log := logger.FromContext(c)
-	db := c.MustGet("db").(*gorm.DB)
-
-	idStr := c.Param("id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
+func getUser(ctx context.Context, in *idInput) (*out[AdminUser], error) {
+	r, err := requestOf(ctx)
 	if err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("id", "Invalid user ID"))
-		return
+		return nil, err
 	}
-
-	var user models.User
-	if err := db.First(&user, uint(id)).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			apperrors.AbortWithError(c, apperrors.ErrNotFound("User"))
-			return
-		}
-		log.Error().Err(err).Uint64("user_id", id).Msg("Failed to get user")
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("get user").WithError(err))
-		return
+	user, err := anyUser(r, in.ID)
+	if err != nil {
+		return nil, err
 	}
-
-	c.JSON(http.StatusOK, toAdminUserResponse(user))
+	return respond(toAdminUser(user)), nil
 }
 
-// updates a user's information (admin only)
-func UpdateUser(c *gin.Context) {
-	log := logger.FromContext(c)
-	db := c.MustGet("db").(*gorm.DB)
-
-	currentUserID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	idStr := c.Param("id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
+func updateUser(ctx context.Context, in *adminUserBodyInput) (*out[AdminUser], error) {
+	r, err := requestOf(ctx)
 	if err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("id", "Invalid user ID"))
-		return
+		return nil, err
+	}
+	body := in.Body
+	user, err := anyUser(r, in.ID)
+	if err != nil {
+		return nil, err
 	}
 
-	input, appErr := middleware.GetValidated[models.AdminUserUpdateInput](c)
-	if appErr != nil {
-		apperrors.AbortWithError(c, appErr)
-		return
-	}
-
-	var user models.User
-	if err := db.First(&user, uint(id)).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			apperrors.AbortWithError(c, apperrors.ErrNotFound("User"))
-			return
+	if body.IsAdmin != nil && !*body.IsAdmin {
+		if user.ID == r.userID {
+			return nil, apperrors.ErrForbidden("Cannot remove your own admin status")
 		}
-		log.Error().Err(err).Uint64("user_id", id).Msg("Failed to get user for update")
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("get user").WithError(err))
-		return
-	}
-
-	// Prevent admin from removing their own admin status
-	if input.IsAdmin != nil && !*input.IsAdmin && user.ID == currentUserID {
-		apperrors.AbortWithError(c, apperrors.ErrForbidden("Cannot remove your own admin status"))
-		return
-	}
-
-	// Check if trying to remove the last admin
-	if input.IsAdmin != nil && !*input.IsAdmin && user.IsAdmin {
-		var adminCount int64
-		if err := db.Model(&models.User{}).Where("is_admin = ?", true).Count(&adminCount).Error; err != nil {
-			log.Error().Err(err).Msg("Failed to count admins")
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("count admins").WithError(err))
-			return
-		}
-		if adminCount <= 1 {
-			apperrors.AbortWithError(c, apperrors.ErrForbidden("Cannot remove the last admin"))
-			return
-		}
-	}
-
-	// Apply updates
-	if input.Username != nil {
-		user.Username = strings.ToLower(*input.Username)
-	}
-	if input.Email != nil {
-		user.Email = strings.ToLower(*input.Email)
-	}
-	if input.Password != nil {
-		hashedPassword, err := services.HashPassword(*input.Password)
-		if err != nil {
-			if errors.Is(err, services.ErrPasswordTooLong) {
-				apperrors.AbortWithError(c, apperrors.ErrValidation(err.Error()))
-			} else {
-				log.Error().Err(err).Msg("Failed to hash password during admin update")
-				apperrors.AbortWithError(c, apperrors.ErrInternal("Could not hash password").WithError(err))
+		if user.IsAdmin {
+			last, err := lastAdmin(r)
+			if err != nil {
+				return nil, err
 			}
-			return
+			if last {
+				return nil, apperrors.ErrForbidden("Cannot remove the last admin")
+			}
+		}
+	}
+
+	if body.Username != nil {
+		user.Username = strings.ToLower(*body.Username)
+	}
+	if body.Email != nil {
+		user.Email = strings.ToLower(*body.Email)
+	}
+	if body.Password != nil {
+		hashedPassword, err := services.HashPassword(*body.Password)
+		if errors.Is(err, services.ErrPasswordTooLong) {
+			return nil, apperrors.ErrValidation(err.Error())
+		} else if err != nil {
+			return nil, apperrors.ErrInternal("Could not hash password").WithError(err)
 		}
 		user.Password = hashedPassword
-		passwordChangedAt := middleware.RequestNow(c)
+		passwordChangedAt := middleware.RequestNow(r.c)
 		user.PasswordChangedAt = &passwordChangedAt
 	}
-	if input.IsAdmin != nil {
-		user.IsAdmin = *input.IsAdmin
+	if body.IsAdmin != nil {
+		user.IsAdmin = *body.IsAdmin
 	}
 
-	if err := db.Save(&user).Error; err != nil {
-		log.Error().Err(err).Uint("user_id", user.ID).Msg("Failed to update user")
+	if err := r.db.Save(&user).Error; err != nil {
 		if strings.Contains(err.Error(), "UNIQUE constraint failed") {
-			apperrors.AbortWithError(c, apperrors.ErrAlreadyExists("User").WithDetails("field", "username or email"))
-			return
+			return nil, apperrors.ErrAlreadyExists("User").WithDetails("field", "username or email").WithError(err)
 		}
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("update user").WithError(err))
-		return
+		return nil, apperrors.ErrDatabase("update user").WithError(err)
 	}
-
-	c.JSON(http.StatusOK, toAdminUserResponse(user))
+	return respond(toAdminUser(user)), nil
 }
 
-// DeleteUser deletes a user and all their data (admin only)
-func DeleteUser(c *gin.Context) {
-	log := logger.FromContext(c)
-	db := c.MustGet("db").(*gorm.DB)
-
-	currentUserID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	idStr := c.Param("id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
+// deleteUser deletes a user and all their data.
+func deleteUser(ctx context.Context, in *idInput) (*out[MessageBody], error) {
+	r, err := requestOf(ctx)
 	if err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("id", "Invalid user ID"))
-		return
+		return nil, err
 	}
-
-	// Prevent admin from deleting themselves
-	if uint(id) == currentUserID {
-		apperrors.AbortWithError(c, apperrors.ErrForbidden("Cannot delete your own account"))
-		return
+	if in.ID == r.userID {
+		return nil, apperrors.ErrForbidden("Cannot delete your own account")
 	}
-
-	var user models.User
-	if err := db.First(&user, uint(id)).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			apperrors.AbortWithError(c, apperrors.ErrNotFound("User"))
-			return
-		}
-		log.Error().Err(err).Uint64("user_id", id).Msg("Failed to get user for deletion")
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("get user").WithError(err))
-		return
+	user, err := anyUser(r, in.ID)
+	if err != nil {
+		return nil, err
 	}
-
-	// Check if trying to delete the last admin
 	if user.IsAdmin {
-		var adminCount int64
-		if err := db.Model(&models.User{}).Where("is_admin = ?", true).Count(&adminCount).Error; err != nil {
-			log.Error().Err(err).Msg("Failed to count admins")
-			apperrors.AbortWithError(c, apperrors.ErrDatabase("count admins").WithError(err))
-			return
+		last, err := lastAdmin(r)
+		if err != nil {
+			return nil, err
 		}
-		if adminCount <= 1 {
-			apperrors.AbortWithError(c, apperrors.ErrForbidden("Cannot delete the last admin"))
-			return
+		if last {
+			return nil, apperrors.ErrForbidden("Cannot delete the last admin")
 		}
 	}
 
 	// Delete user's data in a transaction
-	err = db.Transaction(func(tx *gorm.DB) error {
-		userID := uint(id)
+	err = r.db.Transaction(func(tx *gorm.DB) error {
+		userID := in.ID
 
 		// Delete reminders
 		if err := tx.Where("user_id = ?", userID).Delete(&models.Reminder{}).Error; err != nil {
@@ -322,23 +332,7 @@ func DeleteUser(c *gin.Context) {
 	})
 
 	if err != nil {
-		log.Error().Err(err).Uint64("user_id", id).Msg("Failed to delete user")
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("delete user").WithError(err))
-		return
+		return nil, apperrors.ErrDatabase("delete user").WithError(err)
 	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "User deleted successfully"})
-}
-
-func toAdminUserResponse(user models.User) models.AdminUserResponse {
-	return models.AdminUserResponse{
-		ID:         user.ID,
-		Username:   user.Username,
-		Email:      user.Email,
-		Language:   user.Language,
-		DateFormat: user.DateFormat,
-		IsAdmin:    user.IsAdmin,
-		CreatedAt:  user.CreatedAt,
-		UpdatedAt:  user.UpdatedAt,
-	}
+	return respond(MessageBody{Message: "User deleted successfully"}), nil
 }

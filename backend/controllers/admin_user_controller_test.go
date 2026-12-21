@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"fmt"
+	"meerkat/api"
 	"meerkat/config"
 	"meerkat/database"
 	"meerkat/middleware"
@@ -74,7 +75,7 @@ func countRows(t *testing.T, db *gorm.DB, query string, args ...any) int64 {
 }
 
 // Runs against the real migrations so that a new table with a user_id column fails
-// here until DeleteUser handles it and seedUserData covers it.
+// here until deleteUser handles it and seedUserData covers it.
 func TestDeleteUser_RemovesEverythingTheUserOwns(t *testing.T) {
 	db, err := database.InitDB(filepath.Join(t.TempDir(), "test.db"))
 	require.NoError(t, err)
@@ -94,14 +95,14 @@ func TestDeleteUser_RemovesEverythingTheUserOwns(t *testing.T) {
 	}
 	otherRowsBefore := map[string]int64{}
 	for _, table := range tables {
-		require.NotZero(t, userRows(table, target.ID), "seedUserData must cover %s, and DeleteUser must remove it", table)
+		require.NotZero(t, userRows(table, target.ID), "seedUserData must cover %s, and deleteUser must remove it", table)
 		otherRowsBefore[table] = userRows(table, other.ID)
 	}
 	otherDeliveries := countRows(t, db, "SELECT COUNT(*) FROM webhook_deliveries WHERE webhook_id IN (SELECT id FROM webhooks WHERE user_id = ?)", other.ID)
 	require.NotZero(t, otherDeliveries)
 
 	router := routerForUser(db, admin.ID)
-	router.DELETE("/admin/users/:id", DeleteUser)
+	mountContacts(router)
 	req, _ := http.NewRequest("DELETE", fmt.Sprintf("/admin/users/%d", target.ID), nil)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
@@ -128,12 +129,7 @@ func TestDeleteUser_RemovesEverythingTheUserOwns(t *testing.T) {
 func adminRouter(db *gorm.DB, callerID uint, setup ...gin.HandlerFunc) *gin.Engine {
 	router := routerForUser(db, callerID)
 	router.Use(setup...)
-	validated := middleware.ValidateJSONMiddleware(&models.AdminUserUpdateInput{})
-	group := router.Group("/admin", middleware.AdminMiddleware())
-	group.GET("/users", ListUsers)
-	group.GET("/users/:id", GetUser)
-	group.PATCH("/users/:id", validated, UpdateUser)
-	group.DELETE("/users/:id", DeleteUser)
+	RegisterAdminUserOperations(api.MountAdmin(router, router.Group("/", middleware.AdminMiddleware()), api.NewSpec()))
 	return router
 }
 
@@ -175,7 +171,7 @@ func TestListUsers_PaginatesAndOmitsSecrets(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.NotContains(t, strings.ToLower(w.Body.String()), "password")
 
-	body := decodeJSON[models.AdminUsersListResponse](t, w)
+	body := decodeJSON[AdminUserPage](t, w)
 	assert.EqualValues(t, 5, body.Total)
 	assert.Equal(t, 3, body.TotalPages)
 	assert.Equal(t, 2, body.Page)
@@ -190,7 +186,7 @@ func TestGetUser(t *testing.T) {
 
 	w := doRequest(router, http.MethodGet, fmt.Sprintf("/admin/users/%d", admin.ID), nil, "")
 	require.Equal(t, http.StatusOK, w.Code)
-	assert.Equal(t, "admin", decodeJSON[models.AdminUserResponse](t, w).Username)
+	assert.Equal(t, "admin", decodeJSON[AdminUser](t, w).Username)
 	assert.NotContains(t, strings.ToLower(w.Body.String()), "password")
 
 	assert.Equal(t, http.StatusBadRequest, doRequest(router, http.MethodGet, "/admin/users/abc", nil, "").Code)
@@ -284,8 +280,8 @@ func TestUpdateUser_AnotherAdminCanBeDemotedButNotTheLastOne(t *testing.T) {
 	// The route can only be reached by an admin, who cannot demote themselves, so this guard
 	// only matters if the caller lost their admin flag mid-request. Call the handler directly.
 	direct := routerForUser(db, second.ID)
-	direct.PATCH("/users/:id", middleware.ValidateJSONMiddleware(&models.AdminUserUpdateInput{}), UpdateUser)
-	w = doJSON(t, direct, http.MethodPatch, fmt.Sprintf("/users/%d", admin.ID), gin.H{"is_admin": false})
+	mountContacts(direct)
+	w = doJSON(t, direct, http.MethodPatch, fmt.Sprintf("/admin/users/%d", admin.ID), gin.H{"is_admin": false})
 	assert.Equal(t, http.StatusForbidden, w.Code)
 	var lastAdmin models.User
 	require.NoError(t, db.First(&lastAdmin, admin.ID).Error)
@@ -304,8 +300,8 @@ func TestDeleteUser_Guards(t *testing.T) {
 	// Same mid-request case as for demotion: only reachable when the caller is no longer an admin.
 	formerAdmin := newTestUser(t, db, "former", false)
 	direct := routerForUser(db, formerAdmin.ID)
-	direct.DELETE("/users/:id", DeleteUser)
-	assert.Equal(t, http.StatusForbidden, doRequest(direct, http.MethodDelete, fmt.Sprintf("/users/%d", admin.ID), nil, "").Code, "cannot delete the last admin")
+	mountContacts(direct)
+	assert.Equal(t, http.StatusForbidden, doRequest(direct, http.MethodDelete, fmt.Sprintf("/admin/users/%d", admin.ID), nil, "").Code, "cannot delete the last admin")
 
 	var reloaded models.User
 	assert.NoError(t, db.First(&reloaded, admin.ID).Error)
@@ -344,10 +340,10 @@ func TestTriggerReminders(t *testing.T) {
 	require.NoError(t, db.Create(&reminder).Error)
 
 	cfg := config.Config{ReminderTimezone: "UTC"}
-	router := routerForUser(db, user.ID)
-	router.POST("/trigger", func(c *gin.Context) { TriggerReminders(c, cfg) })
+	router := routerAs(db, user.ID, cfg)
+	mountContacts(router)
 
-	w := doRequest(router, http.MethodPost, "/trigger", nil, "")
+	w := doRequest(router, http.MethodPost, "/admin/trigger-reminders", nil, "")
 
 	assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	var reloaded models.Reminder

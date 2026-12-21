@@ -38,11 +38,11 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 	{
 		spec := api.NewSpec()
 
-		// Which sign-in methods are offered (public, for the login page)
-		v1.GET("/auth/config", controllers.AuthConfigHandler(cfg))
+		// Which sign-in methods are offered is a huma operation (RegisterOperations),
+		// public and without the sign-in rate limit: the login page asks on every load.
+		open := v1.Group("/")
 
-		// OIDC routes (config always public; login/callback only when OIDC is enabled)
-		v1.GET("/auth/oidc/config", controllers.OIDCConfigHandler(cfg))
+		// OIDC routes (login/callback only when OIDC is enabled)
 		if cfg.OIDC.Enabled && oidcProvider != nil {
 			v1.GET("/auth/oidc/login", middleware.AuthRateLimitMiddleware(), controllers.OIDCLoginHandler(oidcProvider, cfg))
 			v1.GET("/auth/oidc/callback", middleware.AuthRateLimitMiddleware(), controllers.OIDCCallbackHandler(oidcProvider, cfg))
@@ -83,7 +83,7 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			// group of its own so that their paths in the spec start at /admin.
 			adminOps := v1.Group("/")
 			adminOps.Use(middleware.APIRateLimitMiddleware(), middleware.AuthMiddleware(cfg), middleware.AdminMiddleware())
-			RegisterOperations(api.MountPublic(router, public, spec), api.Mount(router, protected, spec), api.MountAdmin(router, adminOps, spec))
+			RegisterOperations(api.MountPublic(router, open, spec), api.MountPublic(router, public, spec), api.Mount(router, protected, spec), api.MountAdmin(router, adminOps, spec))
 		}
 
 		// Admin routes (admin authentication required)
@@ -92,14 +92,7 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 		admin.Use(middleware.AuthMiddleware(cfg))
 		admin.Use(middleware.AdminMiddleware())
 		{
-			admin.GET("/users", controllers.ListUsers)
-			admin.GET("/users/:id", controllers.GetUser)
-			admin.PATCH("/users/:id", middleware.ValidateJSONMiddleware(&models.AdminUserUpdateInput{}), controllers.UpdateUser)
-			admin.DELETE("/users/:id", controllers.DeleteUser)
 			admin.GET("/backups/:id/download", controllers.DownloadBackup)
-			admin.POST("/trigger-reminders", func(c *gin.Context) {
-				controllers.TriggerReminders(c, *cfg)
-			})
 		}
 	}
 
@@ -135,11 +128,13 @@ func registerCardDAVRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB) 
 	}
 }
 
-// RegisterOperations adds the huma operations: to public those that need no login,
+// RegisterOperations adds the huma operations: to open and public those that need no
+// login (public counts each call as a sign-in attempt for the rate limit, open does not),
 // to protected those of every signed-in user, to admin those of administrators.
 // cmd/openapi calls it too, without a database: the handlers are only described,
 // never run.
-func RegisterOperations(public, protected, admin huma.API) {
+func RegisterOperations(open, public, protected, admin huma.API) {
+	controllers.RegisterAuthConfigOperations(open)
 	controllers.RegisterContactOperations(protected)
 	controllers.RegisterRelationshipOperations(protected)
 	controllers.RegisterEmploymentHistoryOperations(protected)
@@ -160,6 +155,7 @@ func RegisterOperations(public, protected, admin huma.API) {
 	controllers.RegisterSearchOperations(protected)
 	controllers.RegisterDeviceAuthOperations(public, protected)
 	controllers.RegisterBackupOperations(admin)
+	controllers.RegisterAdminUserOperations(admin)
 }
 
 // OpenAPISpec returns the OpenAPI document of every huma operation, as committed
@@ -168,7 +164,7 @@ func OpenAPISpec() ([]byte, error) {
 	engine := gin.New()
 	spec := api.NewSpec()
 	group := engine.Group("/api/v1")
-	RegisterOperations(api.MountPublic(engine, group, spec), api.Mount(engine, group, spec), api.MountAdmin(engine, group, spec))
+	RegisterOperations(api.MountPublic(engine, group, spec), api.MountPublic(engine, group, spec), api.Mount(engine, group, spec), api.MountAdmin(engine, group, spec))
 	doc, err := json.MarshalIndent(spec, "", "  ") // sorted keys, so the output is stable
 	if err != nil {
 		return nil, err
