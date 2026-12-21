@@ -33,7 +33,8 @@ var (
 	// counts as not found, but unlike a 404 it does not mean the route is missing.
 	errBadRequest = fmt.Errorf("%w (bad request)", ErrNotFound)
 
-	errRedirect = errors.New("redirect to another host")
+	// ErrRedirect means the server redirects somewhere the API key does not follow.
+	ErrRedirect = errors.New("immich: redirect to another address")
 )
 
 const (
@@ -121,7 +122,7 @@ func NewClient(baseURL, apiKey string, blockPrivate bool) (*Client, error) {
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			downgrade := via[0].URL.Scheme == "https" && req.URL.Scheme != "https"
 			if req.URL.Host != via[0].URL.Host || downgrade || len(via) >= 3 {
-				return errRedirect
+				return ErrRedirect
 			}
 			return nil
 		},
@@ -158,9 +159,15 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 		if errors.Is(err, ErrPrivateAddress) {
 			return nil, "", ErrPrivateAddress
 		}
+		// Told apart from a server that is down: the address is what needs changing.
+		if errors.Is(err, ErrRedirect) {
+			return nil, "", ErrRedirect
+		}
 		return nil, "", fmt.Errorf("%w: %v", ErrUnreachable, err)
 	}
 	defer resp.Body.Close()
+	// Read what an error answer carries, so the connection can be used again.
+	defer io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16)) //nolint:errcheck
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
 		return nil, "", ErrUnauthorized

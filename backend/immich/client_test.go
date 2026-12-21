@@ -108,7 +108,7 @@ func TestTheKeyDoesNotFollowARedirectToAnotherHost(t *testing.T) {
 	t.Cleanup(elsewhere.Close)
 	c := client(t, func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, elsewhere.URL, http.StatusFound) })
 	_, err := c.People(context.Background())
-	assert.ErrorIs(t, err, ErrUnreachable)
+	assert.ErrorIs(t, err, ErrRedirect)
 }
 
 func TestTheKeyDoesNotFollowARedirectFromHTTPSToHTTP(t *testing.T) {

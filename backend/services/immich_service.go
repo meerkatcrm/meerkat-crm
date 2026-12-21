@@ -407,6 +407,8 @@ func ImmichErrorMessage(err error) string {
 		return "the URL resolves to a blocked private address"
 	case errors.Is(err, immich.ErrNotFound):
 		return "the person was not found, or the URL is not an Immich server"
+	case errors.Is(err, immich.ErrRedirect):
+		return "the server redirects to another address - enter the address it ends up at"
 	case errors.Is(err, immich.ErrInvalidData):
 		return "the server returned data that could not be parsed"
 	case errors.Is(err, immich.ErrUnreachable):
