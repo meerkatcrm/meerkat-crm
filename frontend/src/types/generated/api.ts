@@ -717,6 +717,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download all of the account's data as one CSV file
+         * @description The file holds one section each for contacts, relationships, activities, notes and reminders (`=== CONTACTS ===` and so on). `POST /import` reads it back.
+         */
+        get: operations["export-data"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/export/vcf": {
         parameters: {
             query?: never;
@@ -751,6 +771,26 @@ export interface paths {
         post: operations["create-ics-feed"];
         /** Revoke the calendar feed */
         delete: operations["delete-ics-feed"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import a data export into the account
+         * @description Takes a CSV file of at most 10 MB that `GET /export` produced. What the account already holds is counted as existing and not added again, so the same file can be imported twice.
+         */
+        post: operations["import-data"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1113,6 +1153,32 @@ export interface components {
         ContactURL: {
             type?: string;
             value: string;
+        };
+        DataImportCount: {
+            /** Format: int64 */
+            created: number;
+            /**
+             * Format: int64
+             * @description Already in the account; left unchanged
+             */
+            existing: number;
+            /**
+             * Format: int64
+             * @description Could not be imported; the warnings say why
+             */
+            skipped: number;
+        };
+        DataImportResult: {
+            activities: components["schemas"]["DataImportCount"];
+            contacts: components["schemas"]["DataImportCount"];
+            custom_fields_added: string[];
+            dry_run: boolean;
+            /** Format: int64 */
+            more_warnings: number;
+            notes: components["schemas"]["DataImportCount"];
+            relationships: components["schemas"]["DataImportCount"];
+            reminders: components["schemas"]["DataImportCount"];
+            warnings: string[];
         };
         DeviceAuthPending: {
             /** @description The token name the app asked for. The app chose it: nothing verifies it. */
@@ -3413,6 +3479,35 @@ export interface operations {
             };
         };
     };
+    "export-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSV file, as an attachment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "export-contacts-vcard": {
         parameters: {
             query?: never;
@@ -3516,6 +3611,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "import-data": {
+        parameters: {
+            query?: {
+                /** @description Report what the import would do, without saving anything */
+                dry_run?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description The CSV file from GET /export
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataImportResult"];
                 };
             };
             /** @description Error */

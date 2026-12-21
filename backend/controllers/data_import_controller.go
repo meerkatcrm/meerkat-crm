@@ -1,77 +1,48 @@
 package controllers
 
 import (
-	"fmt"
+	"context"
 	apperrors "meerkat/errors"
 	"meerkat/logger"
 	"meerkat/services"
-	"net/http"
-	"strconv"
-	"strings"
 
-	"github.com/gin-gonic/gin"
-	"gorm.io/gorm"
+	"github.com/danielgtaylor/huma/v2"
 )
 
-// ImportData re-imports a file produced by GET /export into the caller's account.
-// Multipart form field "file" holds the export CSV; ?dry_run=true reports what the
-// import would do without saving anything.
-func ImportData(c *gin.Context) {
-	db := c.MustGet("db").(*gorm.DB)
-	log := logger.FromContext(c)
+type dataImportInput struct {
+	// A value that cannot be read is refused: it must not fall back to a real import.
+	DryRun  bool `query:"dry_run" doc:"Report what the import would do, without saving anything"`
+	RawBody huma.MultipartFormFiles[struct {
+		File huma.FormFile `form:"file" contentType:"application/octet-stream" required:"true" doc:"The CSV file from GET /export"`
+	}]
+}
 
-	userID, ok := currentUserID(c)
-	if !ok {
-		return
-	}
-
-	file, err := c.FormFile("file")
+// importData re-imports a file produced by GET /export into the caller's account.
+func importData(ctx context.Context, in *dataImportInput) (*out[services.DataImportResult], error) {
+	file, err := checkedImportFile(in.RawBody.Data().File, services.MaxDataImportSize, ".csv", "CSV")
 	if err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("file", "No file uploaded"))
-		return
+		return nil, err
 	}
-	if file.Size > services.MaxDataImportSize {
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("file", fmt.Sprintf("File too large. Maximum size is %d MB", services.MaxDataImportSize/(1024*1024))))
-		return
-	}
-	if !strings.HasSuffix(strings.ToLower(file.Filename), ".csv") {
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("file", "File must be a CSV file"))
-		return
-	}
-	// An unreadable value must not fall back to a real import.
-	dryRun := false
-	if raw := c.Query("dry_run"); raw != "" {
-		parsed, err := strconv.ParseBool(raw)
-		if err != nil {
-			apperrors.AbortWithError(c, apperrors.ErrInvalidInput("dry_run", "dry_run must be true or false"))
-			return
-		}
-		dryRun = parsed
-	}
-
-	f, err := file.Open()
+	defer file.Close()
+	r, err := requestOf(ctx)
 	if err != nil {
-		log.Error().Err(err).Msg("Failed to open uploaded data export")
-		apperrors.AbortWithError(c, apperrors.ErrInternal("Failed to process file"))
-		return
+		return nil, err
 	}
-	defer f.Close()
+	log := logger.FromContext(r.c)
 
-	parsed, err := services.ParseDataExport(f)
+	parsed, err := services.ParseDataExport(file)
 	if err != nil {
-		apperrors.AbortWithError(c, apperrors.ErrInvalidInput("file", err.Error()))
-		return
+		return nil, apperrors.ErrInvalidInput("file", err.Error())
 	}
 
-	result, err := services.ImportDataExport(db, userID, parsed, dryRun)
+	result, err := services.ImportDataExport(r.db, r.userID, parsed, in.DryRun)
 	if err != nil {
 		log.Error().Err(err).Msg("Data import failed")
-		apperrors.AbortWithError(c, apperrors.ErrDatabase("Import failed").WithError(err))
-		return
+		return nil, apperrors.ErrDatabase("Import failed").WithError(err)
 	}
 
 	log.Info().
-		Bool("dry_run", dryRun).
+		Bool("dry_run", in.DryRun).
 		Int("contacts_created", result.Contacts.Created).
 		Int("contacts_existing", result.Contacts.Existing).
 		Int("activities_created", result.Activities.Created).
@@ -80,5 +51,5 @@ func ImportData(c *gin.Context) {
 		Int("relationships_created", result.Relationships.Created).
 		Msg("Data import completed")
 
-	c.JSON(http.StatusOK, result)
+	return respond(*result), nil
 }

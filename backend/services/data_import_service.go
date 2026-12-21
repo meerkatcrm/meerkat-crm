@@ -166,8 +166,8 @@ type DataImportResult struct {
 	Activities        models.DataImportCount `json:"activities"`
 	Notes             models.DataImportCount `json:"notes"`
 	Reminders         models.DataImportCount `json:"reminders"`
-	CustomFieldsAdded []string               `json:"custom_fields_added"`
-	Warnings          []string               `json:"warnings"`
+	CustomFieldsAdded []string               `json:"custom_fields_added" nullable:"false"`
+	Warnings          []string               `json:"warnings" nullable:"false"`
 	MoreWarnings      int                    `json:"more_warnings"`
 }
 

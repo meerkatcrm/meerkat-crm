@@ -19,7 +19,7 @@ func TestExportData(t *testing.T) {
 	var user models.User
 	db.First(&user)
 
-	router.GET("/export", ExportData)
+	mountContacts(router)
 
 	// Create test data
 	contact1 := models.Contact{
@@ -152,7 +152,7 @@ func TestExportData(t *testing.T) {
 func TestExportDataEmpty(t *testing.T) {
 	_, router := setupRouter()
 
-	router.GET("/export", ExportData)
+	mountContacts(router)
 
 	// Make the request with no data
 	req, _ := http.NewRequest("GET", "/export", nil)
@@ -184,7 +184,7 @@ func TestExportDataUserScoping(t *testing.T) {
 	otherUser := models.User{Username: "other", Password: "password456", Email: "other@example.com"}
 	db.Create(&otherUser)
 
-	router.GET("/export", ExportData)
+	mountContacts(router)
 
 	// Create contact for the first user
 	contact1 := models.Contact{

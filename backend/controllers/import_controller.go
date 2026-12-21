@@ -87,10 +87,9 @@ func (b *ImportConfirmBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []e
 	return api.ValidateBody(prefix, &b.ImportConfirmRequest)
 }
 
-// uploadedImportFile returns the uploaded file once its size and extension are
+// checkedImportFile returns the uploaded file once its size and extension are
 // checked. The caller closes it.
-func uploadedImportFile(in *importUploadInput, maxSize int64, extension, kind string) (huma.FormFile, error) {
-	file := in.RawBody.Data().File
+func checkedImportFile(file huma.FormFile, maxSize int64, extension, kind string) (huma.FormFile, error) {
 	if file.Size > maxSize {
 		file.Close()
 		return file, apperrors.ErrInvalidInput("file", fmt.Sprintf("File too large. Maximum size is %d MB", maxSize/(1024*1024)))
@@ -103,7 +102,7 @@ func uploadedImportFile(in *importUploadInput, maxSize int64, extension, kind st
 }
 
 func uploadCSVImport(ctx context.Context, in *importUploadInput) (*out[models.ImportUploadResponse], error) {
-	file, err := uploadedImportFile(in, services.MaxCSVSize, ".csv", "CSV")
+	file, err := checkedImportFile(in.RawBody.Data().File, services.MaxCSVSize, ".csv", "CSV")
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +139,7 @@ func uploadCSVImport(ctx context.Context, in *importUploadInput) (*out[models.Im
 }
 
 func uploadVCFImport(ctx context.Context, in *importUploadInput) (*out[models.ImportPreviewResponse], error) {
-	file, err := uploadedImportFile(in, services.MaxVCFSize, ".vcf", "VCF")
+	file, err := checkedImportFile(in.RawBody.Data().File, services.MaxVCFSize, ".vcf", "VCF")
 	if err != nil {
 		return nil, err
 	}
