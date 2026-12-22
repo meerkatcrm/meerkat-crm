@@ -24,7 +24,7 @@ import { getCircles } from '../api/contacts';
 // Its copy lives under settings.<filter>CircleFilter.
 export default function CircleFilterSettings({ filter, icon }: { filter: CircleFilterName; icon: ReactElement }) {
   const { t: translate } = useTranslation();
-  const t = (key: string, options?: Record<string, unknown>) =>
+  const t = (key: string, options: Record<string, unknown> = {}) =>
     translate(`settings.${filter}CircleFilter.${key}`, options);
   const [mode, setMode] = useState<CircleFilterMode>('all');
   const [circles, setCircles] = useState<string[]>([]);
