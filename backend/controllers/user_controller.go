@@ -151,8 +151,12 @@ func LoginUser(context *gin.Context, cfg *config.Config) {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			// Burn the same bcrypt cost as a real comparison to not reveal if an account exists
 			models.BurnPasswordCheck(input.Password)
-			// Record failed attempt even for non-existent users to prevent enumeration
-			accountLimiter.RecordFailedAttempt(identifier)
+			// Count and lock as for a real account: an answer that differs would
+			// tell which identifiers have one.
+			if isLocked, lockoutSecs := accountLimiter.RecordFailedAttempt(identifier); isLocked {
+				apperrors.AbortWithError(context, accountLockedError(lockoutSecs))
+				return
+			}
 			apperrors.AbortWithError(context, apperrors.ErrInvalidCredentials())
 		} else {
 			apperrors.AbortWithError(context, apperrors.ErrDatabase("Failed to query user").WithError(err))
