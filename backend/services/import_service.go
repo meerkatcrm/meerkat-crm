@@ -35,9 +35,47 @@ type VCFContactData struct {
 	PhotoURL       string // URL to fetch photo from (if not embedded)
 }
 
+// csvSeparator returns the sign that separates the columns of a CSV file, and the file
+// without what precedes its header line. Excel writes semicolons where the comma is the
+// decimal sign (German, French, Italian, Spanish among others) and can write tabs; it
+// names the sign in a first line "sep=;" when asked to. Otherwise it is the candidate
+// that splits the header line, outside quotes, into the most columns.
+func csvSeparator(data []byte) (rune, []byte) {
+	// The reader skips empty lines, so the header is the first line that is not one.
+	data = bytes.TrimLeft(bytes.TrimPrefix(data, []byte("\ufeff")), "\r\n")
+	line, rest, _ := bytes.Cut(data, []byte("\n"))
+	line = bytes.TrimRight(line, "\r")
+	if named, ok := bytes.CutPrefix(line, []byte("sep=")); ok && len(named) == 1 && bytes.ContainsAny(named, ",;\t") {
+		return rune(named[0]), rest
+	}
+
+	separator, most := ',', 0
+	for _, candidate := range ",;\t" {
+		count, quoted := 0, false
+		for _, c := range string(line) {
+			switch {
+			case c == '"':
+				quoted = !quoted
+			case c == candidate && !quoted:
+				count++
+			}
+		}
+		if count > most {
+			separator, most = candidate, count
+		}
+	}
+	return separator, data
+}
+
 // ParseCSV reads and parses a CSV file, returning headers and data rows
 func ParseCSV(reader io.Reader) (headers []string, rows [][]string, err error) {
-	csvReader := csv.NewReader(reader)
+	data, err := io.ReadAll(reader)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to read CSV file: %w", err)
+	}
+	separator, data := csvSeparator(data)
+	csvReader := csv.NewReader(bytes.NewReader(data))
+	csvReader.Comma = separator
 	csvReader.FieldsPerRecord = -1 // Allow variable number of fields
 	csvReader.LazyQuotes = true    // Be lenient with quotes
 

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // findMapping returns the mapping for a given CSV column, or fails the test.
@@ -203,4 +204,34 @@ func TestBuildContactFromRow_CapsNote(t *testing.T) {
 
 	assert.Equal(t, models.MaxNoteLength, len([]rune(c.Note)))
 	assert.Empty(t, ValidateImportedContact(&c))
+}
+
+// Excel writes semicolons where the comma is the decimal sign (German, French, Italian,
+// Spanish), and tabs on request. The separator is read off the header line.
+func TestParseCSVFindsTheSeparator(t *testing.T) {
+	want := [][]string{{"Margit", "Huber, geb. Stein", "margit@example.com"}}
+	for name, file := range map[string]string{
+		"comma":     "First Name,Last Name,Email\nMargit,\"Huber, geb. Stein\",margit@example.com\n",
+		"semicolon": "First Name;Last Name;Email\r\nMargit;Huber, geb. Stein;margit@example.com\r\n",
+		"tab":       "First Name\tLast Name\tEmail\nMargit\tHuber, geb. Stein\tmargit@example.com\n",
+		"with BOM":  "\ufeffFirst Name;Last Name;Email\nMargit;Huber, geb. Stein;margit@example.com\n",
+		// A header that holds the other sign inside quotes is still split on the real one.
+		"quoted header":    "\"First Name\";\"Last Name\";\"Email, private\"\nMargit;Huber, geb. Stein;margit@example.com\n",
+		"empty line first": "\r\nFirst Name;Last Name;Email\r\nMargit;Huber, geb. Stein;margit@example.com\r\n",
+		"sep line":         "sep=;\nFirst Name;Last Name;Email\nMargit;Huber, geb. Stein;margit@example.com\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			headers, rows, err := ParseCSV(strings.NewReader(file))
+			require.NoError(t, err)
+			assert.Len(t, headers, 3)
+			assert.Equal(t, "First Name", headers[0])
+			assert.Equal(t, want, rows)
+		})
+	}
+
+	// One column stays one column.
+	headers, rows, err := ParseCSV(strings.NewReader("Email\nmargit@example.com\n"))
+	require.NoError(t, err)
+	assert.Equal(t, []string{"Email"}, headers)
+	assert.Equal(t, [][]string{{"margit@example.com"}}, rows)
 }
