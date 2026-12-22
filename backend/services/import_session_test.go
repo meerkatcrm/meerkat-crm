@@ -1022,6 +1022,7 @@ func TestImportSession_CSVUpdateKeepsEmailsAndPhonesTheFileLacks(t *testing.T) {
 	assert.Equal(t, []string{"M.Huber@example.org", "margit@example.com"}, emailValues(stored.Emails),
 		"the file's e-mail comes first and is not kept twice; the other one stays")
 	assert.Equal(t, "M.Huber@example.org", stored.Email)
+	assert.Equal(t, "work", stored.Emails[0].Type, "a value the contact has keeps its type when the row has no label")
 	assert.Equal(t, []string{"+49 30 555", "+49 761 123456", "+49 761 999"}, phoneValues(stored.Phones))
 	assert.Len(t, stored.URLs, 2)
 }

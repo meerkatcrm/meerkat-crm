@@ -1053,11 +1053,21 @@ func MergeImportedContact(existing *models.Contact, incoming *models.Contact) {
 func KeepCSVUnlistedValues(existing, incoming *models.Contact, addrSlots []csvAddressSlot) {
 	value := strings.TrimSpace
 	lower := func(s string) string { return strings.ToLower(value(s)) }
-	incoming.Emails = withUnlisted(incoming.Emails, existing.Emails, func(e models.ContactEmail) string { return lower(e.Value) })
-	incoming.Phones = withUnlisted(incoming.Phones, existing.Phones, func(p models.ContactPhone) string { return normalizePhoneForComparison(p.Value) })
+	// A value the contact already has keeps the contact's type when the row brings only
+	// the default one, which BuildContactFromRow also gives a value without a label.
+	keepType := func(def string, rowType *string, old string) {
+		if *rowType == def && old != "" {
+			*rowType = old
+		}
+	}
+	incoming.Emails = withUnlisted(incoming.Emails, existing.Emails, func(e models.ContactEmail) string { return lower(e.Value) },
+		func(row *models.ContactEmail, old models.ContactEmail) { keepType("home", &row.Type, old.Type) })
+	incoming.Phones = withUnlisted(incoming.Phones, existing.Phones, func(p models.ContactPhone) string { return normalizePhoneForComparison(p.Value) },
+		func(row *models.ContactPhone, old models.ContactPhone) { keepType("cell", &row.Type, old.Type) })
 	// A URL's path is case-sensitive, and a handle is another one on another service (its type).
-	incoming.URLs = withUnlisted(incoming.URLs, existing.URLs, func(u models.ContactURL) string { return value(u.Value) })
-	incoming.IMPPs = withUnlisted(incoming.IMPPs, existing.IMPPs, func(i models.ContactIMPP) string { return lower(i.Type + ":" + i.Value) })
+	incoming.URLs = withUnlisted(incoming.URLs, existing.URLs, func(u models.ContactURL) string { return value(u.Value) },
+		func(row *models.ContactURL, old models.ContactURL) { keepType("home", &row.Type, old.Type) })
+	incoming.IMPPs = withUnlisted(incoming.IMPPs, existing.IMPPs, func(i models.ContactIMPP) string { return lower(i.Type + ":" + i.Value) }, nil)
 	if len(incoming.Addresses) == 0 {
 		return
 	}
@@ -1074,18 +1084,21 @@ func KeepCSVUnlistedValues(existing, incoming *models.Contact, addrSlots []csvAd
 // withUnlisted returns the row's values followed by the contact's values the row does
 // not have. The row's come first, so its first value becomes the primary one, as a
 // CSV value replaces any single-valued field. A row without values changes nothing.
-func withUnlisted[T any](row, existing []T, key func(T) string) []T {
+// same, if given, sees each value of the row next to the contact's equal one.
+func withUnlisted[T any](row, existing []T, key func(T) string, same func(row *T, old T)) []T {
 	if len(row) == 0 {
 		return row
 	}
-	listed := make(map[string]bool, len(row))
-	for _, v := range row {
-		listed[key(v)] = true
-	}
 	merged := slices.Clone(row)
+	listed := make(map[string]int, len(row))
+	for i, v := range row {
+		listed[key(v)] = i
+	}
 	for _, v := range existing {
-		if !listed[key(v)] {
+		if i, ok := listed[key(v)]; !ok {
 			merged = append(merged, v)
+		} else if same != nil {
+			same(&merged[i], v)
 		}
 	}
 	return merged
