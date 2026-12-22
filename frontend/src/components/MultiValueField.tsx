@@ -32,6 +32,11 @@ export default function MultiValueField({
   const { t } = useTranslation();
   const rowKeys = useRowKeys(value.length);
 
+  // Shows the plainest mistake at the field while it is typed. Looser than the server's
+  // check on purpose: it must never flag an address the server would take.
+  const invalidEmail = (text: string) =>
+    valueType === 'email' && text.trim() !== '' && !/^[^\s@]+@[^\s@]+$/.test(text.trim());
+
   const updateRow = (index: number, patch: Partial<ContactValue>) => {
     onChange(value.map((row, i) => (i === index ? { ...row, ...patch } : row)));
   };
@@ -90,6 +95,8 @@ export default function MultiValueField({
               type={valueType}
               fullWidth
               value={row.value}
+              error={invalidEmail(row.value)}
+              helperText={invalidEmail(row.value) ? t('validation.email', { field: label }) : undefined}
               onChange={(e) => updateRow(index, { value: e.target.value })}
             />
             <IconButton

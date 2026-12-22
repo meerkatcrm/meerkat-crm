@@ -1303,5 +1303,36 @@
     "approved": "Approvato. Torna all'app: accederà entro pochi secondi. Puoi revocare l'accesso in qualsiasi momento nei token API.",
     "denied": "Rifiutato. L'app non ottiene alcun accesso al tuo account.",
     "manage": "Gestisci i token API"
+  },
+  "validation": {
+    "required": "{{field}} è obbligatorio.",
+    "email": "{{field}} deve essere un indirizzo email valido.",
+    "min": "{{field}} è troppo corto (minimo {{n}} caratteri).",
+    "max": "{{field}} è troppo lungo (massimo {{n}} caratteri).",
+    "phone": "{{field}} deve essere un numero di telefono valido.",
+    "password": "La password è troppo debole. Usa almeno 15 caratteri, o una passphrase di 20 o più, ed evita le password comuni.",
+    "uniqueCircles": "Una cerchia è elencata due volte.",
+    "noAtSign": "{{field}} non può contenere il carattere @.",
+    "url": "{{field}} deve essere un URL valido.",
+    "safeUrl": "{{field}} usa un tipo di link non consentito.",
+    "invalid": "{{field}} non è valido.",
+    "fields": {
+      "firstname": "Nome",
+      "lastname": "Cognome",
+      "nickname": "Soprannome",
+      "email": "Email",
+      "phone": "Telefono",
+      "username": "Nome utente",
+      "password": "Password",
+      "content": "Testo",
+      "title": "Titolo",
+      "description": "Descrizione",
+      "location": "Luogo",
+      "name": "Nome",
+      "url": "URL",
+      "message": "Messaggio"
+    },
+    "birthday": "Data non valida. Controlla la data e le impostazioni del formato data.",
+    "deceasedDate": "Data non valida. Deve essere una data reale e passata, uguale o successiva al compleanno."
   }
 }

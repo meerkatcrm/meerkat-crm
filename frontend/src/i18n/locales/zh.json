@@ -1303,5 +1303,36 @@
     "approved": "已批准。请返回应用：它将在几秒钟内完成登录。您可以随时在 API 令牌中撤销其访问权限。",
     "denied": "已拒绝。该应用无法访问您的账户。",
     "manage": "管理 API 令牌"
+  },
+  "validation": {
+    "required": "{{field}}为必填项。",
+    "email": "{{field}}必须是有效的电子邮件地址。",
+    "min": "{{field}}太短（至少 {{n}} 个字符）。",
+    "max": "{{field}}太长（最多 {{n}} 个字符）。",
+    "phone": "{{field}}必须是有效的电话号码。",
+    "password": "密码太弱。请使用至少 15 个字符，或 20 个字符以上的密码短语，并避免常见密码。",
+    "uniqueCircles": "有圈子重复列出。",
+    "noAtSign": "{{field}}不能包含 @ 字符。",
+    "url": "{{field}}必须是有效的网址。",
+    "safeUrl": "{{field}}使用了不允许的链接类型。",
+    "invalid": "{{field}}无效。",
+    "fields": {
+      "firstname": "名字",
+      "lastname": "姓氏",
+      "nickname": "昵称",
+      "email": "电子邮件",
+      "phone": "电话",
+      "username": "用户名",
+      "password": "密码",
+      "content": "内容",
+      "title": "标题",
+      "description": "描述",
+      "location": "地点",
+      "name": "名称",
+      "url": "网址",
+      "message": "消息"
+    },
+    "birthday": "日期无效。请检查日期和您的日期格式设置。",
+    "deceasedDate": "日期无效。必须是真实存在的过去日期，且不早于生日。"
   }
 }

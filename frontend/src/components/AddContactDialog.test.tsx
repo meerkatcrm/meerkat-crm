@@ -276,7 +276,8 @@ test('a failed create shows the error, keeps the input and stays open', async ()
   firstName();
   submit();
   expect(await screen.findByText('boom')).toBeInTheDocument();
-  expect(snackbar.showError).toHaveBeenCalledWith('boom');
+  // In the dialog only: a toast as well would cover its buttons.
+  expect(snackbar.showError).not.toHaveBeenCalled();
   expect(p.onContactAdded).not.toHaveBeenCalled();
   expect(p.onClose).not.toHaveBeenCalled();
   expect(field(/^First Name/)).toHaveValue('Anna');

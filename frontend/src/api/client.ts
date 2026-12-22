@@ -43,11 +43,7 @@ export class ApiError extends Error {
 
   // Get a user-friendly error message including field details
   getDisplayMessage(): string {
-    const fieldEntries = Object.entries(this.details ?? {}).filter(([key]) => key !== 'service');
-    if (fieldEntries.length > 0) {
-      return fieldEntries.map(([, msg]) => `${msg}`).join('. ');
-    }
-    return this.message;
+    return extractDetailMessage(this.details) ?? this.message;
   }
 }
 

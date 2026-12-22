@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { createNote } from '../api/notes';
 import { createActivity } from '../api/activities';
 import { uploadItemImage } from '../api/itemImages';
-import { handleError, ErrorNotifier, getErrorMessage } from '../utils/errorHandler';
+import { handleError, ErrorNotifier } from '../utils/errorHandler';
 
 export function useContactDialogs(
   contactId: string | undefined,
@@ -26,8 +26,9 @@ export function useContactDialogs(
       if (image) await uploadItemImage('notes', note.ID, image).catch((err) => handleError(err, { operation: 'uploading image' }, notifier));
       await onRefresh();
     } catch (err) {
-      handleError(err, { operation: 'saving note' }, notifier);
-      throw new Error(getErrorMessage(err));
+      // The dialog shows why, next to what was typed; it needs the error itself for that.
+      handleError(err, { operation: 'saving note' });
+      throw err;
     }
   };
 
@@ -51,8 +52,9 @@ export function useContactDialogs(
       if (image) await uploadItemImage('activities', created.ID, image).catch((err) => handleError(err, { operation: 'uploading image' }, notifier));
       await onRefresh();
     } catch (err) {
-      handleError(err, { operation: 'saving activity' }, notifier);
-      throw new Error(getErrorMessage(err));
+      // The dialog shows why, next to what was typed; it needs the error itself for that.
+      handleError(err, { operation: 'saving activity' });
+      throw err;
     }
   };
 
