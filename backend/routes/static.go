@@ -36,7 +36,11 @@ func RegisterStaticRoutes(router *gin.Engine, cfg *config.Config) error {
 	apiSegments := sync.OnceValue(func() map[string]bool {
 		segments := map[string]bool{}
 		for _, route := range router.Routes() {
-			segments[firstSegment(route.Path)] = true
+			// CardDAV answers PROPFIND at the root, which is no segment: the
+			// app's start page lives there too.
+			if route.Path != "/" {
+				segments[firstSegment(route.Path)] = true
+			}
 		}
 		return segments
 	})
