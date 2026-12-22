@@ -113,27 +113,39 @@ func (w *collectionWriter) flush() {
 	const privileges = `<current-user-privilege-set xmlns="DAV:"><privilege><read/></privilege><privilege><write/></privilege></current-user-privilege-set>`
 	const cTagNotFound = `<getctag xmlns="http://calendarserver.org/ns/"></getctag>`
 
+	withCTag := func(book string) string {
+		if !strings.Contains(book, cTagNotFound) {
+			return book
+		}
+		cTag, err := w.cTag()
+		if err != nil {
+			logger.Warn().Err(err).Msg("CardDAV: could not work out the address book's ctag")
+			return book
+		}
+		book, _ = foundProp(book, cTagNotFound, `<getctag xmlns="http://calendarserver.org/ns/">`+cTag+`</getctag>`)
+		return book
+	}
+
 	// One response per resource: the one asked for, then what it holds. So the
 	// address book is second in the home set's answer and first in its own.
-	responses := strings.Split(w.body.String(), "</response>")
-	book := 0
-	if w.homeSet {
-		book = 1
-		if home, ok := foundProp(responses[0], privilegesNotFound, privileges); ok {
-			responses[0] = home
-		} else if strings.Contains(responses[0], "current-user-privilege-set") {
+	// The cards that follow it are passed on as they are.
+	const end = "</response>"
+	body := w.body.String()
+	if first, rest, ok := strings.Cut(body, end); ok && !w.homeSet {
+		body = withCTag(first) + end + rest
+	} else if ok {
+		if home, granted := foundProp(first, privilegesNotFound, privileges); granted {
+			first = home
+		} else if strings.Contains(first, "current-user-privilege-set") {
 			// Asked for, but not in the form above: go-webdav writes it differently now.
 			logger.Warn().Msg("CardDAV: could not grant privileges on the address book home set; macOS Contacts will treat contacts as read-only")
 		}
-	}
-	if book < len(responses)-1 && strings.Contains(responses[book], cTagNotFound) {
-		if cTag, err := w.cTag(); err != nil {
-			logger.Warn().Err(err).Msg("CardDAV: could not work out the address book's ctag")
-		} else {
-			responses[book], _ = foundProp(responses[book], cTagNotFound, `<getctag xmlns="http://calendarserver.org/ns/">`+cTag+`</getctag>`)
+		if book, after, listed := strings.Cut(rest, end); listed {
+			rest = withCTag(book) + end + after
 		}
+		body = first + end + rest
 	}
-	_, _ = w.ResponseWriter.Write([]byte(strings.Join(responses, "</response>")))
+	_, _ = w.ResponseWriter.Write([]byte(body))
 }
 
 // foundProp gives a property that one response reports as not found its value.

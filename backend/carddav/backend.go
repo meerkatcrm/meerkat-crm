@@ -278,7 +278,7 @@ func (b *Backend) cTag(ctx context.Context) (string, error) {
 	}
 	state := sha256.New()
 	for _, contact := range contacts {
-		fmt.Fprintf(state, "%d %s\n", contact.ID, contact.ETag)
+		_, _ = fmt.Fprintf(state, "%d %s\n", contact.ID, contact.ETag) // a hash takes every write
 	}
 	return hex.EncodeToString(state.Sum(nil)[:16]), nil
 }

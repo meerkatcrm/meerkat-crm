@@ -287,6 +287,6 @@ func TestCardDAV_IsFoundFromTheHostNameAlone(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, anonymous.Code)
 	assert.Contains(t, anonymous.Header().Get("WWW-Authenticate"), "Basic", "the client learns to send the password")
 
-	// The web app still answers at "/".
+	// Only PROPFIND asks for a sign-in at "/": the web app is fetched from there with GET.
 	assert.NotEqual(t, http.StatusUnauthorized, request(router, http.MethodGet, "/", nil).Code)
 }
