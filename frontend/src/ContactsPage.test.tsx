@@ -15,12 +15,13 @@ vi.mock('./api/admin', () => ({ getCurrentUser: vi.fn(async () => ({})) }));
 vi.mock('./components/AddContactDialog', () => ({ default: () => null }));
 vi.mock('./components/ImportContactsDialog', () => ({ default: () => null }));
 vi.mock('./components/BulkEditContactsDialog', () => ({
-  default: ({ open, contactIds, onComplete }: { open: boolean; contactIds: number[]; onComplete: (n: number) => void }) =>
+  default: ({ open, contactIds, onComplete }: { open: boolean; contactIds: number[]; onComplete: (n: number, kept: number) => void }) =>
     open ? (
       <div data-testid="bulk-dialog">
         {[...contactIds].sort((a, b) => a - b).join(',')}
-        <button onClick={() => onComplete(2)}>finish-2</button>
-        <button onClick={() => onComplete(0)}>finish-0</button>
+        <button onClick={() => onComplete(2, 0)}>finish-2</button>
+        <button onClick={() => onComplete(1, 1)}>finish-1-kept-1</button>
+        <button onClick={() => onComplete(0, 2)}>finish-0</button>
       </div>
     ) : null,
 }));
@@ -205,6 +206,11 @@ test('after a bulk edit the message says how many contacts changed, or that none
   fireEvent.click(screen.getByRole('button', { name: 'Edit selected' }));
   fireEvent.click(screen.getByText('finish-0'));
   expect(await screen.findByText(/Nothing was changed/)).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select all on this page' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Edit selected' }));
+  fireEvent.click(screen.getByText('finish-1-kept-1'));
+  expect(await screen.findByText('Updated 1 contact · 1 kept a value of its own')).toBeInTheDocument();
 });
 
 test('select all still applies when the page is turned while it collects', async () => {

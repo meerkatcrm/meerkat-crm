@@ -46,6 +46,7 @@ func (b *ContactBulkUpdateBody) Resolve(_ huma.Context, prefix *huma.PathBuffer)
 // ContactBulkUpdated is the response to a bulk update.
 type ContactBulkUpdated struct {
 	Updated int `json:"updated" doc:"How many contacts changed. One that already held every value does not count."`
+	Kept    int `json:"kept" doc:"With only_empty: how many contacts kept a value of their own in a field that was to be set. Such a contact also counts as updated if anything else on it changed."`
 }
 
 // bulkUpdateContacts applies one change (circles added or removed, text fields set,
@@ -97,6 +98,7 @@ func bulkUpdateContacts(ctx context.Context, in *struct{ Body ContactBulkUpdateB
 	ids = slices.Compact(ids)
 
 	var contacts, changed []models.Contact
+	kept := 0
 	err = db.Transaction(func(tx *gorm.DB) error {
 		// The legacy base64 thumbnail column is not needed here.
 		if err := tx.Omit(legacyThumbnailColumn).Where("user_id = ? AND id IN ?", userID, ids).Find(&contacts).Error; err != nil {
@@ -119,15 +121,21 @@ func bulkUpdateContacts(ctx context.Context, in *struct{ Body ContactBulkUpdateB
 			contact := &contacts[i]
 			before := bulkSnapshotOf(contact)
 			contact.Circles = applyCircleChanges(contact.Circles, addCircles, removeCircles)
+			keptOwn := false
 			for _, f := range fields {
 				if f.value == nil {
 					continue
 				}
 				// Asked to fill gaps only, a value the contact already has stays.
-				if input.OnlyEmpty && strings.TrimSpace(f.get(contact)) != "" {
+				if own := strings.TrimSpace(f.get(contact)); input.OnlyEmpty && own != "" {
+					// The same value is nothing kept back: the contact has what was asked for.
+					keptOwn = keptOwn || own != strings.TrimSpace(*f.value)
 					continue
 				}
 				f.set(contact, strings.TrimSpace(*f.value))
+			}
+			if keptOwn {
+				kept++
 			}
 			if input.Archived != nil {
 				if *input.Archived && !contact.Archived {
@@ -170,7 +178,7 @@ func bulkUpdateContacts(ctx context.Context, in *struct{ Body ContactBulkUpdateB
 		}()
 	}
 
-	return respond(ContactBulkUpdated{Updated: len(changed)}), nil
+	return respond(ContactBulkUpdated{Updated: len(changed), Kept: kept}), nil
 }
 
 // bulkSnapshot holds the values a bulk update can change.

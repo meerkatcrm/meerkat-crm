@@ -342,6 +342,8 @@
       "apply_other": "应用到 {{count}} 个联系人",
       "success_one": "已更新 {{count}} 个联系人",
       "success_other": "已更新 {{count}} 个联系人",
+      "kept_one": "{{count}} 个保留了自己的值",
+      "kept_other": "{{count}} 个保留了自己的值",
       "noneChanged": "没有任何更改：所选联系人已有这些值，或保留了自己的值"
     }
   },

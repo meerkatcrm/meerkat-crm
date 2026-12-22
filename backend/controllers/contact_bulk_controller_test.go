@@ -336,6 +336,9 @@ func TestBulkUpdateContacts_OnlyEmptyKeepsExistingValues(t *testing.T) {
 		"add_circles":  []string{"work"},
 	})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	// All four change (the circle), and all but Blank keep a value of their own.
+	// Full's organization is the one asked for, which is nothing kept back.
+	assert.JSONEq(t, `{"updated": 4, "kept": 3}`, w.Body.String())
 
 	got := loadContact(t, db, met.ID)
 	assert.Equal(t, "At the chess club in 2019", got.HowWeMet, "an existing value is kept")

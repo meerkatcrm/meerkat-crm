@@ -342,6 +342,8 @@
       "apply_other": "Apply to {{count}} contacts",
       "success_one": "Updated {{count}} contact",
       "success_other": "Updated {{count}} contacts",
+      "kept_one": "{{count}} kept a value of its own",
+      "kept_other": "{{count}} kept a value of their own",
       "noneChanged": "Nothing was changed: the selected contacts already have these values, or kept a value of their own"
     }
   },

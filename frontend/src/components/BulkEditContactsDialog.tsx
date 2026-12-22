@@ -30,7 +30,8 @@ interface BulkEditContactsDialogProps {
   availableCircles: string[];
   enabledFields: Set<ContactFieldKey>;
   onClose: () => void;
-  onComplete: (updated: number) => void;
+  /** How many contacts changed, and how many kept a value of their own. */
+  onComplete: (updated: number, kept: number) => void;
 }
 
 // The text fields bulk edit offers, each shown when the setting it belongs to is on.
@@ -115,7 +116,7 @@ export default function BulkEditContactsDialog({
     try {
       const result = await bulkUpdateContacts(input);
       reset();
-      onComplete(result.updated);
+      onComplete(result.updated, result.kept);
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {

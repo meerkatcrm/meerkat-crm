@@ -2333,6 +2333,11 @@ export interface components {
         ContactBulkUpdated: {
             /**
              * Format: int64
+             * @description With only_empty: how many contacts kept a value of their own in a field that was to be set. Such a contact also counts as updated if anything else on it changed.
+             */
+            kept: number;
+            /**
+             * Format: int64
              * @description How many contacts changed. One that already held every value does not count.
              */
             updated: number;
