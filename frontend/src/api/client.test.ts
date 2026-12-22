@@ -8,7 +8,7 @@ describe('ApiError.getDisplayMessage', () => {
   });
 
   test('joins field-level details when present', () => {
-    const err = new ApiError('Validation failed', 'VALIDATION', 400, {
+    const err = new ApiError('Validation failed', 'VALIDATION_ERROR', 400, {
       email: 'Email is invalid',
       password: 'Password too weak',
     });
@@ -16,7 +16,7 @@ describe('ApiError.getDisplayMessage', () => {
   });
 
   test('returns the message for an empty details object', () => {
-    const err = new ApiError('Validation failed', 'VALIDATION', 400, {});
+    const err = new ApiError('Validation failed', 'VALIDATION_ERROR', 400, {});
     expect(err.getDisplayMessage()).toBe('Validation failed');
   });
 
@@ -84,14 +84,14 @@ describe('parseErrorResponse with an errorMessage', () => {
   test('puts the field detail of a structured backend error into the message', async () => {
     const err = await parseErrorResponse(
       jsonResponse(
-        { error: { code: 'VALIDATION', message: 'Validation failed', details: { email: 'Email already registered' } }, request_id: 'r1' },
+        { error: { code: 'VALIDATION_ERROR', message: 'Validation failed', details: { email: 'Email already registered' } }, request_id: 'r1' },
         400
       ),
       'fallback'
     );
     expect(err).toBeInstanceOf(ApiError);
     expect(err.message).toBe('Email already registered');
-    expect(err.code).toBe('VALIDATION');
+    expect(err.code).toBe('VALIDATION_ERROR');
     expect(err.status).toBe(400);
     expect(err.details).toEqual({ email: 'Email already registered' });
     expect(err.requestId).toBe('r1');
@@ -168,7 +168,7 @@ describe('apiFetch / apiJson', () => {
   });
 
   test('apiJson throws an ApiError for an error response', async () => {
-    const body = { error: { code: 'VALIDATION', message: 'Validation failed', details: { name: 'Name is required' } } };
+    const body = { error: { code: 'VALIDATION_ERROR', message: 'Validation failed', details: { name: 'Name is required' } } };
     fetchMock.mockImplementation(async () => new Response(JSON.stringify(body), { status: 400 }));
 
     const plain = await apiJson('/things').catch((e) => e);

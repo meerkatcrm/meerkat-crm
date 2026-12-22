@@ -54,6 +54,21 @@ describe('extractDetailMessage', () => {
       'Birthday is not a date that exists'
     );
     expect(extractDetailMessage({ field: 'birthday' })).toBeNull();
+    // A reason that names its field, or is a phrase of its own, is not given the field twice.
+    expect(extractDetailMessage({ field: 'date', reason: 'date is required' })).toBe('Date is required.');
+    expect(extractDetailMessage({ field: 'circles', reason: "a circle can't be both added and removed" })).toBe(
+      "a circle can't be both added and removed"
+    );
+    expect(extractDetailMessage({ field: 'url', reason: 'calendar URL is invalid' })).toBe('calendar URL is invalid');
+  });
+
+  test('details that are data, not messages, are left to the server\'s message', () => {
+    expect(extractDetailMessage({ email: 'anna@example.com' }, 'ALREADY_EXISTS')).toBeNull();
+    expect(extractDetailMessage({ id: '42' }, 'NOT_FOUND')).toBeNull();
+    expect(extractDetailMessage({ email: 'email is required' }, 'VALIDATION_ERROR')).toBe('Email is required.');
+    expect(extractDetailMessage({ field: 'q', reason: 'Search text is missing' }, 'INVALID_INPUT')).toBe(
+      'Search text is missing'
+    );
   });
 
   test('the sentence follows the language', async () => {

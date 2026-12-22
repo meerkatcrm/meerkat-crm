@@ -43,7 +43,7 @@ export class ApiError extends Error {
 
   // Get a user-friendly error message including field details
   getDisplayMessage(): string {
-    return extractDetailMessage(this.details) ?? this.message;
+    return extractDetailMessage(this.details, this.code) ?? this.message;
   }
 }
 
@@ -88,7 +88,7 @@ export async function parseErrorResponse(response: Response, errorMessage?: stri
       requestId = body.request_id;
       message = errorMessage === undefined
         ? envelope.message
-        : extractDetailMessage(envelope.details) ?? nonEmpty(envelope.message);
+        : extractDetailMessage(envelope.details, envelope.code) ?? nonEmpty(envelope.message);
     } else if (errorMessage !== undefined) {
       // Simple formats: {"error": "message"} and {"message": "message"}
       message = nonEmpty(body.error) ?? nonEmpty(body.message);

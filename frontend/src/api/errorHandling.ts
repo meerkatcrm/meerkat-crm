@@ -61,8 +61,14 @@ function fieldMessage(field: string, message: string): string {
   return `${fieldLabel(field)} ${rest}`;
 }
 
+// A reason that goes on from its field's name: "is not a date that exists", "must not be blank".
+const CONTINUES_FIELD = /^(is|are|must|cannot|can't|uses|has|does) /;
+
 // What an error response's details say, as text for the user, or null if they say nothing.
-export function extractDetailMessage(details: ErrorDetails): string | null {
+// Only a validation error's details are messages, one per field. Other errors carry
+// data there, such as the id that was not found or the email that is taken; of
+// those only a "reason" is text. Without a code, the details are taken as messages.
+export function extractDetailMessage(details: ErrorDetails, code?: string): string | null {
   if (!details || typeof details !== 'object') {
     return null;
   }
@@ -71,11 +77,17 @@ export function extractDetailMessage(details: ErrorDetails): string | null {
 
   const reason = normalized.reason;
   if (typeof reason === 'string' && reason.trim().length > 0) {
-    // "is not a date that exists" needs its field; "End date must not be before start date" does not.
-    const field = normalized.field;
-    return typeof field === 'string' && /^[a-z]/.test(reason.trim())
-      ? `${fieldLabel(field)} ${reason.trim()}`
-      : reason.trim();
+    // "is not a date that exists" needs its field; "End date must not be before start
+    // date" and "a circle can't be both added and removed" stand alone.
+    const text = reason.trim();
+    const field = typeof normalized.field === 'string' ? normalized.field : '';
+    if (field && text.startsWith(`${field} `)) {
+      return fieldMessage(field, text);
+    }
+    return field && CONTINUES_FIELD.test(text) ? `${fieldLabel(field)} ${text}` : text;
+  }
+  if (code !== undefined && code !== 'VALIDATION_ERROR') {
+    return null;
   }
 
   // A set: the same mistake is reported once, though a contact's first email fails
