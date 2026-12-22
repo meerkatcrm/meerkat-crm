@@ -311,9 +311,10 @@ func (m *ImportSessionManager) Confirm(db *gorm.DB, userID uint, req models.Impo
 				}
 
 				parsed := preview.ParsedContact
+				if !isVCFImport {
+					KeepCSVUnlistedValues(&existing, incoming, csvAddressSlots(sessionData.session.Headers, sessionData.rows[preview.RowIndex], sessionData.session.Mappings))
+				}
 				if !isVCFImport && len(incoming.Addresses) > 0 {
-					incoming.Addresses = MergeCSVAddresses(existing.Addresses, incoming.Addresses)
-					incoming.Address = models.FormatAddress(incoming.Addresses[0])
 					parsed = maps.Clone(parsed)
 					parsed["address"] = incoming.Address // the note records the merged address, not the row's fragment
 				}
