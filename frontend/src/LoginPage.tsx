@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { loginUser, isAuthenticated, API_BASE_URL } from './auth';
+import { ApiError } from './api/client';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { applyUserPreferences } from './utils/userPreferences';
@@ -40,6 +41,21 @@ export default function LoginPage({ setToken }: LoginPageProps) {
   const navigate = useNavigate();
   const { data: authConfig } = useAuthConfig();
 
+  // Why the server refused the sign-in. A lock is named with its length: until it
+  // ends the correct password is refused too, which "Login failed" does not say.
+  const loginError = (err: unknown): string => {
+    if (!(err instanceof ApiError)) {
+      return err instanceof Error ? err.message : t('login.loginFailed');
+    }
+    if (err.status !== 429) {
+      return t('login.loginFailed');
+    }
+    const seconds = Number(err.details?.retry_after);
+    return seconds > 0
+      ? t('login.locked', { count: Math.ceil(seconds / 60) })
+      : t('login.tooManyAttempts');
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -54,8 +70,7 @@ export default function LoginPage({ setToken }: LoginPageProps) {
 
       navigate('/');
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : t('login.loginFailed');
-      setError(errorMessage);
+      setError(loginError(err));
     } finally {
       setLoading(false);
     }

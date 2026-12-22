@@ -763,3 +763,31 @@ func TestCardDAVDeceasedSetting(t *testing.T) {
 	assert.Equal(t, http.StatusOK, doJSON(t, router, http.MethodPatch, "/users/carddav-deceased", map[string]any{"hide_deceased": false}).Code)
 	assert.False(t, stored())
 }
+
+// The attempt that locks an identifier answers the same whether or not an account
+// stands behind it. A different answer would tell which email addresses have one.
+func TestLoginUser_TheLockingAttemptAnswersTheSameForAnUnknownAccount(t *testing.T) {
+	cfg := config.Config{JWTSecretKey: "mysecretkey", JWTExpiryHours: 24}
+	db, router := setupRouter()
+	router.POST("/login", func(c *gin.Context) { LoginUser(c, &cfg) })
+	hash, err := bcrypt.GenerateFromPassword([]byte(strongPassword), bcrypt.MinCost)
+	require.NoError(t, err)
+	require.NoError(t, db.Create(&models.User{Username: "lockme", Email: "lockme@example.com", Password: string(hash)}).Error)
+
+	attempt := func(identifier string) int {
+		body, _ := json.Marshal(map[string]string{"identifier": identifier, "password": "wrong"})
+		req, _ := http.NewRequest("POST", "/login", bytes.NewBuffer(body))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		return w.Code
+	}
+
+	for _, identifier := range []string{"lockme@example.com", "nobody-here@example.com"} {
+		t.Cleanup(func() { middleware.GetAccountRateLimiter().RecordSuccessfulLogin(identifier) })
+		for i := 1; i < middleware.MaxLoginAttempts; i++ {
+			require.Equal(t, http.StatusUnauthorized, attempt(identifier), identifier)
+		}
+		assert.Equal(t, http.StatusTooManyRequests, attempt(identifier), "%s: the attempt that locks it", identifier)
+	}
+}

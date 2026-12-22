@@ -47,7 +47,7 @@ describe('loginUser', () => {
 
   test('a refused login throws and leaves the user logged out', async () => {
     fetchMock.mockResolvedValueOnce(denied);
-    await expect(loginUser('anna', 'wrong')).rejects.toThrow('Login failed');
+    await expect(loginUser('anna', 'wrong')).rejects.toMatchObject({ status: 401 });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(isAuthenticated()).toBe(false);
   });
