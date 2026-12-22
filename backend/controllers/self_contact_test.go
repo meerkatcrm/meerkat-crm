@@ -101,6 +101,8 @@ func TestContactsRandomExcludesSelfContact(t *testing.T) {
 	require.NoError(t, db.Create(&me).Error)
 	require.NoError(t, db.Create(&friend).Error)
 	require.NoError(t, db.Model(&user).Update("self_contact_id", me.ID).Error)
+	// Nor someone who has died.
+	require.NoError(t, db.Create(&models.Contact{UserID: user.ID, Firstname: "Hilde", IsDeceased: true}).Error)
 
 	// Fewer contacts than the limit, so every eligible one comes back.
 	req, _ := http.NewRequest(http.MethodGet, "/contacts/random", nil)

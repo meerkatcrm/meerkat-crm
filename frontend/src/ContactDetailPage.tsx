@@ -30,7 +30,8 @@ import {
   deleteCompletion,
   createReminder,
   updateReminder,
-  deleteReminder
+  deleteReminder,
+  type Reminder
 } from './api/reminders';
 import { findBirthdayReminder, buildBirthdayReminderPayload, buildBirthdayReminderUpdate } from './utils/birthdayReminder';
 import {
@@ -476,6 +477,15 @@ function ContactDetail() {
     }
   };
 
+  const handleDeleteReminders = async (toDelete: Reminder[]) => {
+    try {
+      await Promise.all(toDelete.map((reminder) => deleteReminder(reminder.ID)));
+    } catch (err) {
+      handleFetchError(err, 'deleting reminders');
+    }
+    await refreshReminders();
+  };
+
   const handleToggleBirthdayReminder = async () => {
     if (!contact || !contact.birthday) return;
 
@@ -870,6 +880,7 @@ function ContactDetail() {
           customFieldNames={customFieldNames}
           reminders={reminders}
           onToggleBirthdayReminder={isSelf ? undefined : handleToggleBirthdayReminder}
+          onDeleteReminders={handleDeleteReminders}
           employmentHistory={employmentHistory}
           onAddEmploymentHistory={handleAddEmploymentHistory}
           onEditEmploymentHistory={handleEditEmploymentHistory}

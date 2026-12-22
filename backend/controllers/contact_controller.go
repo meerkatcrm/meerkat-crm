@@ -570,7 +570,7 @@ func listRandomContacts(ctx context.Context, _ *struct{}) (*out[ContactList], er
 		return nil, err
 	}
 	var contacts []models.Contact
-	err = r.db.Model(&models.Contact{}).Where("user_id = ?", r.userID).Where("archived = ?", false).
+	err = r.db.Model(&models.Contact{}).Where("user_id = ?", r.userID).Where("archived = ? AND is_deceased = ?", false, false).
 		// These are "get back in touch" suggestions, which never include the user themself.
 		Scopes(models.ExcludeSelfContact(r.userID)).
 		Select("ID", "firstname", "lastname", "nickname", "circles", "photo_thumbnail_file", "organization", "email").
