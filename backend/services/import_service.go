@@ -1080,16 +1080,25 @@ func KeepCSVUnlistedValues(existing, incoming *models.Contact, labels csvRowLabe
 	value := strings.TrimSpace
 	lower := func(s string) string { return strings.ToLower(value(s)) }
 	incoming.Emails = withUnlisted(incoming.Emails, existing.Emails, func(e models.ContactEmail) string { return lower(e.Value) },
-		labels.emails, func(row *models.ContactEmail, old models.ContactEmail) { row.Type = old.Type })
+		labels.emails, keepType[models.ContactEmail](func(v *models.ContactEmail) *string { return &v.Type }))
 	incoming.Phones = withUnlisted(incoming.Phones, existing.Phones, func(p models.ContactPhone) string { return normalizePhoneForComparison(p.Value) },
-		labels.phones, func(row *models.ContactPhone, old models.ContactPhone) { row.Type = old.Type })
+		labels.phones, keepType[models.ContactPhone](func(v *models.ContactPhone) *string { return &v.Type }))
 	// A URL's path is case-sensitive, and a handle is another one on another service (its type).
 	incoming.URLs = withUnlisted(incoming.URLs, existing.URLs, func(u models.ContactURL) string { return value(u.Value) },
-		labels.urls, func(row *models.ContactURL, old models.ContactURL) { row.Type = old.Type })
+		labels.urls, keepType[models.ContactURL](func(v *models.ContactURL) *string { return &v.Type }))
 	incoming.IMPPs = withUnlisted(incoming.IMPPs, existing.IMPPs, func(i models.ContactIMPP) string { return lower(i.Type + ":" + i.Value) }, nil, nil)
 	if len(incoming.Addresses) > 0 && len(labels.addresses) == len(incoming.Addresses) {
 		incoming.Addresses = mergeCSVAddresses(existing.Addresses, incoming.Addresses, labels.addresses)
 		incoming.Address = models.FormatAddress(incoming.Addresses[0])
+	}
+}
+
+// keepType gives a row value the type of the contact's equal one, if that one has a type.
+func keepType[T any](typeOf func(*T) *string) func(row *T, old T) {
+	return func(row *T, old T) {
+		if t := *typeOf(&old); t != "" {
+			*typeOf(row) = t
+		}
 	}
 }
 

@@ -1027,6 +1027,11 @@ func TestImportSession_CSVUpdateKeepsEmailsAndPhonesTheFileLacks(t *testing.T) {
 	labelled := models.Contact{Emails: []models.ContactEmail{{Type: "home", Value: "m.huber@example.org"}}}
 	KeepCSVUnlistedValues(&existing, &labelled, csvRowLabels{emails: []bool{true}})
 	assert.Equal(t, "home", labelled.Emails[0].Type, "a label the row has wins, also when it equals the default type")
+
+	untyped := models.Contact{Emails: []models.ContactEmail{{Value: "m.huber@example.org"}}}
+	unlabelled := models.Contact{Emails: []models.ContactEmail{{Type: "home", Value: "m.huber@example.org"}}}
+	KeepCSVUnlistedValues(&untyped, &unlabelled, csvRowLabels{emails: []bool{false}})
+	assert.Equal(t, "home", unlabelled.Emails[0].Type, "a contact's empty type does not replace the default one")
 	assert.Equal(t, []string{"+49 30 555", "+49 761 123456", "+49 761 999"}, phoneValues(stored.Phones))
 	assert.Len(t, stored.URLs, 2)
 }
