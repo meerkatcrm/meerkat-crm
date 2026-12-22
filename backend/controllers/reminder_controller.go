@@ -233,6 +233,9 @@ func updateReminder(ctx context.Context, in *idReminderBodyInput) (*out[Reminder
 	// A new date is a new occurrence, which has not been emailed yet. Compared as
 	// dates, because a stored row can have a time of day that remindAt has just lost.
 	dateChanged := remindAt.UTC().Format(time.DateOnly) != reminder.RemindAt.UTC().Format(time.DateOnly)
+	// The anchor day belongs to a date and a rhythm: with another one of either, the
+	// date the reminder is on now is where it starts from.
+	newSchedule := dateChanged || in.Body.Recurrence != reminder.Recurrence
 
 	reminder.Message = in.Body.Message
 	reminder.RemindAt = remindAt
@@ -251,7 +254,7 @@ func updateReminder(ctx context.Context, in *idReminderBodyInput) (*out[Reminder
 		reminder.ContactID = in.Body.ContactID
 	}
 	// A date the user picked is the day they want, also Feb 28 after an anchor of 31.
-	if dateChanged {
+	if newSchedule {
 		reminder.AnchorDay = remindAt.UTC().Day()
 		var contact models.Contact
 		if reminder.ContactID != nil && r.db.Select("birthday").First(&contact, *reminder.ContactID).Error == nil {
@@ -380,7 +383,14 @@ func completeReminder(ctx context.Context, in *completeReminderInput) (*out[Remi
 	// A recurring reminder always comes back, open, on a date that is not already due.
 	cfg := r.cfg()
 	reminder.LastSent = &now
+	// One that reoccurs from completion and was due restarts from today, and aims for
+	// that day of the month from now on.
+	restarts := (reminder.ReoccurFromCompletion == nil || *reminder.ReoccurFromCompletion) &&
+		!reminder.RemindAt.UTC().After(services.TodayIn(now, cfg.GetReminderLocation()))
 	reminder.RemindAt = services.NextOccurrenceAfterToday(reminder, now, cfg.GetReminderLocation())
+	if restarts {
+		reminder.AnchorDay = reminder.RemindAt.UTC().Day()
+	}
 	reminder.Completed = false
 	reminder.EmailSent = false
 	if err := r.db.Save(&reminder).Error; err != nil {

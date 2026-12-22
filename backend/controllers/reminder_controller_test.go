@@ -839,14 +839,31 @@ func TestCompleteReminder_RestartedFromTodayAimsForTodaysDay(t *testing.T) {
 	f := setupReminders(t)
 	reminder := f.newReminder(t, func(r *models.Reminder) {
 		r.RemindAt = time.Date(todayUTC().Year()-1, time.January, 31, 0, 0, 0, 0, time.UTC)
-		r.Recurrence = "weekly" // reoccurs from completion by default
+		r.Recurrence = "monthly" // reoccurs from completion by default
 	})
 
 	w := doRequest(f.router, http.MethodPost, fmt.Sprintf("/reminders/%d/complete", reminder.ID), nil, "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	reloaded := f.reload(t, reminder.ID)
-	assert.Equal(t, reloaded.RemindAt.UTC().Day(), reloaded.AnchorDay, "the stored anchor follows the new date")
+	assert.Equal(t, reloaded.RemindAt.UTC().Day(), reloaded.AnchorDay,
+		"the anchor is the new date's day, also when that is a month's last day, which the old anchor of 31 would pass for")
+}
+
+func TestUpdateReminder_AnotherRecurrenceStartsFromTheDateItIsOn(t *testing.T) {
+	f := setupReminders(t)
+	reminder := f.newReminder(t, func(r *models.Reminder) {
+		r.RemindAt = time.Date(2031, time.February, 28, 0, 0, 0, 0, time.UTC)
+		r.AnchorDay = 31 // set for Jan 31, cut short by February
+		r.Recurrence = "monthly"
+	})
+	require.Equal(t, 31, f.reload(t, reminder.ID).AnchorDay)
+
+	w := doJSON(t, f.router, http.MethodPut, fmt.Sprintf("/reminders/%d", reminder.ID), gin.H{
+		"message": "m", "remind_at": "2031-02-28T00:00:00Z", "recurrence": "yearly",
+	})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, 28, f.reload(t, reminder.ID).AnchorDay, "yearly from Feb 28 is Feb 28, not Feb 29 in a leap year")
 }
 
 func TestReminder_ANewDateIsTheDayToReturnTo(t *testing.T) {
