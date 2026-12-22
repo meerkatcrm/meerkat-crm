@@ -1,5 +1,5 @@
 import { test, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, within, cleanup, waitFor } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import i18n from '../i18n/config';
 import ContactInformation from './ContactInformation';
@@ -72,6 +72,43 @@ test('checking the Deceased checkbox and saving calls onUpdateContact with is_de
   expect(onUpdateContact).toHaveBeenCalled();
   const [[partial]] = onUpdateContact.mock.calls;
   expect(partial.is_deceased).toBe(true);
+});
+
+test('a deceased contact without a date of death shows no running age', () => {
+  renderWithI18n(
+    <ContactInformation
+      {...baseProps}
+      contact={{ firstname: 'Hilde', birthday: '1931-03-02', is_deceased: true, deceased_date: '' }}
+      onUpdateContact={vi.fn()}
+    />
+  );
+  expect(screen.queryByText(/years old/)).not.toBeInTheDocument();
+});
+
+test.each([
+  ['Delete', 1],
+  ['Keep', 0],
+])('marking a contact deceased offers to delete their reminders: %s', async (choice, deleted) => {
+  const onDeleteReminders = vi.fn().mockResolvedValue(undefined);
+  renderWithI18n(
+    <ContactInformation
+      {...baseProps}
+      contact={{ firstname: 'Hilde', is_deceased: false, deceased_date: '' }}
+      onUpdateContact={vi.fn().mockResolvedValue(undefined)}
+      reminders={[{ ID: 1, message: 'Visit or call Oma Hilde' }, { ID: 2, message: 'Birthday' }] as never}
+      onDeleteReminders={onDeleteReminders}
+    />
+  );
+
+  const deceasedField = screen.getByTestId('HeartBrokenIcon').closest('.MuiBox-root') as HTMLElement;
+  fireEvent.click(within(deceasedField).getByLabelText('Edit'));
+  fireEvent.click(screen.getByRole('checkbox', { name: /deceased/i }));
+  fireEvent.click(screen.getByText('Save'));
+
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog).toHaveTextContent('2 reminders are still set for this contact. Delete them?');
+  fireEvent.click(within(dialog).getByRole('button', { name: choice }));
+  await waitFor(() => expect(onDeleteReminders).toHaveBeenCalledTimes(deleted));
 });
 
 test('hideEmptyFields hides empty fields until "Show all fields" is clicked', () => {

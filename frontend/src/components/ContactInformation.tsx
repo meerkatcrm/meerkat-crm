@@ -36,6 +36,7 @@ import { EmploymentHistoryEntry } from '../api/employmentHistory';
 import { Contact, ContactValue, ContactAddress } from '../api/contacts';
 import { Reminder } from '../api/reminders';
 import { ContactFieldKey, resolveEnabledFields } from '../contactFields';
+import { useConfirm } from './ConfirmDialog';
 import { useDateFormat, calculateAgeAtDate } from '../DateFormatProvider';
 import { findBirthdayReminder } from '../utils/birthdayReminder';
 import { now } from '../utils/now';
@@ -70,6 +71,8 @@ interface ContactInformationProps {
   // Birthday reminder
   reminders?: Reminder[];
   onToggleBirthdayReminder?: () => void;
+  // Deletes all of the contact's reminders; offered when the contact is marked deceased.
+  onDeleteReminders?: () => Promise<void>;
 }
 
 const iconSx = { mr: 1, color: 'text.secondary', fontSize: '1.2rem' };
@@ -100,8 +103,10 @@ export default function ContactInformation({
   customFieldNames = [],
   reminders = [],
   onToggleBirthdayReminder,
+  onDeleteReminders,
 }: ContactInformationProps) {
   const { t } = useTranslation();
+  const { confirm, confirmDialog } = useConfirm();
   const { formatBirthday, getBirthdayPlaceholder, getDateFnsFormat, calculateAge } = useDateFormat();
   const [activeTab, setActiveTab] = useState(0);
   const enabled = enabledFields ?? resolveEnabledFields(null);
@@ -162,9 +167,10 @@ export default function ContactInformation({
 
   const birthdayAgeSuffix = useMemo(() => {
     if (!contact.birthday) return undefined;
-    const age = contact.is_deceased && contact.deceased_date
-      ? calculateAgeAtDate(contact.birthday, contact.deceased_date)
-      : calculateAge(contact.birthday);
+    // Someone who has died has the age they reached, or none when the date is not known.
+    const age = !contact.is_deceased
+      ? calculateAge(contact.birthday)
+      : contact.deceased_date ? calculateAgeAtDate(contact.birthday, contact.deceased_date) : null;
     if (age === null) return undefined;
     return t('dashboard.yearsOld', { age });
   }, [contact.birthday, contact.is_deceased, contact.deceased_date, t, calculateAge]);
@@ -409,12 +415,22 @@ export default function ContactInformation({
               )}
             </Box>
           )}
-          onSave={(draft) =>
-            onUpdateContact({
+          onSave={async (draft) => {
+            await onUpdateContact({
               is_deceased: draft.isDeceased,
               deceased_date: draft.isDeceased ? draft.deceasedDate : '',
-            })
-          }
+            });
+            // Reminders to call or visit would stay due, and keep going out by mail.
+            const newlyDeceased = draft.isDeceased && !contact.is_deceased;
+            if (newlyDeceased && reminders.length > 0 && onDeleteReminders && await confirm({
+              message: t('contactDetail.deceasedDeleteReminders', { count: reminders.length }),
+              confirmLabel: t('common.delete'),
+              cancelLabel: t('contactDetail.deceasedKeepReminders'),
+              destructive: true,
+            })) {
+              await onDeleteReminders();
+            }
+          }}
         />
       )}
 
@@ -596,6 +612,7 @@ export default function ContactInformation({
 
   return (
     <Card sx={{ flex: 1, minWidth: 0 }}>
+      {confirmDialog}
       <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
         <Tabs
           value={activeTab}

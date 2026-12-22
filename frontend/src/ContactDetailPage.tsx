@@ -476,6 +476,15 @@ function ContactDetail() {
     }
   };
 
+  const handleDeleteReminders = async () => {
+    try {
+      await Promise.all(reminders.map((reminder) => deleteReminder(reminder.ID)));
+    } catch (err) {
+      handleFetchError(err, 'deleting reminders');
+    }
+    await refreshReminders();
+  };
+
   const handleToggleBirthdayReminder = async () => {
     if (!contact || !contact.birthday) return;
 
@@ -870,6 +879,7 @@ function ContactDetail() {
           customFieldNames={customFieldNames}
           reminders={reminders}
           onToggleBirthdayReminder={isSelf ? undefined : handleToggleBirthdayReminder}
+          onDeleteReminders={handleDeleteReminders}
           employmentHistory={employmentHistory}
           onAddEmploymentHistory={handleAddEmploymentHistory}
           onEditEmploymentHistory={handleEditEmploymentHistory}
