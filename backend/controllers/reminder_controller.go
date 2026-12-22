@@ -260,7 +260,7 @@ func updateReminder(ctx context.Context, in *idReminderBodyInput) (*out[Reminder
 	if newSchedule {
 		reminder.AnchorDay = remindAt.UTC().Day()
 		var contact models.Contact
-		if reminder.ContactID != nil && r.db.Select("birthday").First(&contact, *reminder.ContactID).Error == nil {
+		if reminder.ContactID != nil && r.db.Select("birthday").Where("user_id = ?", r.userID).First(&contact, *reminder.ContactID).Error == nil {
 			anchorLeapBirthday(&reminder, contact.Birthday)
 		}
 	}

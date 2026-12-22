@@ -602,4 +602,6 @@ func TestImportData_ReminderKeepsTheDayItAimsFor(t *testing.T) {
 	assert.Equal(t, 31, rent.AnchorDay, "cut short by February in the export, it still aims for the 31st")
 	require.NoError(t, db.Where("message = ?", "Odd").First(&odd).Error)
 	assert.Equal(t, 10, odd.AnchorDay, "an anchor that does not fit the date gives way to the date")
+	require.Len(t, result.Warnings, 1)
+	assert.Contains(t, result.Warnings[0], `Reminder "Odd" (row 2): Anchor Day 31 does not fit its date, day 10 was used`)
 }
