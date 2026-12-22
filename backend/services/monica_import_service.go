@@ -366,6 +366,11 @@ func mapMonicaReminder(mr monica.Reminder, now time.Time, birthdayMonthDay strin
 		ByMail:                &byMail,
 		ReoccurFromCompletion: &reoccurFromCompletion,
 	}
+	// The birthday reminder of someone born on Feb 29 aims for the 29th, also when
+	// Monica's date is the Feb 28 of a year without one.
+	if !reoccurFromCompletion && birthdayMonthDay == "02-29" {
+		reminder.AnchorDay = 29
+	}
 	return reminder, mr.Contact.ID, ""
 }
 

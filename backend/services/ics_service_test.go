@@ -207,6 +207,7 @@ func TestICSRecurrenceRulesKeepShortMonthsAndLeapDays(t *testing.T) {
 	// A reminder cut short by February still recurs on the day it aims for.
 	assert.Equal(t, "FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1", icsRecurrenceRuleOn("monthly", time.February, 31))
 	assert.Equal(t, "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1", icsRecurrenceRuleOn("yearly", time.February, 29))
+	assert.Equal(t, "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1", icsRecurrenceRuleOn("yearly", time.February, 31))
 	assert.Equal(t, "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1", icsRecurrenceRule("yearly", d(2028, 2, 29)))
 	assert.Equal(t, "FREQ=WEEKLY", icsRecurrenceRule("weekly", d(2030, 1, 31)))
 	assert.Equal(t, "", icsRecurrenceRule("once", d(2030, 1, 31)))

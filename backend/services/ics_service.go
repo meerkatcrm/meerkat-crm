@@ -156,7 +156,7 @@ func icsRecurrenceRuleOn(recurrence string, month time.Month, day int) string {
 	case "six-months":
 		return monthly(6)
 	case "yearly":
-		if month == time.February && day == 29 {
+		if month == time.February && day >= 29 {
 			return "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1"
 		}
 		return "FREQ=YEARLY"

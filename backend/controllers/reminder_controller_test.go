@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"meerkat/clock"
 	"meerkat/config"
 	"meerkat/models"
 	"net/http"
@@ -819,20 +820,25 @@ func TestCompleteReminder_RefusesAnUnreadableSkip(t *testing.T) {
 
 func TestCompleteReminder_FixedMonthlyOnThe31stReturnsToTheEndOfTheMonth(t *testing.T) {
 	f := setupReminders(t)
+	// A router of its own, to complete the reminder on a day of the test's choosing.
+	router := routerAs(f.db, f.user.ID, config.Config{})
+	router.Use(func(c *gin.Context) {
+		c.Set(clock.ContextKey, time.Date(2027, time.March, 5, 12, 0, 0, 0, time.UTC))
+		c.Next()
+	})
+	mountContacts(router)
 	notFromCompletion := false
-	// Long enough ago that the schedule has passed a February, which has no 31st.
 	reminder := f.newReminder(t, func(r *models.Reminder) {
-		r.RemindAt = time.Date(todayUTC().Year()-1, time.January, 31, 0, 0, 0, 0, time.UTC)
+		r.RemindAt = time.Date(2027, time.January, 31, 0, 0, 0, 0, time.UTC)
 		r.Recurrence = "monthly"
 		r.ReoccurFromCompletion = &notFromCompletion
 	})
 
-	w := doRequest(f.router, http.MethodPost, fmt.Sprintf("/reminders/%d/complete", reminder.ID), nil, "")
+	w := doRequest(router, http.MethodPost, fmt.Sprintf("/reminders/%d/complete", reminder.ID), nil, "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
-	next := f.reload(t, reminder.ID).RemindAt.UTC()
-	assert.True(t, next.After(todayUTC()))
-	assert.Equal(t, 1, next.AddDate(0, 0, 1).Day(), "must be the last day of its month, got %s", next.Format(time.DateOnly))
+	// Jan 31 -> Feb 28 -> Mar 31; it used to stay on the 28th once February had cut it short.
+	assert.Equal(t, "2027-03-31", f.reload(t, reminder.ID).RemindAt.UTC().Format(time.DateOnly))
 }
 
 func TestCompleteReminder_RestartedFromTodayAimsForTodaysDay(t *testing.T) {
