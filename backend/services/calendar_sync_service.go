@@ -60,13 +60,26 @@ type calendarEvent struct {
 	Title          string
 	Description    string
 	Location       string
-	Date           time.Time
-	EndDate        *time.Time
+	// Date is the start as the event's own zone reads it, written as UTC: an activity is
+	// on the UTC day of its date, and an event at 00:30 in Berlin is on that day in Berlin.
+	Date    time.Time
+	EndDate *time.Time
+	// at is the moment the event starts, or zero when Date is that moment.
+	at             time.Time
 	AttendeeEmails []string
 }
 
 func (e calendarEvent) contentHash() string {
-	parts := []string{e.Title, e.Description, e.Location, e.Date.UTC().Format(time.RFC3339)}
+	at := e.Date
+	if !e.at.IsZero() {
+		at = e.at
+	}
+	parts := []string{e.Title, e.Description, e.Location, at.UTC().Format(time.RFC3339)}
+	// Only when the day differs, so the hashes of all other events stay what they were
+	// and only the activities on the wrong day are written again.
+	if day := e.Date.UTC().Format(time.DateOnly); day != at.UTC().Format(time.DateOnly) {
+		parts = append(parts, day)
+	}
 	// Only when set, so the hashes of single-day events stay what they were.
 	if e.EndDate != nil {
 		parts = append(parts, e.EndDate.UTC().Format(time.RFC3339))
@@ -397,6 +410,12 @@ func extractEvents(cal *ical.Calendar, windowStart, windowEnd time.Time) []calen
 		overridden[uid][occurrenceKey(rid)] = struct{}{}
 	}
 
+	// A feed that writes its times in UTC (Google does) names the zone they are meant in.
+	var feedZone *time.Location
+	if name := propText(cal.Props, "X-WR-TIMEZONE"); name != "" {
+		feedZone, _ = time.LoadLocation(name)
+	}
+
 	var events []calendarEvent
 	add := func(event calendarEvent) {
 		if event.UID == "" {
@@ -424,9 +443,15 @@ func extractEvents(cal *ical.Calendar, windowStart, windowEnd time.Time) []calen
 			Title:          clampRunes(propText(icalEvent.Props, ical.PropSummary), 200),
 			Description:    clampRunes(propText(icalEvent.Props, ical.PropDescription), 2000),
 			Location:       clampRunes(propText(icalEvent.Props, ical.PropLocation), 300),
-			Date:           date.UTC(),
 			AttendeeEmails: extractAttendeeEmails(icalEvent.Props),
 		}
+		// The zone the event is read in: its own (TZID, or none for an all-day or floating
+		// time), and the feed's for a time written in UTC.
+		zone := date.Location()
+		if start := icalEvent.Props.Get(ical.PropDateTimeStart); feedZone != nil && start != nil && strings.HasSuffix(start.Value, "Z") {
+			zone = feedZone
+		}
+		event.Date, event.at = wallClock(date, zone), date.UTC()
 		var length time.Duration
 		if end, err := icalEvent.DateTimeEnd(time.UTC); err == nil && end.After(date) {
 			length = end.Sub(date)
@@ -464,13 +489,19 @@ func extractEvents(cal *ical.Calendar, windowStart, windowEnd time.Time) []calen
 				continue
 			}
 			instance := event
-			instance.Date = occurrence.UTC()
+			instance.Date, instance.at = wallClock(occurrence, zone), occurrence.UTC()
 			instance.EndDate = lastDay(instance.Date, length)
 			instance.UID = occurrenceUID(uid, occurrence)
 			add(instance)
 		}
 	}
 	return events
+}
+
+// wallClock is the date and time t has in zone, written as UTC.
+func wallClock(t time.Time, zone *time.Location) time.Time {
+	t = t.In(zone)
+	return time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), 0, time.UTC)
 }
 
 // lastDay is the last day an event of the given length covers, or nil for an event of one
