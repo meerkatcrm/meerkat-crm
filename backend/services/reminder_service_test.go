@@ -612,7 +612,7 @@ func TestNextOccurrenceAfterToday_UsesTheGivenTimezone(t *testing.T) {
 
 func TestNextOccurrenceAfterToday_ReturnsToTheAnchorDayAfterAShorterMonth(t *testing.T) {
 	day := func(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 0, 0, 0, 0, time.UTC) }
-	fixed, fromCompletion := false, true
+	fixed := false
 	// Completing each occurrence on its own day walks the schedule one step at a time.
 	walk := func(r models.Reminder, steps int) []string {
 		dates := []string{}
@@ -635,10 +635,35 @@ func TestNextOccurrenceAfterToday_ReturnsToTheAnchorDayAfterAShorterMonth(t *tes
 		walk(models.Reminder{RemindAt: day(2027, 2, 28), Recurrence: "monthly", ReoccurFromCompletion: &fixed}, 2),
 		"a reminder set for the 28th stays on the 28th")
 
-	// Completed late, a reminder that reoccurs from completion restarts from that day and aims for it.
-	late := models.Reminder{RemindAt: day(2027, 1, 31), AnchorDay: 31, Recurrence: "monthly", ReoccurFromCompletion: &fromCompletion}
-	late.RemindAt = NextOccurrenceAfterToday(late, day(2027, 2, 10), time.UTC)
-	require.NoError(t, late.BeforeSave(nil))
-	assert.Equal(t, "2027-03-10", late.RemindAt.Format(time.DateOnly))
+}
+
+func TestAdvanceReminder_ReoccurringFromCompletion(t *testing.T) {
+	day := func(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 0, 0, 0, 0, time.UTC) }
+	advance := func(r *models.Reminder, completedOn time.Time) string {
+		AdvanceReminder(r, completedOn, time.UTC)
+		require.NoError(t, r.BeforeSave(nil))
+		return r.RemindAt.Format(time.DateOnly)
+	}
+	monthly := func(due time.Time) *models.Reminder { // reoccurs from completion by default
+		r := &models.Reminder{RemindAt: due, Recurrence: "monthly"}
+		require.NoError(t, r.BeforeSave(nil))
+		return r
+	}
+
+	// Done on the day it is due, it keeps the day it aims for.
+	onTime := monthly(day(2027, 1, 31))
+	assert.Equal(t, "2027-02-28", advance(onTime, day(2027, 1, 31)))
+	assert.Equal(t, "2027-03-31", advance(onTime, day(2027, 2, 28)))
+	assert.Equal(t, 31, onTime.AnchorDay)
+
+	// Done late, it restarts from that day and aims for it.
+	late := monthly(day(2027, 1, 31))
+	assert.Equal(t, "2027-03-10", advance(late, day(2027, 2, 10)))
 	assert.Equal(t, 10, late.AnchorDay)
+
+	// The restart day counts, not the date a shorter month cut it to.
+	lateOnThe31st := monthly(day(2027, 1, 15))
+	assert.Equal(t, "2027-02-28", advance(lateOnThe31st, day(2027, 1, 31)))
+	assert.Equal(t, 31, lateOnThe31st.AnchorDay)
+	assert.Equal(t, "2027-03-31", advance(lateOnThe31st, day(2027, 2, 28)))
 }

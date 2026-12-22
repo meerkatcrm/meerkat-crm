@@ -846,8 +846,7 @@ func TestCompleteReminder_RestartedFromTodayAimsForTodaysDay(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	reloaded := f.reload(t, reminder.ID)
-	assert.Equal(t, reloaded.RemindAt.UTC().Day(), reloaded.AnchorDay,
-		"the anchor is the new date's day, also when that is a month's last day, which the old anchor of 31 would pass for")
+	assert.Equal(t, todayUTC().Day(), reloaded.AnchorDay, "the day it restarted on, whatever a shorter month makes of the next date")
 }
 
 func TestUpdateReminder_AnotherRecurrenceStartsFromTheDateItIsOn(t *testing.T) {

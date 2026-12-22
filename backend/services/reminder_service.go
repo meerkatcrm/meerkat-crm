@@ -565,6 +565,19 @@ func NextOccurrenceAfterToday(reminder models.Reminder, now time.Time, loc *time
 	}
 }
 
+// AdvanceReminder moves a recurring reminder that was completed or skipped to its
+// NextOccurrenceAfterToday. One that reoccurs from completion and was overdue restarts
+// from today and aims for today's day of the month from now on: done late on Jan 31
+// it comes back on Feb 28 and then on Mar 31. Any other keeps the day it aims for.
+func AdvanceReminder(reminder *models.Reminder, now time.Time, loc *time.Location) {
+	today := TodayIn(now, loc)
+	restarts := (reminder.ReoccurFromCompletion == nil || *reminder.ReoccurFromCompletion) && reminder.RemindAt.UTC().Before(today)
+	reminder.RemindAt = NextOccurrenceAfterToday(*reminder, now, loc)
+	if restarts {
+		reminder.AnchorDay = today.Day()
+	}
+}
+
 // CalculateNextReminderTime determines the next reminder date based on recurrence
 // settings, taking today's date in UTC.
 func CalculateNextReminderTime(reminder models.Reminder, now time.Time) time.Time {

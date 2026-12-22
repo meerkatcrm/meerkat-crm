@@ -383,14 +383,7 @@ func completeReminder(ctx context.Context, in *completeReminderInput) (*out[Remi
 	// A recurring reminder always comes back, open, on a date that is not already due.
 	cfg := r.cfg()
 	reminder.LastSent = &now
-	// One that reoccurs from completion and was due restarts from today, and aims for
-	// that day of the month from now on.
-	restarts := (reminder.ReoccurFromCompletion == nil || *reminder.ReoccurFromCompletion) &&
-		!reminder.RemindAt.UTC().After(services.TodayIn(now, cfg.GetReminderLocation()))
-	reminder.RemindAt = services.NextOccurrenceAfterToday(reminder, now, cfg.GetReminderLocation())
-	if restarts {
-		reminder.AnchorDay = reminder.RemindAt.UTC().Day()
-	}
+	services.AdvanceReminder(&reminder, now, cfg.GetReminderLocation())
 	reminder.Completed = false
 	reminder.EmailSent = false
 	if err := r.db.Save(&reminder).Error; err != nil {
