@@ -30,7 +30,8 @@ import {
   deleteCompletion,
   createReminder,
   updateReminder,
-  deleteReminder
+  deleteReminder,
+  type Reminder
 } from './api/reminders';
 import { findBirthdayReminder, buildBirthdayReminderPayload, buildBirthdayReminderUpdate } from './utils/birthdayReminder';
 import {
@@ -476,9 +477,9 @@ function ContactDetail() {
     }
   };
 
-  const handleDeleteReminders = async () => {
+  const handleDeleteReminders = async (toDelete: Reminder[]) => {
     try {
-      await Promise.all(reminders.map((reminder) => deleteReminder(reminder.ID)));
+      await Promise.all(toDelete.map((reminder) => deleteReminder(reminder.ID)));
     } catch (err) {
       handleFetchError(err, 'deleting reminders');
     }

@@ -95,7 +95,11 @@ test.each([
       {...baseProps}
       contact={{ firstname: 'Hilde', is_deceased: false, deceased_date: '' }}
       onUpdateContact={vi.fn().mockResolvedValue(undefined)}
-      reminders={[{ ID: 1, message: 'Visit or call Oma Hilde' }, { ID: 2, message: 'Birthday' }] as never}
+      reminders={[
+        { ID: 1, message: 'Visit or call Oma Hilde' },
+        { ID: 2, message: 'Birthday' },
+        { ID: 3, message: 'Done long ago', completed: true },
+      ] as never}
       onDeleteReminders={onDeleteReminders}
     />
   );
@@ -109,6 +113,8 @@ test.each([
   expect(dialog).toHaveTextContent('2 reminders are still set for this contact. Delete them?');
   fireEvent.click(within(dialog).getByRole('button', { name: choice }));
   await waitFor(() => expect(onDeleteReminders).toHaveBeenCalledTimes(deleted));
+  // Only the open ones; the completed one stays.
+  if (deleted) expect(onDeleteReminders.mock.calls[0][0].map((r: { ID: number }) => r.ID)).toEqual([1, 2]);
 });
 
 test('hideEmptyFields hides empty fields until "Show all fields" is clicked', () => {

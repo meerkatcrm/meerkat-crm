@@ -71,8 +71,8 @@ interface ContactInformationProps {
   // Birthday reminder
   reminders?: Reminder[];
   onToggleBirthdayReminder?: () => void;
-  // Deletes all of the contact's reminders; offered when the contact is marked deceased.
-  onDeleteReminders?: () => Promise<void>;
+  // Deletes the given reminders; offered for the open ones when the contact is marked deceased.
+  onDeleteReminders?: (reminders: Reminder[]) => Promise<void>;
 }
 
 const iconSx = { mr: 1, color: 'text.secondary', fontSize: '1.2rem' };
@@ -422,13 +422,14 @@ export default function ContactInformation({
             });
             // Reminders to call or visit would stay due, and keep going out by mail.
             const newlyDeceased = draft.isDeceased && !contact.is_deceased;
-            if (newlyDeceased && reminders.length > 0 && onDeleteReminders && await confirm({
-              message: t('contactDetail.deceasedDeleteReminders', { count: reminders.length }),
+            const open = reminders.filter((reminder) => !reminder.completed);
+            if (newlyDeceased && open.length > 0 && onDeleteReminders && await confirm({
+              message: t('contactDetail.deceasedDeleteReminders', { count: open.length }),
               confirmLabel: t('common.delete'),
               cancelLabel: t('contactDetail.deceasedKeepReminders'),
               destructive: true,
             })) {
-              await onDeleteReminders();
+              await onDeleteReminders(open);
             }
           }}
         />
