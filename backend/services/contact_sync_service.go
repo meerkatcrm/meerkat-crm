@@ -1200,7 +1200,7 @@ func (r *contactSyncRun) reconcileLocalChanges() {
 				// re-import; keep the link so the deletion is remembered.
 				continue
 			}
-			if err := r.client.RemoveAll(r.ctx, link.RemotePath); err != nil && !errors.Is(err, ErrContactSyncNotFound) {
+			if err := r.client.RemoveAll(r.ctx, link.RemotePath, nil); err != nil && !errors.Is(err, ErrContactSyncNotFound) {
 				r.recordItemError(err, "Failed to delete contact on server", map[string]string{"path": link.RemotePath})
 				continue
 			}
@@ -1255,7 +1255,7 @@ func (r *contactSyncRun) localChanged(contact *models.Contact, link *models.Card
 func (r *contactSyncRun) pushContact(contact *models.Contact, link *models.CardDAVContactLink, isCreation bool) {
 	card := mcarddav.ContactToVCard(contact, r.cfg.ProfilePhotoDir)
 
-	putObj, err := r.client.PutAddressObject(r.ctx, link.RemotePath, card)
+	putObj, err := r.client.PutAddressObject(r.ctx, link.RemotePath, card, nil)
 	if err != nil {
 		r.recordItemError(err, "Failed to push contact to server", map[string]string{"path": link.RemotePath})
 		return
