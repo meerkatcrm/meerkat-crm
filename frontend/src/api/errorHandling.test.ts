@@ -90,7 +90,7 @@ describe('extractDetailMessage', () => {
   });
 
   test('ignores the service name of an external service error', () => {
-    expect(extractDetailMessage({ service: 'CardDAV' })).toBeNull();
-    expect(extractDetailMessage({ service: 'CardDAV', base_url: 'Invalid URL' })).toBe('Invalid URL');
+    expect(extractDetailMessage({ service: 'CardDAV' }, 'EXTERNAL_SERVICE_ERROR')).toBeNull();
+    expect(extractDetailMessage({ service: 'CardDAV', base_url: 'Invalid URL' }, 'VALIDATION_ERROR')).toBe('Invalid URL');
   });
 });
