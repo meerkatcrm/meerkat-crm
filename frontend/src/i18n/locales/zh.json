@@ -328,7 +328,7 @@
       "addCirclesHelp": "选择一个圈子或输入新圈子",
       "removeCircles": "从圈子中移除",
       "circleConflict": "同一圈子不能同时添加和移除：{{circles}}",
-      "setFields": "为每个联系人设置",
+      "setFields": "填写字段",
       "cityHelp": "写入每个联系人的主要地址；没有地址时会新建一个",
       "replaceExisting": "替换联系人已有的值",
       "keepExistingHelp": "已在某个字段中有值的联系人会保留该值。",

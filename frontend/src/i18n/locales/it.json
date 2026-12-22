@@ -328,7 +328,7 @@
       "addCirclesHelp": "Scegli una cerchia o scrivine una nuova",
       "removeCircles": "Rimuovi dalle cerchie",
       "circleConflict": "Una cerchia non può essere aggiunta e rimossa insieme: {{circles}}",
-      "setFields": "Imposta per ogni contatto",
+      "setFields": "Compila i campi",
       "cityHelp": "Scritta nell'indirizzo principale di ogni contatto; se manca, ne viene aggiunto uno",
       "replaceExisting": "Sostituisci i valori che i contatti hanno già",
       "keepExistingHelp": "Un contatto che ha già un valore in un campo lo mantiene.",

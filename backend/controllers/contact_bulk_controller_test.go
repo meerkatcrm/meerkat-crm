@@ -322,12 +322,13 @@ func TestBulkUpdateContacts_OnlyEmptyKeepsExistingValues(t *testing.T) {
 		Addresses: []models.ContactAddress{{Type: "home", Street: "2 Side St"}}}
 	full := models.Contact{UserID: user.ID, Firstname: "Full", HowWeMet: "School", Organization: "Acme",
 		Addresses: []models.ContactAddress{{Type: "home", City: "Bonn"}}}
-	for _, ct := range []*models.Contact{&met, &blank, &full} {
+	legacy := models.Contact{UserID: user.ID, Firstname: "Legacy", Address: "Lorettostraße 14, 79100 Freiburg"}
+	for _, ct := range []*models.Contact{&met, &blank, &full, &legacy} {
 		require.NoError(t, db.Create(ct).Error)
 	}
 
 	w := postBulk(router, gin.H{
-		"contact_ids":  []uint{met.ID, blank.ID, full.ID},
+		"contact_ids":  []uint{met.ID, blank.ID, full.ID, legacy.ID},
 		"only_empty":   true,
 		"how_we_met":   "Conference",
 		"organization": "Acme",
@@ -349,6 +350,10 @@ func TestBulkUpdateContacts_OnlyEmptyKeepsExistingValues(t *testing.T) {
 	got = loadContact(t, db, full.ID)
 	assert.Equal(t, "School", got.HowWeMet)
 	assert.Equal(t, "Bonn", got.Addresses[0].City)
+
+	got = loadContact(t, db, legacy.ID)
+	assert.Equal(t, "Lorettostraße 14, 79100 Freiburg", got.Address, "a one-line address already names its city")
+	assert.Empty(t, got.Addresses)
 
 	// Without it every contact gets the value, as before.
 	w = postBulk(router, gin.H{"contact_ids": []uint{met.ID}, "how_we_met": "Conference"})

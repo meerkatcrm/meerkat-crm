@@ -328,7 +328,7 @@
       "addCirclesHelp": "Pick a circle or type a new one",
       "removeCircles": "Remove from circles",
       "circleConflict": "A circle can't be added and removed at once: {{circles}}",
-      "setFields": "Set for every contact",
+      "setFields": "Fill in fields",
       "cityHelp": "Written to each contact's primary address; one is added if a contact has none",
       "replaceExisting": "Replace values that contacts already have",
       "keepExistingHelp": "A contact that already has a value in a field keeps it.",

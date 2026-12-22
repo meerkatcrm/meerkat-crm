@@ -328,7 +328,7 @@
       "addCirclesHelp": "Elige un círculo o escribe uno nuevo",
       "removeCircles": "Quitar de círculos",
       "circleConflict": "Un círculo no puede añadirse y quitarse a la vez: {{circles}}",
-      "setFields": "Establecer para cada contacto",
+      "setFields": "Rellenar campos",
       "cityHelp": "Se guarda en la dirección principal de cada contacto; se añade una si no tiene",
       "replaceExisting": "Reemplazar los valores que los contactos ya tienen",
       "keepExistingHelp": "Un contacto que ya tiene un valor en un campo lo conserva.",

@@ -231,10 +231,12 @@ func applyCircleChanges(circles, add, remove []string) []string {
 	return out
 }
 
-// primaryCity is the city of the contact's first address, the one setPrimaryCity writes.
+// primaryCity is the city of the contact's first address, the one setPrimaryCity
+// writes. A legacy one-line address stands for it: it usually names the city, and
+// a second one must not be put behind it.
 func primaryCity(contact *models.Contact) string {
 	if len(contact.Addresses) == 0 {
-		return ""
+		return contact.Address
 	}
 	return contact.Addresses[0].City
 }
