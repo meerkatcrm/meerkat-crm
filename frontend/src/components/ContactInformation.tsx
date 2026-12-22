@@ -350,7 +350,11 @@ export default function ContactInformation({
 
       {show('is_deceased') && (
         <EditableArrayField<{ isDeceased: boolean; deceasedDate: string }>
-          onEditingChange={trackEditing('is_deceased')}
+          onEditingChange={(isEditing) => {
+            // A refused date belongs to the edit it was typed in.
+            setDeceasedDateError('');
+            trackEditing('is_deceased')(isEditing);
+          }}
           icon={<HeartBrokenIcon sx={iconSx} />}
           label={t('contactDetail.deceased')}
           value={{

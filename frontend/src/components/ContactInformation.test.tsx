@@ -265,6 +265,12 @@ test('a date of death that cannot be read is not saved, and says so', async () =
   fireEvent.click(screen.getByText('Save'));
   expect(await screen.findByText(/Invalid date/)).toBeInTheDocument();
   expect(onUpdateContact).not.toHaveBeenCalled();
+
+  // Cancelled and opened again, the editor starts clean.
+  fireEvent.click(screen.getByText('Cancel'));
+  const field = screen.getByTestId('HeartBrokenIcon').closest('.MuiBox-root') as HTMLElement;
+  fireEvent.click(within(field).getByLabelText('Edit'));
+  expect(screen.queryByText(/Invalid date/)).not.toBeInTheDocument();
 });
 
 test('an empty field shows the same dash, whatever its kind', () => {
