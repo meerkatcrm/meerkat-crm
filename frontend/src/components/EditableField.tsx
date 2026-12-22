@@ -43,7 +43,7 @@ export default function EditableField({
 }: EditableFieldProps) {
   const { t } = useTranslation();
   const baseDisplayValue = formattedDisplayValue || value;
-  const displayValue = baseDisplayValue ? (displaySuffix ? `${baseDisplayValue} ${displaySuffix}` : baseDisplayValue) : '-';
+  const displayValue = baseDisplayValue ? (displaySuffix ? `${baseDisplayValue} ${displaySuffix}` : baseDisplayValue) : '';
   const showError = isEditing && validationError;
 
   return (
@@ -92,8 +92,9 @@ export default function EditableField({
               )}
             </Box>
           ) : (
-            <Typography variant="body1" sx={{ wordBreak: 'break-word', whiteSpace: multiline ? 'pre-wrap' : undefined }}>
-              {displayValue}
+            <Typography variant="body1" sx={{ wordBreak: 'break-word', whiteSpace: multiline ? 'pre-wrap' : undefined, color: displayValue ? undefined : 'text.disabled' }}>
+              {/* The same mark as an empty list field in ContactInformation */}
+              {displayValue || '—'}
             </Typography>
           )}
         </Box>

@@ -20,12 +20,9 @@ import EditIcon from '@mui/icons-material/Edit';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import { Checkbox } from '@mui/material';
 import HeartBrokenIcon from '@mui/icons-material/HeartBroken';
-import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
-import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
-import { DatePicker } from '@mui/x-date-pickers/DatePicker';
-import { format, parse, isValid } from 'date-fns';
 import { useTranslation } from 'react-i18next';
 import EditableField from './EditableField';
+import DateField from './DateField';
 import EditableArrayField from './EditableArrayField';
 import MultiValueField from './MultiValueField';
 import AddressFields from './AddressFields';
@@ -39,7 +36,6 @@ import { ContactFieldKey, resolveEnabledFields } from '../contactFields';
 import { useConfirm } from './ConfirmDialog';
 import { useDateFormat, calculateAgeAtDate } from '../DateFormatProvider';
 import { findBirthdayReminder } from '../utils/birthdayReminder';
-import { now } from '../utils/now';
 
 interface ContactInformationProps {
   contact: Partial<Contact>;
@@ -107,7 +103,8 @@ export default function ContactInformation({
 }: ContactInformationProps) {
   const { t } = useTranslation();
   const { confirm, confirmDialog } = useConfirm();
-  const { formatBirthday, getBirthdayPlaceholder, getDateFnsFormat, calculateAge } = useDateFormat();
+  const { formatBirthday, formatDate, parseDateInput, getBirthdayPlaceholder, calculateAge } = useDateFormat();
+  const [deceasedDateError, setDeceasedDateError] = useState('');
   const [activeTab, setActiveTab] = useState(0);
   const enabled = enabledFields ?? resolveEnabledFields(null);
   const isOn = (key: ContactFieldKey) => enabled.has(key);
@@ -358,7 +355,8 @@ export default function ContactInformation({
           label={t('contactDetail.deceased')}
           value={{
             isDeceased: contact.is_deceased ?? false,
-            deceasedDate: contact.deceased_date ?? '',
+            // As typed, in the user's date format: the editor is a text box like every other date's.
+            deceasedDate: contact.deceased_date ? formatDate(contact.deceased_date) : '',
           }}
           cloneValue={(v) => ({ ...v })}
           renderDisplay={(v) => {
@@ -369,12 +367,12 @@ export default function ContactInformation({
                 }}>—</Typography>
               );
             }
-            const age = v.deceasedDate && contact.birthday
-              ? calculateAgeAtDate(contact.birthday, v.deceasedDate)
+            const age = contact.deceased_date && contact.birthday
+              ? calculateAgeAtDate(contact.birthday, contact.deceased_date)
               : null;
             return (
               <Typography variant="body2">
-                {v.deceasedDate ? formatBirthday(v.deceasedDate) : t('contactDetail.deceasedYes')}
+                {contact.deceased_date ? formatBirthday(contact.deceased_date) : t('contactDetail.deceasedYes')}
                 {age !== null && ` ${t('dashboard.yearsOld', { age })}`}
               </Typography>
             );
@@ -396,29 +394,34 @@ export default function ContactInformation({
                 label={t('contactDetail.deceased')}
               />
               {draft.isDeceased && (
-                <LocalizationProvider dateAdapter={AdapterDateFns}>
-                  <DatePicker
-                    label={t('contactDetail.deceasedDate')}
-                    format={getDateFnsFormat()}
-                    value={draft.deceasedDate ? parse(draft.deceasedDate, 'yyyy-MM-dd', now()) : null}
-                    maxDate={now()}
-                    minDate={contact.birthday && !contact.birthday.startsWith('--') ? parse(contact.birthday, 'yyyy-MM-dd', now()) : undefined}
-                    onChange={(date) =>
-                      setDraft({
-                        ...draft,
-                        deceasedDate: date && isValid(date) ? format(date, 'yyyy-MM-dd') : '',
-                      })
-                    }
-                    slotProps={{ textField: { size: 'small', fullWidth: true, sx: { mt: 1 } } }}
-                  />
-                </LocalizationProvider>
+                <DateField
+                  label={t('contactDetail.deceasedDate')}
+                  value={draft.deceasedDate}
+                  onChange={(deceasedDate) => {
+                    setDraft({ ...draft, deceasedDate });
+                    setDeceasedDateError('');
+                  }}
+                  error={!!deceasedDateError}
+                  helperText={deceasedDateError || undefined}
+                  size="small"
+                  fullWidth
+                  sx={{ mt: 1 }}
+                />
               )}
             </Box>
           )}
           onSave={async (draft) => {
+            const typed = draft.isDeceased ? draft.deceasedDate.trim() : '';
+            const deceasedDate = typed ? parseDateInput(typed) : '';
+            if (deceasedDate === null) {
+              // Not a date: stay in the editor. The server judges the rest (past, after the birthday).
+              setDeceasedDateError(t('validation.deceasedDate'));
+              throw new Error('invalid date of death');
+            }
+            setDeceasedDateError('');
             await onUpdateContact({
               is_deceased: draft.isDeceased,
-              deceased_date: draft.isDeceased ? draft.deceasedDate : '',
+              deceased_date: deceasedDate,
             });
             // Reminders to call or visit would stay due, and keep going out by mail.
             const newlyDeceased = draft.isDeceased && !contact.is_deceased;
