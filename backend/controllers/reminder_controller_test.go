@@ -893,5 +893,14 @@ func TestCreateReminder_LeapDayBirthdaySetInAnotherYearAimsForThe29th(t *testing
 	var stored models.Reminder
 	require.NoError(t, f.db.Where("message = ?", "Birthday").First(&stored).Error)
 	assert.Equal(t, 29, stored.AnchorDay)
+
+	// One that reoccurs from completion is not pinned to the calendar: not a birthday reminder.
+	w = doJSON(t, f.router, http.MethodPost, fmt.Sprintf("/contacts/%d/reminders", f.contact.ID), gin.H{
+		"message": "Floating", "remind_at": "2031-02-28T00:00:00Z", "recurrence": "yearly",
+	})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var floating models.Reminder
+	require.NoError(t, f.db.Where("message = ?", "Floating").First(&floating).Error)
+	assert.Equal(t, 28, floating.AnchorDay)
 	assert.Equal(t, "2032-02-29", stored.OnAnchorDay(stored.RemindAt.UTC().AddDate(1, 0, 0)).Format(time.DateOnly))
 }

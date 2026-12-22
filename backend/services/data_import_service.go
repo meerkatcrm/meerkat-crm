@@ -810,6 +810,11 @@ func (imp *dataImporter) importReminders(s *exportSection) error {
 		} else {
 			reminder.EmailSent = reminder.LastSent != nil && !reminder.LastSent.Before(reminder.RemindAt)
 		}
+		// Older exports have no Anchor Day column, and Reminder.BeforeSave replaces one
+		// that does not fit the date: either way the reminder aims for the day it is on.
+		if day, err := strconv.Atoi(strings.TrimSpace(row.get("Anchor Day"))); err == nil && day >= 1 && day <= 31 {
+			reminder.AnchorDay = day
+		}
 		if problems := middleware.ValidateStruct(&reminder); len(problems) > 0 {
 			count.Skipped++
 			imp.result.warn("Reminder %q (row %d) was skipped: %s", reminder.Message, n, problems[0].Message)

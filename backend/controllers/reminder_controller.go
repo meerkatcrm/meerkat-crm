@@ -198,10 +198,13 @@ func createContactReminder(ctx context.Context, in *idReminderBodyInput) (*out[R
 
 // anchorLeapBirthday lets a yearly reminder on Feb 28 of a year without a Feb 29, for a
 // contact born on Feb 29, aim for the 29th: it is their birthday reminder, set in a
-// year that has no such day, and belongs on the 29th when a year has one.
+// year that has no such day, and belongs on the 29th when a year has one. It has to
+// be pinned to the calendar, as the app's birthday reminders are. Nothing else tells
+// one apart: another reminder pinned to that very day for such a contact goes along.
 func anchorLeapBirthday(reminder *models.Reminder, birthday string) {
 	at := reminder.RemindAt.UTC()
-	if reminder.Recurrence == "yearly" && at.Month() == time.February && at.Day() == 28 &&
+	pinned := reminder.ReoccurFromCompletion != nil && !*reminder.ReoccurFromCompletion
+	if pinned && reminder.Recurrence == "yearly" && at.Month() == time.February && at.Day() == 28 &&
 		at.AddDate(0, 0, 1).Day() == 1 && strings.HasSuffix(birthday, "-02-29") {
 		reminder.AnchorDay = 29
 	}
