@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"github.com/emersion/go-ical"
 	"io"
 	"meerkat/clock"
 	"meerkat/config"
@@ -616,4 +617,76 @@ func TestFilterEventsByWindowKeepsAMultiDayEventThatReachesIntoTheWindow(t *test
 		uids = append(uids, e.UID)
 	}
 	assert.Equal(t, []string{"ends on the first day", "still running", "inside"}, uids)
+}
+
+func TestExtractEventsDatesAnEventOnItsLocalDay(t *testing.T) {
+	parse := func(header, events string) map[string]calendarEvent {
+		cal, err := ical.NewDecoder(strings.NewReader("BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Test//EN\n" + header + events + "END:VCALENDAR\n")).Decode()
+		require.NoError(t, err)
+		byUID := map[string]calendarEvent{}
+		for _, event := range extractEvents(cal, time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 10, 31, 0, 0, 0, 0, time.UTC)) {
+			byUID[event.UID] = event
+		}
+		return byUID
+	}
+	event := func(uid, start string) string {
+		return "BEGIN:VEVENT\nUID:" + uid + "\nSUMMARY:" + uid + "\n" + start + "\nEND:VEVENT\n"
+	}
+	day := func(e calendarEvent) string { return e.Date.UTC().Format(time.DateOnly) }
+
+	events := parse("", event("night", "DTSTART;TZID=Europe/Berlin:20260925T003000\nDTEND;TZID=Europe/Berlin:20260925T013000")+
+		event("late", "DTSTART;TZID=Europe/Berlin:20260924T233000")+
+		event("allday", "DTSTART;VALUE=DATE:20260925")+
+		event("weekly", "DTSTART;TZID=Europe/Berlin:20260904T003000\nRRULE:FREQ=WEEKLY;COUNT=2")+
+		event("trip", "DTSTART;TZID=Europe/Berlin:20260925T003000\nDTEND;TZID=Europe/Berlin:20260927T120000"))
+	assert.Equal(t, "2026-09-25", day(events["night"]), "00:30 in Berlin is 22:30 UTC the day before")
+	assert.Nil(t, events["night"].EndDate)
+	assert.Equal(t, "2026-09-24", day(events["late"]))
+	assert.Equal(t, "2026-09-25", day(events["allday"]))
+	assert.Equal(t, "2026-09-04", day(events["weekly#20260903T223000Z"]))
+	assert.Equal(t, "2026-09-11", day(events["weekly#20260910T223000Z"]))
+	require.NotNil(t, events["trip"].EndDate)
+	assert.Equal(t, "2026-09-27", events["trip"].EndDate.Format(time.DateOnly))
+
+	// The clocks go back on 25.10., which makes the event an hour longer; it still ends with the 26th.
+	autumn := parse("", event("autumn", "DTSTART;TZID=Europe/Berlin:20261024T003000\nDTEND;TZID=Europe/Berlin:20261027T000000"))["autumn"]
+	require.NotNil(t, autumn.EndDate)
+	assert.Equal(t, "2026-10-26", autumn.EndDate.Format(time.DateOnly))
+
+	// A feed that writes its times in UTC names the zone they are meant in.
+	utc := parse("X-WR-TIMEZONE:Europe/Berlin\n", event("night", "DTSTART:20260924T223000Z")+event("floating", "DTSTART:20260925T003000"))
+	assert.Equal(t, "2026-09-25", day(utc["night"]))
+	assert.Equal(t, "2026-09-25", day(utc["floating"]), "a time without a zone is local as written")
+	assert.Equal(t, "2026-09-24", day(parse("", event("night", "DTSTART:20260924T223000Z"))["night"]), "UTC without a named zone stays UTC")
+
+	// The hash of an event whose day does not move stays what it was; one that moves is synced again.
+	instant := func(e calendarEvent, at time.Time) string { e.Date, e.at = at, time.Time{}; return e.contentHash() }
+	assert.Equal(t, instant(events["late"], time.Date(2026, 9, 24, 21, 30, 0, 0, time.UTC)), events["late"].contentHash())
+	assert.NotEqual(t, instant(events["night"], time.Date(2026, 9, 24, 22, 30, 0, 0, time.UTC)), events["night"].contentHash())
+	assert.Equal(t, instant(events["night"], time.Date(2026, 9, 24, 22, 30, 0, 0, time.UTC)), events["night"].hashBeforeLocalDays())
+}
+
+func TestImportEventsMovesAnActivityFromTheWrongDayWithoutASecondOne(t *testing.T) {
+	db := setupCalendarSyncTestDB(t)
+	user := createCalendarTestUser(t, db)
+	sub := newTestSubscription(t, db, calendarTestConfig(), user.ID, "https://example.com/cal.ics", "", "")
+
+	// As synced before: the date is the moment in UTC, and the feed gives the event no UID.
+	before := calendarEvent{Title: "Night train", Date: time.Date(2026, 9, 24, 22, 30, 0, 0, time.UTC)}
+	before.UID = "derived-" + before.contentHash()
+	_, err := importEvents(db, sub, []calendarEvent{before})
+	require.NoError(t, err)
+
+	now := calendarEvent{Title: "Night train", Date: time.Date(2026, 9, 25, 0, 30, 0, 0, time.UTC), at: before.Date}
+	now.UID = "derived-" + now.contentHash()
+	for _, want := range []CalendarSyncStats{{Updated: 1}, {Skipped: 1}} {
+		stats, err := importEvents(db, sub, []calendarEvent{now})
+		require.NoError(t, err)
+		assert.Equal(t, want, stats)
+	}
+
+	var activities []models.Activity
+	require.NoError(t, db.Find(&activities).Error)
+	require.Len(t, activities, 1)
+	assert.Equal(t, "2026-09-25", activities[0].Date.UTC().Format(time.DateOnly))
 }
