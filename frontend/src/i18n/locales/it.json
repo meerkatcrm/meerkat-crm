@@ -1315,7 +1315,7 @@
     "min": "{{field}} è troppo corto (minimo {{n}} caratteri).",
     "max": "{{field}} è troppo lungo (massimo {{n}} caratteri).",
     "phone": "{{field}} deve essere un numero di telefono valido.",
-    "password": "La password è troppo debole. Usa almeno 15 caratteri, o una passphrase di 20 o più, ed evita le password comuni.",
+    "password": "La password è troppo debole. $t(register.passwordHint)",
     "uniqueCircles": "Una cerchia è elencata due volte.",
     "noAtSign": "{{field}} non può contenere il carattere @.",
     "url": "{{field}} deve essere un URL valido.",

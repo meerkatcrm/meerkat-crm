@@ -27,7 +27,7 @@ describe('extractDetailMessage', () => {
     [{ base_url: 'base_url must be a valid URL' }, 'URL must be a valid URL.'],
     [
       { new_password: 'new_password is too weak. Use a longer password (15+ characters) or a passphrase (20+ characters). Avoid common passwords.' },
-      'The password is too weak. Use at least 15 characters, or a passphrase of 20 or more, and avoid common passwords.',
+      'The password is too weak. At least 15 characters, or 8 or more with upper and lower case letters, digits and symbols. Common passwords are refused.',
     ],
     [
       { deceased_date: 'deceased_date must be a valid past date (YYYY-MM-DD) on or after the birthday' },

@@ -1315,7 +1315,7 @@
     "min": "{{field}} ist zu kurz (mindestens {{n}} Zeichen).",
     "max": "{{field}} ist zu lang (höchstens {{n}} Zeichen).",
     "phone": "{{field}} muss eine gültige Telefonnummer sein.",
-    "password": "Das Passwort ist zu schwach. Verwende mindestens 15 Zeichen oder eine Passphrase mit 20 oder mehr und vermeide gängige Passwörter.",
+    "password": "Das Passwort ist zu schwach. $t(register.passwordHint)",
     "uniqueCircles": "Ein Kreis ist doppelt aufgeführt.",
     "noAtSign": "{{field}} darf kein @ enthalten.",
     "url": "{{field}} muss eine gültige URL sein.",

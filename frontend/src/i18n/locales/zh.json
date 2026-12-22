@@ -1315,7 +1315,7 @@
     "min": "{{field}}太短（至少 {{n}} 个字符）。",
     "max": "{{field}}太长（最多 {{n}} 个字符）。",
     "phone": "{{field}}必须是有效的电话号码。",
-    "password": "密码太弱。请使用至少 15 个字符，或 20 个字符以上的密码短语，并避免常见密码。",
+    "password": "密码太弱。$t(register.passwordHint)",
     "uniqueCircles": "有圈子重复列出。",
     "noAtSign": "{{field}}不能包含 @ 字符。",
     "url": "{{field}}必须是有效的网址。",
