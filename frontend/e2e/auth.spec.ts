@@ -86,7 +86,8 @@ test.describe('Authentication', () => {
 
       await page.getByLabel(/username/i).fill(username);
       await page.getByLabel(/email/i).fill(email);
-      await page.getByLabel(/password/i).fill('RegPassword123!');
+      await page.getByLabel(/^password/i).fill('RegPassword123!');
+      await page.getByLabel(/^confirm password/i).fill('RegPassword123!');
       await page.getByRole('button', { name: /register/i }).click();
 
       // Success alert appears, then the app redirects to the login page.

@@ -88,6 +88,8 @@
     "username": "Nome utente",
     "email": "Email",
     "password": "Password",
+    "confirmPassword": "Conferma password",
+    "passwordHint": "Almeno 15 caratteri, oppure 8 o più con maiuscole, minuscole, cifre e simboli. Le password comuni vengono rifiutate.",
     "registerButton": "Registrati",
     "registering": "Registrazione in corso...",
     "registrationFailed": "Registrazione fallita",

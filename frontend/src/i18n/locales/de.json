@@ -88,6 +88,8 @@
     "username": "Benutzername",
     "email": "E-Mail",
     "password": "Passwort",
+    "confirmPassword": "Passwort bestätigen",
+    "passwordHint": "Mindestens 15 Zeichen, oder mindestens 8 mit Groß- und Kleinbuchstaben, Ziffern und Sonderzeichen. Häufige Passwörter werden abgelehnt.",
     "registerButton": "Registrieren",
     "registering": "Registrierung läuft...",
     "registrationFailed": "Registrierung fehlgeschlagen",

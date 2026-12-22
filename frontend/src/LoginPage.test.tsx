@@ -136,3 +136,36 @@ test('a wrong password is still a failed login', async () => {
   await signIn();
   expect(await screen.findByText('Login failed')).toBeInTheDocument();
 });
+
+async function openRegisterForm() {
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith('/register')
+      ? { ok: true, status: 200, json: async () => ({}) }
+      : { ok: true, status: 200, json: async () => ({ password_login_enabled: true, registration_enabled: true }) }
+  );
+  renderAt(<RegisterPage />);
+  fireEvent.change(await screen.findByLabelText(/^Username/), { target: { value: 'anna' } });
+  fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: 'anna@example.com' } });
+}
+const registered = () => fetchMock.mock.calls.some(([url]) => String(url).endsWith('/register'));
+
+test('the register form states the password rules before anything is sent', async () => {
+  await openRegisterForm();
+  expect(screen.getByText(/At least 15 characters, or 8 or more with/)).toBeInTheDocument();
+});
+
+test('the register form asks for the password twice and sends nothing while the two differ', async () => {
+  await openRegisterForm();
+  fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'Correct-horse-1!' } });
+  fireEvent.change(screen.getByLabelText(/^Confirm password/), { target: { value: 'Correct-horse-2!' } });
+  expect(screen.getByText('Passwords do not match.')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Register' }));
+  expect(registered()).toBe(false);
+
+  fireEvent.change(screen.getByLabelText(/^Confirm password/), { target: { value: 'Correct-horse-1!' } });
+  expect(screen.queryByText('Passwords do not match.')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Register' }));
+  expect(await screen.findByText(/Registration successful/)).toBeInTheDocument();
+  const [, init] = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/register'))!;
+  expect(JSON.parse(init.body)).toEqual({ email: 'anna@example.com', password: 'Correct-horse-1!', username: 'anna' });
+});
