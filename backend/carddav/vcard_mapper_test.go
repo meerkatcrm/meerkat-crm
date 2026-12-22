@@ -629,6 +629,8 @@ func TestDeathDateIsExported(t *testing.T) {
 	// Not without a date, and not a date left over on a contact who is not marked deceased.
 	assert.Nil(t, ContactToVCard(&models.Contact{Firstname: "Hilde", IsDeceased: true}, "").Get(fieldDeathDate))
 	assert.Nil(t, ContactToVCard(&models.Contact{Firstname: "Hilde", DeceasedDate: "2026-10-12"}, "").Get(fieldDeathDate))
+	// Nor a stored date on a day that does not exist.
+	assert.Nil(t, ContactToVCard(&models.Contact{Firstname: "Hilde", IsDeceased: true, DeceasedDate: "2026-02-30"}, "").Get(fieldDeathDate))
 
 	// A DEATHDATE a client sent is not kept a second time among the unmapped properties.
 	assert.True(t, mappedVCardFields()[fieldDeathDate])

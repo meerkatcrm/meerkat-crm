@@ -176,7 +176,8 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 
 	// DEATHDATE (RFC 6474). Export only: the common clients have no field for it and
 	// drop it on save, so a card without it says nothing about the contact.
-	if contact.IsDeceased && contact.DeceasedDate != "" {
+	// As for BDAY, not one on a day that does not exist.
+	if contact.IsDeceased && models.IsBirthday(contact.DeceasedDate) {
 		card.SetValue(fieldDeathDate, contact.DeceasedDate)
 	}
 
