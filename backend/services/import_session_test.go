@@ -957,3 +957,142 @@ func TestImportResult_RejectInvalidRowLinksTheRowToItsError(t *testing.T) {
 		Row: 4, Name: "Dora", Reason: models.SkipReasonInvalid, Detail: "Invalid email format", Error: result.Errors[0],
 	}}, result.SkippedRows)
 }
+
+func TestImportSession_CSVUpdateKeepsAddressPartsTheFileLacks(t *testing.T) {
+	db := newImportSessionTestDB(t)
+	log := zerolog.Nop()
+	existing := models.Contact{
+		UserID: importOwner, Firstname: "Margit", Lastname: "Huber", Email: "margit@example.com",
+		Addresses: []models.ContactAddress{
+			{Type: "home", Street: "Lorettostraße 14", City: "Freiburg im Breisgau", Region: "Baden-Württemberg", Postal: "79100", Country: "Germany"},
+			{Type: "work", Street: "Seeweg 2", City: "Konstanz"},
+		},
+	}
+	require.NoError(t, db.Create(&existing).Error)
+
+	mgr := NewImportSessionManager()
+	sessionID := mgr.CreateCSVSession(importOwner, []string{"First", "Last", "Mail", "City"}, [][]string{{"Margit", "Huber", "margit@example.com", "Freiburg"}})
+	_, appErr := mgr.PreviewCSV(db, importOwner, models.ImportPreviewRequest{SessionID: sessionID, Mappings: append(
+		append([]models.ColumnMapping{}, csvImportMappings...), models.ColumnMapping{CSVColumn: "City", ContactField: "address_city"})})
+	require.Nil(t, appErr)
+
+	result, appErr := mgr.Confirm(db, importOwner, confirmRows(sessionID, "update"), &log)
+	require.Nil(t, appErr)
+	require.Equal(t, 1, result.Updated)
+
+	var stored models.Contact
+	require.NoError(t, db.First(&stored, existing.ID).Error)
+	assert.Equal(t, []models.ContactAddress{
+		{Type: "home", Street: "Lorettostraße 14", City: "Freiburg", Region: "Baden-Württemberg", Postal: "79100", Country: "Germany"},
+		{Type: "work", Street: "Seeweg 2", City: "Konstanz"},
+	}, stored.Addresses)
+	assert.Equal(t, "Lorettostraße 14, Freiburg, Baden-Württemberg, 79100, Germany", stored.Address)
+
+	var note models.Note
+	require.NoError(t, db.Where("contact_id = ?", existing.ID).First(&note).Error)
+	assert.Contains(t, note.Content, "→ Lorettostraße 14, Freiburg, Baden-Württemberg, 79100, Germany")
+}
+
+func TestImportSession_CSVUpdateKeepsEmailsAndPhonesTheFileLacks(t *testing.T) {
+	db := newImportSessionTestDB(t)
+	log := zerolog.Nop()
+	existing := models.Contact{
+		UserID: importOwner, Firstname: "Margit", Lastname: "Huber",
+		Emails: []models.ContactEmail{{Type: "home", Value: "margit@example.com"}, {Type: "work", Value: "m.huber@example.org"}},
+		Phones: []models.ContactPhone{{Type: "cell", Value: "+49 761 123456"}, {Type: "work", Value: "+49 761 999"}},
+		URLs:   []models.ContactURL{{Type: "home", Value: "https://margit.example.com"}},
+	}
+	require.NoError(t, db.Create(&existing).Error)
+
+	mgr := NewImportSessionManager()
+	sessionID := mgr.CreateCSVSession(importOwner, []string{"First", "Last", "Mail", "Phone", "Web"},
+		[][]string{{"Margit", "Huber", "M.Huber@example.org", "+49 30 555", "https://new.example.com"}})
+	_, appErr := mgr.PreviewCSV(db, importOwner, models.ImportPreviewRequest{SessionID: sessionID, Mappings: append(
+		append([]models.ColumnMapping{}, csvImportMappings...),
+		models.ColumnMapping{CSVColumn: "Phone", ContactField: "phone"},
+		models.ColumnMapping{CSVColumn: "Web", ContactField: "url"})})
+	require.Nil(t, appErr)
+
+	result, appErr := mgr.Confirm(db, importOwner, confirmRows(sessionID, "update"), &log)
+	require.Nil(t, appErr)
+	require.Equal(t, 1, result.Updated)
+
+	var stored models.Contact
+	require.NoError(t, db.First(&stored, existing.ID).Error)
+	assert.Equal(t, []string{"M.Huber@example.org", "margit@example.com"}, emailValues(stored.Emails),
+		"the file's e-mail comes first and is not kept twice; the other one stays")
+	assert.Equal(t, "M.Huber@example.org", stored.Email)
+	assert.Equal(t, "work", stored.Emails[0].Type, "a value the contact has keeps its type when the row has no label")
+	assert.Equal(t, []string{"+49 30 555", "+49 761 123456", "+49 761 999"}, phoneValues(stored.Phones))
+	assert.Len(t, stored.URLs, 2)
+}
+
+func emailValues(emails []models.ContactEmail) []string {
+	out := []string{}
+	for _, e := range emails {
+		out = append(out, e.Value)
+	}
+	return out
+}
+
+func phoneValues(phones []models.ContactPhone) []string {
+	out := []string{}
+	for _, p := range phones {
+		out = append(out, p.Value)
+	}
+	return out
+}
+
+func TestMergeCSVAddresses(t *testing.T) {
+	home := models.ContactAddress{Type: "home", Street: "Lorettostraße 14", City: "Freiburg im Breisgau", Postal: "79100"}
+	work := models.ContactAddress{Type: "work", Street: "Seeweg 2", City: "Konstanz"}
+	both := []models.ContactAddress{home, work}
+	at := func(indexes ...int) []csvAddressSlot {
+		slots := []csvAddressSlot{}
+		for _, i := range indexes {
+			slots = append(slots, csvAddressSlot{index: i})
+		}
+		return slots
+	}
+
+	moved := models.ContactAddress{Type: "home", Street: "Neue Str. 1", City: "Berlin"}
+	assert.Equal(t, []models.ContactAddress{moved, work}, mergeCSVAddresses(both, []models.ContactAddress{moved}, at(0)),
+		"another street is another address: it takes no parts of the old one")
+
+	assert.Equal(t, []models.ContactAddress{home, {Type: "work", Street: "Seeweg 2", City: "Radolfzell"}},
+		mergeCSVAddresses(both, []models.ContactAddress{{Type: "home", City: "Radolfzell"}}, at(1)),
+		"the row's only address belongs to its own slot, and without a label keeps the contact's type")
+
+	assert.Equal(t, []models.ContactAddress{home, {Type: "other", Street: "seeweg 2", City: "Konstanz"}},
+		mergeCSVAddresses(both, []models.ContactAddress{{Type: "other", Street: "seeweg 2"}}, []csvAddressSlot{{index: 0, labeled: true}}),
+		"a known street finds its address whatever the slot; a label the row has replaces the type")
+
+	assert.Equal(t, []models.ContactAddress{home, {Type: "work", Street: "Seeweg 2", City: "Allensbach"}, {Type: "home", City: "Radolfzell"}},
+		mergeCSVAddresses(both, []models.ContactAddress{{Type: "home", Street: "Seeweg 2", City: "Allensbach"}, {Type: "home", City: "Radolfzell"}}, at(0, 1)),
+		"two addresses of a row never land on one address of the contact")
+
+	// Slots beyond the contact's addresses: importing the same rows again adds nothing.
+	rows := []models.ContactAddress{moved, {Type: "home", City: "Radolfzell"}}
+	once := mergeCSVAddresses([]models.ContactAddress{home}, rows, at(2, 3))
+	assert.Equal(t, []models.ContactAddress{home, moved, {Type: "home", City: "Radolfzell"}}, once)
+	assert.Equal(t, once, mergeCSVAddresses(once, rows, at(2, 3)))
+}
+
+func TestCSVAddressSlots_SkipsGroupsTheRowLeavesEmpty(t *testing.T) {
+	headers := []string{"City 1", "Label 1", "City 2"}
+	mappings := []models.ColumnMapping{
+		{CSVColumn: "City 1", ContactField: "address_city", Group: 1},
+		{CSVColumn: "Label 1", ContactField: "address_label", Group: 1},
+		{CSVColumn: "City 2", ContactField: "address_city", Group: 2},
+	}
+	assert.Equal(t, []csvAddressSlot{{index: 1}}, csvAddressSlots(headers, []string{" ", "Home", "Konstanz"}, mappings))
+	assert.Equal(t, []csvAddressSlot{{index: 0, labeled: true}, {index: 1}}, csvAddressSlots(headers, []string{"Freiburg", "Home", "Konstanz"}, mappings))
+	assert.Len(t, BuildContactFromRow(1, headers, []string{" ", "Home", "Konstanz"}, mappings).Addresses, 1)
+
+	// Two columns with one header: the later one counts, as in BuildContactFromRow.
+	twice, city := []string{"City", "City"}, []models.ColumnMapping{{CSVColumn: "City", ContactField: "address_city"}}
+	assert.Len(t, csvAddressSlots(twice, []string{"", "Konstanz"}, city), 1)
+	assert.Len(t, BuildContactFromRow(1, twice, []string{"", "Konstanz"}, city).Addresses, 1)
+	assert.Empty(t, csvAddressSlots(twice, []string{"Konstanz", ""}, city))
+	assert.Empty(t, BuildContactFromRow(1, twice, []string{"Konstanz", ""}, city).Addresses)
+}
