@@ -591,6 +591,16 @@ func nextReminderTime(reminder models.Reminder, today time.Time) time.Time {
 		baseTime = remindAtUTC
 	}
 
+	// A schedule that runs on from its own date returns to its anchor day after a
+	// shorter month: Jan 31 -> Feb 28 -> Mar 31, and Feb 29 again in the next leap year.
+	// One that restarts from today has no day to return to.
+	anchored := func(next time.Time) time.Time {
+		if baseTime.Equal(remindAtUTC) {
+			return reminder.OnAnchorDay(next)
+		}
+		return next
+	}
+
 	switch reminder.Recurrence {
 	case "once":
 		// Will be deleted anyway
@@ -598,13 +608,13 @@ func nextReminderTime(reminder models.Reminder, today time.Time) time.Time {
 	case "weekly":
 		return baseTime.AddDate(0, 0, 7)
 	case "monthly":
-		return addMonths(baseTime, 1)
+		return anchored(addMonths(baseTime, 1))
 	case "quarterly":
-		return addMonths(baseTime, 3)
+		return anchored(addMonths(baseTime, 3))
 	case "six-months":
-		return addMonths(baseTime, 6)
+		return anchored(addMonths(baseTime, 6))
 	case "yearly":
-		return addYears(baseTime, 1)
+		return anchored(addYears(baseTime, 1))
 	default:
 		// If the recurrence type is unrecognized, return the original RemindAt
 		logger.Warn().Str("recurrence", reminder.Recurrence).Uint("reminder_id", reminder.ID).Msg("Unrecognized recurrence type")

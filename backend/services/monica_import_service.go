@@ -361,6 +361,7 @@ func mapMonicaReminder(mr monica.Reminder, now time.Time, birthdayMonthDay strin
 	reminder = models.Reminder{
 		Message:               truncateRunes(message, 500),
 		RemindAt:              nextRecurrenceOnOrAfter(remindAt, recurrence, now),
+		AnchorDay:             remindAt.Day(), // Monica's own date, which the step forward may have cut to a shorter month
 		Recurrence:            recurrence,
 		ByMail:                &byMail,
 		ReoccurFromCompletion: &reoccurFromCompletion,

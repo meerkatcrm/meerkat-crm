@@ -9,6 +9,7 @@ import (
 	"meerkat/models"
 	"meerkat/services"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -187,11 +188,23 @@ func createContactReminder(ctx context.Context, in *idReminderBodyInput) (*out[R
 		Message: in.Body.Message, ByMail: in.Body.ByMail, RemindAt: dayOf(in.Body.RemindAt),
 		Recurrence: in.Body.Recurrence, ReoccurFromCompletion: in.Body.ReoccurFromCompletion,
 	}
+	anchorLeapBirthday(&reminder, contact.Birthday)
 	if err := r.db.Create(&reminder).Error; err != nil {
 		logger.FromContext(r.c).Error().Err(err).Msg("Error saving reminder to database")
 		return nil, apperrors.ErrDatabase("Failed to save reminder").WithError(err)
 	}
 	return respond(ReminderSaved{Message: "Reminder created successfully", Reminder: toReminder(reminder)}), nil
+}
+
+// anchorLeapBirthday lets a yearly reminder on Feb 28 of a year without a Feb 29, for a
+// contact born on Feb 29, aim for the 29th: it is their birthday reminder, set in a
+// year that has no such day, and belongs on the 29th when a year has one.
+func anchorLeapBirthday(reminder *models.Reminder, birthday string) {
+	at := reminder.RemindAt.UTC()
+	if reminder.Recurrence == "yearly" && at.Month() == time.February && at.Day() == 28 &&
+		at.AddDate(0, 0, 1).Day() == 1 && strings.HasSuffix(birthday, "-02-29") {
+		reminder.AnchorDay = 29
+	}
 }
 
 func getReminder(ctx context.Context, in *idInput) (*out[Reminder], error) {
@@ -236,6 +249,14 @@ func updateReminder(ctx context.Context, in *idReminderBodyInput) (*out[Reminder
 			return nil, appErr
 		}
 		reminder.ContactID = in.Body.ContactID
+	}
+	// A date the user picked is the day they want, also Feb 28 after an anchor of 31.
+	if dateChanged {
+		reminder.AnchorDay = remindAt.UTC().Day()
+		var contact models.Contact
+		if reminder.ContactID != nil && r.db.Select("birthday").First(&contact, *reminder.ContactID).Error == nil {
+			anchorLeapBirthday(&reminder, contact.Birthday)
+		}
 	}
 
 	// Updates skips zero values, so the reset of email_sent needs a write of its own.
