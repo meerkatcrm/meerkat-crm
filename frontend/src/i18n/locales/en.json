@@ -330,6 +330,9 @@
       "circleConflict": "A circle can't be added and removed at once: {{circles}}",
       "setFields": "Set for every contact",
       "cityHelp": "Written to each contact's primary address; one is added if a contact has none",
+      "replaceExisting": "Replace values that contacts already have",
+      "keepExistingHelp": "A contact that already has a value in a field keeps it.",
+      "replaceWarning": "Every selected contact gets these values. What a contact had there before is lost.",
       "archiveLabel": "Archive",
       "noChange": "No change",
       "archive": "Archive",
@@ -339,7 +342,7 @@
       "apply_other": "Apply to {{count}} contacts",
       "success_one": "Updated {{count}} contact",
       "success_other": "Updated {{count}} contacts",
-      "noneChanged": "Nothing needed changing: the selected contacts already had these values"
+      "noneChanged": "Nothing was changed: the selected contacts already have these values, or kept a value of their own"
     }
   },
   "timeline": {

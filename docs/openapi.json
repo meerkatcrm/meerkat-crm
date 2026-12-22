@@ -1486,6 +1486,10 @@
               "null"
             ]
           },
+          "only_empty": {
+            "description": "Set a text field only on contacts that have no value in it.",
+            "type": "boolean"
+          },
           "organization": {
             "type": [
               "string",

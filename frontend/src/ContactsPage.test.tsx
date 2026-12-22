@@ -204,7 +204,7 @@ test('after a bulk edit the message says how many contacts changed, or that none
   fireEvent.click(screen.getByRole('checkbox', { name: 'Select all on this page' }));
   fireEvent.click(screen.getByRole('button', { name: 'Edit selected' }));
   fireEvent.click(screen.getByText('finish-0'));
-  expect(await screen.findByText(/Nothing needed changing/)).toBeInTheDocument();
+  expect(await screen.findByText(/Nothing was changed/)).toBeInTheDocument();
 });
 
 test('select all still applies when the page is turned while it collects', async () => {

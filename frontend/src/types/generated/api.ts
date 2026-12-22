@@ -2321,6 +2321,8 @@ export interface components {
             food_preference?: string | null;
             how_we_met?: string | null;
             job_title?: string | null;
+            /** @description Set a text field only on contacts that have no value in it. */
+            only_empty?: boolean;
             organization?: string | null;
             remove_circles?: string[] | null;
             role?: string | null;

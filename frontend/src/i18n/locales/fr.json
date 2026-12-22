@@ -330,6 +330,9 @@
       "circleConflict": "Un cercle ne peut pas être ajouté et retiré à la fois : {{circles}}",
       "setFields": "Définir pour chaque contact",
       "cityHelp": "Enregistrée dans l'adresse principale de chaque contact ; une adresse est ajoutée s'il n'en a pas",
+      "replaceExisting": "Remplacer les valeurs que les contacts ont déjà",
+      "keepExistingHelp": "Un contact qui a déjà une valeur dans un champ la conserve.",
+      "replaceWarning": "Chaque contact sélectionné reçoit ces valeurs. Ce qu'un contact y avait auparavant est perdu.",
       "archiveLabel": "Archive",
       "noChange": "Aucun changement",
       "archive": "Archiver",
@@ -339,7 +342,7 @@
       "apply_other": "Appliquer à {{count}} contacts",
       "success_one": "{{count}} contact mis à jour",
       "success_other": "{{count}} contacts mis à jour",
-      "noneChanged": "Rien à modifier : les contacts sélectionnés avaient déjà ces valeurs"
+      "noneChanged": "Rien n'a été modifié : les contacts sélectionnés ont déjà ces valeurs, ou ont conservé leur propre valeur"
     }
   },
   "timeline": {

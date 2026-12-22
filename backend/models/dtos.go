@@ -149,4 +149,8 @@ type ContactBulkUpdateInput struct {
 	City            *string `json:"city,omitempty" nullable:"true" validate:"omitempty,max=200"`
 
 	Archived *bool `json:"archived,omitempty" nullable:"true"`
+
+	// OnlyEmpty keeps the value a contact already has in a text field, and sets
+	// the field only where it is empty. Circles and archiving are not affected.
+	OnlyEmpty bool `json:"only_empty,omitempty" doc:"Set a text field only on contacts that have no value in it."`
 }

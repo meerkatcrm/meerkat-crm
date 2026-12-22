@@ -29,6 +29,7 @@ var bulkColumns = []string{
 type bulkTextField struct {
 	name  string
 	value *string
+	get   func(*models.Contact) string
 	set   func(*models.Contact, string)
 }
 
@@ -57,14 +58,14 @@ func bulkUpdateContacts(ctx context.Context, in *struct{ Body ContactBulkUpdateB
 	db, userID, input := r.db, r.userID, &in.Body.ContactBulkUpdateInput
 
 	fields := []bulkTextField{
-		{"how_we_met", input.HowWeMet, func(ct *models.Contact, v string) { ct.HowWeMet = v }},
-		{"food_preference", input.FoodPreference, func(ct *models.Contact, v string) { ct.FoodPreference = v }},
-		{"work_information", input.WorkInformation, func(ct *models.Contact, v string) { ct.WorkInformation = v }},
-		{"organization", input.Organization, func(ct *models.Contact, v string) { ct.Organization = v }},
-		{"department", input.Department, func(ct *models.Contact, v string) { ct.Department = v }},
-		{"job_title", input.JobTitle, func(ct *models.Contact, v string) { ct.JobTitle = v }},
-		{"role", input.Role, func(ct *models.Contact, v string) { ct.Role = v }},
-		{"city", input.City, setPrimaryCity},
+		{"how_we_met", input.HowWeMet, func(ct *models.Contact) string { return ct.HowWeMet }, func(ct *models.Contact, v string) { ct.HowWeMet = v }},
+		{"food_preference", input.FoodPreference, func(ct *models.Contact) string { return ct.FoodPreference }, func(ct *models.Contact, v string) { ct.FoodPreference = v }},
+		{"work_information", input.WorkInformation, func(ct *models.Contact) string { return ct.WorkInformation }, func(ct *models.Contact, v string) { ct.WorkInformation = v }},
+		{"organization", input.Organization, func(ct *models.Contact) string { return ct.Organization }, func(ct *models.Contact, v string) { ct.Organization = v }},
+		{"department", input.Department, func(ct *models.Contact) string { return ct.Department }, func(ct *models.Contact, v string) { ct.Department = v }},
+		{"job_title", input.JobTitle, func(ct *models.Contact) string { return ct.JobTitle }, func(ct *models.Contact, v string) { ct.JobTitle = v }},
+		{"role", input.Role, func(ct *models.Contact) string { return ct.Role }, func(ct *models.Contact, v string) { ct.Role = v }},
+		{"city", input.City, primaryCity, setPrimaryCity},
 	}
 
 	addCircles := cleanCircles(input.AddCircles)
@@ -119,9 +120,14 @@ func bulkUpdateContacts(ctx context.Context, in *struct{ Body ContactBulkUpdateB
 			before := bulkSnapshotOf(contact)
 			contact.Circles = applyCircleChanges(contact.Circles, addCircles, removeCircles)
 			for _, f := range fields {
-				if f.value != nil {
-					f.set(contact, strings.TrimSpace(*f.value))
+				if f.value == nil {
+					continue
 				}
+				// Asked to fill gaps only, a value the contact already has stays.
+				if input.OnlyEmpty && strings.TrimSpace(f.get(contact)) != "" {
+					continue
+				}
+				f.set(contact, strings.TrimSpace(*f.value))
 			}
 			if input.Archived != nil {
 				if *input.Archived && !contact.Archived {
@@ -223,6 +229,14 @@ func applyCircleChanges(circles, add, remove []string) []string {
 		}
 	}
 	return out
+}
+
+// primaryCity is the city of the contact's first address, the one setPrimaryCity writes.
+func primaryCity(contact *models.Contact) string {
+	if len(contact.Addresses) == 0 {
+		return ""
+	}
+	return contact.Addresses[0].City
 }
 
 // setPrimaryCity sets the city of the contact's first address, adding a home

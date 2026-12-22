@@ -330,6 +330,9 @@
       "circleConflict": "Un círculo no puede añadirse y quitarse a la vez: {{circles}}",
       "setFields": "Establecer para cada contacto",
       "cityHelp": "Se guarda en la dirección principal de cada contacto; se añade una si no tiene",
+      "replaceExisting": "Reemplazar los valores que los contactos ya tienen",
+      "keepExistingHelp": "Un contacto que ya tiene un valor en un campo lo conserva.",
+      "replaceWarning": "Cada contacto seleccionado recibe estos valores. Lo que un contacto tenía antes se pierde.",
       "archiveLabel": "Archivo",
       "noChange": "Sin cambios",
       "archive": "Archivar",
@@ -339,7 +342,7 @@
       "apply_other": "Aplicar a {{count}} contactos",
       "success_one": "{{count}} contacto actualizado",
       "success_other": "{{count}} contactos actualizados",
-      "noneChanged": "No había nada que cambiar: los contactos seleccionados ya tenían estos valores"
+      "noneChanged": "No se cambió nada: los contactos seleccionados ya tienen estos valores o conservaron su propio valor"
     }
   },
   "timeline": {
