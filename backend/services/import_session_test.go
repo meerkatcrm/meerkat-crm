@@ -957,3 +957,38 @@ func TestImportResult_RejectInvalidRowLinksTheRowToItsError(t *testing.T) {
 		Row: 4, Name: "Dora", Reason: models.SkipReasonInvalid, Detail: "Invalid email format", Error: result.Errors[0],
 	}}, result.SkippedRows)
 }
+
+func TestImportSession_CSVUpdateKeepsAddressPartsTheFileLacks(t *testing.T) {
+	db := newImportSessionTestDB(t)
+	log := zerolog.Nop()
+	existing := models.Contact{
+		UserID: importOwner, Firstname: "Margit", Lastname: "Huber", Email: "margit@example.com",
+		Addresses: []models.ContactAddress{
+			{Type: "home", Street: "Lorettostraße 14", City: "Freiburg im Breisgau", Region: "Baden-Württemberg", Postal: "79100", Country: "Germany"},
+			{Type: "work", Street: "Seeweg 2", City: "Konstanz"},
+		},
+	}
+	require.NoError(t, db.Create(&existing).Error)
+
+	mgr := NewImportSessionManager()
+	sessionID := mgr.CreateCSVSession(importOwner, []string{"First", "Last", "Mail", "City"}, [][]string{{"Margit", "Huber", "margit@example.com", "Freiburg"}})
+	_, appErr := mgr.PreviewCSV(db, importOwner, models.ImportPreviewRequest{SessionID: sessionID, Mappings: append(
+		append([]models.ColumnMapping{}, csvImportMappings...), models.ColumnMapping{CSVColumn: "City", ContactField: "address_city"})})
+	require.Nil(t, appErr)
+
+	result, appErr := mgr.Confirm(db, importOwner, confirmRows(sessionID, "update"), &log)
+	require.Nil(t, appErr)
+	require.Equal(t, 1, result.Updated)
+
+	var stored models.Contact
+	require.NoError(t, db.First(&stored, existing.ID).Error)
+	assert.Equal(t, []models.ContactAddress{
+		{Type: "home", Street: "Lorettostraße 14", City: "Freiburg", Region: "Baden-Württemberg", Postal: "79100", Country: "Germany"},
+		{Type: "work", Street: "Seeweg 2", City: "Konstanz"},
+	}, stored.Addresses)
+	assert.Equal(t, "Lorettostraße 14, Freiburg, Baden-Württemberg, 79100, Germany", stored.Address)
+
+	var note models.Note
+	require.NoError(t, db.Where("contact_id = ?", existing.ID).First(&note).Error)
+	assert.Contains(t, note.Content, "→ Lorettostraße 14, Freiburg, Baden-Württemberg, 79100, Germany")
+}

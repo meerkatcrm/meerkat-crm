@@ -1045,6 +1045,34 @@ func MergeImportedContact(existing *models.Contact, incoming *models.Contact) {
 	}
 }
 
+// MergeCSVAddresses lays the addresses of a CSV row over the contact's own, entry by
+// entry. A CSV address holds only the columns the file has, so a part it leaves empty
+// keeps the contact's value, and addresses beyond the row's stay. A vCard address is
+// complete and replaces the contact's instead (MergeImportedContact).
+func MergeCSVAddresses(existing, incoming []models.ContactAddress) []models.ContactAddress {
+	merged := slices.Clone(incoming)
+	for i := range merged {
+		if i >= len(existing) {
+			break
+		}
+		for _, part := range []struct{ in, old *string }{
+			{&merged[i].Street, &existing[i].Street},
+			{&merged[i].City, &existing[i].City},
+			{&merged[i].Region, &existing[i].Region},
+			{&merged[i].Postal, &existing[i].Postal},
+			{&merged[i].Country, &existing[i].Country},
+		} {
+			if strings.TrimSpace(*part.in) == "" {
+				*part.in = *part.old
+			}
+		}
+	}
+	if len(existing) > len(merged) {
+		merged = append(merged, existing[len(merged):]...)
+	}
+	return merged
+}
+
 // creates a note documenting what was changed during import
 func CreateMergeNote(db *gorm.DB, userID uint, contactID uint, original *models.Contact, newValues map[string]interface{}, importType string) error {
 	var changes []string

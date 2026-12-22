@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"maps"
 	"meerkat/carddav"
 	"meerkat/clock"
 	"meerkat/config"
@@ -309,7 +310,15 @@ func (m *ImportSessionManager) Confirm(db *gorm.DB, userID uint, req models.Impo
 					incoming = &csvContact
 				}
 
-				if err := CreateMergeNote(tx, userID, existing.ID, &existing, parsedWithAssignedCircles(preview.ParsedContact, &existing, incoming, assigned), importType); err != nil {
+				parsed := preview.ParsedContact
+				if !isVCFImport && len(incoming.Addresses) > 0 {
+					incoming.Addresses = MergeCSVAddresses(existing.Addresses, incoming.Addresses)
+					incoming.Address = models.FormatAddress(incoming.Addresses[0])
+					parsed = maps.Clone(parsed)
+					parsed["address"] = incoming.Address // the note records the merged address, not the row's fragment
+				}
+
+				if err := CreateMergeNote(tx, userID, existing.ID, &existing, parsedWithAssignedCircles(parsed, &existing, incoming, assigned), importType); err != nil {
 					log.Warn().Err(err).Uint("contact_id", existing.ID).Msg("Failed to create merge note")
 				}
 
