@@ -41,7 +41,8 @@ type VCFContactData struct {
 // names the sign in a first line "sep=;" when asked to. Otherwise it is the candidate
 // that splits the header line, outside quotes, into the most columns.
 func csvSeparator(data []byte) (rune, []byte) {
-	data = bytes.TrimPrefix(data, []byte("\ufeff"))
+	// The reader skips empty lines, so the header is the first line that is not one.
+	data = bytes.TrimLeft(bytes.TrimPrefix(data, []byte("\ufeff")), "\r\n")
 	line, rest, _ := bytes.Cut(data, []byte("\n"))
 	line = bytes.TrimRight(line, "\r")
 	if named, ok := bytes.CutPrefix(line, []byte("sep=")); ok && len(named) == 1 && bytes.ContainsAny(named, ",;\t") {

@@ -216,8 +216,9 @@ func TestParseCSVFindsTheSeparator(t *testing.T) {
 		"tab":       "First Name\tLast Name\tEmail\nMargit\tHuber, geb. Stein\tmargit@example.com\n",
 		"with BOM":  "\ufeffFirst Name;Last Name;Email\nMargit;Huber, geb. Stein;margit@example.com\n",
 		// A header that holds the other sign inside quotes is still split on the real one.
-		"quoted header": "\"First Name\";\"Last Name\";\"Email, private\"\nMargit;Huber, geb. Stein;margit@example.com\n",
-		"sep line":      "sep=;\nFirst Name;Last Name;Email\nMargit;Huber, geb. Stein;margit@example.com\n",
+		"quoted header":    "\"First Name\";\"Last Name\";\"Email, private\"\nMargit;Huber, geb. Stein;margit@example.com\n",
+		"empty line first": "\r\nFirst Name;Last Name;Email\r\nMargit;Huber, geb. Stein;margit@example.com\r\n",
+		"sep line":         "sep=;\nFirst Name;Last Name;Email\nMargit;Huber, geb. Stein;margit@example.com\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			headers, rows, err := ParseCSV(strings.NewReader(file))
