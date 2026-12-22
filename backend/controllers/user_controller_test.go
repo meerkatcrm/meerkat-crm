@@ -740,3 +740,26 @@ func TestChangePassword_RefusedInDemoMode(t *testing.T) {
 	require.NoError(t, db.First(&stored, user.ID).Error)
 	assert.Equal(t, hash, stored.Password)
 }
+
+func TestCardDAVDeceasedSetting(t *testing.T) {
+	db, router := setupRouter()
+	mountContacts(router)
+	stored := func() bool {
+		var user models.User
+		require.NoError(t, db.First(&user).Error)
+		return user.CardDAVHideDeceased
+	}
+
+	assert.False(t, stored(), "deceased contacts sync unless the user turns it off")
+	w := doJSON(t, router, http.MethodPatch, "/users/carddav-deceased", map[string]any{"hide_deceased": true})
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.JSONEq(t, `{"hide_deceased":true}`, w.Body.String())
+	assert.True(t, stored())
+
+	// A body without the value is refused; it must not read as "off".
+	assert.Equal(t, http.StatusBadRequest, doJSON(t, router, http.MethodPatch, "/users/carddav-deceased", map[string]any{}).Code)
+	assert.True(t, stored())
+
+	assert.Equal(t, http.StatusOK, doJSON(t, router, http.MethodPatch, "/users/carddav-deceased", map[string]any{"hide_deceased": false}).Code)
+	assert.False(t, stored())
+}

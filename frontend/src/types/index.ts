@@ -21,6 +21,8 @@ export interface User {
   self_contact_id?: number | null;
   // Whether the MCP endpoint answers the user's API tokens. Off by default.
   mcp_enabled?: boolean;
+  // Whether the built-in CardDAV server leaves deceased contacts out. Off by default.
+  carddav_hide_deceased?: boolean;
 }
 
 /**

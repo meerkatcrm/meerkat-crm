@@ -461,23 +461,28 @@ func (b *Backend) DeleteAddressObject(ctx context.Context, urlPath string) error
 	})
 }
 
-// circleFilter is the user's choice of which contacts CardDAV clients see
+// circleFilter is the user's choice of which contacts CardDAV clients see: those of
+// some circles, and with or without the deceased.
 type circleFilter struct {
-	mode    string
-	circles []string
+	mode         string
+	circles      []string
+	hideDeceased bool
 }
 
 func (f *circleFilter) matches(contact *models.Contact) bool {
+	if f.hideDeceased && contact.IsDeceased {
+		return false
+	}
 	return models.CircleFilterMatches(f.mode, f.circles, contact.Circles)
 }
 
 // loadCircleFilter reads the user's CardDAV circle filter settings
 func loadCircleFilter(db *gorm.DB, userID uint) (*circleFilter, error) {
 	var user models.User
-	if err := db.Select("id", "carddav_circle_mode", "carddav_circles").First(&user, userID).Error; err != nil {
+	if err := db.Select("id", "carddav_circle_mode", "carddav_circles", "carddav_hide_deceased").First(&user, userID).Error; err != nil {
 		return nil, err
 	}
-	return &circleFilter{mode: user.CardDAVCircleMode, circles: user.CardDAVCircles}, nil
+	return &circleFilter{mode: user.CardDAVCircleMode, circles: user.CardDAVCircles, hideDeceased: user.CardDAVHideDeceased}, nil
 }
 
 // getCircleFilter returns the filter cached for this request, loading it on first

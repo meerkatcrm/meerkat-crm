@@ -25,6 +25,8 @@ type User struct {
 	// See CircleFilterMatches.
 	CardDAVCircleMode string   `gorm:"column:carddav_circle_mode;default:'all'" json:"carddav_circle_mode"`
 	CardDAVCircles    []string `gorm:"column:carddav_circles;type:text;serializer:json" json:"carddav_circles"`
+	// CardDAVHideDeceased leaves deceased contacts out of what CardDAV clients see.
+	CardDAVHideDeceased bool `gorm:"column:carddav_hide_deceased;default:false" json:"carddav_hide_deceased"`
 	// Limits which contacts appear in upcoming birthdays. See GetUpcomingBirthdays.
 	BirthdayCircleMode     string   `gorm:"column:birthday_circle_mode;default:'all'" json:"birthday_circle_mode"`
 	BirthdayCircles        []string `gorm:"column:birthday_circles;type:text;serializer:json" json:"birthday_circles"`

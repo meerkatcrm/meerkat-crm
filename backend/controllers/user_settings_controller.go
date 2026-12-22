@@ -66,6 +66,11 @@ func RegisterUserSettingsOperations(a huma.API) {
 		Security:    []map[string][]string{{"sessionCookie": {}}},
 	}, updateMCP)
 	api.Register(a, huma.Operation{
+		OperationID: "update-carddav-deceased", Method: http.MethodPatch, Path: "/users/carddav-deceased",
+		Summary: "Set whether the CardDAV server leaves deceased contacts out", Tags: tags,
+		Description: "While on, a deceased contact is not in the address book the user's devices sync, and a device that has it removes it at its next sync. The contact stays in Meerkat.",
+	}, updateCardDAVDeceased)
+	api.Register(a, huma.Operation{
 		OperationID: "set-self-contact", Method: http.MethodPut, Path: "/users/self-contact",
 		Summary: "Mark a contact as the user themself", Tags: tags,
 		Description: "There is one such contact at most: marking one takes the mark off any other.",
@@ -105,6 +110,7 @@ type CurrentUser struct {
 	HideEmptyContactFields bool      `json:"hide_empty_contact_fields"`
 	SelfContactID          *uint     `json:"self_contact_id" nullable:"true" doc:"The contact marked as the user themself"`
 	MCPEnabled             bool      `json:"mcp_enabled" doc:"Whether the MCP endpoint answers the user's API tokens"`
+	CardDAVHideDeceased    bool      `json:"carddav_hide_deceased" doc:"Whether the built-in CardDAV server leaves deceased contacts out"`
 	DemoMode               bool      `json:"demo_mode" doc:"The server refuses uploads and password changes in demo mode"`
 }
 
@@ -135,8 +141,8 @@ func getCurrentUser(ctx context.Context, _ *struct{}) (*out[CurrentUser], error)
 		IsAdmin: user.IsAdmin, CreatedAt: user.CreatedAt, UpdatedAt: user.UpdatedAt,
 		CustomFieldNames: mapSlice(user.CustomFieldNames, same), EnabledContactFields: user.EnabledContactFields,
 		HideEmptyContactFields: user.HideEmptyContactFields, SelfContactID: user.SelfContactID,
-		MCPEnabled: user.MCPEnabled,
-		DemoMode:   r.cfg().DemoMode,
+		MCPEnabled: user.MCPEnabled, CardDAVHideDeceased: user.CardDAVHideDeceased,
+		DemoMode: r.cfg().DemoMode,
 	}), nil
 }
 
@@ -361,6 +367,29 @@ func updateMCP(ctx context.Context, in *struct{ Body MCPBody }) (*out[MCPSaved],
 		return nil, err
 	}
 	return respond(MCPSaved{MCPEnabled: in.Body.MCPEnabled}), nil
+}
+
+// CardDAVDeceasedBody is the request body that sets whether the built-in CardDAV server
+// leaves deceased contacts out of the address book it shows the user's devices.
+type CardDAVDeceasedBody struct {
+	api.AcceptUnknownFields
+	HideDeceased bool `json:"hide_deceased"`
+}
+
+// CardDAVDeceasedSaved is the response to setting it.
+type CardDAVDeceasedSaved struct {
+	HideDeceased bool `json:"hide_deceased"`
+}
+
+func updateCardDAVDeceased(ctx context.Context, in *struct{ Body CardDAVDeceasedBody }) (*out[CardDAVDeceasedSaved], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := updateOwnColumns(r, map[string]any{"carddav_hide_deceased": in.Body.HideDeceased}); err != nil {
+		return nil, err
+	}
+	return respond(CardDAVDeceasedSaved{HideDeceased: in.Body.HideDeceased}), nil
 }
 
 // SelfContactBody is the request body that marks a contact as the user themself.

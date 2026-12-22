@@ -973,7 +973,9 @@
       "allCirclesUnused": "Plus aucun contact n'appartient à ces cercles, vos appareils n'afficheraient donc aucun contact.",
       "includeNewContactsHint": "Les contacts créés sur un appareil sont enregistrés dans Meerkat, mais disparaissent de l'appareil à la synchronisation suivante, sauf si vous les ajoutez à l'un de ces cercles.",
       "removalHint": "Les contacts qui sortent du filtre sont supprimés uniquement de vos appareils. Supprimer un contact synchronisé sur un appareil le supprime toujours aussi dans Meerkat.",
-      "save": "Enregistrer le filtre"
+      "save": "Enregistrer le filtre",
+      "hideDeceased": "Exclure les contacts décédés",
+      "hideDeceasedHint": "Les contacts décédés restent dans Meerkat et sont retirés de vos appareils à la prochaine synchronisation."
     },
     "about": {
       "title": "À propos de Meerkat CRM",

@@ -216,3 +216,32 @@ func serveCardDAV(t *testing.T, db *gorm.DB, method, path, body string) *httptes
 	router.ServeHTTP(w, req)
 	return w
 }
+
+// With the setting on, a deceased contact is out of the address book like one outside
+// the circle filter: not listed, not served, and a device cannot delete it.
+func TestDeceasedContactsAreLeftOutOnRequest(t *testing.T) {
+	b, ctx, db := setupCircleFilterBackend(t, models.CircleFilterAll, nil)
+	if err := db.Model(&models.Contact{}).Where("vcard_uid = ?", "fam").Update("is_deceased", true).Error; err != nil {
+		t.Fatalf("mark deceased: %v", err)
+	}
+	if got := listedUIDs(t, b, ctx); len(got) != 3 {
+		t.Fatalf("setting off: listed %v, want all three", got)
+	}
+
+	if err := db.Model(&models.User{}).Where("username = ?", "tester").Update("carddav_hide_deceased", true).Error; err != nil {
+		t.Fatalf("turn setting on: %v", err)
+	}
+	if got := listedUIDs(t, b, ctx); len(got) != 2 || got[0] != "none" || got[1] != "work" {
+		t.Fatalf("setting on: listed %v, want [none work]", got)
+	}
+	for _, method := range []string{http.MethodGet, http.MethodDelete} {
+		if code := serveCardDAV(t, db, method, "/carddav/addressbooks/tester/contacts/fam.vcf", "").Code; code != http.StatusNotFound {
+			t.Fatalf("%s deceased contact: got %d, want 404", method, code)
+		}
+	}
+	var count int64
+	db.Model(&models.Contact{}).Where("vcard_uid = ?", "fam").Count(&count)
+	if count != 1 {
+		t.Fatalf("the deceased contact was deleted")
+	}
+}

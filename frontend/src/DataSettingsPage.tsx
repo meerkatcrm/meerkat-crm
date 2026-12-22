@@ -23,6 +23,7 @@ import IcsFeedSettings from './components/IcsFeedSettings';
 import ImmichSettings from './components/ImmichSettings';
 import PhoneIphoneIcon from '@mui/icons-material/PhoneIphone';
 import CircleFilterSettings from './components/CircleFilterSettings';
+import CardDavDeceasedSetting from './components/CardDavDeceasedSetting';
 import MonicaImportDialog from './components/MonicaImportDialog';
 import ImportDataDialog from './components/ImportDataDialog';
 
@@ -87,7 +88,9 @@ export default function DataSettingsPage() {
 
       <ContactSyncSettings />
 
-      <CircleFilterSettings filter="carddav" icon={<PhoneIphoneIcon fontSize="inherit" />} />
+      <CircleFilterSettings filter="carddav" icon={<PhoneIphoneIcon fontSize="inherit" />}>
+        <CardDavDeceasedSetting />
+      </CircleFilterSettings>
 
       <ImmichSettings />
 
