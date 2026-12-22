@@ -155,12 +155,15 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 	// 1604 with X-APPLE-OMIT-YEAR. That is a valid 3.0 date for every client, and
 	// one that ignores the parameter still round-trips: 1604 is read back as "no
 	// year" (see normalizeBirthday).
-	if md, ok := strings.CutPrefix(contact.Birthday, "--"); ok {
+	// A stored date on a day that does not exist is left out: clients refuse or misread it.
+	switch md, yearless := strings.CutPrefix(contact.Birthday, "--"); {
+	case !models.IsBirthday(contact.Birthday):
+	case yearless:
 		card.Set(vcard.FieldBirthday, &vcard.Field{
 			Value:  appleOmitYear + "-" + md,
 			Params: vcard.Params{"X-APPLE-OMIT-YEAR": {appleOmitYear}},
 		})
-	} else if contact.Birthday != "" {
+	default:
 		card.SetValue(vcard.FieldBirthday, contact.Birthday)
 	}
 
@@ -1094,7 +1097,10 @@ func normalizeBirthday(f *vcard.Field) string {
 	if m[1] == "--" || m[1] == appleOmitYear || f.Params.Get("X-APPLE-OMIT-YEAR") != "" {
 		year = "--"
 	}
-	return year + m[2] + "-" + m[3]
+	if date := year + m[2] + "-" + m[3]; models.IsBirthday(date) {
+		return date
+	}
+	return ""
 }
 
 // mappedVCardFields lists the vCard property names that map to dedicated Contact

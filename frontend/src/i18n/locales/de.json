@@ -349,7 +349,7 @@
     "email": "E-Mail",
     "phone": "Telefon",
     "birthday": "Geburtstag",
-    "birthdayError": "Ungültiges Datumsformat. Überprüfen Sie Ihre Datumsformat-Einstellung.",
+    "birthdayError": "Ungültiges Datum. Überprüfen Sie das Datum und Ihre Datumsformat-Einstellung.",
     "birthdayReminder": "Geburtstagserinnerung",
     "deceased": "Verstorben",
     "deceasedDate": "Todesdatum",

@@ -1239,3 +1239,29 @@ func TestToContact_ReturnsEverySelectableField(t *testing.T) {
 		assert.NotContains(t, []string{"", `""`, "null", "false", "0", "[]", "{}"}, got, "%s is not returned", field)
 	}
 }
+
+func TestContact_RefusesABirthdayThatDoesNotExist(t *testing.T) {
+	db, router, userID := setupEmploymentPut(t)
+	nextYear := strconv.Itoa(time.Now().Year()+1) + "-01-01"
+
+	for _, birthday := range []string{"1990-02-30", "--04-31", "1991-02-29", "tomorrow"} {
+		w := doJSON(t, router, http.MethodPost, "/contacts", map[string]string{"firstname": "Ada", "birthday": birthday})
+		assert.Equal(t, http.StatusBadRequest, w.Code, birthday)
+	}
+	// One in the future is fine: an expected date of birth.
+	for _, birthday := range []string{"1990-02-28", "1992-02-29", "--02-29", nextYear, ""} {
+		w := doJSON(t, router, http.MethodPost, "/contacts", map[string]string{"firstname": "Ada", "birthday": birthday})
+		assert.Equal(t, http.StatusCreated, w.Code, birthday+": "+w.Body.String())
+	}
+	w := doJSON(t, router, http.MethodPost, "/contacts", map[string]string{"firstname": "Ada", "anniversary": "2010-06-31"})
+	assert.Equal(t, http.StatusBadRequest, w.Code, "anniversary")
+
+	// A date that an import stored before stays editable around: only a new value is checked.
+	contact := models.Contact{UserID: userID, Firstname: "Old", Birthday: "1990-02-30"}
+	require.NoError(t, db.Create(&contact).Error)
+	path := "/contacts/" + strconv.Itoa(int(contact.ID))
+	w = doJSON(t, router, http.MethodPut, path, map[string]string{"firstname": "Older", "birthday": "1990-02-30"})
+	assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	w = doJSON(t, router, http.MethodPut, path, map[string]string{"firstname": "Older", "birthday": "1990-02-31"})
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+}

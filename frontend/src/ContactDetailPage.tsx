@@ -375,12 +375,6 @@ function ContactDetail() {
     }
   };
 
-  const validateBirthday = (value: string): boolean => {
-    if (!value || value.trim() === '') return true;
-    // Try to parse the birthday input - if it returns null, it's invalid
-    const parsed = parseBirthdayInput(value);
-    return parsed !== null;
-  };
 
   const handleEditStart = (field: string, currentValue: string) => {
     setEditingField(field);
@@ -405,13 +399,13 @@ function ContactDetail() {
     let valueToSave = editValue;
 
     if (field === 'birthday' || field === 'anniversary') {
-      if (!validateBirthday(editValue)) {
+      // Convert from display format to ISO format for storage
+      const parsed = parseBirthdayInput(editValue);
+      if (parsed === null) {
         setValidationError(t('contactDetail.birthdayError'));
         return;
       }
-      // Convert from display format to ISO format for storage
-      const parsed = parseBirthdayInput(editValue);
-      valueToSave = parsed || '';
+      valueToSave = parsed;
     }
 
     // Handle custom fields
