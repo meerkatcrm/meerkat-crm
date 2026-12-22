@@ -96,3 +96,12 @@ export async function updateContactFieldDisplay(hideEmpty: boolean): Promise<boo
   });
   return data?.hide_empty_contact_fields ?? hideEmpty;
 }
+
+export async function updateMcpEnabled(enabled: boolean): Promise<boolean> {
+  const data = await apiJson<Schemas['MCPSaved'] | undefined>('/users/mcp', {
+    method: 'PATCH',
+    body: JSON.stringify({ mcp_enabled: enabled }),
+    errorMessage: 'Unable to update the MCP server setting.',
+  });
+  return data?.mcp_enabled ?? enabled;
+}

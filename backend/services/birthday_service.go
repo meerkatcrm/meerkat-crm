@@ -28,6 +28,37 @@ func contactBirthdayName(c models.Contact) string {
 // GetUpcomingBirthdays fetches upcoming birthdays for a specific user
 // Returns birthdays sorted by days until birthday, with smart limits
 func GetUpcomingBirthdays(db *gorm.DB, userID uint, now time.Time) ([]models.Birthday, error) {
+	birthdays, err := BirthdaysThisAndNextMonth(db, userID, now)
+	if err != nil {
+		return nil, err
+	}
+
+	// Apply limit: max 5, but include all birthdays within 2 weeks
+	const maxResults = 5
+	const twoWeeksDays = 14
+
+	resultCount := 0
+	for i, b := range birthdays {
+		days := DaysUntilBirthday(b.Birthday, now)
+		if days <= twoWeeksDays {
+			resultCount = i + 1
+		} else if resultCount < maxResults {
+			resultCount = i + 1
+		} else {
+			break
+		}
+	}
+
+	if resultCount < len(birthdays) {
+		birthdays = birthdays[:resultCount]
+	}
+
+	return birthdays, nil
+}
+
+// BirthdaysThisAndNextMonth returns every birthday of the user's contacts and their
+// relatives from today to the end of next month, soonest first.
+func BirthdaysThisAndNextMonth(db *gorm.DB, userID uint, now time.Time) ([]models.Birthday, error) {
 	currentDay := now.Format("02")
 	currentMonth := now.Format("01")
 	// Use first day of next month to avoid overflow when current day doesn't exist in next month
@@ -140,26 +171,6 @@ func GetUpcomingBirthdays(db *gorm.DB, userID uint, now time.Time) ([]models.Bir
 		daysB := DaysUntilBirthday(b.Birthday, now)
 		return daysA - daysB
 	})
-
-	// Apply limit: max 5, but include all birthdays within 2 weeks
-	const maxResults = 5
-	const twoWeeksDays = 14
-
-	resultCount := 0
-	for i, b := range birthdays {
-		days := DaysUntilBirthday(b.Birthday, now)
-		if days <= twoWeeksDays {
-			resultCount = i + 1
-		} else if resultCount < maxResults {
-			resultCount = i + 1
-		} else {
-			break
-		}
-	}
-
-	if resultCount < len(birthdays) {
-		birthdays = birthdays[:resultCount]
-	}
 
 	return birthdays, nil
 }

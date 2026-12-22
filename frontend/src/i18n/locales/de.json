@@ -522,6 +522,13 @@
     "copied": "Kopiert!",
     "done": "Fertig, ich habe sie gespeichert"
   },
+  "mcp": {
+    "title": "MCP-Server (KI-Assistenten)",
+    "description": "Damit kann ein KI-Assistent wie Claude über das Model Context Protocol deine Kontakte nachschlagen und Notizen, Aktivitäten und Erinnerungen anlegen. Seine Werkzeuge können nichts löschen, das API-Token, das du ihm gibst, hat aber vollen Zugriff auf dein Konto. Gib es nur einem Assistenten, dem du vertraust. Aus, bis du es einschaltest.",
+    "enable": "KI-Assistenten dürfen sich verbinden",
+    "urlLabel": "Server-URL",
+    "tokenHint": "Trage diese URL in deinem Assistenten als HTTP-MCP-Server ein und gib ihm eines der API-Tokens unten als Bearer-Token. Wird das Token widerrufen, hat der Assistent keinen Zugriff mehr."
+  },
   "immich": {
     "title": "Immich",
     "description": "Verbinde deine Immich-Fotobibliothek. Kontakte werden über den Namen mit den Personen verknüpft, die Immich in deinen Fotos erkennt, und übernehmen deren Gesichtsbild und Geburtstag, wenn sie selbst keinen haben. Meerkat synchronisiert außerdem regelmäßig von selbst.",

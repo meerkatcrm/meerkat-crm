@@ -522,6 +522,13 @@
     "copied": "Copied!",
     "done": "Done, I saved it"
   },
+  "mcp": {
+    "title": "MCP server (AI assistants)",
+    "description": "Lets an AI assistant such as Claude look up your contacts and add notes, activities and reminders through the Model Context Protocol. Its tools cannot delete anything, but the API token you give it has full access to your account, so give it only to an assistant you trust. Off until you turn it on.",
+    "enable": "Allow AI assistants to connect",
+    "urlLabel": "Server URL",
+    "tokenHint": "Add this URL to your assistant as an HTTP MCP server and give it one of the API tokens below as the Bearer token. Revoking the token cuts the assistant off."
+  },
   "immich": {
     "title": "Immich",
     "description": "Connect your Immich photo library. Contacts are linked to the people Immich recognises in your photos by name, and take over their face picture and birthday where they have none. Meerkat also syncs by itself at regular intervals.",

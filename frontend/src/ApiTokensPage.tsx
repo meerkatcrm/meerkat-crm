@@ -36,6 +36,7 @@ import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import { getApiTokens, createApiToken, revokeApiToken, ApiToken, ApiTokenCreateResponse } from './api/apiTokens';
 import { useSnackbar } from './context/SnackbarContext';
 import WebhooksSettings from './components/WebhooksSettings';
+import McpSettings from './components/McpSettings';
 
 export default function ApiTokensPage() {
   const { t } = useTranslation();
@@ -132,6 +133,8 @@ export default function ApiTokensPage() {
       </Typography>
 
       <WebhooksSettings />
+
+      <McpSettings />
 
       <Card sx={{ mb: 2 }}>
         <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
