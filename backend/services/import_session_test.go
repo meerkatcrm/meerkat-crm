@@ -1023,6 +1023,10 @@ func TestImportSession_CSVUpdateKeepsEmailsAndPhonesTheFileLacks(t *testing.T) {
 		"the file's e-mail comes first and is not kept twice; the other one stays")
 	assert.Equal(t, "M.Huber@example.org", stored.Email)
 	assert.Equal(t, "work", stored.Emails[0].Type, "a value the contact has keeps its type when the row has no label")
+
+	labelled := models.Contact{Emails: []models.ContactEmail{{Type: "home", Value: "m.huber@example.org"}}}
+	KeepCSVUnlistedValues(&existing, &labelled, csvRowLabels{emails: []bool{true}})
+	assert.Equal(t, "home", labelled.Emails[0].Type, "a label the row has wins, also when it equals the default type")
 	assert.Equal(t, []string{"+49 30 555", "+49 761 123456", "+49 761 999"}, phoneValues(stored.Phones))
 	assert.Len(t, stored.URLs, 2)
 }
@@ -1078,21 +1082,23 @@ func TestMergeCSVAddresses(t *testing.T) {
 	assert.Equal(t, once, mergeCSVAddresses(once, rows, at(2, 3)))
 }
 
-func TestCSVAddressSlots_SkipsGroupsTheRowLeavesEmpty(t *testing.T) {
-	headers := []string{"City 1", "Label 1", "City 2"}
+func TestBuildContactFromRow_LabelsSayWhatTheRowLabelled(t *testing.T) {
+	headers := []string{"City 1", "Label 1", "City 2", "Mail", "Mail Label", "Phone"}
 	mappings := []models.ColumnMapping{
 		{CSVColumn: "City 1", ContactField: "address_city", Group: 1},
 		{CSVColumn: "Label 1", ContactField: "address_label", Group: 1},
 		{CSVColumn: "City 2", ContactField: "address_city", Group: 2},
+		{CSVColumn: "Mail", ContactField: "email"},
+		{CSVColumn: "Mail Label", ContactField: "email_label"},
+		{CSVColumn: "Phone", ContactField: "phone"},
 	}
-	assert.Equal(t, []csvAddressSlot{{index: 1}}, csvAddressSlots(headers, []string{" ", "Home", "Konstanz"}, mappings))
-	assert.Equal(t, []csvAddressSlot{{index: 0, labeled: true}, {index: 1}}, csvAddressSlots(headers, []string{"Freiburg", "Home", "Konstanz"}, mappings))
-	assert.Len(t, BuildContactFromRow(1, headers, []string{" ", "Home", "Konstanz"}, mappings).Addresses, 1)
 
-	// Two columns with one header: the later one counts, as in BuildContactFromRow.
-	twice, city := []string{"City", "City"}, []models.ColumnMapping{{CSVColumn: "City", ContactField: "address_city"}}
-	assert.Len(t, csvAddressSlots(twice, []string{"", "Konstanz"}, city), 1)
-	assert.Len(t, BuildContactFromRow(1, twice, []string{"", "Konstanz"}, city).Addresses, 1)
-	assert.Empty(t, csvAddressSlots(twice, []string{"Konstanz", ""}, city))
-	assert.Empty(t, BuildContactFromRow(1, twice, []string{"Konstanz", ""}, city).Addresses)
+	contact, labels := buildContactFromRow(1, headers, []string{" ", "Home", "Konstanz", "m@example.com", "Home", "+49 30 555"}, mappings)
+	assert.Len(t, contact.Addresses, 1)
+	assert.Equal(t, []csvAddressSlot{{index: 1}}, labels.addresses, "an empty group builds no address but keeps its place")
+	assert.Equal(t, []bool{true}, labels.emails, "a label that equals the default type is still a label")
+	assert.Equal(t, []bool{false}, labels.phones)
+
+	_, labels = buildContactFromRow(1, headers, []string{"Freiburg", "Home", "Konstanz", "", "", ""}, mappings)
+	assert.Equal(t, []csvAddressSlot{{index: 0, labeled: true}, {index: 1}}, labels.addresses)
 }
