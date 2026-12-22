@@ -456,12 +456,18 @@ func extractEvents(cal *ical.Calendar, windowStart, windowEnd time.Time) []calen
 		if start := icalEvent.Props.Get(ical.PropDateTimeStart); feedZone != nil && start != nil && strings.HasSuffix(start.Value, "Z") {
 			zone = feedZone
 		}
-		event.Date, event.at = wallClock(date, zone), date.UTC()
 		var length time.Duration
 		if end, err := icalEvent.DateTimeEnd(time.UTC); err == nil && end.After(date) {
 			length = end.Sub(date)
 		}
-		event.EndDate = lastDay(event.Date, length)
+		// at places an event that starts at the given moment. Its length is measured on the
+		// zone's clock too, where a day with a change of daylight saving time is still a day.
+		at := func(e calendarEvent, start time.Time) calendarEvent {
+			e.Date, e.at = wallClock(start, zone), start.UTC()
+			e.EndDate = lastDay(e.Date, wallClock(start.Add(length), zone).Sub(e.Date))
+			return e
+		}
+		event = at(event, date)
 
 		if ridProp := icalEvent.Props.Get(ical.PropRecurrenceID); ridProp != nil {
 			rid, err := ridProp.DateTime(time.UTC)
@@ -493,9 +499,7 @@ func extractEvents(cal *ical.Calendar, windowStart, windowEnd time.Time) []calen
 			if _, replaced := overridden[uid][occurrenceKey(occurrence)]; replaced {
 				continue
 			}
-			instance := event
-			instance.Date, instance.at = wallClock(occurrence, zone), occurrence.UTC()
-			instance.EndDate = lastDay(instance.Date, length)
+			instance := at(event, occurrence)
 			instance.UID = occurrenceUID(uid, occurrence)
 			add(instance)
 		}

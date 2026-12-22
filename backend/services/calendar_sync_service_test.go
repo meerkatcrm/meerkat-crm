@@ -648,6 +648,11 @@ func TestExtractEventsDatesAnEventOnItsLocalDay(t *testing.T) {
 	require.NotNil(t, events["trip"].EndDate)
 	assert.Equal(t, "2026-09-27", events["trip"].EndDate.Format(time.DateOnly))
 
+	// The clocks go back on 25.10., which makes the event an hour longer; it still ends with the 26th.
+	autumn := parse("", event("autumn", "DTSTART;TZID=Europe/Berlin:20261024T003000\nDTEND;TZID=Europe/Berlin:20261027T000000"))["autumn"]
+	require.NotNil(t, autumn.EndDate)
+	assert.Equal(t, "2026-10-26", autumn.EndDate.Format(time.DateOnly))
+
 	// A feed that writes its times in UTC names the zone they are meant in.
 	utc := parse("X-WR-TIMEZONE:Europe/Berlin\n", event("night", "DTSTART:20260924T223000Z")+event("floating", "DTSTART:20260925T003000"))
 	assert.Equal(t, "2026-09-25", day(utc["night"]))
