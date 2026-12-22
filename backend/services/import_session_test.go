@@ -1045,18 +1045,36 @@ func phoneValues(phones []models.ContactPhone) []string {
 func TestMergeCSVAddresses(t *testing.T) {
 	home := models.ContactAddress{Type: "home", Street: "Lorettostraße 14", City: "Freiburg im Breisgau", Postal: "79100"}
 	work := models.ContactAddress{Type: "work", Street: "Seeweg 2", City: "Konstanz"}
+	both := []models.ContactAddress{home, work}
+	at := func(indexes ...int) []csvAddressSlot {
+		slots := []csvAddressSlot{}
+		for _, i := range indexes {
+			slots = append(slots, csvAddressSlot{index: i})
+		}
+		return slots
+	}
 
 	moved := models.ContactAddress{Type: "home", Street: "Neue Str. 1", City: "Berlin"}
-	assert.Equal(t, []models.ContactAddress{moved, work},
-		mergeCSVAddresses([]models.ContactAddress{home, work}, []models.ContactAddress{moved}, []int{0}),
+	assert.Equal(t, []models.ContactAddress{moved, work}, mergeCSVAddresses(both, []models.ContactAddress{moved}, at(0)),
 		"another street is another address: it takes no parts of the old one")
 
-	assert.Equal(t, []models.ContactAddress{home, {Type: "home", Street: "Seeweg 2", City: "Radolfzell"}},
-		mergeCSVAddresses([]models.ContactAddress{home, work}, []models.ContactAddress{{Type: "home", City: "Radolfzell"}}, []int{1}),
-		"the row's only address belongs to its own slot, not to the first address")
+	assert.Equal(t, []models.ContactAddress{home, {Type: "work", Street: "Seeweg 2", City: "Radolfzell"}},
+		mergeCSVAddresses(both, []models.ContactAddress{{Type: "home", City: "Radolfzell"}}, at(1)),
+		"the row's only address belongs to its own slot, and without a label keeps the contact's type")
 
-	assert.Equal(t, []models.ContactAddress{home, moved},
-		mergeCSVAddresses([]models.ContactAddress{home}, []models.ContactAddress{moved}, []int{1}))
+	assert.Equal(t, []models.ContactAddress{home, {Type: "other", Street: "seeweg 2", City: "Konstanz"}},
+		mergeCSVAddresses(both, []models.ContactAddress{{Type: "other", Street: "seeweg 2"}}, []csvAddressSlot{{index: 0, labeled: true}}),
+		"a known street finds its address whatever the slot; a label the row has replaces the type")
+
+	assert.Equal(t, []models.ContactAddress{home, {Type: "work", Street: "Seeweg 2", City: "Allensbach"}, {Type: "home", City: "Radolfzell"}},
+		mergeCSVAddresses(both, []models.ContactAddress{{Type: "home", Street: "Seeweg 2", City: "Allensbach"}, {Type: "home", City: "Radolfzell"}}, at(0, 1)),
+		"two addresses of a row never land on one address of the contact")
+
+	// Slots beyond the contact's addresses: importing the same rows again adds nothing.
+	rows := []models.ContactAddress{moved, {Type: "home", City: "Radolfzell"}}
+	once := mergeCSVAddresses([]models.ContactAddress{home}, rows, at(2, 3))
+	assert.Equal(t, []models.ContactAddress{home, moved, {Type: "home", City: "Radolfzell"}}, once)
+	assert.Equal(t, once, mergeCSVAddresses(once, rows, at(2, 3)))
 }
 
 func TestCSVAddressSlots_SkipsGroupsTheRowLeavesEmpty(t *testing.T) {
@@ -1066,7 +1084,14 @@ func TestCSVAddressSlots_SkipsGroupsTheRowLeavesEmpty(t *testing.T) {
 		{CSVColumn: "Label 1", ContactField: "address_label", Group: 1},
 		{CSVColumn: "City 2", ContactField: "address_city", Group: 2},
 	}
-	assert.Equal(t, []int{1}, csvAddressSlots(headers, []string{" ", "Home", "Konstanz"}, mappings))
-	assert.Equal(t, []int{0, 1}, csvAddressSlots(headers, []string{"Freiburg", "", "Konstanz"}, mappings))
+	assert.Equal(t, []csvAddressSlot{{index: 1}}, csvAddressSlots(headers, []string{" ", "Home", "Konstanz"}, mappings))
+	assert.Equal(t, []csvAddressSlot{{index: 0, labeled: true}, {index: 1}}, csvAddressSlots(headers, []string{"Freiburg", "Home", "Konstanz"}, mappings))
 	assert.Len(t, BuildContactFromRow(1, headers, []string{" ", "Home", "Konstanz"}, mappings).Addresses, 1)
+
+	// Two columns with one header: the later one counts, as in BuildContactFromRow.
+	twice, city := []string{"City", "City"}, []models.ColumnMapping{{CSVColumn: "City", ContactField: "address_city"}}
+	assert.Len(t, csvAddressSlots(twice, []string{"", "Konstanz"}, city), 1)
+	assert.Len(t, BuildContactFromRow(1, twice, []string{"", "Konstanz"}, city).Addresses, 1)
+	assert.Empty(t, csvAddressSlots(twice, []string{"Konstanz", ""}, city))
+	assert.Empty(t, BuildContactFromRow(1, twice, []string{"Konstanz", ""}, city).Addresses)
 }

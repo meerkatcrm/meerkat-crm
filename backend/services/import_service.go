@@ -5,6 +5,7 @@ import (
 	"encoding/csv"
 	"fmt"
 	"io"
+	"maps"
 	"meerkat/carddav"
 	"meerkat/middleware"
 	"meerkat/models"
@@ -1049,16 +1050,25 @@ func MergeImportedContact(existing *models.Contact, incoming *models.Contact) {
 // contact already has, so that MergeImportedContact, which replaces each list, loses
 // nothing. A CSV row holds only the columns the file has; a vCard is complete, and
 // its lists replace the contact's as they are. addrSlots is the row's csvAddressSlots.
-func KeepCSVUnlistedValues(existing, incoming *models.Contact, addrSlots []int) {
-	lower := func(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
+func KeepCSVUnlistedValues(existing, incoming *models.Contact, addrSlots []csvAddressSlot) {
+	value := strings.TrimSpace
+	lower := func(s string) string { return strings.ToLower(value(s)) }
 	incoming.Emails = withUnlisted(incoming.Emails, existing.Emails, func(e models.ContactEmail) string { return lower(e.Value) })
 	incoming.Phones = withUnlisted(incoming.Phones, existing.Phones, func(p models.ContactPhone) string { return normalizePhoneForComparison(p.Value) })
-	incoming.URLs = withUnlisted(incoming.URLs, existing.URLs, func(u models.ContactURL) string { return lower(u.Value) })
+	// A URL's path is case-sensitive, and a handle is another one on another service (its type).
+	incoming.URLs = withUnlisted(incoming.URLs, existing.URLs, func(u models.ContactURL) string { return value(u.Value) })
 	incoming.IMPPs = withUnlisted(incoming.IMPPs, existing.IMPPs, func(i models.ContactIMPP) string { return lower(i.Type + ":" + i.Value) })
-	if len(incoming.Addresses) > 0 && len(addrSlots) == len(incoming.Addresses) {
-		incoming.Addresses = mergeCSVAddresses(existing.Addresses, incoming.Addresses, addrSlots)
-		incoming.Address = models.FormatAddress(incoming.Addresses[0])
+	if len(incoming.Addresses) == 0 {
+		return
 	}
+	if len(addrSlots) != len(incoming.Addresses) { // should not happen; pair by position rather than lose the contact's addresses
+		addrSlots = make([]csvAddressSlot, len(incoming.Addresses))
+		for i := range addrSlots {
+			addrSlots[i].index = i
+		}
+	}
+	incoming.Addresses = mergeCSVAddresses(existing.Addresses, incoming.Addresses, addrSlots)
+	incoming.Address = models.FormatAddress(incoming.Addresses[0])
 }
 
 // withUnlisted returns the row's values followed by the contact's values the row does
@@ -1081,47 +1091,91 @@ func withUnlisted[T any](row, existing []T, key func(T) string) []T {
 	return merged
 }
 
-// csvAddressSlots returns, for each address BuildContactFromRow builds from the row,
-// its place among the address groups the mappings name. BuildContactFromRow leaves
-// out a group whose cells are empty, so the second address of the file can be the
-// row's only one; its slot says it still belongs to the contact's second address.
-func csvAddressSlots(headers, row []string, mappings []models.ColumnMapping) []int {
+// csvAddressSlot says where an address that BuildContactFromRow built from a row sits
+// among the address groups the mappings name, and whether the row gave it a label.
+// BuildContactFromRow leaves out a group whose cells are empty, so the second address
+// of the file can be the row's only one, and it gives an unlabeled address the type "home".
+type csvAddressSlot struct {
+	index   int
+	labeled bool
+}
+
+// csvAddressSlots returns the slot of each address BuildContactFromRow builds from the
+// row. It reads the cells the way that function does: of two columns with one header,
+// or two mapped to one part, the later one counts.
+func csvAddressSlots(headers, row []string, mappings []models.ColumnMapping) []csvAddressSlot {
+	columnIndex := make(map[string]int, len(headers))
+	for i, header := range headers {
+		columnIndex[header] = i
+	}
 	var groups []int
-	filled := map[int]bool{}
+	parts := map[int]map[string]string{}
 	for _, m := range mappings {
 		if !strings.HasPrefix(m.ContactField, "address_") {
 			continue
 		}
-		if !slices.Contains(groups, m.Group) {
+		if parts[m.Group] == nil {
+			parts[m.Group] = map[string]string{}
 			groups = append(groups, m.Group)
 		}
-		if i := slices.Index(headers, m.CSVColumn); m.ContactField != "address_label" && i >= 0 && i < len(row) && strings.TrimSpace(row[i]) != "" {
-			filled[m.Group] = true
+		v := ""
+		if i, ok := columnIndex[m.CSVColumn]; ok && i < len(row) {
+			v = strings.TrimSpace(row[i])
 		}
+		parts[m.Group][m.ContactField] = v
 	}
-	var slots []int
-	for slot, g := range groups {
-		if filled[g] {
-			slots = append(slots, slot)
+	var slots []csvAddressSlot
+	for index, g := range groups {
+		label := parts[g]["address_label"]
+		delete(parts[g], "address_label")
+		if strings.Join(slices.Collect(maps.Values(parts[g])), "") != "" {
+			slots = append(slots, csvAddressSlot{index: index, labeled: label != ""})
 		}
 	}
 	return slots
 }
 
-// mergeCSVAddresses lays the addresses of a CSV row over the contact's own, each at
+// mergeCSVAddresses lays the addresses of a CSV row over the contact's own. A row's
+// address belongs to the contact's address with the same street, else to the one at
 // its slot. A part the row leaves empty keeps the contact's value, unless the row
 // names another street: that is another address, and mixing the two would invent a
-// third. The contact's other addresses stay.
-func mergeCSVAddresses(existing, incoming []models.ContactAddress, slots []int) []models.ContactAddress {
+// third. The contact's other addresses stay, and importing a file again changes nothing.
+func mergeCSVAddresses(existing, incoming []models.ContactAddress, slots []csvAddressSlot) []models.ContactAddress {
 	merged := slices.Clone(existing)
+	same := func(a, b string) bool { return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b)) }
+	taken := map[int]bool{} // each of the contact's addresses takes one address of the row at most
+	find := func(match func(models.ContactAddress) bool) int {
+		for j, a := range merged {
+			if !taken[j] && match(a) {
+				return j
+			}
+		}
+		return -1
+	}
 	for i, in := range incoming {
-		slot := slots[i]
-		if slot >= len(merged) {
+		street := strings.TrimSpace(in.Street)
+		target := -1
+		if street != "" {
+			target = find(func(a models.ContactAddress) bool { return same(a.Street, street) })
+		}
+		if target < 0 && slots[i].index < len(existing) && !taken[slots[i].index] {
+			target = slots[i].index
+		}
+		if target < 0 { // beyond the contact's addresses: one that already holds all the row has, else a new one
+			target = find(func(a models.ContactAddress) bool {
+				return (in.Street == "" || same(a.Street, in.Street)) && (in.City == "" || same(a.City, in.City)) &&
+					(in.Region == "" || same(a.Region, in.Region)) && (in.Postal == "" || same(a.Postal, in.Postal)) &&
+					(in.Country == "" || same(a.Country, in.Country))
+			})
+		}
+		if target < 0 {
+			taken[len(merged)] = true
 			merged = append(merged, in)
 			continue
 		}
-		old := merged[slot]
-		if street := strings.TrimSpace(in.Street); street == "" || strings.EqualFold(street, strings.TrimSpace(old.Street)) {
+		taken[target] = true
+		old := merged[target]
+		if street == "" || same(street, old.Street) {
 			for _, part := range []struct{ in, old *string }{
 				{&in.Street, &old.Street}, {&in.City, &old.City}, {&in.Region, &old.Region},
 				{&in.Postal, &old.Postal}, {&in.Country, &old.Country},
@@ -1130,8 +1184,11 @@ func mergeCSVAddresses(existing, incoming []models.ContactAddress, slots []int) 
 					*part.in = *part.old
 				}
 			}
+			if !slots[i].labeled && old.Type != "" {
+				in.Type = old.Type
+			}
 		}
-		merged[slot] = in
+		merged[target] = in
 	}
 	return merged
 }
