@@ -17,6 +17,7 @@ export default function RegisterPage() {
   const { t } = useTranslation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [username, setUsername] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -24,8 +25,15 @@ export default function RegisterPage() {
   const navigate = useNavigate();
   const { data: authConfig, loading: authConfigLoading } = useAuthConfig();
 
+  // Shown as soon as the second entry differs, and no account is made with a
+  // password that was typed only once and perhaps mistyped.
+  const mismatch = confirmPassword !== '' && confirmPassword !== password;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (password !== confirmPassword) {
+      return;
+    }
     setLoading(true);
     setError('');
     setSuccess('');
@@ -87,6 +95,19 @@ export default function RegisterPage() {
                 type="password"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
+                helperText={t('register.passwordHint')}
+                autoComplete="new-password"
+                required
+                fullWidth
+              />
+              <TextField
+                label={t('register.confirmPassword')}
+                type="password"
+                value={confirmPassword}
+                onChange={e => setConfirmPassword(e.target.value)}
+                error={mismatch}
+                helperText={mismatch ? t('passwordReset.validation.passwordMismatch') : undefined}
+                autoComplete="new-password"
                 required
                 fullWidth
               />
