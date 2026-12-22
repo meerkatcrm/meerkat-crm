@@ -277,8 +277,14 @@ func syncCalendarSubscription(ctx context.Context, in *idInput) (*out[CalendarSy
 // subscriptions without a calendar server behind them.
 var checkCalendar = func(r request, subscription *models.CalendarSubscription) error {
 	cfg := r.cfg()
-	return services.NewCalendarSyncService(cfg.CalDAVBlockPrivateURLs).Check(r.c.Request.Context(), cfg, subscription, r.clock().Now())
+	// Well under the web app's 30 seconds for a request, so a host that never answers
+	// is reported as such and not as a request that timed out. A sync may take longer.
+	ctx, cancel := context.WithTimeout(r.c.Request.Context(), calendarCheckTimeout)
+	defer cancel()
+	return services.NewCalendarSyncService(cfg.CalDAVBlockPrivateURLs).Check(ctx, cfg, subscription, r.clock().Now())
 }
+
+const calendarCheckTimeout = 15 * time.Second
 
 // checkedCalendar refuses a subscription whose URL does not answer with a calendar, and
 // says why. Without this, any address was saved and then only ever failed to sync.

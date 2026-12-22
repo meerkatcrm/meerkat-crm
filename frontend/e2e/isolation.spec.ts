@@ -191,7 +191,7 @@ async function createResources(userA: APIRequestContext, stamp: string): Promise
   const calendar = idOf(
     await postJson(userA, '/calendars', {
       name: 'cal',
-      url: 'https://203.0.113.1/cal.ics', // reserved address, so a stray sync stays offline
+      url: 'http://fixtures/calendar.ics', // the static server in docker-compose.test.yml: a calendar is read once before it is saved
       sync_enabled: false,
     }),
     'calendar',
