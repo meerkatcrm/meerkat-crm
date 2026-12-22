@@ -11,6 +11,7 @@ import {
   CircularProgress,
 } from '@mui/material';
 import AppDialog from './AppDialog';
+import { ApiError } from '../api/client';
 import { useTranslation } from 'react-i18next';
 import { Contact, getContact } from '../api/contacts';
 import { useContactSearch } from '../hooks/useContactSearch';
@@ -122,8 +123,9 @@ export default function AddActivityDialog({
         contact_ids: selectedContacts.map((c) => c.ID),
       }, image ?? undefined);
       handleClose();
-    } catch {
-      setError(t('activityDialog.saveError'));
+    } catch (err) {
+      // What the server refused, such as a text that is too long, when it said so.
+      setError(err instanceof ApiError && err.details ? err.getDisplayMessage() : t('activityDialog.saveError'));
     } finally {
       setSaving(false);
     }

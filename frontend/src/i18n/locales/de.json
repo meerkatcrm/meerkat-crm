@@ -1303,5 +1303,36 @@
     "approved": "Genehmigt. Wechsle zurück zur App: Sie meldet sich in wenigen Sekunden an. Den Zugriff kannst du jederzeit unter API-Tokens widerrufen.",
     "denied": "Abgelehnt. Die App erhält keinen Zugriff auf dein Konto.",
     "manage": "API-Tokens verwalten"
+  },
+  "validation": {
+    "required": "{{field}} ist erforderlich.",
+    "email": "{{field}} muss eine gültige E-Mail-Adresse sein.",
+    "min": "{{field}} ist zu kurz (mindestens {{n}} Zeichen).",
+    "max": "{{field}} ist zu lang (höchstens {{n}} Zeichen).",
+    "phone": "{{field}} muss eine gültige Telefonnummer sein.",
+    "password": "Das Passwort ist zu schwach. Verwende mindestens 15 Zeichen oder eine Passphrase mit 20 oder mehr und vermeide gängige Passwörter.",
+    "uniqueCircles": "Ein Kreis ist doppelt aufgeführt.",
+    "noAtSign": "{{field}} darf kein @ enthalten.",
+    "url": "{{field}} muss eine gültige URL sein.",
+    "safeUrl": "{{field}} verwendet eine Linkart, die nicht erlaubt ist.",
+    "invalid": "{{field}} ist ungültig.",
+    "fields": {
+      "firstname": "Vorname",
+      "lastname": "Nachname",
+      "nickname": "Spitzname",
+      "email": "E-Mail",
+      "phone": "Telefon",
+      "username": "Benutzername",
+      "password": "Passwort",
+      "content": "Text",
+      "title": "Titel",
+      "description": "Beschreibung",
+      "location": "Ort",
+      "name": "Name",
+      "url": "URL",
+      "message": "Nachricht"
+    },
+    "birthday": "Ungültiges Datum. Überprüfen Sie das Datum und Ihre Datumsformat-Einstellung.",
+    "deceasedDate": "Ungültiges Datum. Muss ein echtes, vergangenes Datum am oder nach dem Geburtstag sein."
   }
 }

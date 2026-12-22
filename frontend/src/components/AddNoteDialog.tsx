@@ -8,6 +8,7 @@ import {
   Box,
 } from '@mui/material';
 import AppDialog from './AppDialog';
+import { ApiError } from '../api/client';
 import { useTranslation } from 'react-i18next';
 import { useDateFormat } from '../DateFormatProvider';
 import DateField from './DateField';
@@ -45,8 +46,9 @@ export default function AddNoteDialog({ open, onClose, onSave }: AddNoteDialogPr
     try {
       await onSave(content, parsedDate || todayISO(), image ?? undefined);
       handleClose();
-    } catch {
-      setError(t('noteDialog.saveError'));
+    } catch (err) {
+      // What the server refused, such as a text that is too long, when it said so.
+      setError(err instanceof ApiError && err.details ? err.getDisplayMessage() : t('noteDialog.saveError'));
     } finally {
       setSaving(false);
     }

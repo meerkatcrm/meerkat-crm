@@ -5,6 +5,7 @@ import i18n from '../i18n/config';
 import { DateFormat, DateFormatProvider } from '../DateFormatProvider';
 import AddContactDialog from './AddContactDialog';
 import * as contactsApi from '../api/contacts';
+import { ApiError } from '../api/client';
 import * as remindersApi from '../api/reminders';
 import { DEFAULT_ENABLED_CONTACT_FIELDS, ContactFieldKey } from '../contactFields';
 
@@ -276,10 +277,27 @@ test('a failed create shows the error, keeps the input and stays open', async ()
   firstName();
   submit();
   expect(await screen.findByText('boom')).toBeInTheDocument();
-  expect(snackbar.showError).toHaveBeenCalledWith('boom');
+  // In the dialog only: a toast as well would cover its buttons.
+  expect(snackbar.showError).not.toHaveBeenCalled();
   expect(p.onContactAdded).not.toHaveBeenCalled();
   expect(p.onClose).not.toHaveBeenCalled();
   expect(field(/^First Name/)).toHaveValue('Anna');
+});
+
+test('a contact the server refuses says why once, as a sentence', async () => {
+  quietLogs();
+  // A bad first email fails as "email" and as an entry of "emails".
+  contacts.createContact.mockRejectedValue(
+    new ApiError('Request validation failed', 'VALIDATION_ERROR', 400, {
+      email: 'email must be a valid email address',
+      value: 'value must be a valid email address',
+    })
+  );
+  renderDialog();
+  firstName();
+  submit();
+  expect(await screen.findByText('Email must be a valid email address.')).toBeInTheDocument();
+  expect(snackbar.showError).not.toHaveBeenCalled();
 });
 
 test('cancel discards the form', () => {

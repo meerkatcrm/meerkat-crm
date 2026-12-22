@@ -62,25 +62,26 @@ test('without a contact id a note is not saved', async () => {
   expect(onRefresh).not.toHaveBeenCalled();
 });
 
-test('a failed note save notifies and rethrows a displayable error', async () => {
+// The dialog shows the reason at the form, so no toast is raised on top of it.
+test('a failed note save rethrows the error for the dialog to show', async () => {
   quietLogs();
   notes.createNote.mockRejectedValue(new Error('boom'));
   const { result, onRefresh, showError } = setup();
   await act(async () => {
     await expect(result.current.handleSaveNote('Hello', '2026-03-15')).rejects.toThrow('boom');
   });
-  expect(showError).toHaveBeenCalledWith('boom');
+  expect(showError).not.toHaveBeenCalled();
   expect(onRefresh).not.toHaveBeenCalled();
 });
 
-test('an unparseable note date is reported and never reaches the API', async () => {
+test('an unparseable note date is rejected and never reaches the API', async () => {
   quietLogs();
   const { result, showError } = setup();
   await act(async () => {
     await expect(result.current.handleSaveNote('Hello', 'not-a-date')).rejects.toThrow();
   });
   expect(notes.createNote).not.toHaveBeenCalled();
-  expect(showError).toHaveBeenCalledTimes(1);
+  expect(showError).not.toHaveBeenCalled();
 });
 
 test('saving an activity converts the date and refreshes', async () => {
@@ -90,14 +91,15 @@ test('saving an activity converts the date and refreshes', async () => {
   expect(onRefresh).toHaveBeenCalledTimes(1);
 });
 
-test('a failed activity save notifies and rethrows a displayable error', async () => {
+// The dialog shows the reason at the form, so no toast is raised on top of it.
+test('a failed activity save rethrows the error for the dialog to show', async () => {
   quietLogs();
   activities.createActivity.mockRejectedValue(new Error('boom'));
   const { result, onRefresh, showError } = setup();
   await act(async () => {
     await expect(result.current.handleSaveActivity(activity)).rejects.toThrow('boom');
   });
-  expect(showError).toHaveBeenCalledWith('boom');
+  expect(showError).not.toHaveBeenCalled();
   expect(onRefresh).not.toHaveBeenCalled();
 });
 

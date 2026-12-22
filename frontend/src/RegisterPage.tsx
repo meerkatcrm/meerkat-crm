@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { API_BASE_URL, apiFetch } from './api/client';
+import { API_BASE_URL, apiFetch, parseErrorResponse } from './api/client';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuthConfig } from './hooks/useAuthConfig';
 import { useTranslation } from 'react-i18next';
@@ -39,28 +39,7 @@ export default function RegisterPage() {
         skipAuthRedirect: true,
       });
       if (!response.ok) {
-        const data = await response.json();
-        const apiError = data.error;
-        if (apiError) {
-          const baseMessage = apiError.message || '';
-          let detailMessages = '';
-
-          if (apiError.details && Object.keys(apiError.details).length > 0) {
-            // Flatten detail values into a human-readable string.
-            detailMessages = Object.values(apiError.details)
-              .flatMap(value => (Array.isArray(value) ? value : [value]))
-              .filter(Boolean)
-              .join('. ');
-          }
-
-          const combinedMessage = [baseMessage, detailMessages]
-            .filter(Boolean)
-            .join(': ');
-
-          throw new Error(combinedMessage || t('register.registrationFailed'));
-        }
-
-        throw new Error(t('register.registrationFailed'));
+        throw new Error((await parseErrorResponse(response, t('register.registrationFailed'))).message);
       }
       setSuccess(t('register.registrationSuccess'));
       setTimeout(() => navigate('/login'), 1500);

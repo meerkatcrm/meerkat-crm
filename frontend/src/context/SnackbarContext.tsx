@@ -64,7 +64,8 @@ export function SnackbarProvider({ children }: SnackbarProviderProps) {
         open={open}
         autoHideDuration={snackbarMessage.duration}
         onClose={handleClose}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+        // At the top: at the bottom it covers a dialog's Cancel and Save buttons.
+        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
       >
         <Alert
           onClose={handleClose}

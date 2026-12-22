@@ -1303,5 +1303,36 @@
     "approved": "Approved. Go back to the app: it signs in within a few seconds. You can revoke its access at any time under API tokens.",
     "denied": "Denied. The app gets no access to your account.",
     "manage": "Manage API tokens"
+  },
+  "validation": {
+    "required": "{{field}} is required.",
+    "email": "{{field}} must be a valid email address.",
+    "min": "{{field}} is too short (minimum {{n}} characters).",
+    "max": "{{field}} is too long (maximum {{n}} characters).",
+    "phone": "{{field}} must be a valid phone number.",
+    "password": "The password is too weak. Use at least 15 characters, or a passphrase of 20 or more, and avoid common passwords.",
+    "uniqueCircles": "A circle is listed twice.",
+    "noAtSign": "{{field}} cannot contain the @ character.",
+    "url": "{{field}} must be a valid URL.",
+    "safeUrl": "{{field}} uses a kind of link that is not allowed.",
+    "invalid": "{{field}} is invalid.",
+    "fields": {
+      "firstname": "First name",
+      "lastname": "Last name",
+      "nickname": "Nickname",
+      "email": "Email",
+      "phone": "Phone",
+      "username": "Username",
+      "password": "Password",
+      "content": "Text",
+      "title": "Title",
+      "description": "Description",
+      "location": "Location",
+      "name": "Name",
+      "url": "URL",
+      "message": "Message"
+    },
+    "birthday": "Invalid date. Check the date and your date format setting.",
+    "deceasedDate": "Invalid date. Must be a real, past date on or after the birthday."
   }
 }

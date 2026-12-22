@@ -20,7 +20,7 @@ import AddressFields from './AddressFields';
 import { createContact, ContactValue, ContactAddress } from '../api/contacts';
 import { createReminder } from '../api/reminders';
 import { useSnackbar } from '../context/SnackbarContext';
-import { handleError, getErrorMessage } from '../utils/errorHandler';
+import { handleError } from '../utils/errorHandler';
 import { useDateFormat } from '../DateFormatProvider';
 import { buildBirthdayReminderPayload } from '../utils/birthdayReminder';
 import { ContactFieldKey, resolveEnabledFields } from '../contactFields';
@@ -67,7 +67,7 @@ export default function AddContactDialog({
   enabledFields
 }: AddContactDialogProps) {
   const { t } = useTranslation();
-  const { showError, showSuccess, showWarning } = useSnackbar();
+  const { showSuccess, showWarning } = useSnackbar();
   const { parseBirthdayInput, getBirthdayPlaceholder, autoFormatBirthdayInput } = useDateFormat();
   const enabled = enabledFields ?? resolveEnabledFields(null);
   const isOn = (key: ContactFieldKey) => enabled.has(key);
@@ -219,9 +219,8 @@ export default function AddContactDialog({
       }
       handleClose();
     } catch (err) {
-      handleError(err, { operation: 'creating contact' }, { showError });
-      const errorMessage = getErrorMessage(err);
-      setError(errorMessage);
+      // Shown in the dialog, above the fields; a toast as well would cover its buttons.
+      setError(handleError(err, { operation: 'creating contact' }));
     } finally {
       setLoading(false);
     }
