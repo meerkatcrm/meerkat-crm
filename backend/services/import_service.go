@@ -5,7 +5,6 @@ import (
 	"encoding/csv"
 	"fmt"
 	"io"
-	"maps"
 	"meerkat/carddav"
 	"meerkat/middleware"
 	"meerkat/models"
@@ -738,6 +737,29 @@ func (a addrEntry) isEmpty() bool {
 // the column mappings. Scalars are set directly; value/label/part columns sharing a
 // (family, Group) assemble into one ContactEmail/Phone/Address/URL/IMPP entry.
 func BuildContactFromRow(userID uint, headers []string, row []string, mappings []models.ColumnMapping) models.Contact {
+	contact, _ := buildContactFromRow(userID, headers, row, mappings)
+	return contact
+}
+
+// csvRowLabels says what a built contact no longer shows about its row: which of its
+// e-mails, phones and websites had a label (one without gets a default type), and for
+// each address its csvAddressSlot.
+type csvRowLabels struct {
+	emails, phones, urls []bool
+	addresses            []csvAddressSlot
+}
+
+// csvAddressSlot says where an address sits among the address groups the mappings
+// name, and whether the row gave it a label. A group whose cells are empty builds no
+// address, so the second address of the file can be the row's only one.
+type csvAddressSlot struct {
+	index   int
+	labeled bool
+}
+
+func buildContactFromRow(userID uint, headers []string, row []string, mappings []models.ColumnMapping) (models.Contact, csvRowLabels) {
+	var labels csvRowLabels
+	labeled := func(label string) bool { return normalizeImportType(label, "") != "" }
 	columnIndex := make(map[string]int, len(headers))
 	for i, header := range headers {
 		columnIndex[header] = i
@@ -883,16 +905,19 @@ func BuildContactFromRow(userID uint, headers []string, row []string, mappings [
 	for _, g := range emailGroups {
 		if v := emailVals[g]; v != "" {
 			contact.Emails = append(contact.Emails, models.ContactEmail{Type: normalizeImportType(emailLabels[g], "home"), Value: v})
+			labels.emails = append(labels.emails, labeled(emailLabels[g]))
 		}
 	}
 	for _, g := range phoneGroups {
 		if v := phoneVals[g]; v != "" {
 			contact.Phones = append(contact.Phones, models.ContactPhone{Type: normalizeImportType(phoneLabels[g], "cell"), Value: v})
+			labels.phones = append(labels.phones, labeled(phoneLabels[g]))
 		}
 	}
 	for _, g := range urlGroups {
 		if v := urlVals[g]; v != "" {
 			contact.URLs = append(contact.URLs, models.ContactURL{Type: normalizeImportType(urlLabels[g], "home"), Value: v})
+			labels.urls = append(labels.urls, labeled(urlLabels[g]))
 		}
 	}
 	for _, g := range imppGroups {
@@ -900,11 +925,12 @@ func BuildContactFromRow(userID uint, headers []string, row []string, mappings [
 			contact.IMPPs = append(contact.IMPPs, models.ContactIMPP{Type: normalizeImportType(imppLabels[g], ""), Value: v})
 		}
 	}
-	for _, g := range addrGroups {
+	for index, g := range addrGroups {
 		a := addrs[g]
 		if a.isEmpty() {
 			continue
 		}
+		labels.addresses = append(labels.addresses, csvAddressSlot{index: index, labeled: labeled(a.label)})
 		contact.Addresses = append(contact.Addresses, models.ContactAddress{
 			Type:    normalizeImportType(a.label, "home"),
 			Street:  a.street,
@@ -926,7 +952,7 @@ func BuildContactFromRow(userID uint, headers []string, row []string, mappings [
 		contact.Address = models.FormatAddress(contact.Addresses[0])
 	}
 
-	return contact
+	return contact, labels
 }
 
 // clean up a type/label token (e.g. Google's "* Home")
@@ -1049,43 +1075,39 @@ func MergeImportedContact(existing *models.Contact, incoming *models.Contact) {
 // KeepCSVUnlistedValues completes the multi-valued fields of a CSV row with what the
 // contact already has, so that MergeImportedContact, which replaces each list, loses
 // nothing. A CSV row holds only the columns the file has; a vCard is complete, and
-// its lists replace the contact's as they are. addrSlots is the row's csvAddressSlots.
-func KeepCSVUnlistedValues(existing, incoming *models.Contact, addrSlots []csvAddressSlot) {
+// its lists replace the contact's as they are. labels come from building incoming.
+func KeepCSVUnlistedValues(existing, incoming *models.Contact, labels csvRowLabels) {
 	value := strings.TrimSpace
 	lower := func(s string) string { return strings.ToLower(value(s)) }
-	// A value the contact already has keeps the contact's type when the row brings only
-	// the default one, which BuildContactFromRow also gives a value without a label.
-	keepType := func(def string, rowType *string, old string) {
-		if *rowType == def && old != "" {
-			*rowType = old
-		}
-	}
 	incoming.Emails = withUnlisted(incoming.Emails, existing.Emails, func(e models.ContactEmail) string { return lower(e.Value) },
-		func(row *models.ContactEmail, old models.ContactEmail) { keepType("home", &row.Type, old.Type) })
+		labels.emails, keepType[models.ContactEmail](func(v *models.ContactEmail) *string { return &v.Type }))
 	incoming.Phones = withUnlisted(incoming.Phones, existing.Phones, func(p models.ContactPhone) string { return normalizePhoneForComparison(p.Value) },
-		func(row *models.ContactPhone, old models.ContactPhone) { keepType("cell", &row.Type, old.Type) })
+		labels.phones, keepType[models.ContactPhone](func(v *models.ContactPhone) *string { return &v.Type }))
 	// A URL's path is case-sensitive, and a handle is another one on another service (its type).
 	incoming.URLs = withUnlisted(incoming.URLs, existing.URLs, func(u models.ContactURL) string { return value(u.Value) },
-		func(row *models.ContactURL, old models.ContactURL) { keepType("home", &row.Type, old.Type) })
-	incoming.IMPPs = withUnlisted(incoming.IMPPs, existing.IMPPs, func(i models.ContactIMPP) string { return lower(i.Type + ":" + i.Value) }, nil)
-	if len(incoming.Addresses) == 0 {
-		return
+		labels.urls, keepType[models.ContactURL](func(v *models.ContactURL) *string { return &v.Type }))
+	incoming.IMPPs = withUnlisted(incoming.IMPPs, existing.IMPPs, func(i models.ContactIMPP) string { return lower(i.Type + ":" + i.Value) }, nil, nil)
+	if len(incoming.Addresses) > 0 && len(labels.addresses) == len(incoming.Addresses) {
+		incoming.Addresses = mergeCSVAddresses(existing.Addresses, incoming.Addresses, labels.addresses)
+		incoming.Address = models.FormatAddress(incoming.Addresses[0])
 	}
-	if len(addrSlots) != len(incoming.Addresses) { // should not happen; pair by position rather than lose the contact's addresses
-		addrSlots = make([]csvAddressSlot, len(incoming.Addresses))
-		for i := range addrSlots {
-			addrSlots[i].index = i
+}
+
+// keepType gives a row value the type of the contact's equal one, if that one has a type.
+func keepType[T any](typeOf func(*T) *string) func(row *T, old T) {
+	return func(row *T, old T) {
+		if t := *typeOf(&old); t != "" {
+			*typeOf(row) = t
 		}
 	}
-	incoming.Addresses = mergeCSVAddresses(existing.Addresses, incoming.Addresses, addrSlots)
-	incoming.Address = models.FormatAddress(incoming.Addresses[0])
 }
 
 // withUnlisted returns the row's values followed by the contact's values the row does
 // not have. The row's come first, so its first value becomes the primary one, as a
 // CSV value replaces any single-valued field. A row without values changes nothing.
-// same, if given, sees each value of the row next to the contact's equal one.
-func withUnlisted[T any](row, existing []T, key func(T) string, same func(row *T, old T)) []T {
+// A row value the contact already has, and that has no label (labeled is per row
+// value), gets the contact's type through keepType in place of its default one.
+func withUnlisted[T any](row, existing []T, key func(T) string, labeled []bool, keepType func(row *T, old T)) []T {
 	if len(row) == 0 {
 		return row
 	}
@@ -1097,55 +1119,11 @@ func withUnlisted[T any](row, existing []T, key func(T) string, same func(row *T
 	for _, v := range existing {
 		if i, ok := listed[key(v)]; !ok {
 			merged = append(merged, v)
-		} else if same != nil {
-			same(&merged[i], v)
+		} else if i < len(labeled) && !labeled[i] {
+			keepType(&merged[i], v)
 		}
 	}
 	return merged
-}
-
-// csvAddressSlot says where an address that BuildContactFromRow built from a row sits
-// among the address groups the mappings name, and whether the row gave it a label.
-// BuildContactFromRow leaves out a group whose cells are empty, so the second address
-// of the file can be the row's only one, and it gives an unlabeled address the type "home".
-type csvAddressSlot struct {
-	index   int
-	labeled bool
-}
-
-// csvAddressSlots returns the slot of each address BuildContactFromRow builds from the
-// row. It reads the cells the way that function does: of two columns with one header,
-// or two mapped to one part, the later one counts.
-func csvAddressSlots(headers, row []string, mappings []models.ColumnMapping) []csvAddressSlot {
-	columnIndex := make(map[string]int, len(headers))
-	for i, header := range headers {
-		columnIndex[header] = i
-	}
-	var groups []int
-	parts := map[int]map[string]string{}
-	for _, m := range mappings {
-		if !strings.HasPrefix(m.ContactField, "address_") {
-			continue
-		}
-		if parts[m.Group] == nil {
-			parts[m.Group] = map[string]string{}
-			groups = append(groups, m.Group)
-		}
-		v := ""
-		if i, ok := columnIndex[m.CSVColumn]; ok && i < len(row) {
-			v = strings.TrimSpace(row[i])
-		}
-		parts[m.Group][m.ContactField] = v
-	}
-	var slots []csvAddressSlot
-	for index, g := range groups {
-		label := parts[g]["address_label"]
-		delete(parts[g], "address_label")
-		if strings.Join(slices.Collect(maps.Values(parts[g])), "") != "" {
-			slots = append(slots, csvAddressSlot{index: index, labeled: label != ""})
-		}
-	}
-	return slots
 }
 
 // mergeCSVAddresses lays the addresses of a CSV row over the contact's own. A row's
