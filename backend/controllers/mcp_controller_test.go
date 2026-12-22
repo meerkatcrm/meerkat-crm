@@ -135,6 +135,11 @@ func TestMCPFindContactsByAMisheardName(t *testing.T) {
 	assert.Equal(t, 0.5, found[1].(map[string]any)["match"])
 
 	assert.Empty(t, m.ok("find_contacts", map[string]any{"name": "Zebedee"})["contacts"])
+	assert.Empty(t, m.ok("find_contacts", map[string]any{"name": "Acme"})["contacts"], "a person is not found by their employer")
+
+	// A contact without a name goes by its organization.
+	bakery := m.contact(models.Contact{Organization: "Bakery Schmidt"})
+	assert.EqualValues(t, bakery.ID, m.ok("find_contacts", map[string]any{"name": "Bakery Schmitt"})["contacts"].([]any)[0].(map[string]any)["id"])
 
 	// A candidate who has died is marked, so that no reminder is set for them unnoticed.
 	m.contact(models.Contact{Firstname: "Otto", Lastname: "Brandt", IsDeceased: true})

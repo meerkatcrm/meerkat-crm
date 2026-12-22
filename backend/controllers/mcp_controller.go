@@ -48,7 +48,8 @@ const (
 	mcpUpcomingDays     = 14
 	mcpMaxUpcomingDays  = 28 // BirthdaysThisAndNextMonth covers no more on 31 January
 	mcpSearchResultsMax = "10"
-	mcpMaxReminders     = 50 // the most reminders in an answer; upcoming leaves the longest overdue out first
+	mcpNameLength       = 100 // find_contacts reads no more of a name
+	mcpMaxReminders     = 50  // the most reminders in an answer; upcoming leaves the longest overdue out first
 )
 
 // MCPHandler serves the Model Context Protocol over HTTP: one JSON answer per POST, no
@@ -253,9 +254,16 @@ func people(r request, name string, atLeast float64) ([]mcpPerson, error) {
 		Where("user_id = ?", r.userID).Find(&contacts).Error; err != nil {
 		return nil, apperrors.ErrDatabase("Failed to retrieve contacts").WithError(err)
 	}
+	if asRunes := []rune(name); len(asRunes) > mcpNameLength {
+		name = string(asRunes[:mcpNameLength]) // scoring costs the length of the name per contact
+	}
 	found := []mcpPerson{}
 	for _, c := range contacts {
-		if match := fuzzy.Score(name, c.Firstname, c.MiddleName, c.Lastname, c.Nickname); match >= atLeast {
+		names := []string{c.Firstname, c.MiddleName, c.Lastname, c.Nickname}
+		if strings.TrimSpace(strings.Join(names, "")) == "" {
+			names = []string{c.Organization} // a contact without a name goes by its organization
+		}
+		if match := fuzzy.Score(name, names...); match >= atLeast {
 			person := toMCPPerson(c)
 			person.Match = math.Round(match*100) / 100
 			found = append(found, person)
