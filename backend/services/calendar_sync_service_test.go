@@ -658,4 +658,30 @@ func TestExtractEventsDatesAnEventOnItsLocalDay(t *testing.T) {
 	instant := func(e calendarEvent, at time.Time) string { e.Date, e.at = at, time.Time{}; return e.contentHash() }
 	assert.Equal(t, instant(events["late"], time.Date(2026, 9, 24, 21, 30, 0, 0, time.UTC)), events["late"].contentHash())
 	assert.NotEqual(t, instant(events["night"], time.Date(2026, 9, 24, 22, 30, 0, 0, time.UTC)), events["night"].contentHash())
+	assert.Equal(t, instant(events["night"], time.Date(2026, 9, 24, 22, 30, 0, 0, time.UTC)), events["night"].hashBeforeLocalDays())
+}
+
+func TestImportEventsMovesAnActivityFromTheWrongDayWithoutASecondOne(t *testing.T) {
+	db := setupCalendarSyncTestDB(t)
+	user := createCalendarTestUser(t, db)
+	sub := newTestSubscription(t, db, calendarTestConfig(), user.ID, "https://example.com/cal.ics", "", "")
+
+	// As synced before: the date is the moment in UTC, and the feed gives the event no UID.
+	before := calendarEvent{Title: "Night train", Date: time.Date(2026, 9, 24, 22, 30, 0, 0, time.UTC)}
+	before.UID = "derived-" + before.contentHash()
+	_, err := importEvents(db, sub, []calendarEvent{before})
+	require.NoError(t, err)
+
+	now := calendarEvent{Title: "Night train", Date: time.Date(2026, 9, 25, 0, 30, 0, 0, time.UTC), at: before.Date}
+	now.UID = "derived-" + now.contentHash()
+	for _, want := range []CalendarSyncStats{{Updated: 1}, {Skipped: 1}} {
+		stats, err := importEvents(db, sub, []calendarEvent{now})
+		require.NoError(t, err)
+		assert.Equal(t, want, stats)
+	}
+
+	var activities []models.Activity
+	require.NoError(t, db.Find(&activities).Error)
+	require.Len(t, activities, 1)
+	assert.Equal(t, "2026-09-25", activities[0].Date.UTC().Format(time.DateOnly))
 }

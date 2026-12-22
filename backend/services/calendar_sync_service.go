@@ -56,10 +56,10 @@ type CalendarSyncStats struct {
 }
 
 type calendarEvent struct {
-	UID            string
-	Title          string
-	Description    string
-	Location       string
+	UID         string
+	Title       string
+	Description string
+	Location    string
 	// Date is the start as the event's own zone reads it, written as UTC: an activity is
 	// on the UTC day of its date, and an event at 00:30 in Berlin is on that day in Berlin.
 	Date    time.Time
@@ -69,7 +69,12 @@ type calendarEvent struct {
 	AttendeeEmails []string
 }
 
-func (e calendarEvent) contentHash() string {
+func (e calendarEvent) contentHash() string { return e.hash(true) }
+
+// hashBeforeLocalDays is the hash the event had while its date was the moment it starts.
+func (e calendarEvent) hashBeforeLocalDays() string { return e.hash(false) }
+
+func (e calendarEvent) hash(withDay bool) string {
 	at := e.Date
 	if !e.at.IsZero() {
 		at = e.at
@@ -77,7 +82,7 @@ func (e calendarEvent) contentHash() string {
 	parts := []string{e.Title, e.Description, e.Location, at.UTC().Format(time.RFC3339)}
 	// Only when the day differs, so the hashes of all other events stay what they were
 	// and only the activities on the wrong day are written again.
-	if day := e.Date.UTC().Format(time.DateOnly); day != at.UTC().Format(time.DateOnly) {
+	if day := e.Date.UTC().Format(time.DateOnly); withDay && day != at.UTC().Format(time.DateOnly) {
 		parts = append(parts, day)
 	}
 	// Only when set, so the hashes of single-day events stay what they were.
@@ -613,8 +618,10 @@ func importEvents(db *gorm.DB, sub *models.CalendarSubscription, events []calend
 				// by content and adopt the new UID instead of duplicating them.
 				// Links whose UID still appears in the feed belong to another
 				// event that merely has identical content; leave those alone.
+				// An event that was synced on the wrong day has its earlier hash:
+				// its link is adopted too, and its activity then updated below.
 				var candidates []models.CalendarEventLink
-				if err := tx.Where("subscription_id = ? AND content_hash = ?", sub.ID, hash).Order("id").Find(&candidates).Error; err != nil {
+				if err := tx.Where("subscription_id = ? AND content_hash IN ?", sub.ID, []string{hash, event.hashBeforeLocalDays()}).Order("id").Find(&candidates).Error; err != nil {
 					return err
 				}
 				adopted := false
@@ -626,8 +633,12 @@ func importEvents(db *gorm.DB, sub *models.CalendarSubscription, events []calend
 					if err := tx.Save(&candidate).Error; err != nil {
 						return err
 					}
-					stats.Skipped++
-					adopted = true
+					if candidate.ContentHash == hash {
+						stats.Skipped++
+						adopted = true
+					} else {
+						link, err = candidate, nil
+					}
 					break
 				}
 				if adopted {
