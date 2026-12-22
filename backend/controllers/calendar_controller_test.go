@@ -32,6 +32,11 @@ func setupCalendars(t *testing.T) calendarFixture {
 
 func setupCalendarsWith(t *testing.T, cfg config.Config) calendarFixture {
 	t.Helper()
+	// These tests save subscriptions to addresses with no server behind them; the tests
+	// of the check itself call checkedCalendars first.
+	real := checkCalendar
+	checkCalendar = func(request, *models.CalendarSubscription) error { return nil }
+	t.Cleanup(func() { checkCalendar = real })
 	db := newTestDB(t)
 	user := newTestUser(t, db, "owner", false)
 	stranger := newTestUser(t, db, "stranger", false)
@@ -312,8 +317,8 @@ func TestSyncCalendarSubscription_FailureIsReportedAndRecorded(t *testing.T) {
 
 	w := doRequest(f.router, http.MethodPost, fmt.Sprintf("/calendars/%d/sync", subscription.ID), nil, "")
 
-	assert.Equal(t, http.StatusServiceUnavailable, w.Code, w.Body.String())
-	assert.Contains(t, w.Body.String(), "authentication failed")
+	assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), "refused the sign-in")
 	stored := f.reload(t, subscription.ID)
 	assert.Equal(t, models.CalendarSyncStatusError, stored.LastSyncStatus)
 	assert.NotEmpty(t, stored.LastSyncError)
@@ -328,7 +333,7 @@ func TestSyncCalendarSubscription_BlocksPrivateAddressesWhenConfigured(t *testin
 
 	w := doRequest(f.router, http.MethodPost, fmt.Sprintf("/calendars/%d/sync", subscription.ID), nil, "")
 
-	assert.Equal(t, http.StatusServiceUnavailable, w.Code, w.Body.String())
+	assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
 	assert.Contains(t, w.Body.String(), "private address")
 	assert.Zero(t, hits.Load())
 }
@@ -339,12 +344,12 @@ func TestCalendarSyncError_MapsSentinels(t *testing.T) {
 		status int
 	}{
 		{services.ErrCalendarInvalidURL, http.StatusBadRequest},
-		{services.ErrCalendarUnauthorized, http.StatusServiceUnavailable},
-		{services.ErrCalendarNotFound, http.StatusServiceUnavailable},
-		{services.ErrCalendarPrivateAddress, http.StatusServiceUnavailable},
-		{services.ErrCalendarTooLarge, http.StatusServiceUnavailable},
-		{services.ErrCalendarInvalidData, http.StatusServiceUnavailable},
-		{services.ErrCalendarUnreachable, http.StatusServiceUnavailable},
+		{services.ErrCalendarUnauthorized, http.StatusBadRequest},
+		{services.ErrCalendarNotFound, http.StatusBadRequest},
+		{services.ErrCalendarPrivateAddress, http.StatusBadRequest},
+		{services.ErrCalendarTooLarge, http.StatusBadRequest},
+		{services.ErrCalendarInvalidData, http.StatusBadRequest},
+		{services.ErrCalendarUnreachable, http.StatusBadGateway},
 	} {
 		assert.Equal(t, tc.status, calendarSyncError(fmt.Errorf("wrapped: %w", tc.err)).HTTPStatus, tc.err.Error())
 	}
@@ -354,4 +359,66 @@ func TestCalendarSyncError_MapsSentinels(t *testing.T) {
 func TestCalendarSyncError_DoesNotExposeInternalDetail(t *testing.T) {
 	appErr := calendarSyncError(errors.New("db at 10.0.0.5 exploded"))
 	assert.NotContains(t, fmt.Sprintf("%s %v", appErr.Message, appErr.Details), "10.0.0.5")
+}
+
+// checkedCalendars sets up the calendar tests with the real check of a calendar's URL.
+func checkedCalendars(t *testing.T) calendarFixture {
+	t.Helper()
+	real := checkCalendar
+	f := setupCalendars(t)
+	checkCalendar = real
+	return f
+}
+
+// Any address used to be saved as a calendar, and then only ever failed to sync.
+func TestCalendarSubscription_IsSavedOnlyIfItsURLAnswersWithACalendar(t *testing.T) {
+	f := checkedCalendars(t)
+	page := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, "<!DOCTYPE html><html><body>Not a calendar</body></html>")
+	}))
+	defer page.Close()
+	empty := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	defer empty.Close()
+	gone := httptest.NewServer(http.NotFoundHandler())
+	down := httptest.NewServer(http.NotFoundHandler())
+	down.Close()
+	defer gone.Close()
+	feed, _ := calendarFeed(t, "")
+
+	count := func() (n int64) {
+		require.NoError(t, f.db.Model(&models.CalendarSubscription{}).Count(&n).Error)
+		return n
+	}
+	for name, tc := range map[string]struct {
+		url    string
+		status int
+		reason string
+	}{
+		"a web page":            {page.URL, http.StatusBadRequest, "does not answer with a calendar"},
+		"an empty answer":       {empty.URL + "/feed.ics", http.StatusBadRequest, "does not answer with a calendar"},
+		"nothing there":         {gone.URL, http.StatusBadRequest, "no calendar at this URL"},
+		"a server that is down": {down.URL, http.StatusBadGateway, "could not be reached"},
+	} {
+		w := doJSON(t, f.router, http.MethodPost, "/calendars", gin.H{"name": "Cal", "url": tc.url})
+		assert.Equal(t, tc.status, w.Code, name+": "+w.Body.String())
+		assert.Contains(t, w.Body.String(), tc.reason, name)
+	}
+	assert.Zero(t, count(), "nothing is saved")
+
+	w := doJSON(t, f.router, http.MethodPost, "/calendars", gin.H{"name": "Cal", "url": feed.URL})
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	path := fmt.Sprintf("/calendars/%d", decodeJSON[CalendarSubscription](t, w).ID)
+
+	// Pointing it somewhere else is checked the same way, and leaves it as it was.
+	w = doJSON(t, f.router, http.MethodPut, path, gin.H{"name": "Cal", "url": page.URL})
+	assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+	var stored models.CalendarSubscription
+	require.NoError(t, f.db.First(&stored).Error)
+	assert.Equal(t, feed.URL, stored.URL)
+
+	// A rename or a pause is not: a calendar whose server is down can still be edited.
+	feed.Close()
+	w = doJSON(t, f.router, http.MethodPut, path, gin.H{"name": "Renamed", "url": feed.URL, "sync_enabled": false})
+	assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
 }

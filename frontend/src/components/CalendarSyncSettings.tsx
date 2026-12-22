@@ -308,18 +308,24 @@ export default function CalendarSyncSettings() {
                             <Chip size="small" label={t('settings.calendarSync.disabled')} />
                           )}
                           {cal.last_sync_status === 'error' && (
-                            <Tooltip title={cal.last_sync_error}>
-                              <Chip size="small" color="error" label={t('settings.calendarSync.syncFailed')} />
-                            </Tooltip>
+                            <Chip size="small" color="error" label={t('settings.calendarSync.syncFailed')} />
                           )}
                         </Stack>
                       }
                       secondary={
-                        <Typography variant="caption" component="span" sx={{
-                          color: "text.secondary"
-                        }}>
-                          {cal.url} — {formatLastSync(cal)}
-                        </Typography>
+                        <>
+                          <Typography variant="caption" component="span" sx={{
+                            color: "text.secondary"
+                          }}>
+                            {cal.url} — {formatLastSync(cal)}
+                          </Typography>
+                          {/* Why it failed, in view: a tooltip is never seen on a touch screen. */}
+                          {cal.last_sync_status === 'error' && cal.last_sync_error && (
+                            <Typography variant="caption" component="span" sx={{ display: 'block', color: 'error.main' }}>
+                              {cal.last_sync_error}
+                            </Typography>
+                          )}
+                        </>
                       }
                     />
                   </ListItem>

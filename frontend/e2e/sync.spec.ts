@@ -37,17 +37,21 @@ test.describe('Calendar sync', () => {
     await expect(page.getByText('E2E fixture meeting')).toHaveCount(1);
   });
 
-  test('marks a calendar whose feed fails, and it can be deleted', async ({ page }) => {
+  test('refuses a URL without a calendar and says why; a calendar can be deleted', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_calendar_bad'));
     await page.goto('/settings/data');
 
-    await addCalendar(page, 'Broken calendar', 'http://fixtures/missing.ics');
-    const row = page.getByRole('listitem').filter({ hasText: 'Broken calendar' });
-    await expect(row.getByText('Sync failed')).toBeVisible({ timeout: 15000 });
+    await page.getByRole('button', { name: 'Add calendar' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('textbox', { name: /^Name/ }).fill('Broken calendar');
+    await dialog.getByRole('textbox', { name: /^Calendar URL/ }).fill('http://fixtures/missing.ics');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog.getByText('There is no calendar at this URL')).toBeVisible({ timeout: 15000 });
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByText('No calendars connected yet.')).toBeVisible();
 
-    await page.reload();
-    await expect(row.getByText('Sync failed')).toBeVisible();
-
+    await addCalendar(page, 'Good calendar', CALENDAR_URL);
+    const row = page.getByRole('listitem').filter({ hasText: 'Good calendar' });
     await row.getByRole('button', { name: 'Delete', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
     await expect(row).toHaveCount(0);

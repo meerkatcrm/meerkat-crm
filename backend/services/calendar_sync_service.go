@@ -225,21 +225,32 @@ type redactedError struct {
 func (e *redactedError) Error() string { return e.message }
 func (e *redactedError) Unwrap() error { return e.cause }
 
-func (s *CalendarSyncService) syncSubscription(ctx context.Context, db *gorm.DB, cfg config.Config, sub *models.CalendarSubscription, now time.Time) (CalendarSyncStats, error) {
+// Check fetches the subscription's calendar once and imports nothing: whether its URL
+// answers with a calendar, with these credentials. For a subscription about to be saved.
+func (s *CalendarSyncService) Check(ctx context.Context, cfg config.Config, sub *models.CalendarSubscription, now time.Time) error {
+	_, err := s.fetchSubscription(ctx, cfg, sub, now)
+	return redactURLPassword(err, sub.URL)
+}
+
+// fetchSubscription reads the events in the subscription's sync window from its calendar.
+func (s *CalendarSyncService) fetchSubscription(ctx context.Context, cfg config.Config, sub *models.CalendarSubscription, now time.Time) ([]calendarEvent, error) {
 	parsedURL, err := NormalizeCalendarURL(sub.URL)
 	if err != nil {
-		return CalendarSyncStats{}, err
+		return nil, err
 	}
 
 	password, err := DecryptCredential(CredentialKeysOf(cfg), sub.PasswordEncrypted)
 	if err != nil {
-		return CalendarSyncStats{}, fmt.Errorf("%w: %v", ErrCalendarUnauthorized, err)
+		return nil, fmt.Errorf("%w: %v", ErrCalendarUnauthorized, err)
 	}
 
 	windowStart := now.AddDate(0, 0, -sub.PastDays).UTC()
 	windowEnd := now.AddDate(0, 0, sub.FutureDays).UTC()
+	return s.fetchEvents(ctx, parsedURL, sub.Username, password, windowStart, windowEnd)
+}
 
-	events, err := s.fetchEvents(ctx, parsedURL, sub.Username, password, windowStart, windowEnd)
+func (s *CalendarSyncService) syncSubscription(ctx context.Context, db *gorm.DB, cfg config.Config, sub *models.CalendarSubscription, now time.Time) (CalendarSyncStats, error) {
+	events, err := s.fetchSubscription(ctx, cfg, sub, now)
 	if err != nil {
 		return CalendarSyncStats{}, err
 	}
@@ -361,9 +372,13 @@ func (s *CalendarSyncService) fetchICS(ctx context.Context, httpClient webdav.HT
 
 	var events []calendarEvent
 	decoder := ical.NewDecoder(resp.Body)
-	for {
+	for calendars := 0; ; calendars++ {
 		cal, err := decoder.Decode()
 		if err == io.EOF {
+			if calendars == 0 {
+				// An empty answer is not a calendar without events; that one still has its frame.
+				return nil, fmt.Errorf("%w: the response holds no calendar", ErrCalendarInvalidData)
+			}
 			break
 		}
 		if err != nil {

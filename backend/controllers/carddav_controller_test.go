@@ -357,8 +357,8 @@ func TestDiscoverCardDAV_Failures(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, doJSON(t, f.router, http.MethodPost, "/carddav/discover", gin.H{}).Code)
 
 	w := doJSON(t, f.router, http.MethodPost, "/carddav/discover", gin.H{"base_url": unauthorized.URL + "/", "password": "wrong"})
-	assert.Equal(t, http.StatusServiceUnavailable, w.Code, w.Body.String())
-	assert.Contains(t, w.Body.String(), "authentication failed")
+	assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), "refused the sign-in")
 }
 
 func TestContactSyncError_MapsSentinelsAndHidesInternals(t *testing.T) {
@@ -367,15 +367,16 @@ func TestContactSyncError_MapsSentinelsAndHidesInternals(t *testing.T) {
 		status int
 	}{
 		{services.ErrContactSyncInvalidURL, http.StatusBadRequest},
-		{services.ErrContactSyncUnauthorized, http.StatusServiceUnavailable},
-		{services.ErrContactSyncForbidden, http.StatusServiceUnavailable},
-		{services.ErrContactSyncNotFound, http.StatusServiceUnavailable},
-		{services.ErrContactSyncPrivateAddress, http.StatusServiceUnavailable},
-		{services.ErrContactSyncTooLarge, http.StatusServiceUnavailable},
-		{services.ErrContactSyncTooMany, http.StatusServiceUnavailable},
-		{services.ErrContactSyncNoAddressBooks, http.StatusServiceUnavailable},
-		{services.ErrContactSyncInvalidData, http.StatusServiceUnavailable},
-		{services.ErrContactSyncUnreachable, http.StatusServiceUnavailable},
+		{services.ErrContactSyncUnauthorized, http.StatusBadRequest},
+		{services.ErrContactSyncForbidden, http.StatusBadRequest},
+		{services.ErrContactSyncNotFound, http.StatusBadRequest},
+		{services.ErrContactSyncPrivateAddress, http.StatusBadRequest},
+		{services.ErrContactSyncTooLarge, http.StatusBadRequest},
+		{services.ErrContactSyncTooMany, http.StatusBadRequest},
+		{services.ErrContactSyncNoAddressBooks, http.StatusBadRequest},
+		{services.ErrContactSyncInvalidData, http.StatusBadRequest},
+		{services.ErrContactSyncServerError, http.StatusBadGateway},
+		{services.ErrContactSyncUnreachable, http.StatusBadGateway},
 	} {
 		wrapped := fmt.Errorf("while talking to internal-host-1: %w", tc.err)
 		appErr := contactSyncError(wrapped)
