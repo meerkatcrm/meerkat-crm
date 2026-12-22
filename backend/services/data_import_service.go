@@ -810,6 +810,12 @@ func (imp *dataImporter) importReminders(s *exportSection) error {
 		} else {
 			reminder.EmailSent = reminder.LastSent != nil && !reminder.LastSent.Before(reminder.RemindAt)
 		}
+		// Older exports have no Anchor Day column, and Reminder.BeforeSave replaces one
+		// that does not fit the date: either way the reminder aims for the day it is on.
+		anchorDay := strings.TrimSpace(row.get("Anchor Day"))
+		if day, err := strconv.Atoi(anchorDay); err == nil && day >= 1 && day <= 31 {
+			reminder.AnchorDay = day
+		}
 		if problems := middleware.ValidateStruct(&reminder); len(problems) > 0 {
 			count.Skipped++
 			imp.result.warn("Reminder %q (row %d) was skipped: %s", reminder.Message, n, problems[0].Message)
@@ -841,6 +847,9 @@ func (imp *dataImporter) importReminders(s *exportSection) error {
 		count.Created++
 		if len(unreadable) > 0 {
 			imp.result.warn("Reminder %q (row %d): %s not true or false, the default was used", reminder.Message, n, strings.Join(unreadable, ", "))
+		}
+		if anchorDay != "" && anchorDay != "0" && anchorDay != strconv.Itoa(reminder.AnchorDay) {
+			imp.result.warn("Reminder %q (row %d): Anchor Day %s does not fit its date, day %d was used", reminder.Message, n, anchorDay, reminder.AnchorDay)
 		}
 		return nil
 	})

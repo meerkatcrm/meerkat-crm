@@ -361,9 +361,15 @@ func mapMonicaReminder(mr monica.Reminder, now time.Time, birthdayMonthDay strin
 	reminder = models.Reminder{
 		Message:               truncateRunes(message, 500),
 		RemindAt:              nextRecurrenceOnOrAfter(remindAt, recurrence, now),
+		AnchorDay:             remindAt.Day(), // Monica's own date, which the step forward may have cut to a shorter month
 		Recurrence:            recurrence,
 		ByMail:                &byMail,
 		ReoccurFromCompletion: &reoccurFromCompletion,
+	}
+	// The birthday reminder of someone born on Feb 29 aims for the 29th, also when
+	// Monica's date is the Feb 28 of a year without one. One Monica has on Mar 1 stays there.
+	if !reoccurFromCompletion && birthdayMonthDay == "02-29" && reminder.RemindAt.Month() == time.February {
+		reminder.AnchorDay = 29
 	}
 	return reminder, mr.Contact.ID, ""
 }

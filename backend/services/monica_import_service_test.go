@@ -414,6 +414,14 @@ func TestMapMonicaReminderBirthdaysReoccurFromReminderDate(t *testing.T) {
 			require.NotNil(t, reminder.ReoccurFromCompletion,
 				"the import must decide explicitly; nil falls back to the DB default of true")
 			assert.Equal(t, !tc.wantFromDate, *reminder.ReoccurFromCompletion)
+			// A leap-day birthday aims for the 29th, on Feb 28 too; one Monica has on Mar 1 stays there.
+			if tc.wantFromDate && tc.birthdayMonthDay == "02-29" {
+				want := 29
+				if reminder.RemindAt.Month() == time.March {
+					want = 1
+				}
+				assert.Equal(t, want, reminder.AnchorDay)
+			}
 		})
 	}
 }

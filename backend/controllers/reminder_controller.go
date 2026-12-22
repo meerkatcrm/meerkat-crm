@@ -9,6 +9,7 @@ import (
 	"meerkat/models"
 	"meerkat/services"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -187,11 +188,26 @@ func createContactReminder(ctx context.Context, in *idReminderBodyInput) (*out[R
 		Message: in.Body.Message, ByMail: in.Body.ByMail, RemindAt: dayOf(in.Body.RemindAt),
 		Recurrence: in.Body.Recurrence, ReoccurFromCompletion: in.Body.ReoccurFromCompletion,
 	}
+	anchorLeapBirthday(&reminder, contact.Birthday)
 	if err := r.db.Create(&reminder).Error; err != nil {
 		logger.FromContext(r.c).Error().Err(err).Msg("Error saving reminder to database")
 		return nil, apperrors.ErrDatabase("Failed to save reminder").WithError(err)
 	}
 	return respond(ReminderSaved{Message: "Reminder created successfully", Reminder: toReminder(reminder)}), nil
+}
+
+// anchorLeapBirthday lets a yearly reminder on Feb 28 of a year without a Feb 29, for a
+// contact born on Feb 29, aim for the 29th: it is their birthday reminder, set in a
+// year that has no such day, and belongs on the 29th when a year has one. It has to
+// be pinned to the calendar, as the app's birthday reminders are. Nothing else tells
+// one apart: another reminder pinned to that very day for such a contact goes along.
+func anchorLeapBirthday(reminder *models.Reminder, birthday string) {
+	at := reminder.RemindAt.UTC()
+	pinned := reminder.ReoccurFromCompletion != nil && !*reminder.ReoccurFromCompletion
+	if pinned && reminder.Recurrence == "yearly" && at.Month() == time.February && at.Day() == 28 &&
+		at.AddDate(0, 0, 1).Day() == 1 && strings.HasSuffix(birthday, "-02-29") {
+		reminder.AnchorDay = 29
+	}
 }
 
 func getReminder(ctx context.Context, in *idInput) (*out[Reminder], error) {
@@ -220,6 +236,9 @@ func updateReminder(ctx context.Context, in *idReminderBodyInput) (*out[Reminder
 	// A new date is a new occurrence, which has not been emailed yet. Compared as
 	// dates, because a stored row can have a time of day that remindAt has just lost.
 	dateChanged := remindAt.UTC().Format(time.DateOnly) != reminder.RemindAt.UTC().Format(time.DateOnly)
+	// The anchor day belongs to a date and a rhythm: with another one of either, the
+	// date the reminder is on now is where it starts from.
+	newSchedule := dateChanged || in.Body.Recurrence != reminder.Recurrence
 
 	reminder.Message = in.Body.Message
 	reminder.RemindAt = remindAt
@@ -236,6 +255,18 @@ func updateReminder(ctx context.Context, in *idReminderBodyInput) (*out[Reminder
 			return nil, appErr
 		}
 		reminder.ContactID = in.Body.ContactID
+	}
+	// A date the user picked is the day they want, also Feb 28 after an anchor of 31.
+	if newSchedule {
+		reminder.AnchorDay = remindAt.UTC().Day()
+		var contact models.Contact
+		if reminder.ContactID != nil {
+			// Without the birthday the reminder aims for the day it is on, which is right for all but a leap-day birthday.
+			if err := r.db.Select("birthday").Where("user_id = ?", r.userID).First(&contact, *reminder.ContactID).Error; err != nil {
+				logger.FromContext(r.c).Warn().Err(err).Uint("reminder_id", reminder.ID).Msg("Could not read the contact's birthday for the reminder's anchor day")
+			}
+			anchorLeapBirthday(&reminder, contact.Birthday)
+		}
 	}
 
 	// Updates skips zero values, so the reset of email_sent needs a write of its own.
@@ -359,7 +390,7 @@ func completeReminder(ctx context.Context, in *completeReminderInput) (*out[Remi
 	// A recurring reminder always comes back, open, on a date that is not already due.
 	cfg := r.cfg()
 	reminder.LastSent = &now
-	reminder.RemindAt = services.NextOccurrenceAfterToday(reminder, now, cfg.GetReminderLocation())
+	services.AdvanceReminder(&reminder, now, cfg.GetReminderLocation())
 	reminder.Completed = false
 	reminder.EmailSent = false
 	if err := r.db.Save(&reminder).Error; err != nil {

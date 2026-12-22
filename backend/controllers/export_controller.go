@@ -316,6 +316,9 @@ func exportData(ctx context.Context, _ *struct{}) (*huma.StreamResponse, error) 
 		// occurrence was emailed; Last Sent alone can't tell, since a recurring reminder
 		// keeps it after moving on to its next date.
 		"Email Sent",
+		// The day of the month the reminder aims for, which its date alone does not show
+		// while a shorter month has cut it short.
+		"Anchor Day",
 	}
 	if err := writer.Write(reminderHeaders); err != nil {
 		log.Error().Err(err).Msg("Failed to write reminder headers")
@@ -359,6 +362,7 @@ func exportData(ctx context.Context, _ *struct{}) (*huma.StreamResponse, error) 
 			reminder.CreatedAt.Format(time.RFC3339),
 			reminder.UpdatedAt.Format(time.RFC3339),
 			strconv.FormatBool(reminder.EmailSent),
+			strconv.Itoa(reminder.AnchorDay),
 		}
 		if err := writer.Write(record); err != nil {
 			log.Error().Err(err).Msg("Failed to write reminder record")

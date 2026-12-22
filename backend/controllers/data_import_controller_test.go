@@ -585,3 +585,23 @@ func TestImportData_ActivityWithUnusableEndDateIsImportedWithoutIt(t *testing.T)
 	require.NoError(t, db.Model(&models.Activity{}).Where("end_date IS NOT NULL").Count(&withEnd).Error)
 	assert.Zero(t, withEnd)
 }
+
+func TestImportData_ReminderKeepsTheDayItAimsFor(t *testing.T) {
+	db := newTestDB(t)
+	user := newTestUser(t, db, "owner", false)
+	file := "=== CONTACTS ===\nID,Firstname\n1,Ann\n\n=== REMINDERS ===\n" +
+		"ID,Contact ID,Contact Name,Message,Remind At,Recurrence,By Mail,Reoccur From Completion,Completed,Last Sent,Created At,Updated At,Email Sent,Anchor Day\n" +
+		"1,1,Ann ,Rent,2031-02-28T00:00:00Z,monthly,false,false,false,,,,false,31\n" +
+		"2,1,Ann ,Odd,2031-02-10T00:00:00Z,monthly,false,false,false,,,,false,31\n"
+
+	result := importCSV(t, db, user.ID, "/import", []byte(file))
+	require.Equal(t, models.DataImportCount{Created: 2}, result.Reminders)
+
+	var rent, odd models.Reminder
+	require.NoError(t, db.Where("message = ?", "Rent").First(&rent).Error)
+	assert.Equal(t, 31, rent.AnchorDay, "cut short by February in the export, it still aims for the 31st")
+	require.NoError(t, db.Where("message = ?", "Odd").First(&odd).Error)
+	assert.Equal(t, 10, odd.AnchorDay, "an anchor that does not fit the date gives way to the date")
+	require.Len(t, result.Warnings, 1)
+	assert.Contains(t, result.Warnings[0], `Reminder "Odd" (row 2): Anchor Day 31 does not fit its date, day 10 was used`)
+}

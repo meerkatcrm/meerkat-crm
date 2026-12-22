@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"meerkat/clock"
 	"meerkat/config"
 	"meerkat/models"
 	"net/http"
@@ -815,4 +816,104 @@ func TestCompleteReminder_RefusesAnUnreadableSkip(t *testing.T) {
 	var completions int64
 	f.db.Model(&models.ReminderCompletion{}).Count(&completions)
 	assert.Zero(t, completions)
+}
+
+// routerOn is a router of its own for which every request happens at the given time.
+func (f reminderFixture) routerOn(now time.Time) *gin.Engine {
+	router := routerAs(f.db, f.user.ID, config.Config{})
+	router.Use(func(c *gin.Context) {
+		c.Set(clock.ContextKey, now)
+		c.Next()
+	})
+	mountContacts(router)
+	return router
+}
+
+func TestCompleteReminder_FixedMonthlyOnThe31stReturnsToTheEndOfTheMonth(t *testing.T) {
+	f := setupReminders(t)
+	router := f.routerOn(time.Date(2027, time.March, 5, 12, 0, 0, 0, time.UTC))
+	notFromCompletion := false
+	reminder := f.newReminder(t, func(r *models.Reminder) {
+		r.RemindAt = time.Date(2027, time.January, 31, 0, 0, 0, 0, time.UTC)
+		r.Recurrence = "monthly"
+		r.ReoccurFromCompletion = &notFromCompletion
+	})
+
+	w := doRequest(router, http.MethodPost, fmt.Sprintf("/reminders/%d/complete", reminder.ID), nil, "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+
+	// Jan 31 -> Feb 28 -> Mar 31; it used to stay on the 28th once February had cut it short.
+	assert.Equal(t, "2027-03-31", f.reload(t, reminder.ID).RemindAt.UTC().Format(time.DateOnly))
+}
+
+func TestCompleteReminder_RestartedFromTodayAimsForTodaysDay(t *testing.T) {
+	f := setupReminders(t)
+	reminder := f.newReminder(t, func(r *models.Reminder) {
+		r.RemindAt = time.Date(2027, time.January, 15, 0, 0, 0, 0, time.UTC)
+		r.Recurrence = "monthly" // reoccurs from completion by default
+	})
+
+	late := f.routerOn(time.Date(2027, time.January, 31, 12, 0, 0, 0, time.UTC))
+	w := doRequest(late, http.MethodPost, fmt.Sprintf("/reminders/%d/complete", reminder.ID), nil, "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+
+	reloaded := f.reload(t, reminder.ID)
+	assert.Equal(t, "2027-02-28", reloaded.RemindAt.UTC().Format(time.DateOnly))
+	assert.Equal(t, 31, reloaded.AnchorDay, "the day it restarted on, whatever a shorter month makes of the next date")
+}
+
+func TestUpdateReminder_AnotherRecurrenceStartsFromTheDateItIsOn(t *testing.T) {
+	f := setupReminders(t)
+	reminder := f.newReminder(t, func(r *models.Reminder) {
+		r.RemindAt = time.Date(2031, time.February, 28, 0, 0, 0, 0, time.UTC)
+		r.AnchorDay = 31 // set for Jan 31, cut short by February
+		r.Recurrence = "monthly"
+	})
+	require.Equal(t, 31, f.reload(t, reminder.ID).AnchorDay)
+
+	w := doJSON(t, f.router, http.MethodPut, fmt.Sprintf("/reminders/%d", reminder.ID), gin.H{
+		"message": "m", "remind_at": "2031-02-28T00:00:00Z", "recurrence": "yearly",
+	})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, 28, f.reload(t, reminder.ID).AnchorDay, "yearly from Feb 28 is Feb 28, not Feb 29 in a leap year")
+}
+
+func TestReminder_ANewDateIsTheDayToReturnTo(t *testing.T) {
+	f := setupReminders(t)
+	reminder := f.newReminder(t, func(r *models.Reminder) {
+		r.RemindAt = time.Date(2030, time.January, 31, 0, 0, 0, 0, time.UTC)
+		r.Recurrence = "monthly"
+	})
+	assert.Equal(t, 31, f.reload(t, reminder.ID).AnchorDay)
+
+	// Feb 28 would pass for the 31st cut short; picked by the user, it is the 28th.
+	w := doJSON(t, f.router, http.MethodPut, fmt.Sprintf("/reminders/%d", reminder.ID), gin.H{
+		"message": "m", "remind_at": "2030-02-28T00:00:00Z", "recurrence": "monthly",
+	})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, 28, f.reload(t, reminder.ID).AnchorDay)
+}
+
+func TestCreateReminder_LeapDayBirthdaySetInAnotherYearAimsForThe29th(t *testing.T) {
+	f := setupReminders(t)
+	require.NoError(t, f.db.Model(&models.Contact{}).Where("id = ?", f.contact.ID).Update("birthday", "1988-02-29").Error)
+
+	w := doJSON(t, f.router, http.MethodPost, fmt.Sprintf("/contacts/%d/reminders", f.contact.ID), gin.H{
+		"message": "Birthday", "remind_at": "2031-02-28T00:00:00Z", "recurrence": "yearly", "reoccur_from_completion": false,
+	})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+
+	var stored models.Reminder
+	require.NoError(t, f.db.Where("message = ?", "Birthday").First(&stored).Error)
+	assert.Equal(t, 29, stored.AnchorDay)
+
+	// One that reoccurs from completion is not pinned to the calendar: not a birthday reminder.
+	w = doJSON(t, f.router, http.MethodPost, fmt.Sprintf("/contacts/%d/reminders", f.contact.ID), gin.H{
+		"message": "Floating", "remind_at": "2031-02-28T00:00:00Z", "recurrence": "yearly",
+	})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var floating models.Reminder
+	require.NoError(t, f.db.Where("message = ?", "Floating").First(&floating).Error)
+	assert.Equal(t, 28, floating.AnchorDay)
+	assert.Equal(t, "2032-02-29", stored.OnAnchorDay(stored.RemindAt.UTC().AddDate(1, 0, 0)).Format(time.DateOnly))
 }

@@ -85,7 +85,8 @@ func BuildICSFeed(db *gorm.DB, userID uint) (string, error) {
 		line(fmt.Sprintf("UID:reminder-%d@meerkat-crm", r.ID))
 		line("DTSTAMP:" + icsStamp(r.UpdatedAt))
 		line(fmt.Sprintf("DTSTART;VALUE=DATE:%04d%02d%02d", year, int(month), day))
-		if rule := icsRecurrenceRule(r.Recurrence, start); rule != "" {
+		// The day the reminder aims for, which a shorter month may have cut its date short of.
+		if rule := icsRecurrenceRuleOn(r.Recurrence, month, max(day, r.AnchorDay)); rule != "" {
 			line("RRULE:" + rule)
 		}
 		line("SUMMARY:" + escapeICSText(r.Message))
@@ -125,12 +126,18 @@ func icsBirthdayStart(birthday string) (time.Time, bool) {
 //     day that exists in the month, i.e. min(D, last day of month);
 //   - start on 29 February: the last day of February (29th in leap years).
 func icsRecurrenceRule(recurrence string, start time.Time) string {
+	return icsRecurrenceRuleOn(recurrence, start.Month(), start.Day())
+}
+
+// icsRecurrenceRuleOn is icsRecurrenceRule for a day of a month, which need not exist
+// in every year or month: Feb 29, or the 31st.
+func icsRecurrenceRuleOn(recurrence string, month time.Month, day int) string {
 	monthly := func(interval int) string {
 		rule := "FREQ=MONTHLY"
 		if interval > 1 {
 			rule += fmt.Sprintf(";INTERVAL=%d", interval)
 		}
-		if day := start.Day(); day > 28 {
+		if day > 28 {
 			days := make([]string, 0, 4)
 			for d := 28; d <= day; d++ {
 				days = append(days, fmt.Sprintf("%d", d))
@@ -149,7 +156,7 @@ func icsRecurrenceRule(recurrence string, start time.Time) string {
 	case "six-months":
 		return monthly(6)
 	case "yearly":
-		if start.Month() == time.February && start.Day() == 29 {
+		if month == time.February && day >= 29 {
 			return "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1"
 		}
 		return "FREQ=YEARLY"
