@@ -613,6 +613,8 @@ func TestBirthdayMapping(t *testing.T) {
 
 	// A stored date on a day that does not exist is not sent to clients.
 	for _, stored := range []string{"--04-31", "1990-02-30"} {
-		assert.Nil(t, ContactToVCard(&models.Contact{Firstname: "Ada", Birthday: stored}, "").Get(vcard.FieldBirthday), stored)
+		card := ContactToVCard(&models.Contact{Firstname: "Ada", Birthday: stored, Anniversary: stored}, "")
+		assert.Nil(t, card.Get(vcard.FieldBirthday), stored)
+		assert.Nil(t, card.Get(vcard.FieldAnniversary), stored)
 	}
 }
