@@ -3,7 +3,7 @@
 // Token is stored in httpOnly cookie (not accessible from JS for security)
 // User info is cached in localStorage for UI purposes
 
-import { API_BASE_URL, apiFetch } from './api/client';
+import { API_BASE_URL, ApiError, apiFetch, parseErrorResponse } from './api/client';
 
 export { API_BASE_URL };
 
@@ -33,14 +33,15 @@ export async function loginUser(identifier: string, password: string): Promise<L
     skipAuthRedirect: true,
   });
   if (!response.ok) {
-    throw new Error('Login failed');
+    // With the server's reason: a locked account is not a wrong password.
+    throw await parseErrorResponse(response, 'Login failed');
   }
   const data = await response.json();
 
   // Fetch user info and cache it (since we can't read the httpOnly cookie)
   // Without it isAuthenticated() stays false, and the login page would show no error.
   if (!(await fetchAndCacheUserInfo())) {
-    throw new Error('Login failed');
+    throw new ApiError('Login failed', 'UNAUTHORIZED', 401);
   }
 
   return {

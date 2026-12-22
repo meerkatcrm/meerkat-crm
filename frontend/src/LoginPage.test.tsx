@@ -1,5 +1,5 @@
 import { test, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import './i18n/config';
 import LoginPage from './LoginPage';
@@ -90,4 +90,49 @@ test('parseAuthConfig never turns off password sign-in without SSO, and defaults
   expect(parseAuthConfig({ oidc_enabled: true, password_login_enabled: false }).passwordLoginEnabled).toBe(false);
   expect(parseAuthConfig({ oidc_enabled: true }).oidcProviderName).toBe('SSO');
   expect(parseAuthConfig({}).registrationEnabled).toBe(true);
+});
+
+// The server's answer to POST /login.
+function serveLogin(status: number, body: object) {
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith('/login')
+      ? { ok: false, status, text: async () => JSON.stringify(body), headers: new Headers() }
+      : { ok: true, status: 200, json: async () => ({ password_login_enabled: true }) }
+  );
+}
+
+async function signIn() {
+  renderAt(<LoginPage />);
+  fireEvent.change(screen.getByLabelText(/Username or Email/), { target: { value: 'anna' } });
+  fireEvent.change(screen.getByLabelText(/Password/), { target: { value: 'Correct-horse-1!' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Login' }));
+}
+
+const locked = (seconds: number) => ({
+  error: { code: 'RATE_LIMIT_EXCEEDED', message: 'Too many failed login attempts. Please try again later.', details: { retry_after: seconds } },
+});
+
+test('a locked account says that it is locked, and for how long', async () => {
+  serveLogin(429, locked(45));
+  await signIn();
+  expect(await screen.findByText(/locked for about 1 minute, even with the correct password/)).toBeInTheDocument();
+  expect(screen.queryByText('Login failed')).not.toBeInTheDocument();
+});
+
+test('a longer lock is given in minutes', async () => {
+  serveLogin(429, locked(240));
+  await signIn();
+  expect(await screen.findByText(/locked for about 4 minutes/)).toBeInTheDocument();
+});
+
+test('too many requests without a lock asks to wait', async () => {
+  serveLogin(429, { error: { code: 'RATE_LIMIT_EXCEEDED', message: 'Rate limit exceeded. Please try again later.' } });
+  await signIn();
+  expect(await screen.findByText(/Too many login attempts/)).toBeInTheDocument();
+});
+
+test('a wrong password is still a failed login', async () => {
+  serveLogin(401, { error: { code: 'INVALID_CREDENTIALS', message: 'Invalid credentials' } });
+  await signIn();
+  expect(await screen.findByText('Login failed')).toBeInTheDocument();
 });
