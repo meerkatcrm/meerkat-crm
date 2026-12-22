@@ -330,26 +330,28 @@ func contactSyncError(err error) *apperrors.AppError {
 	switch {
 	case errors.Is(err, services.ErrContactSyncInvalidURL):
 		return apperrors.ErrInvalidInput("base_url", "CardDAV URL is invalid")
+	// As for a calendar (calendarSyncError): what the user can put right in the connection
+	// is an invalid input, a server that does not answer a bad gateway; neither is a 503.
 	case errors.Is(err, services.ErrContactSyncUnauthorized):
-		return apperrors.ErrExternal("CardDAV", "authentication failed - check username and password")
+		return apperrors.ErrInvalidInput("password", "The CardDAV server refused the sign-in. Check the username and password")
 	case errors.Is(err, services.ErrContactSyncForbidden):
-		return apperrors.ErrExternal("CardDAV", "the server refused the request - check permissions")
+		return apperrors.ErrInvalidInput("username", "The CardDAV server refused the request. Check the account's permissions")
 	case errors.Is(err, services.ErrContactSyncNotFound):
-		return apperrors.ErrExternal("CardDAV", "address book not found at the given URL")
+		return apperrors.ErrInvalidInput("base_url", "There is no address book at this URL")
 	case errors.Is(err, services.ErrContactSyncPrivateAddress):
-		return apperrors.ErrExternal("CardDAV", "URL resolves to a blocked private address")
+		return apperrors.ErrInvalidInput("base_url", "The URL leads to a private address, which this server does not allow")
 	case errors.Is(err, services.ErrContactSyncTooLarge):
-		return apperrors.ErrExternal("CardDAV", "server response is too large")
+		return apperrors.ErrInvalidInput("base_url", "The server's response is too large")
 	case errors.Is(err, services.ErrContactSyncTooMany):
-		return apperrors.ErrExternal("CardDAV", "address book has too many contacts to sync")
+		return apperrors.ErrInvalidInput("address_book_path", "The address book has too many contacts to sync")
 	case errors.Is(err, services.ErrContactSyncNoAddressBooks):
-		return apperrors.ErrExternal("CardDAV", "no address books found on the server")
-	case errors.Is(err, services.ErrContactSyncServerError):
-		return apperrors.ErrExternal("CardDAV", "server answered with an error")
+		return apperrors.ErrInvalidInput("base_url", "No address books were found on the server")
 	case errors.Is(err, services.ErrContactSyncInvalidData):
-		return apperrors.ErrExternal("CardDAV", "server returned data that could not be parsed")
+		return apperrors.ErrInvalidInput("base_url", "The URL does not answer as a CardDAV server")
+	case errors.Is(err, services.ErrContactSyncServerError):
+		return unreachable("CardDAV", "The CardDAV server answered with an error")
 	case errors.Is(err, services.ErrContactSyncUnreachable):
-		return apperrors.ErrExternal("CardDAV", "server could not be reached")
+		return unreachable("CardDAV", "The CardDAV server could not be reached")
 	default:
 		// Every caller logs the concrete error with a request ID. Internal
 		// detail (database errors, internal hostnames) must not reach the client.

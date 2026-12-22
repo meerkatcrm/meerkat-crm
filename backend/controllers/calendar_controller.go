@@ -157,6 +157,9 @@ func createCalendarSubscription(ctx context.Context, in *struct{ Body CalendarSu
 	if body.FutureDays != nil {
 		subscription.FutureDays = *body.FutureDays
 	}
+	if appErr := checkedCalendar(r, &subscription); appErr != nil {
+		return nil, appErr
+	}
 	if err := r.db.Create(&subscription).Error; err != nil {
 		return nil, apperrors.ErrDatabase("insert").WithError(err)
 	}
@@ -184,6 +187,13 @@ func updateCalendarSubscription(ctx context.Context, in *idCalendarBodyInput) (*
 	storedURL, urlErr := services.NormalizeCalendarURL(subscription.URL)
 	originChanged := urlErr != nil || !services.SameCredentialOrigin(storedURL, normalized)
 
+	// Where the calendar is read from, and as whom. A change to it is tried before it is
+	// saved; a rename or a pause is not, so a calendar whose server is down can still be edited.
+	source := func() [3]string {
+		return [3]string{subscription.URL, subscription.Username, subscription.PasswordEncrypted}
+	}
+	before := source()
+
 	subscription.Name = body.Name
 	subscription.URL = body.URL
 	subscription.Username = body.Username
@@ -207,6 +217,11 @@ func updateCalendarSubscription(ctx context.Context, in *idCalendarBodyInput) (*
 		subscription.PasswordEncrypted = passwordEncrypted
 	}
 
+	if source() != before {
+		if appErr := checkedCalendar(r, &subscription); appErr != nil {
+			return nil, appErr
+		}
+	}
 	if err := r.db.Save(&subscription).Error; err != nil {
 		return nil, apperrors.ErrDatabase("update").WithError(err)
 	}
@@ -258,23 +273,43 @@ func syncCalendarSubscription(ctx context.Context, in *idInput) (*out[CalendarSy
 	}), nil
 }
 
-// calendarSyncError maps the sync service's sentinel errors to API errors.
+// checkCalendar tries a subscription's calendar. A variable, for tests that save
+// subscriptions without a calendar server behind them.
+var checkCalendar = func(r request, subscription *models.CalendarSubscription) error {
+	cfg := r.cfg()
+	return services.NewCalendarSyncService(cfg.CalDAVBlockPrivateURLs).Check(r.c.Request.Context(), cfg, subscription, r.clock().Now())
+}
+
+// checkedCalendar refuses a subscription whose URL does not answer with a calendar, and
+// says why. Without this, any address was saved and then only ever failed to sync.
+func checkedCalendar(r request, subscription *models.CalendarSubscription) *apperrors.AppError {
+	err := checkCalendar(r, subscription)
+	if err == nil {
+		return nil
+	}
+	logger.FromContext(r.c).Info().Err(err).Msg("Calendar subscription refused: its calendar could not be read")
+	return calendarSyncError(err)
+}
+
+// calendarSyncError maps the sync service's sentinel errors to API errors. What the
+// user can put right in the subscription is an invalid input, with the reason; a server
+// that does not answer is a bad gateway. Neither is Meerkat being unavailable (503).
 func calendarSyncError(err error) *apperrors.AppError {
 	switch {
 	case errors.Is(err, services.ErrCalendarInvalidURL):
-		return apperrors.ErrInvalidInput("url", "calendar URL is invalid")
+		return apperrors.ErrInvalidInput("url", "The calendar URL is invalid")
 	case errors.Is(err, services.ErrCalendarUnauthorized):
-		return apperrors.ErrExternal("Calendar", "authentication failed - check username and password")
+		return apperrors.ErrInvalidInput("password", "The calendar server refused the sign-in. Check the username and password")
 	case errors.Is(err, services.ErrCalendarNotFound):
-		return apperrors.ErrExternal("Calendar", "calendar not found at the given URL")
+		return apperrors.ErrInvalidInput("url", "There is no calendar at this URL")
 	case errors.Is(err, services.ErrCalendarPrivateAddress):
-		return apperrors.ErrExternal("Calendar", "calendar URL resolves to a blocked private address")
+		return apperrors.ErrInvalidInput("url", "The URL leads to a private address, which this server does not allow")
 	case errors.Is(err, services.ErrCalendarTooLarge):
-		return apperrors.ErrExternal("Calendar", "calendar response is too large")
+		return apperrors.ErrInvalidInput("url", "The calendar is too large to sync")
 	case errors.Is(err, services.ErrCalendarInvalidData):
-		return apperrors.ErrExternal("Calendar", "calendar returned data that could not be parsed")
+		return apperrors.ErrInvalidInput("url", "The URL does not answer with a calendar. It needs an iCalendar (.ics) feed or a CalDAV calendar")
 	case errors.Is(err, services.ErrCalendarUnreachable):
-		return apperrors.ErrExternal("Calendar", "calendar could not be reached")
+		return unreachable("Calendar", "The calendar server could not be reached")
 	default:
 		// The caller logs the concrete error with a request ID. Internal detail
 		// (database errors, internal hostnames) must not reach the client.

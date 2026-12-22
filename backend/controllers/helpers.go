@@ -5,6 +5,7 @@ import (
 	"errors"
 	"meerkat/config"
 	apperrors "meerkat/errors"
+	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
@@ -164,4 +165,12 @@ func loadOwned[T any](db *gorm.DB, userID uint, id any, resource string) (T, *ap
 		return row, apperrors.ErrDatabase("Failed to retrieve " + strings.ToLower(resource)).WithError(err)
 	}
 	return row, nil
+}
+
+// unreachable is the error for a server of the user's, such as their calendar or
+// address book, that did not answer or answered with an error: 502, since 503 would say
+// that Meerkat itself is unavailable.
+func unreachable(service, message string) *apperrors.AppError {
+	err := apperrors.NewError(apperrors.ErrCodeExternal, message, http.StatusBadGateway)
+	return err.WithDetails("service", service)
 }
