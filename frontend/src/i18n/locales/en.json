@@ -349,7 +349,7 @@
     "email": "Email",
     "phone": "Phone",
     "birthday": "Birthday",
-    "birthdayError": "Invalid date format. Check your date format setting.",
+    "birthdayError": "Invalid date. Check the date and your date format setting.",
     "birthdayReminder": "Birthday reminder",
     "deceased": "Deceased",
     "deceasedDate": "Date of death",

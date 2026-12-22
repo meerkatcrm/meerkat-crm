@@ -349,7 +349,7 @@
     "email": "Email",
     "phone": "Telefono",
     "birthday": "Compleanno",
-    "birthdayError": "Formato data non valido. Controlla le impostazioni del formato data.",
+    "birthdayError": "Data non valida. Controlla la data e le impostazioni del formato data.",
     "birthdayReminder": "Promemoria compleanno",
     "deceased": "Deceduto/a",
     "deceasedDate": "Data di decesso",

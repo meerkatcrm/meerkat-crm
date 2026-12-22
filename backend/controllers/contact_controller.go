@@ -355,12 +355,39 @@ func selectedContactFields(fields string) []string {
 	return selected
 }
 
+// checkContactDates refuses a new birthday or anniversary on a day that does not exist.
+// Only a value that differs from the stored one is
+// checked: every edit sends the stored dates back, and an import or a phone may have
+// stored one this would refuse, which must not block the contact's other fields.
+func checkContactDates(in *models.ContactInput, stored models.Contact) error {
+	if in.Birthday != stored.Birthday {
+		if err := checkBirthday(in.Birthday); err != nil {
+			return err
+		}
+	}
+	if in.Anniversary != "" && in.Anniversary != stored.Anniversary && !models.IsBirthday(in.Anniversary) {
+		return apperrors.ErrInvalidInput("anniversary", "is not a date that exists")
+	}
+	return nil
+}
+
+// checkBirthday refuses a birthday on a day that does not exist.
+func checkBirthday(birthday string) error {
+	if birthday != "" && !models.IsBirthday(birthday) {
+		return apperrors.ErrInvalidInput("birthday", "is not a date that exists")
+	}
+	return nil
+}
+
 func createContact(ctx context.Context, in *contactBodyInput) (*out[ContactSaved], error) {
 	r, err := requestOf(ctx)
 	if err != nil {
 		return nil, err
 	}
 	input := &in.Body.ContactInput
+	if err := checkContactDates(input, models.Contact{}); err != nil {
+		return nil, err
+	}
 	contact := models.Contact{
 		UserID:       r.userID,
 		Organization: input.Organization,
@@ -608,6 +635,9 @@ func updateContact(ctx context.Context, in *idContactBodyInput) (*out[Contact], 
 		return nil, appErr
 	}
 	input := &in.Body.ContactInput
+	if err := checkContactDates(input, contact); err != nil {
+		return nil, err
+	}
 
 	applyContactInput(&contact, input)
 	// Organization, Department, JobTitle and Role mirror the current employment

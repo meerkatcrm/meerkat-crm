@@ -286,6 +286,29 @@ describe('parseBirthdayInputWithFormat', () => {
     // Wrong separator for the active format
     expect(parseBirthdayInputWithFormat('04/30/1990', 'eu')).toBeNull();
   });
+
+  test('rejects a day that does not exist', () => {
+    expect(parseBirthdayInputWithFormat('30.02.1990', 'eu')).toBeNull();
+    expect(parseBirthdayInputWithFormat('31.04.', 'eu')).toBeNull();
+    expect(parseBirthdayInputWithFormat('02/29/1991', 'us')).toBeNull();
+    expect(parseBirthdayInputWithFormat('--04-31', 'iso')).toBeNull();
+    expect(parseBirthdayInputWithFormat('29.02.1992', 'eu')).toBe('1992-02-29');
+    expect(parseBirthdayInputWithFormat('29.02.', 'eu')).toBe('--02-29');
+  });
+
+  test('accepts a birthday in the future: an expected date of birth', () => {
+    const nextYear = new Date().getFullYear() + 1;
+    expect(parseBirthdayInputWithFormat(`01.01.${nextYear}`, 'eu')).toBe(`${nextYear}-01-01`);
+  });
+});
+
+describe('autoFormatBirthdayInputWithFormat keeps what is not a date', () => {
+  test('letters stay as typed, so that saving reports them', () => {
+    expect(autoFormatBirthdayInputWithFormat('t', '', 'eu')).toBe('t');
+    expect(autoFormatBirthdayInputWithFormat('tomorrow', 'tomorro', 'eu')).toBe('tomorrow');
+    expect(autoFormatBirthdayInputWithFormat('1 May', '1 Ma', 'us')).toBe('1 May');
+    expect(parseBirthdayInputWithFormat('tomorrow', 'eu')).toBeNull();
+  });
 });
 
 describe('autoFormatBirthdayInputWithFormat', () => {

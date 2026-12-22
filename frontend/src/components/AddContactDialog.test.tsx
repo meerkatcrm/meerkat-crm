@@ -104,12 +104,18 @@ test.each<[DateFormat, string, string]>([
   expect(payload()).toMatchObject({ birthday: stored, anniversary: stored });
 });
 
-test.each(['Birthday', 'Anniversary'])('an invalid %s blocks the save', (label) => {
+test.each([
+  ['Birthday', '99.99.2000'],
+  ['Anniversary', '99.99.2000'],
+  ['Birthday', '30.02.1990'],
+  ['Birthday', '31.04.'],
+  ['Birthday', 'tomorrow'],
+])('an invalid %s (%s) blocks the save', (label, input) => {
   const p = renderDialog({ enabledFields: withAnniversary });
   firstName();
-  type(label, '99.99.2000');
+  type(label, input);
   submit();
-  expect(screen.getByRole('dialog')).toHaveTextContent('Invalid date format');
+  expect(screen.getByRole('dialog')).toHaveTextContent('Invalid date. Check the date');
   expect(contacts.createContact).not.toHaveBeenCalled();
   expect(p.onContactAdded).not.toHaveBeenCalled();
 });

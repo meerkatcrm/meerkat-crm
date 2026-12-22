@@ -115,10 +115,13 @@ test.describe('Inline contact editing', () => {
       await startEditing(page, 'Birthday');
       const input = page.getByPlaceholder(/DD\.MM/);
 
-      await input.fill('31.31.1990');
-      await page.getByRole('button', { name: 'Save', exact: true }).click();
-      await expect(page.getByText(/invalid date format/i)).toBeVisible();
-      expect((await stored(page, contact.ID)).birthday ?? '').toBe('');
+      // Unreadable, and a day that does not exist.
+      for (const invalid of ['31.31.1990', '30.02.1990']) {
+        await input.fill(invalid);
+        await page.getByRole('button', { name: 'Save', exact: true }).click();
+        await expect(page.getByText(/invalid date\. check the date/i)).toBeVisible();
+        expect((await stored(page, contact.ID)).birthday ?? '').toBe('');
+      }
 
       await input.fill('22.07.1985');
       await save(page, contact.ID);

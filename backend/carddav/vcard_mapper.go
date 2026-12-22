@@ -155,19 +155,22 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 	// 1604 with X-APPLE-OMIT-YEAR. That is a valid 3.0 date for every client, and
 	// one that ignores the parameter still round-trips: 1604 is read back as "no
 	// year" (see normalizeBirthday).
-	if md, ok := strings.CutPrefix(contact.Birthday, "--"); ok {
+	// A stored date on a day that does not exist is left out: clients refuse or misread it.
+	switch md, yearless := strings.CutPrefix(contact.Birthday, "--"); {
+	case !models.IsBirthday(contact.Birthday):
+	case yearless:
 		card.Set(vcard.FieldBirthday, &vcard.Field{
 			Value:  appleOmitYear + "-" + md,
 			Params: vcard.Params{"X-APPLE-OMIT-YEAR": {appleOmitYear}},
 		})
-	} else if contact.Birthday != "" {
+	default:
 		card.SetValue(vcard.FieldBirthday, contact.Birthday)
 	}
 
 	// ANNIVERSARY, a vCard 4.0 property. A yearless one stays "--MM-DD", unlike BDAY
 	// above: Apple's parser ignores ANNIVERSARY altogether, so it cannot misread it,
 	// and the 4.0 clients that do read it understand the 4.0 form.
-	if contact.Anniversary != "" {
+	if models.IsBirthday(contact.Anniversary) { // as for BDAY, not one on a day that does not exist
 		card.SetValue(vcard.FieldAnniversary, contact.Anniversary)
 	}
 
@@ -457,7 +460,7 @@ func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact,
 
 	// ANNIVERSARY. A value that is not a date keeps the stored anniversary, as a
 	// missing one does (see clearVCardOwnedFields); a bad BDAY clears the birthday,
-	// as a missing BDAY does.
+	// as a missing BDAY does (but for a stored one that is no date: clearVCardOwnedFields).
 	if anniv := normalizeBirthday(card.Get(vcard.FieldAnniversary)); anniv != "" {
 		contact.Anniversary = anniv
 	}
@@ -499,7 +502,11 @@ func clearVCardOwnedFields(contact *models.Contact) {
 	contact.Addresses, contact.Address = nil, ""
 	contact.URLs = nil
 	contact.IMPPs = nil
-	contact.Birthday = ""
+	// A birthday on a day that does not exist is not in the card Meerkat serves (see
+	// ContactToVCard), so a card without BDAY does not say that it was removed.
+	if models.IsBirthday(contact.Birthday) {
+		contact.Birthday = ""
+	}
 	// Blanking all four never ends a job: Contact.AfterSave re-derives them from
 	// the employment history when the card carries no ORG, TITLE or ROLE.
 	contact.Organization, contact.Department = "", ""
@@ -1094,7 +1101,10 @@ func normalizeBirthday(f *vcard.Field) string {
 	if m[1] == "--" || m[1] == appleOmitYear || f.Params.Get("X-APPLE-OMIT-YEAR") != "" {
 		year = "--"
 	}
-	return year + m[2] + "-" + m[3]
+	if date := year + m[2] + "-" + m[3]; models.IsBirthday(date) {
+		return date
+	}
+	return ""
 }
 
 // mappedVCardFields lists the vCard property names that map to dedicated Contact

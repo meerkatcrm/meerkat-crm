@@ -437,10 +437,9 @@ func GetStringField(parsed map[string]interface{}, field string) string {
 	return ""
 }
 
-// IsValidBirthdayFormat checks birthday format (YYYY-MM-DD or --MM-DD)
+// IsValidBirthdayFormat checks birthday format (YYYY-MM-DD or --MM-DD) and that the day exists
 func IsValidBirthdayFormat(birthday string) bool {
-	match, _ := regexp.MatchString(`^(--|\d{4}-)\d{2}-\d{2}$`, birthday)
-	return match
+	return models.IsBirthday(birthday)
 }
 
 // NormalizeBirthday converts various birthday formats to the app's ISO format (YYYY-MM-DD or --MM-DD)

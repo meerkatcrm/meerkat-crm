@@ -341,9 +341,18 @@ export function formatBirthdayForInputWithFormat(birthday: string, format: DateF
 
 /**
  * Parse user input in display format back to ISO format for storage
- * Returns null if input is invalid
+ * Returns null if input is invalid: unreadable, or on a day that does not exist (30.02.,
+ * or 29.02. of a year without one). A date in the future is fine: an expected date of birth.
  */
 export function parseBirthdayInputWithFormat(input: string, format: DateFormat): string | null {
+  const iso = readBirthdayInput(input, format);
+  if (!iso) return iso;
+  // 2000 is a leap year, so it has every day a birthday without a year can be on.
+  const [year, month, day] = (iso.startsWith('--') ? '2000-' + iso.slice(2) : iso).split('-');
+  return isCalendarDate(year, month, day) ? iso : null;
+}
+
+function readBirthdayInput(input: string, format: DateFormat): string | null {
   if (!input || input.trim() === '') return '';
   
   const trimmed = input.trim();
@@ -512,6 +521,10 @@ export function parsePartialDateInputWithFormat(input: string, format: DateForma
 }
 
 export function autoFormatBirthdayInputWithFormat(newValue: string, prevValue: string, format: DateFormat): string {
+  // Anything but digits and separators stays as typed, so that saving reports it
+  // instead of quietly saving the digits that are left, or nothing.
+  if (/[^0-9./\-\s]/.test(newValue)) return newValue;
+
   const newDigits = newValue.replace(/[^0-9]/g, '');
   const prevDigits = prevValue.replace(/[^0-9]/g, '');
 

@@ -349,7 +349,7 @@
     "email": "电子邮件",
     "phone": "电话",
     "birthday": "生日",
-    "birthdayError": "日期格式无效。请检查您的日期格式设置。",
+    "birthdayError": "日期无效。请检查日期和您的日期格式设置。",
     "birthdayReminder": "生日提醒",
     "deceased": "已故",
     "deceasedDate": "去世日期",

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestGetRelationships(t *testing.T) {
@@ -248,4 +249,24 @@ func TestRelationshipStartAndEndDates(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 	db.First(&stored, created.Relationship.ID)
 	assert.Equal(t, "", stored.EndDate)
+}
+
+func TestRelationship_RefusesABirthdayThatDoesNotExist(t *testing.T) {
+	db, router, userID := setupEmploymentPut(t)
+	contact := models.Contact{UserID: userID, Firstname: "Ada"}
+	require.NoError(t, db.Create(&contact).Error)
+	path := "/contacts/" + strconv.Itoa(int(contact.ID)) + "/relationships"
+	child := func(birthday string) map[string]string {
+		return map[string]string{"name": "Kim", "type": "child", "birthday": birthday}
+	}
+
+	assert.Equal(t, http.StatusBadRequest, doJSON(t, router, http.MethodPost, path, child("2020-02-30")).Code)
+	assert.Equal(t, http.StatusCreated, doJSON(t, router, http.MethodPost, path, child("2020-02-29")).Code)
+
+	// One stored before stays editable around: only a new value is checked.
+	stored := models.Relationship{UserID: userID, ContactID: contact.ID, Name: "Kim", Type: "child", Birthday: "--04-31"}
+	require.NoError(t, db.Create(&stored).Error)
+	path += "/" + strconv.Itoa(int(stored.ID))
+	assert.Equal(t, http.StatusOK, doJSON(t, router, http.MethodPut, path, child("--04-31")).Code)
+	assert.Equal(t, http.StatusBadRequest, doJSON(t, router, http.MethodPut, path, child("--02-30")).Code)
 }

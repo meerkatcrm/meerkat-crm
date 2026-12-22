@@ -232,3 +232,16 @@ func TestContactSaveBlankScalarsRederivedFromCurrentEntry(t *testing.T) {
 		t.Errorf("expected scalars restored, got %q / %q", got.Organization, got.JobTitle)
 	}
 }
+
+func TestIsBirthday(t *testing.T) {
+	for _, ok := range []string{"1990-02-28", "1992-02-29", "--02-29", "--12-31", "2031-05-01"} {
+		if !IsBirthday(ok) {
+			t.Errorf("%q is a birthday", ok)
+		}
+	}
+	for _, bad := range []string{"", "1990-02-30", "1991-02-29", "--04-31", "--02-30", "--13-01", "1990-2-3", "tomorrow"} {
+		if IsBirthday(bad) {
+			t.Errorf("%q is not a birthday", bad)
+		}
+	}
+}

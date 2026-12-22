@@ -141,6 +141,9 @@ func createRelationship(ctx context.Context, in *relationshipInput) (*out[Relati
 	if err := checkRelationship(r, input); err != nil {
 		return nil, err
 	}
+	if err := checkBirthday(input.Birthday); err != nil {
+		return nil, err
+	}
 
 	relationship := models.Relationship{
 		Name:             input.Name,
@@ -171,6 +174,11 @@ func updateRelationship(ctx context.Context, in *relationshipIDBodyInput) (*out[
 	input := &in.Body.RelationshipInput
 	if err := checkRelationship(r, input); err != nil {
 		return nil, err
+	}
+	if input.Birthday != relationship.Birthday {
+		if err := checkBirthday(input.Birthday); err != nil {
+			return nil, err
+		}
 	}
 
 	// The contact it belongs to stays the same.

@@ -577,6 +577,9 @@ func TestBirthdayMapping(t *testing.T) {
 		{vcard.Field{Value: "16041124", Params: omitYear}, "--11-24"},
 		{vcard.Field{Value: "1604-11-24"}, "--11-24"}, // parameter dropped by a client
 		{vcard.Field{Value: "1990-13-24"}, ""},
+		{vcard.Field{Value: "1990-02-30"}, ""}, // a day that does not exist
+		{vcard.Field{Value: "1604-04-31", Params: omitYear}, ""},
+		{vcard.Field{Value: "--02-29"}, "--02-29"},
 		{vcard.Field{Value: "24.11.1990"}, ""},
 		{vcard.Field{Value: "next week"}, ""},
 	} {
@@ -606,5 +609,15 @@ func TestBirthdayMapping(t *testing.T) {
 		assert.Equal(t, tc.omit, field.Params.Get("X-APPLE-OMIT-YEAR"))
 		got, _, _, _ := VCardToContact(card, nil)
 		assert.Equal(t, tc.stored, got.Birthday, "round trip")
+	}
+
+	// A stored date on a day that does not exist is not sent to clients.
+	for _, stored := range []string{"--04-31", "1990-02-30"} {
+		card := ContactToVCard(&models.Contact{Firstname: "Ada", Birthday: stored, Anniversary: stored}, "")
+		assert.Nil(t, card.Get(vcard.FieldBirthday), stored)
+		assert.Nil(t, card.Get(vcard.FieldAnniversary), stored)
+		// The card coming back without BDAY does not remove what it never carried.
+		got, _, _, _ := VCardToContact(card, &models.Contact{Firstname: "Ada", Birthday: stored})
+		assert.Equal(t, stored, got.Birthday, "kept")
 	}
 }
