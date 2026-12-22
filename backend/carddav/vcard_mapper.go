@@ -502,7 +502,11 @@ func clearVCardOwnedFields(contact *models.Contact) {
 	contact.Addresses, contact.Address = nil, ""
 	contact.URLs = nil
 	contact.IMPPs = nil
-	contact.Birthday = ""
+	// A birthday on a day that does not exist is not in the card Meerkat serves (see
+	// ContactToVCard), so a card without BDAY does not say that it was removed.
+	if models.IsBirthday(contact.Birthday) {
+		contact.Birthday = ""
+	}
 	// Blanking all four never ends a job: Contact.AfterSave re-derives them from
 	// the employment history when the card carries no ORG, TITLE or ROLE.
 	contact.Organization, contact.Department = "", ""

@@ -616,5 +616,8 @@ func TestBirthdayMapping(t *testing.T) {
 		card := ContactToVCard(&models.Contact{Firstname: "Ada", Birthday: stored, Anniversary: stored}, "")
 		assert.Nil(t, card.Get(vcard.FieldBirthday), stored)
 		assert.Nil(t, card.Get(vcard.FieldAnniversary), stored)
+		// The card coming back without BDAY does not remove what it never carried.
+		got, _, _, _ := VCardToContact(card, &models.Contact{Firstname: "Ada", Birthday: stored})
+		assert.Equal(t, stored, got.Birthday, "kept")
 	}
 }
