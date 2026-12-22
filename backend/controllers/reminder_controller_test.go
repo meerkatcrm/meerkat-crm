@@ -818,15 +818,20 @@ func TestCompleteReminder_RefusesAnUnreadableSkip(t *testing.T) {
 	assert.Zero(t, completions)
 }
 
-func TestCompleteReminder_FixedMonthlyOnThe31stReturnsToTheEndOfTheMonth(t *testing.T) {
-	f := setupReminders(t)
-	// A router of its own, to complete the reminder on a day of the test's choosing.
+// routerOn is a router of its own for which every request happens at the given time.
+func (f reminderFixture) routerOn(now time.Time) *gin.Engine {
 	router := routerAs(f.db, f.user.ID, config.Config{})
 	router.Use(func(c *gin.Context) {
-		c.Set(clock.ContextKey, time.Date(2027, time.March, 5, 12, 0, 0, 0, time.UTC))
+		c.Set(clock.ContextKey, now)
 		c.Next()
 	})
 	mountContacts(router)
+	return router
+}
+
+func TestCompleteReminder_FixedMonthlyOnThe31stReturnsToTheEndOfTheMonth(t *testing.T) {
+	f := setupReminders(t)
+	router := f.routerOn(time.Date(2027, time.March, 5, 12, 0, 0, 0, time.UTC))
 	notFromCompletion := false
 	reminder := f.newReminder(t, func(r *models.Reminder) {
 		r.RemindAt = time.Date(2027, time.January, 31, 0, 0, 0, 0, time.UTC)
@@ -844,15 +849,17 @@ func TestCompleteReminder_FixedMonthlyOnThe31stReturnsToTheEndOfTheMonth(t *test
 func TestCompleteReminder_RestartedFromTodayAimsForTodaysDay(t *testing.T) {
 	f := setupReminders(t)
 	reminder := f.newReminder(t, func(r *models.Reminder) {
-		r.RemindAt = time.Date(todayUTC().Year()-1, time.January, 31, 0, 0, 0, 0, time.UTC)
+		r.RemindAt = time.Date(2027, time.January, 15, 0, 0, 0, 0, time.UTC)
 		r.Recurrence = "monthly" // reoccurs from completion by default
 	})
 
-	w := doRequest(f.router, http.MethodPost, fmt.Sprintf("/reminders/%d/complete", reminder.ID), nil, "")
+	late := f.routerOn(time.Date(2027, time.January, 31, 12, 0, 0, 0, time.UTC))
+	w := doRequest(late, http.MethodPost, fmt.Sprintf("/reminders/%d/complete", reminder.ID), nil, "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 
 	reloaded := f.reload(t, reminder.ID)
-	assert.Equal(t, todayUTC().Day(), reloaded.AnchorDay, "the day it restarted on, whatever a shorter month makes of the next date")
+	assert.Equal(t, "2027-02-28", reloaded.RemindAt.UTC().Format(time.DateOnly))
+	assert.Equal(t, 31, reloaded.AnchorDay, "the day it restarted on, whatever a shorter month makes of the next date")
 }
 
 func TestUpdateReminder_AnotherRecurrenceStartsFromTheDateItIsOn(t *testing.T) {

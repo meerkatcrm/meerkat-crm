@@ -260,7 +260,11 @@ func updateReminder(ctx context.Context, in *idReminderBodyInput) (*out[Reminder
 	if newSchedule {
 		reminder.AnchorDay = remindAt.UTC().Day()
 		var contact models.Contact
-		if reminder.ContactID != nil && r.db.Select("birthday").Where("user_id = ?", r.userID).First(&contact, *reminder.ContactID).Error == nil {
+		if reminder.ContactID != nil {
+			// Without the birthday the reminder aims for the day it is on, which is right for all but a leap-day birthday.
+			if err := r.db.Select("birthday").Where("user_id = ?", r.userID).First(&contact, *reminder.ContactID).Error; err != nil {
+				logger.FromContext(r.c).Warn().Err(err).Uint("reminder_id", reminder.ID).Msg("Could not read the contact's birthday for the reminder's anchor day")
+			}
 			anchorLeapBirthday(&reminder, contact.Birthday)
 		}
 	}
