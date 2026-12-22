@@ -1,4 +1,4 @@
-import { useState, useEffect, ReactElement } from 'react';
+import { useState, useEffect, ReactElement, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Box,
@@ -21,8 +21,13 @@ import { CircleFilterMode, CircleFilterName, getCircleFilter, updateCircleFilter
 import { getCircles } from '../api/contacts';
 
 // One of the user's circle filters: all contacts, only some circles, or all but some.
-// Its copy lives under settings.<filter>CircleFilter.
-export default function CircleFilterSettings({ filter, icon }: { filter: CircleFilterName; icon: ReactElement }) {
+// Its copy lives under settings.<filter>CircleFilter. Children are further settings of
+// the same thing, shown below the filter.
+export default function CircleFilterSettings({ filter, icon, children }: {
+  filter: CircleFilterName;
+  icon: ReactElement;
+  children?: ReactNode;
+}) {
   const { t: translate } = useTranslation();
   const t = (key: string, options: Record<string, unknown> = {}) =>
     translate(`settings.${filter}CircleFilter.${key}`, options);
@@ -201,6 +206,8 @@ export default function CircleFilterSettings({ filter, icon }: { filter: CircleF
               </Box>
             </>
           )}
+          {children && <Divider />}
+          {children}
         </Stack>
       </CardContent>
     </Card>

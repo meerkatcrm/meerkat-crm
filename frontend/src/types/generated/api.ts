@@ -1579,6 +1579,26 @@ export interface paths {
         patch: operations["update-carddav-circle-filter"];
         trace?: never;
     };
+    "/users/carddav-deceased": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set whether the CardDAV server leaves deceased contacts out
+         * @description While on, a deceased contact is not in the address book the user's devices sync, and a device that has it removes it at its next sync. The contact stays in Meerkat.
+         */
+        patch: operations["update-carddav-deceased"];
+        trace?: never;
+    };
     "/users/change-password": {
         parameters: {
             query?: never;
@@ -2137,6 +2157,14 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        CardDAVDeceasedBody: {
+            hide_deceased: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        CardDAVDeceasedSaved: {
+            hide_deceased: boolean;
+        };
         CardDAVDiscoverBody: {
             /** @description The server, an http or https address */
             base_url: string;
@@ -2382,6 +2410,8 @@ export interface components {
             value: string;
         };
         CurrentUser: {
+            /** @description Whether the built-in CardDAV server leaves deceased contacts out */
+            carddav_hide_deceased: boolean;
             /** Format: date-time */
             created_at: string;
             custom_field_names: string[];
@@ -7301,6 +7331,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CircleFilter"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-carddav-deceased": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardDAVDeceasedBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardDAVDeceasedSaved"];
                 };
             };
             /** @description Error */

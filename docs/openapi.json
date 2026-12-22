@@ -895,6 +895,30 @@
         ],
         "type": "object"
       },
+      "CardDAVDeceasedBody": {
+        "additionalProperties": true,
+        "properties": {
+          "hide_deceased": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hide_deceased"
+        ],
+        "type": "object"
+      },
+      "CardDAVDeceasedSaved": {
+        "additionalProperties": false,
+        "properties": {
+          "hide_deceased": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hide_deceased"
+        ],
+        "type": "object"
+      },
       "CardDAVDiscoverBody": {
         "additionalProperties": true,
         "properties": {
@@ -1756,6 +1780,10 @@
       "CurrentUser": {
         "additionalProperties": false,
         "properties": {
+          "carddav_hide_deceased": {
+            "description": "Whether the built-in CardDAV server leaves deceased contacts out",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "type": "string"
@@ -1835,6 +1863,7 @@
           "hide_empty_contact_fields",
           "self_contact_id",
           "mcp_enabled",
+          "carddav_hide_deceased",
           "demo_mode"
         ],
         "type": "object"
@@ -10392,6 +10421,48 @@
           }
         },
         "summary": "Set which circles the built-in CardDAV server shows the user's devices",
+        "tags": [
+          "user settings"
+        ]
+      }
+    },
+    "/users/carddav-deceased": {
+      "patch": {
+        "description": "While on, a deceased contact is not in the address book the user's devices sync, and a device that has it removes it at its next sync. The contact stays in Meerkat.",
+        "operationId": "update-carddav-deceased",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardDAVDeceasedBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardDAVDeceasedSaved"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Set whether the CardDAV server leaves deceased contacts out",
         "tags": [
           "user settings"
         ]

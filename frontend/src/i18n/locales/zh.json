@@ -970,7 +970,9 @@
       "allCirclesUnused": "这些圈子中都已没有任何联系人，因此您的设备将不会显示任何联系人。",
       "includeNewContactsHint": "您在设备上新建的联系人会保存到 Meerkat，但除非将其加入这些圈子之一，否则会在下次同步时从设备上消失。",
       "removalHint": "不再符合筛选条件的联系人只会从您的设备上移除。在设备上删除已同步的联系人仍会同时在 Meerkat 中删除它。",
-      "save": "保存筛选"
+      "save": "保存筛选",
+      "hideDeceased": "不同步已故联系人",
+      "hideDeceasedHint": "已故联系人仍保留在 Meerkat 中，并会在下次同步时从你的设备上移除。"
     },
     "about": {
       "title": "关于 Meerkat CRM",

@@ -105,3 +105,12 @@ export async function updateMcpEnabled(enabled: boolean): Promise<boolean> {
   });
   return data?.mcp_enabled ?? enabled;
 }
+
+export async function updateCardDavHideDeceased(hide: boolean): Promise<boolean> {
+  const data = await apiJson<Schemas['CardDAVDeceasedSaved'] | undefined>('/users/carddav-deceased', {
+    method: 'PATCH',
+    body: JSON.stringify({ hide_deceased: hide }),
+    errorMessage: 'Unable to update the phone sync setting.',
+  });
+  return data?.hide_deceased ?? hide;
+}
