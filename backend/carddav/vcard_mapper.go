@@ -460,7 +460,7 @@ func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact,
 
 	// ANNIVERSARY. A value that is not a date keeps the stored anniversary, as a
 	// missing one does (see clearVCardOwnedFields); a bad BDAY clears the birthday,
-	// as a missing BDAY does.
+	// as a missing BDAY does (but for a stored one that is no date: clearVCardOwnedFields).
 	if anniv := normalizeBirthday(card.Get(vcard.FieldAnniversary)); anniv != "" {
 		contact.Anniversary = anniv
 	}
