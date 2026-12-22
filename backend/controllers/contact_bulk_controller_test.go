@@ -310,3 +310,56 @@ func TestBulkUpdateContacts_CirclesIgnoreCase(t *testing.T) {
 	w = postBulk(router, gin.H{"contact_ids": []uint{ct.ID}, "add_circles": []string{"Gym"}, "remove_circles": []string{"gym"}})
 	assert.Equal(t, http.StatusBadRequest, w.Code, "adding and removing one circle is rejected whatever its case")
 }
+
+// With only_empty a text field is filled in where a contact has none, and a
+// value a contact already has is kept. Circles and archiving are not text fields.
+func TestBulkUpdateContacts_OnlyEmptyKeepsExistingValues(t *testing.T) {
+	db, router, user := setupBulkRouter(t)
+
+	met := models.Contact{UserID: user.ID, Firstname: "Met", HowWeMet: "At the chess club in 2019",
+		Addresses: []models.ContactAddress{{Type: "home", Street: "1 Main St", City: "Berlin"}}}
+	blank := models.Contact{UserID: user.ID, Firstname: "Blank", HowWeMet: "  ",
+		Addresses: []models.ContactAddress{{Type: "home", Street: "2 Side St"}}}
+	full := models.Contact{UserID: user.ID, Firstname: "Full", HowWeMet: "School", Organization: "Acme",
+		Addresses: []models.ContactAddress{{Type: "home", City: "Bonn"}}}
+	legacy := models.Contact{UserID: user.ID, Firstname: "Legacy", Address: "Lorettostraße 14, 79100 Freiburg"}
+	for _, ct := range []*models.Contact{&met, &blank, &full, &legacy} {
+		require.NoError(t, db.Create(ct).Error)
+	}
+
+	w := postBulk(router, gin.H{
+		"contact_ids":  []uint{met.ID, blank.ID, full.ID, legacy.ID},
+		"only_empty":   true,
+		"how_we_met":   "Conference",
+		"organization": "Acme",
+		"city":         "Hamburg",
+		"add_circles":  []string{"work"},
+	})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	// All four change (the circle), and all but Blank keep a value of their own.
+	// Full's organization is the one asked for, which is nothing kept back.
+	assert.JSONEq(t, `{"updated": 4, "kept": 3}`, w.Body.String())
+
+	got := loadContact(t, db, met.ID)
+	assert.Equal(t, "At the chess club in 2019", got.HowWeMet, "an existing value is kept")
+	assert.Equal(t, "Acme", got.Organization, "an empty field is filled")
+	assert.Equal(t, "Berlin", got.Addresses[0].City)
+	assert.Equal(t, []string{"work"}, got.Circles, "circles are added as always")
+
+	got = loadContact(t, db, blank.ID)
+	assert.Equal(t, "Conference", got.HowWeMet, "blanks are no value")
+	assert.Equal(t, []models.ContactAddress{{Type: "home", Street: "2 Side St", City: "Hamburg"}}, got.Addresses)
+
+	got = loadContact(t, db, full.ID)
+	assert.Equal(t, "School", got.HowWeMet)
+	assert.Equal(t, "Bonn", got.Addresses[0].City)
+
+	got = loadContact(t, db, legacy.ID)
+	assert.Equal(t, "Lorettostraße 14, 79100 Freiburg", got.Address, "a one-line address already names its city")
+	assert.Empty(t, got.Addresses)
+
+	// Without it every contact gets the value, as before.
+	w = postBulk(router, gin.H{"contact_ids": []uint{met.ID}, "how_we_met": "Conference"})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "Conference", loadContact(t, db, met.ID).HowWeMet)
+}

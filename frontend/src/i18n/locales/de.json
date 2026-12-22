@@ -328,8 +328,11 @@
       "addCirclesHelp": "Wähle einen Kreis oder gib einen neuen ein",
       "removeCircles": "Aus Kreisen entfernen",
       "circleConflict": "Ein Kreis kann nicht gleichzeitig hinzugefügt und entfernt werden: {{circles}}",
-      "setFields": "Für jeden Kontakt setzen",
+      "setFields": "Felder ausfüllen",
       "cityHelp": "Wird in die Hauptadresse jedes Kontakts geschrieben; fehlt sie, wird eine angelegt",
+      "replaceExisting": "Werte ersetzen, die Kontakte bereits haben",
+      "keepExistingHelp": "Ein Kontakt, der in einem Feld bereits einen Wert hat, behält ihn.",
+      "replaceWarning": "Jeder ausgewählte Kontakt erhält diese Werte. Was ein Kontakt dort vorher hatte, geht verloren.",
       "archiveLabel": "Archiv",
       "noChange": "Keine Änderung",
       "archive": "Archivieren",
@@ -339,7 +342,9 @@
       "apply_other": "Auf {{count}} Kontakte anwenden",
       "success_one": "{{count}} Kontakt aktualisiert",
       "success_other": "{{count}} Kontakte aktualisiert",
-      "noneChanged": "Keine Änderung nötig: Die ausgewählten Kontakte hatten diese Werte bereits"
+      "kept_one": "{{count}} hat den eigenen Wert behalten",
+      "kept_other": "{{count}} haben den eigenen Wert behalten",
+      "noneChanged": "Nichts wurde geändert: Die ausgewählten Kontakte haben diese Werte bereits oder haben ihren eigenen Wert behalten"
     }
   },
   "timeline": {

@@ -4,11 +4,14 @@ import {
   Alert,
   Autocomplete,
   Button,
+  Checkbox,
   Chip,
   DialogActions,
   DialogContent,
   DialogTitle,
   FormControl,
+  FormControlLabel,
+  FormHelperText,
   InputLabel,
   MenuItem,
   Select,
@@ -27,7 +30,8 @@ interface BulkEditContactsDialogProps {
   availableCircles: string[];
   enabledFields: Set<ContactFieldKey>;
   onClose: () => void;
-  onComplete: (updated: number) => void;
+  /** How many contacts changed, and how many kept a value of their own. */
+  onComplete: (updated: number, kept: number) => void;
 }
 
 // The text fields bulk edit offers, each shown when the setting it belongs to is on.
@@ -70,6 +74,8 @@ export default function BulkEditContactsDialog({
   const [removeCircles, setRemoveCircles] = useState<string[]>([]);
   const [values, setValues] = useState<Partial<Record<BulkContactField, string>>>({});
   const [archive, setArchive] = useState<ArchiveChoice>('');
+  // Off unless asked for: a value a contact already has cannot be brought back.
+  const [replaceExisting, setReplaceExisting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -85,6 +91,7 @@ export default function BulkEditContactsDialog({
     setRemoveCircles([]);
     setValues({});
     setArchive('');
+    setReplaceExisting(false);
     setError(null);
   };
 
@@ -101,6 +108,7 @@ export default function BulkEditContactsDialog({
     for (const [key, value] of filledValues) {
       input[key as BulkContactField] = value!.trim();
     }
+    if (filledValues.length && !replaceExisting) input.only_empty = true;
     if (archive) input.archived = archive === 'archive';
 
     setSaving(true);
@@ -108,7 +116,7 @@ export default function BulkEditContactsDialog({
     try {
       const result = await bulkUpdateContacts(input);
       reset();
-      onComplete(result.updated);
+      onComplete(result.updated, result.kept);
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -182,6 +190,22 @@ export default function BulkEditContactsDialog({
                   fullWidth
                 />
               ))}
+              <div>
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      size="small"
+                      checked={replaceExisting}
+                      onChange={(e) => setReplaceExisting(e.target.checked)}
+                    />
+                  }
+                  label={t('contacts.bulkEdit.replaceExisting')}
+                />
+                {!replaceExisting && <FormHelperText>{t('contacts.bulkEdit.keepExistingHelp')}</FormHelperText>}
+              </div>
+              {replaceExisting && filledValues.length > 0 && (
+                <Alert severity="warning">{t('contacts.bulkEdit.replaceWarning')}</Alert>
+              )}
             </>
           )}
 

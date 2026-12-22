@@ -1486,6 +1486,10 @@
               "null"
             ]
           },
+          "only_empty": {
+            "description": "Set a text field only on contacts that have no value in it.",
+            "type": "boolean"
+          },
           "organization": {
             "type": [
               "string",
@@ -1522,6 +1526,11 @@
       "ContactBulkUpdated": {
         "additionalProperties": false,
         "properties": {
+          "kept": {
+            "description": "With only_empty: how many contacts kept a value of their own in a field that was to be set. Such a contact also counts as updated if anything else on it changed.",
+            "format": "int64",
+            "type": "integer"
+          },
           "updated": {
             "description": "How many contacts changed. One that already held every value does not count.",
             "format": "int64",
@@ -1529,7 +1538,8 @@
           }
         },
         "required": [
-          "updated"
+          "updated",
+          "kept"
         ],
         "type": "object"
       },

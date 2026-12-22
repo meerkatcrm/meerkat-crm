@@ -44,7 +44,7 @@ test('shows only the fields enabled in the settings', () => {
 });
 
 test('sends only what was filled in, a typed circle included', async () => {
-  vi.mocked(bulkUpdateContacts).mockResolvedValue({ updated: 2 });
+  vi.mocked(bulkUpdateContacts).mockResolvedValue({ updated: 2, kept: 0 });
   const { onComplete } = renderDialog();
 
   // Typed but not confirmed with Enter
@@ -55,11 +55,12 @@ test('sends only what was filled in, a typed circle included', async () => {
   expect(screen.getByText(/also deletes the reminders/)).toBeInTheDocument();
 
   fireEvent.click(applyButton());
-  await waitFor(() => expect(onComplete).toHaveBeenCalledWith(2));
+  await waitFor(() => expect(onComplete).toHaveBeenCalledWith(2, 0));
   expect(bulkUpdateContacts).toHaveBeenCalledWith({
     contact_ids: [4, 7],
     add_circles: ['gym'],
     city: 'Hamburg',
+    only_empty: true,
     archived: true,
   });
 });
@@ -83,7 +84,7 @@ test('an error from the server is shown and the dialog stays open', async () => 
 });
 
 test('circle names differing only in case are one circle', async () => {
-  vi.mocked(bulkUpdateContacts).mockResolvedValue({ updated: 2 });
+  vi.mocked(bulkUpdateContacts).mockResolvedValue({ updated: 2, kept: 0 });
   const { onComplete } = renderDialog();
   fireEvent.mouseDown(screen.getByLabelText('Remove from circles'));
   fireEvent.click(within(screen.getByRole('listbox')).getByText('work'));
@@ -91,4 +92,25 @@ test('circle names differing only in case are one circle', async () => {
   expect(screen.getByText(/can't be added and removed at once: WORK/)).toBeInTheDocument();
   expect(applyButton()).toBeDisabled();
   expect(onComplete).not.toHaveBeenCalled();
+});
+
+test('a value a contact already has is kept unless replacing is chosen', async () => {
+  vi.mocked(bulkUpdateContacts).mockResolvedValue({ updated: 1, kept: 0 });
+  renderDialog();
+  expect(screen.getByText('A contact that already has a value in a field keeps it.')).toBeInTheDocument();
+
+  fireEvent.change(screen.getByLabelText('Organization'), { target: { value: 'Acme' } });
+  fireEvent.click(screen.getByLabelText('Replace values that contacts already have'));
+  expect(screen.getByText(/What a contact had there before is lost/)).toBeInTheDocument();
+
+  fireEvent.click(applyButton());
+  await waitFor(() => expect(bulkUpdateContacts).toHaveBeenCalledWith({ contact_ids: [4, 7], organization: 'Acme' }));
+});
+
+test('circles alone are sent without the choice', async () => {
+  vi.mocked(bulkUpdateContacts).mockResolvedValue({ updated: 2, kept: 0 });
+  renderDialog();
+  fireEvent.change(screen.getByLabelText('Add to circles'), { target: { value: 'gym' } });
+  fireEvent.click(applyButton());
+  await waitFor(() => expect(bulkUpdateContacts).toHaveBeenCalledWith({ contact_ids: [4, 7], add_circles: ['gym'] }));
 });

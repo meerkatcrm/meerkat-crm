@@ -29,6 +29,7 @@ var bulkColumns = []string{
 type bulkTextField struct {
 	name  string
 	value *string
+	get   func(*models.Contact) string
 	set   func(*models.Contact, string)
 }
 
@@ -45,6 +46,7 @@ func (b *ContactBulkUpdateBody) Resolve(_ huma.Context, prefix *huma.PathBuffer)
 // ContactBulkUpdated is the response to a bulk update.
 type ContactBulkUpdated struct {
 	Updated int `json:"updated" doc:"How many contacts changed. One that already held every value does not count."`
+	Kept    int `json:"kept" doc:"With only_empty: how many contacts kept a value of their own in a field that was to be set. Such a contact also counts as updated if anything else on it changed."`
 }
 
 // bulkUpdateContacts applies one change (circles added or removed, text fields set,
@@ -57,14 +59,14 @@ func bulkUpdateContacts(ctx context.Context, in *struct{ Body ContactBulkUpdateB
 	db, userID, input := r.db, r.userID, &in.Body.ContactBulkUpdateInput
 
 	fields := []bulkTextField{
-		{"how_we_met", input.HowWeMet, func(ct *models.Contact, v string) { ct.HowWeMet = v }},
-		{"food_preference", input.FoodPreference, func(ct *models.Contact, v string) { ct.FoodPreference = v }},
-		{"work_information", input.WorkInformation, func(ct *models.Contact, v string) { ct.WorkInformation = v }},
-		{"organization", input.Organization, func(ct *models.Contact, v string) { ct.Organization = v }},
-		{"department", input.Department, func(ct *models.Contact, v string) { ct.Department = v }},
-		{"job_title", input.JobTitle, func(ct *models.Contact, v string) { ct.JobTitle = v }},
-		{"role", input.Role, func(ct *models.Contact, v string) { ct.Role = v }},
-		{"city", input.City, setPrimaryCity},
+		{"how_we_met", input.HowWeMet, func(ct *models.Contact) string { return ct.HowWeMet }, func(ct *models.Contact, v string) { ct.HowWeMet = v }},
+		{"food_preference", input.FoodPreference, func(ct *models.Contact) string { return ct.FoodPreference }, func(ct *models.Contact, v string) { ct.FoodPreference = v }},
+		{"work_information", input.WorkInformation, func(ct *models.Contact) string { return ct.WorkInformation }, func(ct *models.Contact, v string) { ct.WorkInformation = v }},
+		{"organization", input.Organization, func(ct *models.Contact) string { return ct.Organization }, func(ct *models.Contact, v string) { ct.Organization = v }},
+		{"department", input.Department, func(ct *models.Contact) string { return ct.Department }, func(ct *models.Contact, v string) { ct.Department = v }},
+		{"job_title", input.JobTitle, func(ct *models.Contact) string { return ct.JobTitle }, func(ct *models.Contact, v string) { ct.JobTitle = v }},
+		{"role", input.Role, func(ct *models.Contact) string { return ct.Role }, func(ct *models.Contact, v string) { ct.Role = v }},
+		{"city", input.City, primaryCity, setPrimaryCity},
 	}
 
 	addCircles := cleanCircles(input.AddCircles)
@@ -96,6 +98,7 @@ func bulkUpdateContacts(ctx context.Context, in *struct{ Body ContactBulkUpdateB
 	ids = slices.Compact(ids)
 
 	var contacts, changed []models.Contact
+	kept := 0
 	err = db.Transaction(func(tx *gorm.DB) error {
 		// The legacy base64 thumbnail column is not needed here.
 		if err := tx.Omit(legacyThumbnailColumn).Where("user_id = ? AND id IN ?", userID, ids).Find(&contacts).Error; err != nil {
@@ -118,10 +121,21 @@ func bulkUpdateContacts(ctx context.Context, in *struct{ Body ContactBulkUpdateB
 			contact := &contacts[i]
 			before := bulkSnapshotOf(contact)
 			contact.Circles = applyCircleChanges(contact.Circles, addCircles, removeCircles)
+			keptOwn := false
 			for _, f := range fields {
-				if f.value != nil {
-					f.set(contact, strings.TrimSpace(*f.value))
+				if f.value == nil {
+					continue
 				}
+				// Asked to fill gaps only, a value the contact already has stays.
+				if own := strings.TrimSpace(f.get(contact)); input.OnlyEmpty && own != "" {
+					// The same value is nothing kept back: the contact has what was asked for.
+					keptOwn = keptOwn || own != strings.TrimSpace(*f.value)
+					continue
+				}
+				f.set(contact, strings.TrimSpace(*f.value))
+			}
+			if keptOwn {
+				kept++
 			}
 			if input.Archived != nil {
 				if *input.Archived && !contact.Archived {
@@ -164,7 +178,7 @@ func bulkUpdateContacts(ctx context.Context, in *struct{ Body ContactBulkUpdateB
 		}()
 	}
 
-	return respond(ContactBulkUpdated{Updated: len(changed)}), nil
+	return respond(ContactBulkUpdated{Updated: len(changed), Kept: kept}), nil
 }
 
 // bulkSnapshot holds the values a bulk update can change.
@@ -223,6 +237,16 @@ func applyCircleChanges(circles, add, remove []string) []string {
 		}
 	}
 	return out
+}
+
+// primaryCity is the city of the contact's first address, the one setPrimaryCity
+// writes. A legacy one-line address stands for it: it usually names the city, and
+// a second one must not be put behind it.
+func primaryCity(contact *models.Contact) string {
+	if len(contact.Addresses) == 0 {
+		return contact.Address
+	}
+	return contact.Addresses[0].City
 }
 
 // setPrimaryCity sets the city of the contact's first address, adding a home

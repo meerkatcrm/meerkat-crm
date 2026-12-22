@@ -262,6 +262,8 @@ export type BulkUpdateContactsInput = {
   add_circles?: string[];
   remove_circles?: string[];
   archived?: boolean;
+  /** Set a text field only on contacts that have no value in it. */
+  only_empty?: boolean;
 } & Partial<Record<BulkContactField, string>>;
 
 // Applies one change to many contacts at once; all of them or none are changed.

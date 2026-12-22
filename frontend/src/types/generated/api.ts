@@ -2321,6 +2321,8 @@ export interface components {
             food_preference?: string | null;
             how_we_met?: string | null;
             job_title?: string | null;
+            /** @description Set a text field only on contacts that have no value in it. */
+            only_empty?: boolean;
             organization?: string | null;
             remove_circles?: string[] | null;
             role?: string | null;
@@ -2329,6 +2331,11 @@ export interface components {
             [key: string]: unknown;
         };
         ContactBulkUpdated: {
+            /**
+             * Format: int64
+             * @description With only_empty: how many contacts kept a value of their own in a field that was to be set. Such a contact also counts as updated if anything else on it changed.
+             */
+            kept: number;
             /**
              * Format: int64
              * @description How many contacts changed. One that already held every value does not count.

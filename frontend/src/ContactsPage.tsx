@@ -237,11 +237,13 @@ export default function ContactsPage() {
     setSelectedIds(new Set());
   };
 
-  const handleBulkEditComplete = async (updated: number) => {
+  const handleBulkEditComplete = async (updated: number, kept: number) => {
     setBulkEditOpen(false);
     setSelectedIds(new Set());
     if (updated > 0) {
-      showSuccess(t('contacts.bulkEdit.success', { count: updated }));
+      // Fewer updated than selected is no failure when the rest kept their own value.
+      const success = t('contacts.bulkEdit.success', { count: updated });
+      showSuccess(kept > 0 ? `${success} · ${t('contacts.bulkEdit.kept', { count: kept })}` : success);
     } else {
       showInfo(t('contacts.bulkEdit.noneChanged'));
     }
