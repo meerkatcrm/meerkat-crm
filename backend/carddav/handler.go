@@ -64,8 +64,9 @@ func (h *Handler) GinHandler() gin.HandlerFunc {
 			return
 		}
 
-		// Handle root CardDAV path for discovery
-		if c.Request.URL.Path == "/carddav/" || c.Request.URL.Path == "/carddav" {
+		// Handle the root paths for discovery. "/" is where a client given only
+		// the host name looks when it does not follow /.well-known/carddav.
+		if c.Request.URL.Path == "/carddav/" || c.Request.URL.Path == "/carddav" || c.Request.URL.Path == "/" {
 			h.servePrincipal(c.Writer, c.Request, username.(string))
 			return
 		}
@@ -77,8 +78,9 @@ func (h *Handler) GinHandler() gin.HandlerFunc {
 			return
 		}
 
-		if c.Request.Method == "PROPFIND" && c.Request.URL.Path == "/carddav/addressbooks/"+username.(string)+"/" {
-			w := &homeSetWriter{ResponseWriter: c.Writer}
+		homeSet := "/carddav/addressbooks/" + username.(string) + "/"
+		if path := c.Request.URL.Path; c.Request.Method == "PROPFIND" && (path == homeSet || strings.TrimSuffix(path, "/") == h.backend.ownAddressBook(ctx)) {
+			w := &collectionWriter{ResponseWriter: c.Writer, homeSet: path == homeSet, cTag: func() (string, error) { return h.backend.cTag(ctx) }}
 			h.handler.ServeHTTP(w, c.Request)
 			w.flush()
 			return
@@ -88,35 +90,73 @@ func (h *Handler) GinHandler() gin.HandlerFunc {
 	}
 }
 
-// homeSetWriter grants read and write in the PROPFIND answer for the address
-// book home set, where go-webdav reports current-user-privilege-set as not
-// found. macOS Contacts reads the privileges there: without write it treats
-// every card as read-only and saves an edit as a new card.
-type homeSetWriter struct {
+// collectionWriter fills in two properties that go-webdav reports as not found
+// in the PROPFIND answer for the address book home set or the address book.
+//
+// On the home set it grants read and write. macOS Contacts reads the privileges
+// there: without write it treats every card as read-only and saves an edit as a
+// new card.
+//
+// On the address book it gives the ctag, without which a client lists every
+// card on each sync to learn whether anything changed.
+type collectionWriter struct {
 	http.ResponseWriter
-	body bytes.Buffer
+	body    bytes.Buffer
+	homeSet bool // the request is for the home set, not for the address book
+	cTag    func() (string, error)
 }
 
-func (w *homeSetWriter) Write(p []byte) (int, error) { return w.body.Write(p) }
+func (w *collectionWriter) Write(p []byte) (int, error) { return w.body.Write(p) }
 
-func (w *homeSetWriter) flush() {
-	const notFound = `<current-user-privilege-set xmlns="DAV:"></current-user-privilege-set>`
-	const nothingElse = `<propstat xmlns="DAV:"><prop xmlns="DAV:"></prop><status>HTTP/1.1 404 Not Found</status></propstat>`
-	const granted = `<propstat xmlns="DAV:"><prop><current-user-privilege-set>` +
-		`<privilege><read/></privilege><privilege><write/></privilege>` +
-		`</current-user-privilege-set></prop><status>HTTP/1.1 200 OK</status></propstat>`
+func (w *collectionWriter) flush() {
+	const privilegesNotFound = `<current-user-privilege-set xmlns="DAV:"></current-user-privilege-set>`
+	const privileges = `<current-user-privilege-set xmlns="DAV:"><privilege><read/></privilege><privilege><write/></privilege></current-user-privilege-set>`
+	const cTagNotFound = `<getctag xmlns="http://calendarserver.org/ns/"></getctag>`
 
+	withCTag := func(book string) string {
+		if !strings.Contains(book, cTagNotFound) {
+			return book
+		}
+		cTag, err := w.cTag()
+		if err != nil {
+			logger.Warn().Err(err).Msg("CardDAV: could not work out the address book's ctag")
+			return book
+		}
+		book, _ = foundProp(book, cTagNotFound, `<getctag xmlns="http://calendarserver.org/ns/">`+cTag+`</getctag>`)
+		return book
+	}
+
+	// One response per resource: the one asked for, then what it holds. So the
+	// address book is second in the home set's answer and first in its own.
+	// The cards that follow it are passed on as they are.
+	const end = "</response>"
 	body := w.body.String()
-	// The home set is the first response, its address books follow.
-	if home, books, ok := strings.Cut(body, "</response>"); ok && strings.Contains(home, notFound) {
-		home = strings.Replace(home, notFound, "", 1)
-		home = strings.Replace(home, nothingElse, "", 1)
-		body = home + granted + "</response>" + books
-	} else if strings.Contains(home, "current-user-privilege-set") {
-		// Asked for, but not in the form above: go-webdav writes it differently now.
-		logger.Warn().Msg("CardDAV: could not grant privileges on the address book home set; macOS Contacts will treat contacts as read-only")
+	if first, rest, ok := strings.Cut(body, end); ok && !w.homeSet {
+		body = withCTag(first) + end + rest
+	} else if ok {
+		if home, granted := foundProp(first, privilegesNotFound, privileges); granted {
+			first = home
+		} else if strings.Contains(first, "current-user-privilege-set") {
+			// Asked for, but not in the form above: go-webdav writes it differently now.
+			logger.Warn().Msg("CardDAV: could not grant privileges on the address book home set; macOS Contacts will treat contacts as read-only")
+		}
+		if book, after, listed := strings.Cut(rest, end); listed {
+			rest = withCTag(book) + end + after
+		}
+		body = first + end + rest
 	}
 	_, _ = w.ResponseWriter.Write([]byte(body))
+}
+
+// foundProp gives a property that one response reports as not found its value.
+func foundProp(response, notFound, value string) (string, bool) {
+	const nothingElse = `<propstat xmlns="DAV:"><prop xmlns="DAV:"></prop><status>HTTP/1.1 404 Not Found</status></propstat>`
+	if !strings.Contains(response, notFound) {
+		return response, false
+	}
+	response = strings.Replace(response, notFound, "", 1)
+	response = strings.Replace(response, nothingElse, "", 1)
+	return response + `<propstat xmlns="DAV:"><prop xmlns="DAV:">` + value + `</prop><status>HTTP/1.1 200 OK</status></propstat>`, true
 }
 
 // putWriter answers 204 No Content when a PUT replaced an existing contact.
@@ -151,7 +191,7 @@ func (h *Handler) servePrincipal(w http.ResponseWriter, r *http.Request, usernam
 }
 
 // WellKnownRedirect handles the /.well-known/carddav discovery redirect
+// (RFC 6764, section 5), whichever method the client asks with.
 func WellKnownRedirect(c *gin.Context) {
-	// Redirect to the CardDAV root
 	c.Redirect(http.StatusMovedPermanently, "/carddav/")
 }

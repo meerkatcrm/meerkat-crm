@@ -109,19 +109,29 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 // registerCardDAVRoutes sets up CardDAV endpoints for contact synchronization
 func registerCardDAVRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB) {
 	// Well-known discovery endpoint (no auth required for discovery)
+	// A client that is given only the host name asks here with PROPFIND
+	// (Apple Contacts, iOS); Meerkat's own contact sync asks with GET.
 	router.GET("/.well-known/carddav", carddav.WellKnownRedirect)
+	router.Handle("PROPFIND", "/.well-known/carddav", carddav.WellKnownRedirect)
 
 	handler := carddav.NewHandler(db, cfg.ProfilePhotoDir)
+	ginHandler := handler.GinHandler()
+	signedIn := []gin.HandlerFunc{
+		func(c *gin.Context) {
+			c.Set("db", db)
+			c.Next()
+		},
+		middleware.CardDAVRateLimitMiddleware(),
+		carddav.BasicAuthMiddleware(),
+	}
+
+	// The same client then looks for the account at "/". No page of the web app
+	// is asked for with PROPFIND.
+	router.Handle("PROPFIND", "/", append(signedIn[:len(signedIn):len(signedIn)], ginHandler)...)
 
 	cardDAVGroup := router.Group("/carddav")
-	cardDAVGroup.Use(func(c *gin.Context) {
-		c.Set("db", db)
-		c.Next()
-	})
-	cardDAVGroup.Use(middleware.CardDAVRateLimitMiddleware())
-	cardDAVGroup.Use(carddav.BasicAuthMiddleware())
+	cardDAVGroup.Use(signedIn...)
 	{
-		ginHandler := handler.GinHandler()
 		cardDAVGroup.Any("/*path", ginHandler)
 		// WebDAV methods required for CardDAV
 		cardDAVGroup.Handle("PROPFIND", "/*path", ginHandler)

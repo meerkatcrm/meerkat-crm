@@ -60,7 +60,7 @@ Android does not include a native CardDAV client. You will need a third-party ap
 
 # Limitations
 
-- **Sync-token** is not implemented since not yet supported by go-webdav. Clients therefore have to fall back to propfind with depth 1 and compare locally.
+- **Sync-token** is not implemented since not yet supported by go-webdav. The address book has a ctag, so a client learns with one request whether anything changed. If something did, it falls back to propfind with depth 1 and compares locally.
 
 ## Syncing with an external CardDAV server
 

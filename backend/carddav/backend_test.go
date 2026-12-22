@@ -245,3 +245,31 @@ func TestDeceasedContactsAreLeftOutOnRequest(t *testing.T) {
 		t.Fatalf("the deceased contact was deleted")
 	}
 }
+
+func TestCTagFollowsTheSyncFilter(t *testing.T) {
+	backend, ctx, db := setupCircleFilterBackend(t, models.CircleFilterInclude, []string{"Family"})
+	cTag := func() string {
+		t.Helper()
+		value, err := backend.cTag(ctx)
+		if err != nil {
+			t.Fatalf("ctag: %v", err)
+		}
+		return value
+	}
+	setCircles := func(circles ...string) {
+		t.Helper()
+		if err := db.Model(&models.User{}).Where("username = ?", "tester").Update("carddav_circles", `["`+strings.Join(circles, `","`)+`"]`).Error; err != nil {
+			t.Fatalf("set filter: %v", err)
+		}
+	}
+
+	family := cTag()
+	setCircles("Work")
+	if cTag() == family {
+		t.Fatal("the filter offers another contact, the ctag stayed")
+	}
+	setCircles("Family", "Nobody")
+	if cTag() != family {
+		t.Fatal("the filter offers the same contacts again, the ctag differs")
+	}
+}

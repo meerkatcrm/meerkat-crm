@@ -34,6 +34,8 @@ func staticRouter(t *testing.T) *gin.Engine {
 	r := gin.New()
 	r.Use(middleware.SecurityHeadersMiddleware(false))
 	r.GET("/api/v1/contacts", func(c *gin.Context) { c.String(http.StatusOK, "contacts") })
+	// As with CardDAV on: a client that knows only the host name asks at the root.
+	r.Handle("PROPFIND", "/", func(c *gin.Context) { c.String(http.StatusMultiStatus, "principal") })
 	require.NoError(t, RegisterStaticRoutes(r, &config.Config{FrontendDir: dir}))
 	return r
 }

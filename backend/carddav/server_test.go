@@ -7,6 +7,7 @@ import (
 	"image/png"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -281,4 +282,74 @@ func TestAnotherUsersAddressBookPathAnswersNotFound(t *testing.T) {
 	assert.Contains(t, mine.Body.String(), "Alices")
 	assert.NotContains(t, mine.Body.String(), "Mallory")
 	assert.NotContains(t, s.addressBook(), "brand-new", "nothing was created in alice's address book")
+}
+
+func (s *server) request(method, path, depth, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.SetBasicAuth("alice", alicePassword)
+	req.Header.Set("Depth", depth)
+	req.Header.Set("Content-Type", "application/xml")
+	w := httptest.NewRecorder()
+	s.router.ServeHTTP(w, req)
+	return w
+}
+
+const ctagRequest = `<propfind xmlns="DAV:" xmlns:CS="http://calendarserver.org/ns/"><prop><CS:getctag/><resourcetype/></prop></propfind>`
+
+var ctagValue = regexp.MustCompile(`<getctag xmlns="http://calendarserver.org/ns/">([^<]+)</getctag>`)
+
+func (s *server) ctag(t *testing.T, path, depth string) string {
+	t.Helper()
+	w := s.request("PROPFIND", path, depth, ctagRequest)
+	require.Equal(t, http.StatusMultiStatus, w.Code)
+	found := ctagValue.FindStringSubmatch(w.Body.String())
+	require.NotNil(t, found, "no ctag in:\n%s", w.Body.String())
+	return found[1]
+}
+
+// With a ctag a client asks one question to learn that nothing changed. Without
+// one it lists every card on each sync.
+func TestTheAddressBookHasACTagThatChangesWithItsContacts(t *testing.T) {
+	s := newServer(t)
+	const book = "/carddav/addressbooks/alice/contacts/"
+
+	empty := s.ctag(t, book, "0")
+	assert.Equal(t, empty, s.ctag(t, book, "0"), "nothing changed")
+	assert.NotContains(t, s.request("PROPFIND", book, "0", ctagRequest).Body.String(), "404 Not Found")
+	assert.Equal(t, empty, s.ctag(t, "/carddav/addressbooks/alice/", "1"), "the home set lists the address book with the same ctag")
+
+	require.Equal(t, http.StatusCreated, s.put("c-1", vcardBody("c-1", "Carla", "Cole")).Code)
+	added := s.ctag(t, book, "0")
+	assert.NotEqual(t, empty, added, "a contact was added")
+
+	assertUpdated(t, s.put("c-1", vcardBody("c-1", "Carla", "Colt")))
+	changed := s.ctag(t, book, "0")
+	assert.NotEqual(t, added, changed, "a contact was changed")
+
+	require.Less(t, s.do("DELETE", book+"c-1.vcf", "alice", alicePassword).Code, 300)
+	assert.NotEqual(t, changed, s.ctag(t, book, "0"), "a contact was deleted")
+}
+
+// Some clients ask for every card with a query that has no filter.
+func TestAQueryWithoutAFilterReturnsEveryContact(t *testing.T) {
+	s := newServer(t)
+	require.Equal(t, http.StatusCreated, s.put("c-1", vcardBody("c-1", "Carla", "Cole")).Code)
+	require.Equal(t, http.StatusCreated, s.put("c-2", vcardBody("c-2", "Dan", "Dole")).Code)
+
+	for name, filter := range map[string]string{"no filter": "", "empty filter": "<C:filter/>"} {
+		t.Run(name, func(t *testing.T) {
+			w := s.request("REPORT", "/carddav/addressbooks/alice/contacts/", "1",
+				`<C:addressbook-query xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:carddav"><D:prop><D:getetag/><C:address-data/></D:prop>`+filter+`</C:addressbook-query>`)
+			require.Equal(t, http.StatusMultiStatus, w.Code)
+			assert.Contains(t, w.Body.String(), "c-1.vcf")
+			assert.Contains(t, w.Body.String(), "c-2.vcf")
+		})
+	}
+
+	// A filter still filters.
+	w := s.request("REPORT", "/carddav/addressbooks/alice/contacts/", "1",
+		`<C:addressbook-query xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:carddav"><D:prop><D:getetag/></D:prop>`+
+			`<C:filter><C:prop-filter name="FN"><C:text-match match-type="contains">Carla</C:text-match></C:prop-filter></C:filter></C:addressbook-query>`)
+	assert.Contains(t, w.Body.String(), "c-1.vcf")
+	assert.NotContains(t, w.Body.String(), "c-2.vcf")
 }
