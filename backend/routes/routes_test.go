@@ -2,6 +2,7 @@ package routes
 
 import (
 	"fmt"
+	"io"
 	"meerkat/config"
 	"meerkat/middleware"
 	"meerkat/models"
@@ -19,6 +20,7 @@ import (
 	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 	gormlogger "gorm.io/gorm/logger"
 )
@@ -40,6 +42,7 @@ var publicRoutes = map[string]bool{
 	"POST /api/v1/device-auth":             true,
 	"POST /api/v1/device-auth/token":       true,
 	"GET /.well-known/carddav":             true,
+	"PROPFIND /.well-known/carddav":        true,
 	"GET /ics/:file":                       true,
 	"HEAD /ics/:file":                      true,
 }
@@ -250,4 +253,40 @@ func TestRoutes_NonNumericIDsAreRejected(t *testing.T) {
 		path := "/api/v1/contacts/" + url.PathEscape(id)
 		assert.Equal(t, http.StatusBadRequest, request(router, http.MethodGet, path, asUser).Code, id)
 	}
+}
+
+// Apple Contacts and iOS are given a host name only. They look for the account
+// with PROPFIND on /.well-known/carddav and on "/", never with GET.
+func TestCardDAV_IsFoundFromTheHostNameAlone(t *testing.T) {
+	router, db := newRouter(t, testConfig(), nil)
+	hash, err := bcrypt.GenerateFromPassword([]byte("Correct-horse-1!"), bcrypt.MinCost)
+	require.NoError(t, err)
+	require.NoError(t, db.Create(&models.User{Username: "alice", Email: "alice@example.com", Password: string(hash)}).Error)
+
+	const principal = `<propfind xmlns="DAV:"><prop><current-user-principal/></prop></propfind>`
+	propfind := func(path string, signedIn bool) *httptest.ResponseRecorder {
+		return request(router, "PROPFIND", path, func(req *http.Request) {
+			req.Body = io.NopCloser(strings.NewReader(principal))
+			req.Header.Set("Content-Type", "application/xml")
+			req.Header.Set("Depth", "0")
+			if signedIn {
+				req.SetBasicAuth("alice", "Correct-horse-1!")
+			}
+		})
+	}
+
+	wellKnown := propfind("/.well-known/carddav", false)
+	assert.Equal(t, http.StatusMovedPermanently, wellKnown.Code)
+	assert.Equal(t, "/carddav/", wellKnown.Header().Get("Location"))
+
+	root := propfind("/", true)
+	require.Equal(t, http.StatusMultiStatus, root.Code, root.Body.String())
+	assert.Contains(t, root.Body.String(), "/carddav/principals/alice/")
+
+	anonymous := propfind("/", false)
+	assert.Equal(t, http.StatusUnauthorized, anonymous.Code)
+	assert.Contains(t, anonymous.Header().Get("WWW-Authenticate"), "Basic", "the client learns to send the password")
+
+	// The web app still answers at "/".
+	assert.NotEqual(t, http.StatusUnauthorized, request(router, http.MethodGet, "/", nil).Code)
 }

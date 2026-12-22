@@ -2,6 +2,8 @@ package carddav
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"meerkat/logger"
@@ -232,34 +234,67 @@ func (b *Backend) ListAddressObjects(ctx context.Context, urlPath string, req *c
 		return nil, err
 	}
 
-	db := b.getDB(ctx)
-	var contacts []models.Contact
-	if err := db.Where("user_id = ?", userID).Find(&contacts).Error; err != nil {
+	contacts, err := b.offeredContacts(ctx, userID)
+	if err != nil {
 		return nil, err
 	}
+	objects := make([]carddav.AddressObject, 0, len(contacts))
+	for _, contact := range contacts {
+		objects = append(objects, *b.contactToAddressObject(ctx, &contact))
+	}
+	return objects, nil
+}
 
+// offeredContacts are the user's contacts that the address book hands out.
+func (b *Backend) offeredContacts(ctx context.Context, userID uint) ([]models.Contact, error) {
+	var contacts []models.Contact
+	if err := b.getDB(ctx).Where("user_id = ?", userID).Order("id").Find(&contacts).Error; err != nil {
+		return nil, err
+	}
 	filter, err := b.getCircleFilter(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
-
-	objects := make([]carddav.AddressObject, 0, len(contacts))
+	offered := contacts[:0]
 	for _, contact := range contacts {
-		if !filter.matches(&contact) {
-			continue
+		if filter.matches(&contact) {
+			offered = append(offered, contact)
 		}
-		objects = append(objects, *b.contactToAddressObject(ctx, &contact))
 	}
+	return offered, nil
+}
 
-	return objects, nil
+// cTag names the state of the caller's address book: it changes when a contact
+// is added, changed or removed, or enters or leaves the sync filter. A client
+// that sees the ctag it saw last knows that it has nothing to fetch.
+func (b *Backend) cTag(ctx context.Context) (string, error) {
+	userID, err := b.getUserID(ctx)
+	if err != nil {
+		return "", err
+	}
+	contacts, err := b.offeredContacts(ctx, userID)
+	if err != nil {
+		return "", err
+	}
+	state := sha256.New()
+	for _, contact := range contacts {
+		fmt.Fprintf(state, "%d %s\n", contact.ID, contact.ETag)
+	}
+	return hex.EncodeToString(state.Sum(nil)[:16]), nil
 }
 
 // QueryAddressObjects handles REPORT queries
 func (b *Backend) QueryAddressObjects(ctx context.Context, urlPath string, query *carddav.AddressBookQuery) ([]carddav.AddressObject, error) {
-	// Get all objects and filter using the library's Filter function
 	objects, err := b.ListAddressObjects(ctx, urlPath, &query.DataRequest)
 	if err != nil {
 		return nil, err
+	}
+	if len(query.PropFilters) == 0 {
+		// A query without a condition asks for every card. go-webdav tests "any
+		// of" by default, which no card passes when there is nothing to test.
+		all := *query
+		all.FilterTest = carddav.FilterAllOf
+		query = &all
 	}
 
 	return carddav.Filter(query, objects)

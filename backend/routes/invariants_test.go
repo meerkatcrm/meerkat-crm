@@ -429,7 +429,10 @@ func cardDAVBody(method string) (body, contentType string) {
 }
 
 func (e *isolationEnv) send(method, path string) *httptest.ResponseRecorder {
-	if !strings.HasPrefix(path, "/carddav/") {
+	// CardDAV signs in with a password: under /carddav/, and at "/", where a client
+	// that knows only the host name looks for the account with PROPFIND.
+	dav := strings.HasPrefix(path, "/carddav/") || method == "PROPFIND"
+	if !dav {
 		query := url.Values{"session_id": {"b-session"}, "search": {strings.ToLower(secret)}}
 		for name, id := range e.idFields() {
 			query.Set(name, strconv.Itoa(int(id)))
@@ -437,7 +440,7 @@ func (e *isolationEnv) send(method, path string) *httptest.ResponseRecorder {
 		path += "?" + query.Encode()
 	}
 	return request(e.router, method, path, func(r *http.Request) {
-		if strings.HasPrefix(path, "/carddav/") {
+		if dav {
 			body, contentType := cardDAVBody(method)
 			r.Body = io.NopCloser(strings.NewReader(body))
 			r.Header.Set("Content-Type", contentType)
