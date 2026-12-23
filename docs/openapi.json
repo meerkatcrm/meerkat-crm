@@ -2555,6 +2555,130 @@
         ],
         "type": "object"
       },
+      "Gift": {
+        "additionalProperties": false,
+        "properties": {
+          "CreatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "ID": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "UpdatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "contacts": {
+            "description": "The contacts the gift is for or from",
+            "items": {
+              "$ref": "#/components/schemas/ActivityContact"
+            },
+            "type": "array"
+          },
+          "date": {
+            "description": "YYYY, YYYY-MM or YYYY-MM-DD; empty when not known",
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "idea",
+              "given",
+              "received"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ID",
+          "CreatedAt",
+          "UpdatedAt",
+          "title",
+          "description",
+          "url",
+          "status",
+          "date",
+          "contacts"
+        ],
+        "type": "object"
+      },
+      "GiftBody": {
+        "additionalProperties": true,
+        "properties": {
+          "contact_ids": {
+            "description": "The contacts the gift is for or from",
+            "items": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "date": {
+            "description": "When it was given or received, or the occasion an idea is for: YYYY, YYYY-MM or YYYY-MM-DD",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "status": {
+            "description": "idea: something to give the contacts; given: given to them; received: received from them",
+            "enum": [
+              "idea",
+              "given",
+              "received"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "url": {
+            "description": "A link to the gift, such as a shop page",
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "status",
+          "contact_ids"
+        ],
+        "type": "object"
+      },
+      "GiftList": {
+        "additionalProperties": false,
+        "properties": {
+          "gifts": {
+            "items": {
+              "$ref": "#/components/schemas/Gift"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "gifts"
+        ],
+        "type": "object"
+      },
       "Graph": {
         "additionalProperties": false,
         "properties": {
@@ -3236,6 +3360,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "gifts": {
+            "format": "int64",
+            "type": "integer"
+          },
           "notes": {
             "format": "int64",
             "type": "integer"
@@ -3254,7 +3382,8 @@
           "activities",
           "reminders",
           "relationships",
-          "employment_histories"
+          "employment_histories",
+          "gifts"
         ],
         "type": "object"
       },
@@ -7797,6 +7926,49 @@
         ]
       }
     },
+    "/contacts/{id}/gifts": {
+      "get": {
+        "operationId": "list-contact-gifts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GiftList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List a contact's gift ideas and the gifts given to and received from them",
+        "tags": [
+          "gifts"
+        ]
+      }
+    },
     "/contacts/{id}/immich-person": {
       "delete": {
         "description": "The contact keeps its photo and birthday.",
@@ -9013,6 +9185,182 @@
         "summary": "Download every contact as one vCard file",
         "tags": [
           "contacts"
+        ]
+      }
+    },
+    "/gifts": {
+      "post": {
+        "operationId": "create-gift",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GiftBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Gift"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Add a gift idea or a gift given or received",
+        "tags": [
+          "gifts"
+        ]
+      }
+    },
+    "/gifts/{id}": {
+      "delete": {
+        "operationId": "delete-gift",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Delete a gift",
+        "tags": [
+          "gifts"
+        ]
+      },
+      "get": {
+        "operationId": "get-gift",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Gift"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get a gift and its contacts",
+        "tags": [
+          "gifts"
+        ]
+      },
+      "put": {
+        "operationId": "update-gift",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GiftBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Gift"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Replace a gift's details and contacts",
+        "tags": [
+          "gifts"
         ]
       }
     },

@@ -37,7 +37,7 @@ func newTestDB(t *testing.T) *gorm.DB {
 	sqlDB.SetMaxOpenConns(1)
 	t.Cleanup(func() { sqlDB.Close() })
 	require.NoError(t, db.AutoMigrate(
-		&models.User{}, &models.Contact{}, &models.Activity{}, &models.Note{}, &models.Relationship{},
+		&models.User{}, &models.Contact{}, &models.Activity{}, &models.Gift{}, &models.Note{}, &models.Relationship{},
 		&models.Reminder{}, &models.ReminderCompletion{}, &models.EmploymentHistory{}, &models.ApiToken{},
 		&models.Webhook{}, &models.WebhookDelivery{}, &models.EmailOutbox{}, &models.JobExecution{},
 		&models.CalendarSubscription{}, &models.CalendarEventLink{},
@@ -74,6 +74,7 @@ func mountContacts(router *gin.Engine) {
 	RegisterDataExportOperations(a)
 	RegisterReminderOperations(a)
 	RegisterActivityOperations(a)
+	RegisterGiftOperations(a)
 	RegisterItemImageOperations(a)
 	RegisterApiTokenOperations(a)
 	RegisterWebhookOperations(a)

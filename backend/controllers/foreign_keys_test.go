@@ -63,7 +63,7 @@ func TestDeletePathsWithForeignKeysEnforced(t *testing.T) {
 	for _, model := range []any{
 		&models.User{}, &models.ApiToken{}, &models.Webhook{}, &models.CalendarSubscription{},
 		&models.CalendarEventLink{}, &models.CardDAVConnection{}, &models.CardDAVContactLink{},
-		&models.CardDAVSync{}, &models.ReminderCompletion{}, &models.EmploymentHistory{},
+		&models.CardDAVSync{}, &models.ReminderCompletion{}, &models.EmploymentHistory{}, &models.Gift{},
 		&models.ContactDuplicateDismissal{},
 	} {
 		column := "user_id"
@@ -110,4 +110,5 @@ func seedContactData(t *testing.T, db *gorm.DB, userID uint, contact, other mode
 	require.NoError(t, db.Create(&models.EmploymentHistory{UserID: userID, ContactID: contact.ID, Organization: "o"}).Error)
 	require.NoError(t, db.Create(&models.Relationship{UserID: userID, ContactID: contact.ID, RelatedContactID: &other.ID, Name: "Friend", Type: "friend"}).Error)
 	require.NoError(t, db.Create(&models.Activity{UserID: userID, Title: "t", Date: now, Contacts: []models.Contact{contact, other}}).Error)
+	require.NoError(t, db.Create(&models.Gift{UserID: userID, Title: "g", Status: models.GiftIdea, Contacts: []models.Contact{contact, other}}).Error)
 }

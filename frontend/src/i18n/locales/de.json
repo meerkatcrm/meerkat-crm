@@ -300,6 +300,8 @@
       "remindersCount_other": "{{count}} Erinnerungen",
       "employmentHistoriesCount_one": "{{count}} Stelle",
       "employmentHistoriesCount_other": "{{count}} Stellen",
+      "giftsCount_one": "{{count}} Geschenk",
+      "giftsCount_other": "{{count}} Geschenke",
       "relationshipsCount_one": "{{count}} Beziehung",
       "relationshipsCount_other": "{{count}} Beziehungen",
       "deleteWarning": "{{name}} wird nach dem Zusammenführen gelöscht. Dies kann nicht rückgängig gemacht werden.",
@@ -1128,6 +1130,37 @@
     "filterByContact": "Kontakt zentrieren",
     "showCircles": "Kreise",
     "centerOnMe": "Auf mich zentrieren"
+  },
+  "gifts": {
+    "title": "Geschenke",
+    "addGift": "Geschenk hinzufügen",
+    "editGift": "Geschenk bearbeiten",
+    "noGifts": "Noch keine Geschenke oder Geschenkideen",
+    "groups": {
+      "idea": "Ideen",
+      "given": "Verschenkt",
+      "received": "Erhalten"
+    },
+    "statuses": {
+      "idea": "Idee",
+      "given": "Verschenkt",
+      "received": "Erhalten"
+    },
+    "status": "Art des Geschenks",
+    "giftTitle": "Geschenk",
+    "description": "Notizen",
+    "link": "Link",
+    "openLink": "Link öffnen",
+    "date": "Datum",
+    "dateIdea": "Geplant für",
+    "contactsFor": "Für",
+    "contactsFrom": "Von",
+    "alsoFor": "Auch für:",
+    "alsoFrom": "Auch von:",
+    "markGiven": "Als verschenkt markieren",
+    "deleteMessage": "Geschenk „{{title}}“ löschen?",
+    "titleRequired": "Gib an, was das Geschenk ist",
+    "contactRequired": "Wähle mindestens einen Kontakt"
   },
   "employmentHistory": {
     "title": "Berufsverlauf",

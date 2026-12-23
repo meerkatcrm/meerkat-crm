@@ -276,6 +276,14 @@ func deleteUser(ctx context.Context, in *idInput) (*out[MessageBody], error) {
 			return err
 		}
 
+		// Delete gifts and their links to contacts
+		if err := tx.Exec("DELETE FROM gift_contacts WHERE gift_id IN (SELECT id FROM gifts WHERE user_id = ?)", userID).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("user_id = ?", userID).Delete(&models.Gift{}).Error; err != nil {
+			return err
+		}
+
 		// Delete employment history
 		if err := tx.Where("user_id = ?", userID).Delete(&models.EmploymentHistory{}).Error; err != nil {
 			return err

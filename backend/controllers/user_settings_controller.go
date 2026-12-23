@@ -355,7 +355,7 @@ func updateContactFieldDisplay(ctx context.Context, in *struct{ Body ContactFiel
 // OPTIONAL_CONTACT_TABS in the frontend.
 type HiddenContactTabsBody struct {
 	api.AcceptUnknownFields
-	Tabs []string `json:"tabs" validate:"max=20,dive,oneof=employment_history" doc:"The tabs to hide; an empty list shows all of them"`
+	Tabs []string `json:"tabs" validate:"max=20,dive,oneof=employment_history gifts" doc:"The tabs to hide; an empty list shows all of them"`
 }
 
 func (b *HiddenContactTabsBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {

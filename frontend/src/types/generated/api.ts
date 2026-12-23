@@ -815,6 +815,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/contacts/{id}/gifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a contact's gift ideas and the gifts given to and received from them */
+        get: operations["list-contact-gifts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/contacts/{id}/immich-person": {
         parameters: {
             query?: never;
@@ -1167,6 +1184,42 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a gift idea or a gift given or received */
+        post: operations["create-gift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gifts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a gift and its contacts */
+        get: operations["get-gift"];
+        /** Replace a gift's details and contacts */
+        put: operations["update-gift"];
+        post?: never;
+        /** Delete a gift */
+        delete: operations["delete-gift"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2673,6 +2726,43 @@ export interface components {
             };
             message: string;
         };
+        Gift: {
+            /** Format: date-time */
+            CreatedAt: string;
+            /** Format: int64 */
+            ID: number;
+            /** Format: date-time */
+            UpdatedAt: string;
+            /** @description The contacts the gift is for or from */
+            contacts: components["schemas"]["ActivityContact"][];
+            /** @description YYYY, YYYY-MM or YYYY-MM-DD; empty when not known */
+            date: string;
+            description: string;
+            /** @enum {string} */
+            status: "idea" | "given" | "received";
+            title: string;
+            url: string;
+        };
+        GiftBody: {
+            /** @description The contacts the gift is for or from */
+            contact_ids: number[] | null;
+            /** @description When it was given or received, or the occasion an idea is for: YYYY, YYYY-MM or YYYY-MM-DD */
+            date?: string;
+            description?: string;
+            /**
+             * @description idea: something to give the contacts; given: given to them; received: received from them
+             * @enum {string}
+             */
+            status: "idea" | "given" | "received";
+            title: string;
+            /** @description A link to the gift, such as a shop page */
+            url?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        GiftList: {
+            gifts: components["schemas"]["Gift"][];
+        };
         Graph: {
             edges: components["schemas"]["GraphEdge"][];
             nodes: components["schemas"]["GraphNode"][];
@@ -2892,6 +2982,8 @@ export interface components {
             activities: number;
             /** Format: int64 */
             employment_histories: number;
+            /** Format: int64 */
+            gifts: number;
             /** Format: int64 */
             notes: number;
             /** Format: int64 */
@@ -5413,6 +5505,37 @@ export interface operations {
             };
         };
     };
+    "list-contact-gifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftList"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "link-contact-immich-person": {
         parameters: {
             query?: never;
@@ -6259,6 +6382,136 @@ export interface operations {
                 };
                 content: {
                     "text/vcard": string;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "create-gift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GiftBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gift"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-gift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gift"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-gift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GiftBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gift"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "delete-gift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBody"];
                 };
             };
             /** @description Error */

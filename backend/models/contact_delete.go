@@ -15,8 +15,9 @@ import (
 // remote sync) must go through here; otherwise its reminders keep being emailed and
 // its relationships' birthdays keep showing up. Call it inside a transaction.
 //
-// Its activity links and its photo and note image files stay, so RestoreContactCascade
-// brings them back; readers of activity_contacts leave out deleted contacts.
+// Its activity and gift links and its photo and note image files stay, so
+// RestoreContactCascade brings them back; readers of activity_contacts and gift_contacts
+// leave out deleted contacts.
 // HardDeleteContact removes them when the contact is purged from the trash.
 func DeleteContactCascade(tx *gorm.DB, userID, contactID uint) error {
 	for _, child := range contactChildren() {
@@ -129,6 +130,9 @@ func HardDeleteContact(tx *gorm.DB, userID, contactID uint) error {
 		return err
 	}
 	if err := tx.Exec("DELETE FROM activity_contacts WHERE contact_id = ? AND activity_id IN (SELECT id FROM activities WHERE user_id = ?)", contactID, userID).Error; err != nil {
+		return err
+	}
+	if err := DeleteGiftLinks(tx, userID, contactID); err != nil {
 		return err
 	}
 	if err := tx.Where("user_id = ? AND (contact_a_id = ? OR contact_b_id = ?)", userID, contactID, contactID).

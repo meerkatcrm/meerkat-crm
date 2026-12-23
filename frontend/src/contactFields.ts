@@ -93,6 +93,7 @@ export function resolveEnabledFields(stored: string[] | null | undefined): Set<C
 // so it shows for everyone until they switch it off.
 export const OPTIONAL_CONTACT_TABS = [
   { key: 'employment_history', labelKey: 'employmentHistory.title' },
+  { key: 'gifts', labelKey: 'gifts.title' },
 ] as const;
 
 export type ContactTabKey = (typeof OPTIONAL_CONTACT_TABS)[number]['key'];

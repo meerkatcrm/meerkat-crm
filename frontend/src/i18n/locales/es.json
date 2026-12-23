@@ -300,6 +300,8 @@
       "remindersCount_other": "{{count}} recordatorios",
       "employmentHistoriesCount_one": "{{count}} empleo",
       "employmentHistoriesCount_other": "{{count}} empleos",
+      "giftsCount_one": "{{count}} regalo",
+      "giftsCount_other": "{{count}} regalos",
       "relationshipsCount_one": "{{count}} relación",
       "relationshipsCount_other": "{{count}} relaciones",
       "deleteWarning": "{{name}} se eliminará tras la fusión. Esta acción no se puede deshacer.",
@@ -1128,6 +1130,37 @@
     "filterByContact": "Centrar en Contacto",
     "showCircles": "Círculos",
     "centerOnMe": "Centrar en mí"
+  },
+  "gifts": {
+    "title": "Regalos",
+    "addGift": "Añadir regalo",
+    "editGift": "Editar regalo",
+    "noGifts": "Aún no hay regalos ni ideas de regalo",
+    "groups": {
+      "idea": "Ideas",
+      "given": "Regalados",
+      "received": "Recibidos"
+    },
+    "statuses": {
+      "idea": "Idea",
+      "given": "Regalado",
+      "received": "Recibido"
+    },
+    "status": "Tipo de regalo",
+    "giftTitle": "Regalo",
+    "description": "Notas",
+    "link": "Enlace",
+    "openLink": "Abrir enlace",
+    "date": "Fecha",
+    "dateIdea": "Previsto para",
+    "contactsFor": "Para",
+    "contactsFrom": "De",
+    "alsoFor": "También para:",
+    "alsoFrom": "También de:",
+    "markGiven": "Marcar como regalado",
+    "deleteMessage": "¿Eliminar el regalo «{{title}}»?",
+    "titleRequired": "Indica cuál es el regalo",
+    "contactRequired": "Elige al menos un contacto"
   },
   "employmentHistory": {
     "title": "Historial laboral",

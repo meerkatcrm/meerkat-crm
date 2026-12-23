@@ -300,6 +300,8 @@
       "remindersCount_other": "{{count}} rappels",
       "employmentHistoriesCount_one": "{{count}} emploi",
       "employmentHistoriesCount_other": "{{count}} emplois",
+      "giftsCount_one": "{{count}} cadeau",
+      "giftsCount_other": "{{count}} cadeaux",
       "relationshipsCount_one": "{{count}} relation",
       "relationshipsCount_other": "{{count}} relations",
       "deleteWarning": "{{name}} sera supprimé après la fusion. Cette action est irréversible.",
@@ -1128,6 +1130,37 @@
     "filterByContact": "Centrer sur le contact",
     "showCircles": "Cercles",
     "centerOnMe": "Centrer sur moi"
+  },
+  "gifts": {
+    "title": "Cadeaux",
+    "addGift": "Ajouter un cadeau",
+    "editGift": "Modifier le cadeau",
+    "noGifts": "Aucun cadeau ni idée de cadeau pour l'instant",
+    "groups": {
+      "idea": "Idées",
+      "given": "Offerts",
+      "received": "Reçus"
+    },
+    "statuses": {
+      "idea": "Idée",
+      "given": "Offert",
+      "received": "Reçu"
+    },
+    "status": "Type de cadeau",
+    "giftTitle": "Cadeau",
+    "description": "Notes",
+    "link": "Lien",
+    "openLink": "Ouvrir le lien",
+    "date": "Date",
+    "dateIdea": "Prévu pour",
+    "contactsFor": "Pour",
+    "contactsFrom": "De la part de",
+    "alsoFor": "Aussi pour :",
+    "alsoFrom": "Aussi de la part de :",
+    "markGiven": "Marquer comme offert",
+    "deleteMessage": "Supprimer le cadeau « {{title}} » ?",
+    "titleRequired": "Indiquez quel est le cadeau",
+    "contactRequired": "Choisissez au moins un contact"
   },
   "employmentHistory": {
     "title": "Parcours professionnel",

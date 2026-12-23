@@ -47,6 +47,7 @@ type MergeMovedCounts struct {
 	Reminders           int64 `json:"reminders"`
 	Relationships       int64 `json:"relationships"`
 	EmploymentHistories int64 `json:"employment_histories"`
+	Gifts               int64 `json:"gifts"`
 }
 
 // MergePreview describes what merging Source into Target would do.

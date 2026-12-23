@@ -300,6 +300,8 @@
       "remindersCount_other": "{{count}} 个提醒",
       "employmentHistoriesCount_one": "{{count}} 个工作经历",
       "employmentHistoriesCount_other": "{{count}} 个工作经历",
+      "giftsCount_one": "{{count}} 份礼物",
+      "giftsCount_other": "{{count}} 份礼物",
       "relationshipsCount_one": "{{count}} 个关系",
       "relationshipsCount_other": "{{count}} 个关系",
       "deleteWarning": "合并后将删除 {{name}}。此操作无法撤销。",
@@ -1128,6 +1130,37 @@
     "filterByContact": "以联系人为中心",
     "showCircles": "圈子",
     "centerOnMe": "以我为中心"
+  },
+  "gifts": {
+    "title": "礼物",
+    "addGift": "添加礼物",
+    "editGift": "编辑礼物",
+    "noGifts": "还没有礼物或礼物想法",
+    "groups": {
+      "idea": "想法",
+      "given": "已送出",
+      "received": "已收到"
+    },
+    "statuses": {
+      "idea": "想法",
+      "given": "已送出",
+      "received": "已收到"
+    },
+    "status": "礼物类型",
+    "giftTitle": "礼物",
+    "description": "备注",
+    "link": "链接",
+    "openLink": "打开链接",
+    "date": "日期",
+    "dateIdea": "计划日期",
+    "contactsFor": "送给",
+    "contactsFrom": "来自",
+    "alsoFor": "同时送给：",
+    "alsoFrom": "同时来自：",
+    "markGiven": "标记为已送出",
+    "deleteMessage": "删除礼物“{{title}}”？",
+    "titleRequired": "请填写礼物内容",
+    "contactRequired": "请至少选择一位联系人"
   },
   "employmentHistory": {
     "title": "工作经历",

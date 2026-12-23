@@ -28,8 +28,10 @@ import MultiValueField from './MultiValueField';
 import AddressFields from './AddressFields';
 import RelationshipList from './RelationshipList';
 import EmploymentHistoryList from './EmploymentHistoryList';
+import GiftList from './GiftList';
 import { Relationship, IncomingRelationship } from '../api/relationships';
 import { EmploymentHistoryEntry } from '../api/employmentHistory';
+import { Gift } from '../api/gifts';
 import { Contact, ContactValue, ContactAddress } from '../api/contacts';
 import { Reminder } from '../api/reminders';
 import { ContactFieldKey, ContactTabKey, resolveEnabledFields } from '../contactFields';
@@ -65,6 +67,12 @@ interface ContactInformationProps {
   onEditEmploymentHistory?: (entry: EmploymentHistoryEntry) => void;
   onDeleteEmploymentHistory?: (entryId: number) => void;
   onEndEmploymentHistory?: (entryId: number) => void;
+  // Gift props
+  gifts?: Gift[];
+  onAddGift?: () => void;
+  onEditGift?: (gift: Gift) => void;
+  onDeleteGift?: (giftId: number) => void;
+  onMarkGiftGiven?: (gift: Gift) => void;
   // Custom fields
   customFieldNames?: string[];
   // Birthday reminder
@@ -100,6 +108,11 @@ export default function ContactInformation({
   onEditEmploymentHistory,
   onDeleteEmploymentHistory,
   onEndEmploymentHistory,
+  gifts = [],
+  onAddGift,
+  onEditGift,
+  onDeleteGift,
+  onMarkGiftGiven,
   customFieldNames = [],
   reminders = [],
   onToggleBirthdayReminder,
@@ -645,6 +658,7 @@ export default function ContactInformation({
           <Tab value="general" label={t('contactDetail.generalInfo')} />
           <Tab value="relationships" label={t('relationships.title')} />
           {tabShown('employment_history') && <Tab value="employment_history" label={t('employmentHistory.title')} />}
+          {tabShown('gifts') && <Tab value="gifts" label={t('gifts.title')} />}
         </Tabs>
       </Box>
 
@@ -716,6 +730,25 @@ export default function ContactInformation({
             onEdit={onEditEmploymentHistory || (() => {})}
             onDelete={onDeleteEmploymentHistory || (() => {})}
             onEnd={onEndEmploymentHistory || (() => {})}
+          />
+        </CardContent>
+      )}
+
+      {/* Gifts Tab */}
+      {activeTab === 'gifts' && tabShown('gifts') && (
+        <CardContent sx={{ py: 2 }}>
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1.5 }}>
+            <Button startIcon={<AddIcon />} onClick={onAddGift} variant="outlined" size="small">
+              {t('gifts.addGift')}
+            </Button>
+          </Box>
+          <Divider sx={{ mb: 1.5 }} />
+          <GiftList
+            gifts={gifts}
+            contactId={contact.ID ?? 0}
+            onEdit={onEditGift || (() => {})}
+            onDelete={onDeleteGift || (() => {})}
+            onMarkGiven={onMarkGiftGiven || (() => {})}
           />
         </CardContent>
       )}

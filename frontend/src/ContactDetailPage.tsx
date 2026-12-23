@@ -67,6 +67,8 @@ import ImmichPersonDialog from './components/ImmichPersonDialog';
 import { useImmichConnection } from './hooks/useImmichConnection';
 import { useEmploymentHistory } from './hooks/useEmploymentHistory';
 import AddEmploymentHistoryDialog from './components/AddEmploymentHistoryDialog';
+import { useGifts } from './hooks/useGifts';
+import GiftDialog from './components/GiftDialog';
 import { useSnackbar } from './context/SnackbarContext';
 import ContactListNavigator from './components/ContactListNavigator';
 import { useConfirm } from './components/ConfirmDialog';
@@ -262,6 +264,19 @@ function ContactDetail() {
     setEditingEntry: setEditingEmploymentHistoryEntry,
   } = useEmploymentHistory(id, { showError }, refreshContact);
 
+  const {
+    gifts,
+    dialogOpen: giftDialogOpen,
+    editingGift,
+    refreshGifts,
+    closeDialog: closeGiftDialog,
+    handleSaveGift,
+    handleAddGift,
+    handleEditGift,
+    handleDeleteGift,
+    handleMarkGiftGiven,
+  } = useGifts(id, { showError });
+
   // Fetch available circles
   const fetchCircles = useCallback(async () => {
     try {
@@ -307,7 +322,9 @@ function ContactDetail() {
         await Promise.all([
           refreshReminders(),
           refreshRelationships(),
-          refreshEmploymentHistory()
+          refreshEmploymentHistory(),
+          // Not loaded for a user who switched the Gifts tab off.
+          user?.hidden_contact_tabs?.includes('gifts') ? undefined : refreshGifts(),
         ]);
 
         // Only fetch profile picture if contact has one (avoid unnecessary 404)
@@ -341,7 +358,7 @@ function ContactDetail() {
         URL.revokeObjectURL(currentBlobUrl);
       }
     };
-  }, [id, reloadKey, refreshReminders, refreshRelationships, refreshEmploymentHistory]);
+  }, [id, reloadKey, refreshReminders, refreshRelationships, refreshEmploymentHistory, refreshGifts]);
 
   // Combine and sort notes, activities, and completions for timeline
   // note.date / activity.date are date-only; CreatedAt and completed_at are real instants.
@@ -889,6 +906,11 @@ function ContactDetail() {
           onEditEmploymentHistory={handleEditEmploymentHistory}
           onDeleteEmploymentHistory={handleDeleteEmploymentHistory}
           onEndEmploymentHistory={handleEndEmploymentHistory}
+          gifts={gifts}
+          onAddGift={handleAddGift}
+          onEditGift={handleEditGift}
+          onDeleteGift={handleDeleteGift}
+          onMarkGiftGiven={handleMarkGiftGiven}
         />
 
         {/* Timeline and Reminders Tabs */}
@@ -1062,6 +1084,15 @@ function ContactDetail() {
         onSave={handleSaveEmploymentHistory}
         entry={editingEmploymentHistoryEntry}
       />
+      {contact && (
+        <GiftDialog
+          open={giftDialogOpen}
+          onClose={closeGiftDialog}
+          onSave={handleSaveGift}
+          gift={editingGift}
+          contact={contact}
+        />
+      )}
       {confirmDialog}
     </Box>
   );

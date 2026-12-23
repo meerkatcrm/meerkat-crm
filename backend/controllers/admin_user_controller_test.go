@@ -29,6 +29,7 @@ func seedUserData(t *testing.T, db *gorm.DB, user models.User) {
 	activity := models.Activity{UserID: user.ID, Title: "a", Date: time.Now()}
 	require.NoError(t, db.Create(&activity).Error)
 	require.NoError(t, db.Exec("INSERT INTO activity_contacts (activity_id, contact_id) VALUES (?, ?)", activity.ID, contact.ID).Error)
+	require.NoError(t, db.Create(&models.Gift{UserID: user.ID, Title: "g", Status: models.GiftIdea, Contacts: []models.Contact{contact}}).Error)
 	reminder := models.Reminder{UserID: user.ID, Message: "m", RemindAt: time.Now(), Recurrence: "once", ContactID: &contact.ID}
 	webhook := models.Webhook{UserID: user.ID, Name: "w", URL: "http://example.com", Secret: "secret", Events: []string{"e"}}
 	softDeletedWebhook := models.Webhook{UserID: user.ID, Name: "gone", URL: "http://example.com", Secret: "old-secret", Events: []string{"e"}}
