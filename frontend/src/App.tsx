@@ -37,7 +37,7 @@ import SettingsIcon from '@mui/icons-material/Settings';
 import PeopleIcon from '@mui/icons-material/People';
 import TokenIcon from '@mui/icons-material/Token';
 import BackupIcon from '@mui/icons-material/Backup';
-import StorageIcon from '@mui/icons-material/Storage';
+import ImportExportIcon from '@mui/icons-material/ImportExport';
 import LogoutIcon from '@mui/icons-material/Logout';
 import ExpandLess from '@mui/icons-material/ExpandLess';
 import ExpandMore from '@mui/icons-material/ExpandMore';
@@ -56,9 +56,10 @@ const DashboardPage = lazy(() => import('./DashboardPage'));
 const SettingsPage = lazy(() => import('./SettingsPage'));
 const NetworkPage = lazy(() => import('./NetworkPage'));
 const UsersPage = lazy(() => import('./UsersPage'));
-const ApiTokensPage = lazy(() => import('./ApiTokensPage'));
+const IntegrationsPage = lazy(() => import('./IntegrationsPage'));
 const DeviceAuthPage = lazy(() => import('./DeviceAuthPage'));
-const DataSettingsPage = lazy(() => import('./DataSettingsPage'));
+const ImportExportPage = lazy(() => import('./ImportExportPage'));
+const ContactSettingsPage = lazy(() => import('./ContactSettingsPage'));
 
 // Each lazily loaded page gets its own boundary, so the shell stays up while the page's chunk loads.
 function LazyPage({ children }: { children: ReactNode }) {
@@ -155,10 +156,12 @@ function AppContent({ token, setToken }: { token: string | null; setToken: (toke
   ], [t]);
 
   const settingsSubItems = useMemo(() => {
-    const items = [
-      { text: t('nav.profile'), icon: <SettingsIcon />, path: '/settings' },
-      { text: t('nav.data'), icon: <StorageIcon />, path: '/settings/data' },
-      { text: t('nav.integrations'), icon: <TokenIcon />, path: '/api-tokens' },
+    // The line under the last personal area sets the admin pages apart.
+    const items: { text: string; icon: ReactNode; path: string; divider?: boolean }[] = [
+      { text: t('nav.account'), icon: <SettingsIcon />, path: '/settings' },
+      { text: t('nav.contacts'), icon: <ContactsIcon />, path: '/settings/contacts' },
+      { text: t('nav.integrations'), icon: <TokenIcon />, path: '/settings/integrations' },
+      { text: t('nav.importExport'), icon: <ImportExportIcon />, path: '/settings/import-export', divider: userIsAdmin },
     ];
     if (userIsAdmin) {
       items.push({ text: t('nav.users'), icon: <PeopleIcon />, path: '/users' });
@@ -179,7 +182,7 @@ function AppContent({ token, setToken }: { token: string | null; setToken: (toke
     setSettingsFlyoutAnchor(null);
   };
 
-  const isSettingsActive = location.pathname.startsWith('/settings') || location.pathname.startsWith('/users') || location.pathname.startsWith('/backups') || location.pathname.startsWith('/api-tokens');
+  const isSettingsActive = location.pathname.startsWith('/settings') || location.pathname.startsWith('/users') || location.pathname.startsWith('/backups');
 
   // Check if current path matches the nav item (handle exact match for "/" and prefix match for others)
   const isActiveRoute = (path: string) => {
@@ -245,7 +248,7 @@ function AppContent({ token, setToken }: { token: string | null; setToken: (toke
           <Collapse in={settingsMenuOpen} timeout="auto" unmountOnExit>
             <List component="div" disablePadding>
               {settingsSubItems.map((item) => (
-                <ListItem key={item.text} disablePadding>
+                <ListItem key={item.text} disablePadding divider={item.divider}>
                   <ListItemButton
                     component={Link}
                     to={item.path}
@@ -284,6 +287,7 @@ function AppContent({ token, setToken }: { token: string | null; setToken: (toke
               component={Link}
               to={item.path}
               onClick={handleSettingsFlyoutClose}
+              divider={item.divider}
               selected={item.path === '/settings' ? location.pathname === '/settings' : isActiveRoute(item.path)}
             >
               <ListItemIcon>{item.icon}</ListItemIcon>
@@ -435,11 +439,15 @@ function AppContent({ token, setToken }: { token: string | null; setToken: (toke
           <Route path="/activities" element={<LazyPage><ActivitiesPage /></LazyPage>} />
           <Route path="/search" element={<LazyPage><SearchPage /></LazyPage>} />
           <Route path="/settings" element={<LazyPage><SettingsPage /></LazyPage>} />
-          <Route path="/settings/data" element={<LazyPage><DataSettingsPage /></LazyPage>} />
+          <Route path="/settings/contacts" element={<LazyPage><ContactSettingsPage /></LazyPage>} />
+          <Route path="/settings/integrations" element={<LazyPage><IntegrationsPage /></LazyPage>} />
+          <Route path="/settings/import-export" element={<LazyPage><ImportExportPage /></LazyPage>} />
+          {/* Where these pages were before the settings were regrouped. */}
+          <Route path="/settings/data" element={<Navigate to="/settings/contacts" replace />} />
+          <Route path="/api-tokens" element={<Navigate to="/settings/integrations" replace />} />
           <Route path="/network" element={<LazyPage><NetworkPage /></LazyPage>} />
           <Route path="/users" element={<LazyPage><UsersPage /></LazyPage>} />
           <Route path="/backups" element={<LazyPage><BackupsPage /></LazyPage>} />
-          <Route path="/api-tokens" element={<LazyPage><ApiTokensPage /></LazyPage>} />
           <Route path={DEVICE_AUTH_PATH} element={<LazyPage><DeviceAuthPage /></LazyPage>} />
           <Route path="/" element={<LazyPage><DashboardPage /></LazyPage>} />
           <Route path="/login" element={<Navigate to="/" replace />} />

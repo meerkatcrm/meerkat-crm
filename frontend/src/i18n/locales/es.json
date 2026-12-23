@@ -12,12 +12,12 @@
     "network": "Red",
     "reminders": "Recordatorios",
     "settings": "Configuración",
-    "profile": "Perfil",
+    "account": "Cuenta",
+    "importExport": "Importar y exportar",
     "users": "Usuarios",
     "backups": "Copias de seguridad",
     "apiTokens": "Tokens API",
     "integrations": "Integraciones",
-    "data": "Datos",
     "collapseSidebar": "Contraer barra lateral",
     "expandSidebar": "Expandir barra lateral"
   },
@@ -1098,8 +1098,9 @@
         "meerkat": "Notas"
       }
     },
-    "data": {
-      "title": "Datos"
+    "integrations": {
+      "sync": "Sincronización",
+      "developer": "Desarrolladores"
     }
   },
   "pages": {

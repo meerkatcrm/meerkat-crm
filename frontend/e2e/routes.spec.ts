@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 
-for (const route of ['/', '/contacts', '/contacts/duplicates', '/notes', '/activities', '/settings', '/settings/data', '/network', '/users', '/api-tokens']) {
+for (const route of ['/', '/contacts', '/contacts/duplicates', '/notes', '/activities', '/settings', '/settings/contacts', '/settings/integrations', '/settings/import-export', '/network', '/users']) {
   test(`route ${route} renders without page or CSP errors`, async ({ page }) => {
     const problems: string[] = [];
     page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));

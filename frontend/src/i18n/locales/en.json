@@ -12,12 +12,12 @@
     "network": "Network",
     "reminders": "Reminders",
     "settings": "Settings",
-    "profile": "Profile",
+    "account": "Account",
+    "importExport": "Import & export",
     "users": "Users",
     "backups": "Backups",
     "apiTokens": "API Tokens",
     "integrations": "Integrations",
-    "data": "Data",
     "collapseSidebar": "Collapse sidebar",
     "expandSidebar": "Expand sidebar"
   },
@@ -1098,8 +1098,9 @@
         "meerkat": "Notes"
       }
     },
-    "data": {
-      "title": "Data"
+    "integrations": {
+      "sync": "Sync",
+      "developer": "Developer"
     }
   },
   "pages": {

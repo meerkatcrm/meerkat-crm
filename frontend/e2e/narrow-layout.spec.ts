@@ -3,7 +3,7 @@ import { test, expect, createTestContact, deleteTestContact } from './fixtures';
 // Narrow CSS widths are also what a desktop browser gets at high zoom: 600 px is
 // 240% on a 1440 px display. A page must never scroll sideways as a whole. Wide
 // content such as a data table scrolls inside its own container instead.
-const PAGES = ['/contacts', '/network', '/users', '/settings', '/settings/data', '/api-tokens', '/activities'];
+const PAGES = ['/contacts', '/network', '/users', '/settings', '/settings/contacts', '/settings/integrations', '/settings/import-export', '/activities'];
 const WIDTHS = [600, 375];
 
 // German labels run longest, so they are the first to overflow or clip.

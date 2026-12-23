@@ -12,12 +12,12 @@
     "network": "关系网络",
     "reminders": "提醒",
     "settings": "设置",
-    "profile": "个人资料",
+    "account": "账户",
+    "importExport": "导入与导出",
     "users": "用户",
     "backups": "备份",
     "apiTokens": "API 令牌",
     "integrations": "集成",
-    "data": "数据",
     "collapseSidebar": "收起侧边栏",
     "expandSidebar": "展开侧边栏"
   },
@@ -1098,8 +1098,9 @@
         "meerkat": "备注"
       }
     },
-    "data": {
-      "title": "数据"
+    "integrations": {
+      "sync": "同步",
+      "developer": "开发者"
     }
   },
   "pages": {

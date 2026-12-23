@@ -129,9 +129,9 @@ test.describe('Navigation', () => {
 
   test('should navigate to settings from sidebar', async ({ page }) => {
     await page.goto('/');
-    // Settings is a collapsible submenu — expand it, then open Profile.
+    // Settings is a collapsible submenu — expand it, then open Account.
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    await page.getByRole('link', { name: 'Profile', exact: true }).click();
+    await page.getByRole('link', { name: 'Account', exact: true }).click();
     await expect(page).toHaveURL(/\/settings/);
     await expect(page.getByRole('heading', { name: /settings/i }).first()).toBeVisible();
   });

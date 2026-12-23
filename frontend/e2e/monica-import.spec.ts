@@ -11,7 +11,7 @@ test.describe('Monica import', () => {
     test.slow();
     await signInAsNewUser(page, uniqueUser('e2e_monica'));
 
-    await page.goto('/settings/data');
+    await page.goto('/settings/import-export');
     await page.getByRole('button', { name: 'Start import' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('textbox', { name: /^Monica URL/ }).fill('http://fixtures/');
@@ -44,7 +44,7 @@ test.describe('Monica import', () => {
   test('shows an error and stays on the first step when the URL is not a Monica API', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_monica_bad'));
 
-    await page.goto('/settings/data');
+    await page.goto('/settings/import-export');
     await page.getByRole('button', { name: 'Start import' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('textbox', { name: /^Monica URL/ }).fill('http://fixtures/missing/');
