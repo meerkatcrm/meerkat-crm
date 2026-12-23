@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Card, CardContent, Divider, Stack, Box, Tabs, Tab, Button, Typography, FormControlLabel, Switch } from '@mui/material';
+import { Card, CardContent, Divider, Link, Stack, Box, Tabs, Tab, Button, Typography, FormControlLabel, Switch } from '@mui/material';
 import EmailIcon from '@mui/icons-material/Email';
 import PhoneIcon from '@mui/icons-material/Phone';
 import CakeIcon from '@mui/icons-material/Cake';
@@ -36,6 +36,7 @@ import { ContactFieldKey, ContactTabKey, resolveEnabledFields } from '../contact
 import { useConfirm } from './ConfirmDialog';
 import { useDateFormat, calculateAgeAtDate } from '../DateFormatProvider';
 import { findBirthdayReminder } from '../utils/birthdayReminder';
+import { mailtoHref, telHref } from '../utils/contactLinks';
 
 interface ContactInformationProps {
   contact: Partial<Contact>;
@@ -176,7 +177,8 @@ export default function ContactInformation({
     return t('dashboard.yearsOld', { age });
   }, [contact.birthday, contact.is_deceased, contact.deceased_date, t, calculateAge]);
 
-  const renderValueList = (rows: ContactValue[] | undefined) => {
+  // With hrefOf, each value it gives a link for can be tapped (to call, to write an e-mail).
+  const renderValueList = (rows: ContactValue[] | undefined, hrefOf?: (value: string) => string | undefined) => {
     if (!rows || rows.length === 0) return (
       <Typography variant="body2" sx={{
         color: "text.disabled"
@@ -184,12 +186,18 @@ export default function ContactInformation({
     );
     return (
       <Stack>
-        {rows.map((r, i) => (
-          <Typography key={i} variant="body2">
-            {r.value}
-            {r.type ? ` (${t(`contacts.types.${r.type}`, r.type)})` : ''}
-          </Typography>
-        ))}
+        {rows.map((r, i) => {
+          const href = hrefOf?.(r.value);
+          return (
+            <Typography key={i} variant="body2">
+              {href ? (
+                // The padding gives a finger a target of 24px, the least WCAG asks for.
+                <Link href={href} underline="hover" sx={{ display: 'inline-block', py: 0.25 }}>{r.value}</Link>
+              ) : r.value}
+              {r.type ? ` (${t(`contacts.types.${r.type}`, r.type)})` : ''}
+            </Typography>
+          );
+        })}
       </Stack>
     );
   };
@@ -222,7 +230,7 @@ export default function ContactInformation({
           label={t('contactDetail.email')}
           value={contact.emails || []}
           cloneValue={cloneValues}
-          renderDisplay={renderValueList}
+          renderDisplay={(rows) => renderValueList(rows, mailtoHref)}
           renderEditor={(draft, setDraft) => (
             <MultiValueField label={t('contacts.email')} value={draft} onChange={setDraft} valueType="email" defaultType="home" />
           )}
@@ -240,7 +248,7 @@ export default function ContactInformation({
           label={t('contactDetail.phone')}
           value={contact.phones || []}
           cloneValue={cloneValues}
-          renderDisplay={renderValueList}
+          renderDisplay={(rows) => renderValueList(rows, telHref)}
           renderEditor={(draft, setDraft) => (
             <MultiValueField label={t('contacts.phone')} value={draft} onChange={setDraft} valueType="tel" defaultType="cell" />
           )}
