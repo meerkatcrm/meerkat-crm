@@ -1083,6 +1083,7 @@
     },
     "contactFields": {
       "title": "Kontaktfelder",
+      "tabs": "Tabs",
       "description": "Wählen Sie, welche erweiterten Felder im Kontaktformular erscheinen. Deaktivierte Felder werden ausgeblendet, ihre Daten bleiben erhalten und werden weiterhin synchronisiert.",
       "loading": "Wird geladen…",
       "loadError": "Kontaktfeld-Einstellungen konnten nicht geladen werden.",

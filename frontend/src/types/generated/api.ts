@@ -1692,6 +1692,26 @@ export interface paths {
         patch: operations["update-enabled-contact-fields"];
         trace?: never;
     };
+    "/users/hidden-contact-tabs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set which optional tabs of a contact's page are hidden
+         * @description A hidden tab keeps its data. Read the setting from GET /users/me.
+         */
+        patch: operations["update-hidden-contact-tabs"];
+        trace?: never;
+    };
     "/users/language": {
         parameters: {
             query?: never;
@@ -2428,6 +2448,8 @@ export interface components {
             email: string;
             /** @description The optional contact fields that are shown; null when never set, which means the default set */
             enabled_contact_fields: string[] | null;
+            /** @description The optional tabs of a contact's page that are switched off */
+            hidden_contact_tabs: string[];
             hide_empty_contact_fields: boolean;
             /** Format: int64 */
             id: number;
@@ -2681,6 +2703,15 @@ export interface components {
             photo_thumbnail?: string;
             /** @enum {string} */
             type: "contact" | "activity";
+        };
+        HiddenContactTabs: {
+            hidden_contact_tabs: string[];
+        };
+        HiddenContactTabsBody: {
+            /** @description The tabs to hide; an empty list shows all of them */
+            tabs: string[] | null;
+        } & {
+            [key: string]: unknown;
         };
         IcsFeed: {
             /** Format: date-time */
@@ -7594,6 +7625,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnabledContactFieldsSaved"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-hidden-contact-tabs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HiddenContactTabsBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HiddenContactTabs"];
                 };
             };
             /** @description Error */

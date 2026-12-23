@@ -278,3 +278,16 @@ test('an empty field shows the same dash, whatever its kind', () => {
   expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(2); // birthday and deceased
   expect(screen.queryByText('-')).not.toBeInTheDocument();
 });
+
+test('a tab switched off in Settings is left out; the others stay', () => {
+  renderWithI18n(
+    <ContactInformation
+      {...baseProps}
+      hiddenTabs={['employment_history']}
+      contact={{ firstname: 'Jane' }}
+      onUpdateContact={vi.fn()}
+    />
+  );
+  expect(screen.queryByRole('tab', { name: 'Employment History' })).not.toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Relationships' })).toBeInTheDocument();
+});

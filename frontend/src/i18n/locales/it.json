@@ -1083,6 +1083,7 @@
     },
     "contactFields": {
       "title": "Campi contatto",
+      "tabs": "Schede",
       "description": "Scegli quali campi estesi appaiono nel modulo del contatto. I campi disattivati sono nascosti ma i loro dati vengono mantenuti e continuano a sincronizzarsi.",
       "loading": "Caricamento…",
       "loadError": "Impossibile caricare le impostazioni dei campi contatto.",

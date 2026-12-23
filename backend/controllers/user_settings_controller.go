@@ -60,6 +60,11 @@ func RegisterUserSettingsOperations(a huma.API) {
 		Summary: "Set whether a contact's empty fields are hidden", Tags: tags,
 	}, updateContactFieldDisplay)
 	api.Register(a, huma.Operation{
+		OperationID: "update-hidden-contact-tabs", Method: http.MethodPatch, Path: "/users/hidden-contact-tabs",
+		Summary: "Set which optional tabs of a contact's page are hidden", Tags: tags,
+		Description: "A hidden tab keeps its data. Read the setting from GET /users/me.",
+	}, updateHiddenContactTabs)
+	api.Register(a, huma.Operation{
 		OperationID: "update-mcp", Method: http.MethodPatch, Path: "/users/mcp",
 		Summary: "Turn the MCP endpoint on or off", Tags: tags,
 		Description: "While off, which is the default, POST /mcp refuses the user's API tokens. Needs the session: an API token cannot let itself in.",
@@ -108,6 +113,7 @@ type CurrentUser struct {
 	CustomFieldNames       []string  `json:"custom_field_names" nullable:"false"`
 	EnabledContactFields   []string  `json:"enabled_contact_fields" nullable:"true" doc:"The optional contact fields that are shown; null when never set, which means the default set"`
 	HideEmptyContactFields bool      `json:"hide_empty_contact_fields"`
+	HiddenContactTabs      []string  `json:"hidden_contact_tabs" nullable:"false" doc:"The optional tabs of a contact's page that are switched off"`
 	SelfContactID          *uint     `json:"self_contact_id" nullable:"true" doc:"The contact marked as the user themself"`
 	MCPEnabled             bool      `json:"mcp_enabled" doc:"Whether the MCP endpoint answers the user's API tokens"`
 	CardDAVHideDeceased    bool      `json:"carddav_hide_deceased" doc:"Whether the built-in CardDAV server leaves deceased contacts out"`
@@ -140,8 +146,8 @@ func getCurrentUser(ctx context.Context, _ *struct{}) (*out[CurrentUser], error)
 		ID: user.ID, Username: user.Username, Email: user.Email, Language: user.Language, DateFormat: user.DateFormat,
 		IsAdmin: user.IsAdmin, CreatedAt: user.CreatedAt, UpdatedAt: user.UpdatedAt,
 		CustomFieldNames: mapSlice(user.CustomFieldNames, same), EnabledContactFields: user.EnabledContactFields,
-		HideEmptyContactFields: user.HideEmptyContactFields, SelfContactID: user.SelfContactID,
-		MCPEnabled: user.MCPEnabled, CardDAVHideDeceased: user.CardDAVHideDeceased,
+		HideEmptyContactFields: user.HideEmptyContactFields, HiddenContactTabs: mapSlice(user.HiddenContactTabs, same),
+		SelfContactID: user.SelfContactID, MCPEnabled: user.MCPEnabled, CardDAVHideDeceased: user.CardDAVHideDeceased,
 		DemoMode: r.cfg().DemoMode,
 	}), nil
 }
@@ -342,6 +348,40 @@ func updateContactFieldDisplay(ctx context.Context, in *struct{ Body ContactFiel
 		return nil, err
 	}
 	return respond(ContactFieldDisplaySaved{Message: "Contact field display updated successfully", HideEmptyContactFields: hide}), nil
+}
+
+// HiddenContactTabsBody is the request body that sets which optional tabs of a
+// contact's page are hidden. A new optional tab is added to the enum here and to
+// OPTIONAL_CONTACT_TABS in the frontend.
+type HiddenContactTabsBody struct {
+	api.AcceptUnknownFields
+	Tabs []string `json:"tabs" validate:"max=20,dive,oneof=employment_history" doc:"The tabs to hide; an empty list shows all of them"`
+}
+
+func (b *HiddenContactTabsBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {
+	return api.ValidateBody(prefix, b)
+}
+
+// HiddenContactTabs is which optional tabs of a contact's page are hidden.
+type HiddenContactTabs struct {
+	HiddenContactTabs []string `json:"hidden_contact_tabs" nullable:"false"`
+}
+
+func updateHiddenContactTabs(ctx context.Context, in *struct{ Body HiddenContactTabsBody }) (*out[HiddenContactTabs], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	user, err := currentUser(r)
+	if err != nil {
+		return nil, err
+	}
+	user.HiddenContactTabs = mapSlice(in.Body.Tabs, same)
+	// Only this column, so the password hash and OIDC fields are never rewritten.
+	if err := r.db.Model(&user).Select("HiddenContactTabs").Updates(&user).Error; err != nil {
+		return nil, apperrors.ErrDatabase("update user").WithError(err)
+	}
+	return respond(HiddenContactTabs{HiddenContactTabs: user.HiddenContactTabs}), nil
 }
 
 // MCPBody is the request body that turns the MCP endpoint on or off.

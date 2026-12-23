@@ -12,19 +12,22 @@ import {
   Switch,
 } from '@mui/material';
 import ViewListIcon from '@mui/icons-material/ViewList';
-import { updateEnabledContactFields, updateContactFieldDisplay } from '../api/users';
+import { updateEnabledContactFields, updateContactFieldDisplay, updateHiddenContactTabs } from '../api/users';
 import { getCurrentUser } from '../api/admin';
 import {
   CONTACT_FIELDS,
   CONTACT_FIELD_GROUPS,
   ContactFieldKey,
+  ContactTabKey,
   DEFAULT_ENABLED_CONTACT_FIELDS,
+  OPTIONAL_CONTACT_TABS,
 } from '../contactFields';
 
 export default function ContactFieldSettings() {
   const { t } = useTranslation();
   const [enabled, setEnabled] = useState<Set<ContactFieldKey>>(new Set(DEFAULT_ENABLED_CONTACT_FIELDS));
   const [hideEmpty, setHideEmpty] = useState(false);
+  const [hiddenTabs, setHiddenTabs] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -39,6 +42,7 @@ export default function ContactFieldSettings() {
         const keys = stored == null ? DEFAULT_ENABLED_CONTACT_FIELDS : (stored as ContactFieldKey[]);
         setEnabled(new Set(keys));
         setHideEmpty(user.hide_empty_contact_fields ?? false);
+        setHiddenTabs(user.hidden_contact_tabs ?? []);
       } catch (err) {
         setError(err instanceof Error ? err.message : t('settings.contactFields.loadError'));
       } finally {
@@ -77,6 +81,21 @@ export default function ContactFieldSettings() {
       await updateContactFieldDisplay(next);
     } catch (err) {
       setHideEmpty(!next);
+      setError(err instanceof Error ? err.message : t('settings.contactFields.saveError'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleTabToggle = async (key: ContactTabKey) => {
+    const next = hiddenTabs.includes(key) ? hiddenTabs.filter((tab) => tab !== key) : [...hiddenTabs, key];
+    setHiddenTabs(next);
+    try {
+      setSaving(true);
+      setError('');
+      await updateHiddenContactTabs(next);
+    } catch (err) {
+      setHiddenTabs(hiddenTabs);
       setError(err instanceof Error ? err.message : t('settings.contactFields.saveError'));
     } finally {
       setSaving(false);
@@ -159,6 +178,27 @@ export default function ContactFieldSettings() {
                     </Box>
                   );
                 })}
+                <Box sx={{ breakInside: 'avoid', pb: 1.5 }}>
+                  <Typography variant="overline" sx={{ color: 'text.secondary' }}>
+                    {t('settings.contactFields.tabs')}
+                  </Typography>
+                  <Stack>
+                    {OPTIONAL_CONTACT_TABS.map((tab) => (
+                      <FormControlLabel
+                        key={tab.key}
+                        control={
+                          <Switch
+                            size="small"
+                            checked={!hiddenTabs.includes(tab.key)}
+                            disabled={saving}
+                            onChange={() => handleTabToggle(tab.key)}
+                          />
+                        }
+                        label={t(tab.labelKey)}
+                      />
+                    ))}
+                  </Stack>
+                </Box>
               </Box>
             </>
           )}

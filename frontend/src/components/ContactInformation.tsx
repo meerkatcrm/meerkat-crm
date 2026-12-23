@@ -32,7 +32,7 @@ import { Relationship, IncomingRelationship } from '../api/relationships';
 import { EmploymentHistoryEntry } from '../api/employmentHistory';
 import { Contact, ContactValue, ContactAddress } from '../api/contacts';
 import { Reminder } from '../api/reminders';
-import { ContactFieldKey, resolveEnabledFields } from '../contactFields';
+import { ContactFieldKey, ContactTabKey, resolveEnabledFields } from '../contactFields';
 import { useConfirm } from './ConfirmDialog';
 import { useDateFormat, calculateAgeAtDate } from '../DateFormatProvider';
 import { findBirthdayReminder } from '../utils/birthdayReminder';
@@ -50,6 +50,8 @@ interface ContactInformationProps {
   enabledFields?: Set<ContactFieldKey>;
   // When true, empty fields stay hidden until the user expands them
   hideEmptyFields?: boolean;
+  /** Optional tabs the user switched off in Settings (see OPTIONAL_CONTACT_TABS). */
+  hiddenTabs?: string[];
   // Relationship props
   relationships?: Relationship[];
   incomingRelationships?: IncomingRelationship[];
@@ -86,6 +88,7 @@ export default function ContactInformation({
   onUpdateContact,
   enabledFields,
   hideEmptyFields = false,
+  hiddenTabs = [],
   relationships = [],
   incomingRelationships = [],
   onAddRelationship,
@@ -105,7 +108,8 @@ export default function ContactInformation({
   const { confirm, confirmDialog } = useConfirm();
   const { formatBirthday, formatDate, parseDateInput, getBirthdayPlaceholder, calculateAge } = useDateFormat();
   const [deceasedDateError, setDeceasedDateError] = useState('');
-  const [activeTab, setActiveTab] = useState(0);
+  const [activeTab, setActiveTab] = useState<'general' | 'relationships' | ContactTabKey>('general');
+  const tabShown = (key: ContactTabKey) => !hiddenTabs.includes(key);
   const enabled = enabledFields ?? resolveEnabledFields(null);
   const isOn = (key: ContactFieldKey) => enabled.has(key);
 
@@ -630,14 +634,14 @@ export default function ContactInformation({
           scrollButtons="auto"
           allowScrollButtonsMobile
         >
-          <Tab label={t('contactDetail.generalInfo')} />
-          <Tab label={t('relationships.title')} />
-          <Tab label={t('employmentHistory.title')} />
+          <Tab value="general" label={t('contactDetail.generalInfo')} />
+          <Tab value="relationships" label={t('relationships.title')} />
+          {tabShown('employment_history') && <Tab value="employment_history" label={t('employmentHistory.title')} />}
         </Tabs>
       </Box>
 
       {/* General Information Tab */}
-      {activeTab === 0 && (
+      {activeTab === 'general' && (
         <CardContent sx={{ py: 2 }}>
           {hideEmptyFields && (showAllFields || hasHiddenFields) && (
             <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1.5 }}>
@@ -663,7 +667,7 @@ export default function ContactInformation({
       )}
 
       {/* Relationships Tab */}
-      {activeTab === 1 && (
+      {activeTab === 'relationships' && (
         <CardContent sx={{ py: 2 }}>
           <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1.5 }}>
             <Button
@@ -686,7 +690,7 @@ export default function ContactInformation({
       )}
 
       {/* Employment History Tab */}
-      {activeTab === 2 && (
+      {activeTab === 'employment_history' && tabShown('employment_history') && (
         <CardContent sx={{ py: 2 }}>
           <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1.5 }}>
             <Button

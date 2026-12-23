@@ -3,11 +3,12 @@ import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/re
 import { I18nextProvider } from 'react-i18next';
 import i18n from '../i18n/config';
 import ContactFieldSettings from './ContactFieldSettings';
-import { updateEnabledContactFields } from '../api/users';
+import { updateEnabledContactFields, updateHiddenContactTabs } from '../api/users';
 
 vi.mock('../api/users', () => ({
   updateEnabledContactFields: vi.fn(),
   updateContactFieldDisplay: vi.fn(),
+  updateHiddenContactTabs: vi.fn(),
 }));
 vi.mock('../api/admin', () => ({
   getCurrentUser: vi.fn().mockResolvedValue({ enabled_contact_fields: ['emails'] }),
@@ -48,4 +49,17 @@ test('a field switch goes back and shows the error when the save fails', async (
 
   expect(await screen.findByText('boom')).toBeInTheDocument();
   expect(emailSwitch).toBeChecked();
+});
+
+test('switching a tab off saves it as hidden', async () => {
+  vi.mocked(updateHiddenContactTabs).mockResolvedValue(['employment_history']);
+  await renderEmailSwitch();
+  const tabSwitch = screen.getByRole('switch', { name: 'Employment History' });
+  expect(tabSwitch).toBeChecked();
+
+  fireEvent.click(tabSwitch);
+
+  await waitFor(() => expect(updateHiddenContactTabs).toHaveBeenCalledWith(['employment_history']));
+  await waitFor(() => expect(tabSwitch).toBeEnabled());
+  expect(tabSwitch).not.toBeChecked();
 });

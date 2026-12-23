@@ -1083,6 +1083,7 @@
     },
     "contactFields": {
       "title": "Contact Fields",
+      "tabs": "Tabs",
       "description": "Choose which extended fields appear on the contact form. Disabled fields are hidden but their data is kept and still syncs.",
       "loading": "Loading…",
       "loadError": "Unable to load contact field settings.",
