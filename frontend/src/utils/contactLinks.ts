@@ -7,28 +7,37 @@ export function mailtoHref(email: string): string | undefined {
 }
 
 /**
- * A tel: link for a phone number as people write it, or undefined when there is nothing to
- * dial. Of several numbers in one field it dials the first.
+ * A tel: link for a phone number as people write it. Undefined when the text is not clearly
+ * one number: no link is better than one that dials somebody else.
  */
 export function telHref(phone: string): string | undefined {
   // Up to a letter, an extension (";ext=12", "#12"), a line break or the "+" of a second number.
   const match = phone.match(/(?:[+(][+(\s]*)?\d[^+a-z,;#\r\n]*/i);
   if (!match) return undefined;
+  const before = phone.slice(0, match.index);
+  const after = phone.slice(match.index! + match[0].length);
 
   // Only a label may come first ("Tel. 030…"): in "born 1984" the digits are no phone number.
-  if (!/^\P{L}*(?:(?:\p{L}+[.:]+|tel)\s*)?$/iu.test(phone.slice(0, match.index))) return undefined;
+  if (!/^\P{L}*(?:(?:\p{L}+[.:]+|tel)\s*)?$/iu.test(before)) return undefined;
 
-  // Letters that spell part of the number ("555-CALL"): what is left of it is another number.
-  const rest = phone.slice(match.index! + match[0].length);
-  const spelled = /^[A-Z]{3}/.test(rest) || (/[\d-]$/.test(match[0]) && /^[a-z]/i.test(rest));
-  if (spelled && !/^(x|ext)/i.test(rest)) return undefined;
+  // Letters that spell part of the number ("555-CALL"), unlike a label ("(WORK)", "ext. 12").
+  const spelled = (/\s$/.test(match[0]) && /^[A-Z]{3}/.test(after)) || (/[\d-]$/.test(match[0]) && /^[a-z]/i.test(after));
+  if (spelled && !/^(x|ext)/i.test(after)) return undefined;
 
-  // "030 123456 / 0171 999999" is two numbers, "030 / 123456" an area code and its number.
-  const [first] = match[0].split(/\s\/\s/);
-  const number = (first.replace(/\D/g, '').length >= 8 ? first : match[0])
-    // "+49 (0)30 1234": the zero is only dialled without the country code.
-    .replace(/^([\s(]*(?:\+|00)[\d\s().-]*?)\(0\)/, '$1');
+  // A second number: on a line of its own, or with more digits than an extension has.
+  if (/[\r\n]\D*\d|(?:\d\D*){5}/.test(after)) return undefined;
+  // "030 / 123456" is an area code and its number; other numbers around a " / " are two.
+  const [areaCode, ...others] = match[0].split(/\s\/\s/);
+  if (others.length > 0) {
+    const oneNumber = others.length === 1 && /^\D*(?:\+|0)/.test(areaCode) && areaCode.replace(/\D/g, '').length <= 7
+      && !/^\D*0/.test(others[0]);
+    if (!oneNumber) return undefined;
+  }
+
+  // "+49 (0)30 1234": the zero is only dialled without the country code.
+  const number = match[0].replace(/^([\s(]*(?:\+|00)[\d\s().-]*?)\(0\)/, '$1');
   const digits = number.replace(/\D/g, '');
-  if (digits.length < 3) return undefined;
+  // A number has at most 15 digits (E.164), and "00" may come before them: more are two numbers.
+  if (digits.length < 3 || digits.length > 17) return undefined;
   return `tel:${/^\D*\+/.test(number) ? '+' : ''}${digits}`;
 }
