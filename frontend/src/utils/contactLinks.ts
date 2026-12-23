@@ -1,6 +1,7 @@
 /** A mailto: link for an e-mail address, or undefined when the text is not one. */
 export function mailtoHref(email: string): string | undefined {
-  const address = email.trim();
+  // Another app may have stored the address as a link already.
+  const address = email.trim().replace(/^mailto:/i, '');
   if (!/^[^\s@]+@[^\s@]+$/.test(address)) return undefined;
   // Encoded, so that a "?" or "&" in the address cannot add a subject or recipients.
   return `mailto:${address.split('@').map(encodeURIComponent).join('@')}`;
