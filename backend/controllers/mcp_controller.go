@@ -49,7 +49,6 @@ const (
 	mcpMaxUpcomingDays  = 28 // BirthdaysThisAndNextMonth covers no more on 31 January
 	mcpSearchResultsMax = "10"
 	mcpNameLength       = 100 // find_contacts reads no more of a name
-	mcpMaxLifeEvents    = 100 // the most life events of a contact in an answer; far more than anyone records
 	mcpMaxReminders     = 50  // the most reminders in an answer; upcoming leaves the longest overdue out first
 )
 
@@ -343,9 +342,10 @@ func (s mcpSession) contact(id uint, history int) (*mcpContact, error) {
 	for _, rel := range c.Relationships {
 		contact.Relationships = append(contact.Relationships, rel.Type+": "+rel.Name)
 	}
+	// All of them, like the relationships: a contact has a handful.
 	var events []models.LifeEvent
 	if err := r.db.Where("user_id = ? AND contact_id = ?", r.userID, c.ID).
-		Order("date DESC, id DESC").Limit(mcpMaxLifeEvents).Find(&events).Error; err != nil {
+		Order("date DESC, id DESC").Find(&events).Error; err != nil {
 		return nil, apperrors.ErrDatabase("Failed to retrieve life events").WithError(err)
 	}
 	for _, event := range events {
