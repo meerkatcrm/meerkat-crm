@@ -333,7 +333,8 @@ function ContactDetail() {
           refreshReminders(),
           refreshRelationships(),
           refreshEmploymentHistory(),
-          // Not loaded for a user who switched the Gifts tab off.
+          // Not loaded for a user who switched the Gifts tab off. `user` is the answer
+          // awaited above in this effect, so it is no dependency of the effect.
           user?.hidden_contact_tabs?.includes('gifts') ? undefined : refreshGifts(),
         ]);
 

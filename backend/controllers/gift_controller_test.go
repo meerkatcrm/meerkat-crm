@@ -59,6 +59,13 @@ func TestGiftForSeveralContactsShowsOnEachAndFollowsItsEdits(t *testing.T) {
 	})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	require.Empty(t, giftsOf(t, router, anna.ID))
+	// Linking a contact to a gift leaves the contact's row alone, so a sync does not
+	// see it as changed.
+	for _, before := range []models.Contact{anna, ben, cleo} {
+		var after models.Contact
+		require.NoError(t, db.First(&after, before.ID).Error)
+		require.True(t, after.UpdatedAt.Equal(before.UpdatedAt), "%s was saved again", before.Firstname)
+	}
 	gifts := giftsOf(t, router, cleo.ID)
 	require.Len(t, gifts, 1)
 	require.Equal(t, "given", gifts[0].Status)
