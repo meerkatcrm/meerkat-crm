@@ -443,8 +443,9 @@ export default function ContactHeader({
                       placeholder={t('contactDetail.newCircle')}
                       value={newCircleName}
                       onChange={(e) => onNewCircleNameChange(e.target.value)}
-                      onKeyPress={(e) => {
-                        if (e.key === 'Enter') {
+                      onKeyDown={(e) => {
+                        // Enter that confirms an input-method composition (Chinese, Japanese) is not a submit.
+                        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
                           onAddCircle();
                         }
                       }}

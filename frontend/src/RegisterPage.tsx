@@ -29,7 +29,7 @@ export default function RegisterPage() {
   // password that was typed only once and perhaps mistyped.
   const mismatch = confirmPassword !== '' && confirmPassword !== password;
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault();
     if (password !== confirmPassword) {
       return;

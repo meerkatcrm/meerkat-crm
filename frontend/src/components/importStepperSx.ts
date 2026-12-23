@@ -18,7 +18,7 @@ export const importStepperSx: SxProps<Theme> = (theme) => ({
       width: '1px',
       height: '1px',
       overflow: 'hidden',
-      clip: 'rect(0 0 0 0)',
+      clipPath: 'inset(50%)',
       whiteSpace: 'nowrap',
     },
   },
