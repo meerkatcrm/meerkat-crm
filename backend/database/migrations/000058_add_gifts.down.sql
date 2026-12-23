@@ -1,0 +1,2 @@
+DROP TABLE IF EXISTS gift_contacts;
+DROP TABLE IF EXISTS gifts;

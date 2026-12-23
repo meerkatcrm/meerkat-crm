@@ -95,11 +95,13 @@ func toActivity(a models.Activity) Activity {
 		Date: a.Date, EndDate: a.EndDate, Image: a.Image,
 	}
 	for _, c := range a.Contacts {
-		activity.Contacts = append(activity.Contacts, ActivityContact{
-			ID: c.ID, Firstname: c.Firstname, Lastname: c.Lastname, Nickname: c.Nickname, Circles: mapSlice(c.Circles, same),
-		})
+		activity.Contacts = append(activity.Contacts, toActivityContact(c))
 	}
 	return activity
+}
+
+func toActivityContact(c models.Contact) ActivityContact {
+	return ActivityContact{ID: c.ID, Firstname: c.Firstname, Lastname: c.Lastname, Nickname: c.Nickname, Circles: mapSlice(c.Circles, same)}
 }
 
 // ActivitySaved is the response to creating an activity.

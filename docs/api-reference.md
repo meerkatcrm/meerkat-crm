@@ -122,6 +122,20 @@ Every request and response carries an `X-Request-ID` header created by the middl
 | `PUT` | `/contacts/:id/relationships/:rid` | Update a relationship |
 | `DELETE` | `/contacts/:id/relationships/:rid` | Delete a relationship |
 
+### Gifts
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/contacts/:id/gifts` | List the contact's gift ideas and the gifts given to and received from them |
+| `POST` | `/gifts` | Create a gift |
+| `GET` | `/gifts/:id` | Get a gift with its contacts |
+| `PUT` | `/gifts/:id` | Replace a gift's details and contacts |
+| `DELETE` | `/gifts/:id` | Delete a gift |
+
+A gift has a `title`, a `status` (`idea`, `given` or `received`), at least one contact in `contact_ids`, and optionally a `description`, a `url` and a `date` (`YYYY`, `YYYY-MM` or `YYYY-MM-DD`).
+
+`PUT /gifts/:id` replaces the contacts, except that a contact in the trash keeps its link: it can be neither chosen nor removed until it is restored.
+
 ### Life Events
 
 | Method | Path | Description |

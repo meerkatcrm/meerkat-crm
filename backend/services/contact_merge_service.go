@@ -233,6 +233,7 @@ func PreviewContactMerge(db *gorm.DB, userID, targetID, sourceID uint) (*models.
 		{&preview.Moved.LifeEvents, db.Model(&models.LifeEvent{}).Where("contact_id = ? AND user_id = ?", sourceID, userID).
 			Where("NOT "+duplicateLifeEvent, targetID, userID)},
 		{&preview.Moved.Relationships, db.Model(&models.Relationship{}).Where("contact_id = ? AND user_id = ?", sourceID, userID)},
+		{&preview.Moved.Gifts, db.Table("gift_contacts").Where("contact_id = ? AND gift_id IN (SELECT id FROM gifts WHERE user_id = ? AND deleted_at IS NULL)", sourceID, userID)},
 		{&preview.Moved.Activities, db.Table("activity_contacts").Where("contact_id = ? AND activity_id IN (SELECT id FROM activities WHERE user_id = ? AND deleted_at IS NULL)", sourceID, userID)},
 	}
 	for _, c := range counts {
@@ -483,6 +484,10 @@ func moveContactData(tx *gorm.DB, userID, targetID, sourceID uint) error {
 	}
 	if err := tx.Exec("DELETE FROM activity_contacts WHERE contact_id = ? AND activity_id IN (SELECT id FROM activities WHERE user_id = ?)",
 		sourceID, userID).Error; err != nil {
+		return err
+	}
+
+	if err := models.MoveGiftLinks(tx, userID, targetID, sourceID); err != nil {
 		return err
 	}
 

@@ -11,7 +11,7 @@ import (
 
 func TestDeleteContactCascade(t *testing.T) {
 	db := setupTestDB(t)
-	if err := db.AutoMigrate(&LifeEvent{}, &Reminder{}, &ReminderCompletion{}, &Note{}, &Relationship{}, &Activity{}, &User{}, &ContactDuplicateDismissal{}); err != nil {
+	if err := db.AutoMigrate(&LifeEvent{}, &Gift{}, &Reminder{}, &ReminderCompletion{}, &Note{}, &Relationship{}, &Activity{}, &User{}, &ContactDuplicateDismissal{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 

@@ -299,6 +299,8 @@
       "remindersCount_other": "{{count}} recordatorios",
       "employmentHistoriesCount_one": "{{count}} empleo",
       "employmentHistoriesCount_other": "{{count}} empleos",
+      "giftsCount_one": "{{count}} regalo",
+      "giftsCount_other": "{{count}} regalos",
       "lifeEventsCount_one": "{{count}} evento de vida",
       "lifeEventsCount_other": "{{count}} eventos de vida",
       "relationshipsCount_one": "{{count}} relación",
@@ -1130,6 +1132,37 @@
     "filterByContact": "Centrar en Contacto",
     "showCircles": "Círculos",
     "centerOnMe": "Centrar en mí"
+  },
+  "gifts": {
+    "title": "Regalos",
+    "addGift": "Añadir regalo",
+    "editGift": "Editar regalo",
+    "noGifts": "Aún no hay regalos ni ideas de regalo",
+    "groups": {
+      "idea": "Ideas",
+      "given": "Regalados",
+      "received": "Recibidos"
+    },
+    "statuses": {
+      "idea": "Idea",
+      "given": "Regalado",
+      "received": "Recibido"
+    },
+    "status": "Tipo de regalo",
+    "giftTitle": "Regalo",
+    "description": "Notas",
+    "link": "Enlace",
+    "openLink": "Abrir enlace",
+    "date": "Fecha",
+    "dateIdea": "Previsto para",
+    "contactsFor": "Para",
+    "contactsFrom": "De",
+    "alsoFor": "También para:",
+    "alsoFrom": "También de:",
+    "markGiven": "Marcar como regalado",
+    "deleteMessage": "¿Eliminar el regalo «{{title}}»?",
+    "titleRequired": "Indica cuál es el regalo",
+    "contactRequired": "Elige al menos un contacto"
   },
   "employmentHistory": {
     "title": "Historial laboral",

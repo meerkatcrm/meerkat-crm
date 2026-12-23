@@ -16,7 +16,7 @@ import (
 func setupMergeDB(t *testing.T) (*gorm.DB, uint) {
 	t.Helper()
 	db, _ := setupRouter()
-	require.NoError(t, db.AutoMigrate(&models.ReminderCompletion{}, &models.ContactDuplicateDismissal{}))
+	require.NoError(t, db.AutoMigrate(&models.ReminderCompletion{}, &models.ContactDuplicateDismissal{}, &models.Gift{}))
 	user := models.User{Username: "merger", Password: "password123", Email: "merger@example.com"}
 	require.NoError(t, db.Create(&user).Error)
 	return db, user.ID

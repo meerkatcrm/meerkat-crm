@@ -213,6 +213,7 @@ export default function MergeContactsDialog({
         preview.moved.activities > 0 && t('contacts.merge.activitiesCount', { count: preview.moved.activities }),
         preview.moved.reminders > 0 && t('contacts.merge.remindersCount', { count: preview.moved.reminders }),
         preview.moved.employment_histories > 0 && t('contacts.merge.employmentHistoriesCount', { count: preview.moved.employment_histories }),
+        preview.moved.gifts > 0 && t('contacts.merge.giftsCount', { count: preview.moved.gifts }),
         preview.moved.life_events > 0 && t('contacts.merge.lifeEventsCount', { count: preview.moved.life_events }),
         preview.moved.relationships > 0 && t('contacts.merge.relationshipsCount', { count: preview.moved.relationships }),
       ].filter(Boolean).join(', ')

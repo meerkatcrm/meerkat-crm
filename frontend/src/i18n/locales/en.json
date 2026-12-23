@@ -299,6 +299,8 @@
       "remindersCount_other": "{{count}} reminders",
       "employmentHistoriesCount_one": "{{count}} job",
       "employmentHistoriesCount_other": "{{count}} jobs",
+      "giftsCount_one": "{{count}} gift",
+      "giftsCount_other": "{{count}} gifts",
       "lifeEventsCount_one": "{{count}} life event",
       "lifeEventsCount_other": "{{count}} life events",
       "relationshipsCount_one": "{{count}} relationship",
@@ -1130,6 +1132,37 @@
     "filterByContact": "Center on Contact",
     "showCircles": "Circles",
     "centerOnMe": "Center on me"
+  },
+  "gifts": {
+    "title": "Gifts",
+    "addGift": "Add Gift",
+    "editGift": "Edit Gift",
+    "noGifts": "No gifts or gift ideas yet",
+    "groups": {
+      "idea": "Ideas",
+      "given": "Given",
+      "received": "Received"
+    },
+    "statuses": {
+      "idea": "Idea",
+      "given": "Given",
+      "received": "Received"
+    },
+    "status": "Kind of gift",
+    "giftTitle": "Gift",
+    "description": "Notes",
+    "link": "Link",
+    "openLink": "Open link",
+    "date": "Date",
+    "dateIdea": "Planned for",
+    "contactsFor": "For",
+    "contactsFrom": "From",
+    "alsoFor": "Also for:",
+    "alsoFrom": "Also from:",
+    "markGiven": "Mark as given",
+    "deleteMessage": "Delete the gift \"{{title}}\"?",
+    "titleRequired": "Enter what the gift is",
+    "contactRequired": "Choose at least one contact"
   },
   "employmentHistory": {
     "title": "Employment History",

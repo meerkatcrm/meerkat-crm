@@ -134,6 +134,8 @@ func (e *isolationEnv) seed(t *testing.T) {
 
 	activity := models.Activity{UserID: b, Title: "BSecretActivity", Date: now, Contacts: []models.Contact{contact}}
 	create(&activity)
+	gift := models.Gift{UserID: b, Title: "BSecretGift", Description: "BSecretGiftText", Status: models.GiftIdea, Contacts: []models.Contact{contact}}
+	create(&gift)
 	note := models.Note{UserID: b, Content: "BSecretNote", Date: now, ContactID: &contact.ID}
 	create(&note)
 	relationship := models.Relationship{UserID: b, ContactID: contact.ID, Name: "BSecretRelation", Type: "Sibling", RelatedContactID: &other.ID}
@@ -164,7 +166,7 @@ func (e *isolationEnv) seed(t *testing.T) {
 	create(&models.ImmichConnection{UserID: b, BaseURL: "https://immich.example.com", APIKeyEncrypted: "enc"})
 
 	e.ids = map[string]uint{
-		"contacts": contact.ID, "activities": activity.ID, "notes": note.ID,
+		"contacts": contact.ID, "activities": activity.ID, "gifts": gift.ID, "notes": note.ID,
 		"relationships": relationship.ID, "employment-history": job.ID, "life-events": lifeEvent.ID,
 		"reminders": reminder.ID, "reminder-completions": completion.ID,
 		"api-tokens": token.ID, "webhooks": webhook.ID, "calendars": calendar.ID, "users": b,
@@ -384,7 +386,7 @@ func (e *isolationEnv) walk(t *testing.T, methods func(string) bool, check func(
 // body carries every field the JSON routes require, with B's ids wherever a field names one
 // of B's rows or B's user id, so a route that trusts the body over the owner shows up in the
 // snapshot. Only the id field names in idFields are probed.
-func (e *isolationEnv) body() []byte {
+func (e *isolationEnv) body(path string) []byte {
 	c1, c2 := e.ids["contacts"], e.contact2
 	fields := map[string]any{
 		"firstname": "Mine", "title": "Mine", "name": "Mine", "message": "Mine", "content": "Mine",
@@ -394,9 +396,12 @@ func (e *isolationEnv) body() []byte {
 		"address_book_path": "/ab/", "events": []string{"contact.created"}, "language": "de",
 		"date_format": "iso", "mode": "all", "circles": []string{"x"}, "hide_empty_contact_fields": true,
 		"names": []string{"x"}, "fields": []string{"email"}, "session_id": "b-session", "user_code": bUserCode, "api_token": "t", "mappings": []any{}, "actions": []any{},
-		"person_id": "00000000-0000-4000-8000-000000000000",
+		"person_id": "00000000-0000-4000-8000-000000000000", "status": "idea",
 	} // No password fields, and the circle filter mode "all": either would hide CardDAV from A
 	// for the rest of the walk.
+	if strings.Contains(path, "/gifts") {
+		fields["date"] = "2026" // a gift's date is a day, month or year, not a time
+	}
 	for name, id := range e.idFields() {
 		fields[name] = id
 	}
@@ -456,7 +461,7 @@ func (e *isolationEnv) send(method, path string) *httptest.ResponseRecorder {
 			r.SetBasicAuth("a", isolationPassword)
 			return
 		}
-		body := e.body()
+		body := e.body(path)
 		if strings.Contains(path, "/life-events") {
 			// A life event's date is a day, not the timestamp the other routes take.
 			body = []byte(`{"type":"Wedding","date":"2020-05-17"}`)
