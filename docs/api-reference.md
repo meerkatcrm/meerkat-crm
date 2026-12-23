@@ -122,6 +122,25 @@ Every request and response carries an `X-Request-ID` header created by the middl
 | `PUT` | `/contacts/:id/relationships/:rid` | Update a relationship |
 | `DELETE` | `/contacts/:id/relationships/:rid` | Delete a relationship |
 
+### Life Events
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/contacts/:id/life-events` | List a contact's life events, latest first; events without a year come last |
+| `POST` | `/contacts/:id/life-events` | Create a life event |
+| `PUT` | `/contacts/:id/life-events/:eid` | Update a life event |
+| `DELETE` | `/contacts/:id/life-events/:eid` | Delete a life event |
+
+`POST` / `PUT` body (`type` is any text up to 50 characters; `date` is `YYYY-MM-DD`, or `--MM-DD` when the year is unknown; `note` is optional):
+
+```json
+{
+  "type": "Wedding",
+  "date": "2015-06-01",
+  "note": "By the lake"
+}
+```
+
 ### Employment History
 
 | Method | Path | Description |

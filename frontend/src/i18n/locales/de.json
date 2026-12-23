@@ -250,7 +250,6 @@
     "department": "Abteilung",
     "jobTitle": "Position",
     "role": "Rolle",
-    "anniversary": "Jahrestag",
     "deceased": "Verstorben",
     "fieldType": "Typ",
     "types": {
@@ -300,6 +299,8 @@
       "remindersCount_other": "{{count}} Erinnerungen",
       "employmentHistoriesCount_one": "{{count}} Stelle",
       "employmentHistoriesCount_other": "{{count}} Stellen",
+      "lifeEventsCount_one": "{{count}} Lebensereignis",
+      "lifeEventsCount_other": "{{count}} Lebensereignisse",
       "relationshipsCount_one": "{{count}} Beziehung",
       "relationshipsCount_other": "{{count}} Beziehungen",
       "deleteWarning": "{{name}} wird nach dem Zusammenführen gelöscht. Dies kann nicht rückgängig gemacht werden.",
@@ -746,6 +747,7 @@
         "relationships": "Beziehungen",
         "activities": "Aktivitäten",
         "notes": "Notizen",
+        "life_events": "Lebensereignisse",
         "reminders": "Erinnerungen"
       },
       "existingHint": "\"Bereits vorhanden\" heißt, dass ein passender Kontakt oder Eintrag in Ihrem Konto existiert; er bleibt unverändert. Profilfotos und Bilder sind nicht Teil des Exports.",
@@ -1218,6 +1220,29 @@
       "cat": "Katze",
       "pet": "Haustier",
       "other": "Andere"
+    }
+  },
+  "lifeEvents": {
+    "add": "Lebensereignis hinzufügen",
+    "edit": "Lebensereignis bearbeiten",
+    "type": "Ereignis",
+    "customType": "Eigenes Ereignis...",
+    "customTypeLabel": "Eigenes Ereignis eingeben",
+    "typeRequired": "Ereignis ist erforderlich",
+    "date": "Datum",
+    "note": "Notiz",
+    "saveError": "Das Lebensereignis konnte nicht gespeichert werden.",
+    "types": {
+      "anniversary": "Jahrestag",
+      "first_met": "Kennengelernt",
+      "engagement": "Verlobung",
+      "wedding": "Hochzeit",
+      "child_born": "Geburt eines Kindes",
+      "graduation": "Abschluss",
+      "new_job": "Neuer Job",
+      "moved": "Umzug",
+      "retirement": "Ruhestand",
+      "divorce": "Scheidung"
     }
   },
   "apiTokens": {

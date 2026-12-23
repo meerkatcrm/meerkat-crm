@@ -3,7 +3,6 @@ import { Card, CardContent, Divider, Stack, Box, Tabs, Tab, Button, Typography, 
 import EmailIcon from '@mui/icons-material/Email';
 import PhoneIcon from '@mui/icons-material/Phone';
 import CakeIcon from '@mui/icons-material/Cake';
-import CelebrationIcon from '@mui/icons-material/Celebration';
 import HomeIcon from '@mui/icons-material/Home';
 import WorkIcon from '@mui/icons-material/Work';
 import BusinessIcon from '@mui/icons-material/Business';
@@ -332,24 +331,6 @@ export default function ContactInformation({
             />
           )}
         </>
-      )}
-
-      {show('anniversary') && (
-        <EditableField
-          icon={<CelebrationIcon sx={iconSx} />}
-          label={t('contacts.anniversary')}
-          field="anniversary"
-          value={contact.anniversary || ''}
-          formattedDisplayValue={contact.anniversary ? formatBirthday(contact.anniversary) : undefined}
-          placeholder={getBirthdayPlaceholder()}
-          isEditing={editingField === 'anniversary'}
-          editValue={editValue}
-          validationError={validationError}
-          onEditStart={onEditStart}
-          onEditCancel={onEditCancel}
-          onEditSave={onEditSave}
-          onEditValueChange={onEditValueChange}
-        />
       )}
 
       {show('is_deceased') && (

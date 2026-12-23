@@ -26,7 +26,7 @@ func newWALDB(t *testing.T) (*gorm.DB, string) {
 	path := filepath.Join(t.TempDir(), "meerkat.db")
 	db, err := gorm.Open(sqlite.Open(path+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)"), &gorm.Config{})
 	require.NoError(t, err)
-	require.NoError(t, db.AutoMigrate(&models.User{}, &models.Contact{}, &models.EmploymentHistory{}))
+	require.NoError(t, db.AutoMigrate(&models.User{}, &models.Contact{}, &models.EmploymentHistory{}, &models.LifeEvent{}))
 	t.Cleanup(func() {
 		if sqlDB, err := db.DB(); err == nil {
 			_ = sqlDB.Close()

@@ -20,7 +20,7 @@ func setupTestDB(t *testing.T) *gorm.DB {
 	sqlDB.SetMaxOpenConns(1)
 
 	// Migrate both Contact and EmploymentHistory models
-	if err := db.AutoMigrate(&models.Contact{}, &models.EmploymentHistory{}); err != nil {
+	if err := db.AutoMigrate(&models.Contact{}, &models.EmploymentHistory{}, &models.LifeEvent{}); err != nil {
 		t.Fatalf("failed to migrate models: %v", err)
 	}
 

@@ -58,7 +58,7 @@ func TestImmich(t *testing.T) {
 	cfg := testConfig()
 	cfg.ProfilePhotoDir = t.TempDir()
 	router, db := newRouter(t, cfg, nil)
-	require.NoError(t, db.AutoMigrate(&models.ImmichConnection{}, &models.EmploymentHistory{}, &models.Relationship{}, &models.Note{}, &models.Activity{}, &models.Reminder{}))
+	require.NoError(t, db.AutoMigrate(&models.ImmichConnection{}, &models.EmploymentHistory{}, &models.LifeEvent{}, &models.Relationship{}, &models.Note{}, &models.Activity{}, &models.Reminder{}))
 	as := map[string]string{}
 	for _, name := range []string{"a", "b"} {
 		user := models.User{Username: name, Email: name + "@example.com", Password: "x"}

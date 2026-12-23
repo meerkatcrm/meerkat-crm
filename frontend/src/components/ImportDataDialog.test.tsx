@@ -24,6 +24,7 @@ function result(overrides: Partial<DataImportResult> = {}): DataImportResult {
     relationships: none,
     activities: { created: 3, existing: 0, skipped: 0 },
     notes: none,
+    life_events: none,
     reminders: none,
     custom_fields_added: [],
     warnings: [],

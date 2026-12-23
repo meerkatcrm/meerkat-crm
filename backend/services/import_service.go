@@ -230,8 +230,7 @@ var headerToField = map[string]string{
 	"phone": "phone", "telephone": "phone", "tel": "phone", "mobile": "phone", "cell": "phone", "phone number": "phone",
 	"website": "url", "web site": "url", "url": "url", "homepage": "url",
 	"birthday": "birthday", "birth date": "birthday", "birthdate": "birthday", "dob": "birthday", "date of birth": "birthday",
-	"anniversary": "anniversary",
-	"address":     "address_street", "street address": "address_street", "home address": "address_street", "street": "address_street",
+	"address": "address_street", "street address": "address_street", "home address": "address_street", "street": "address_street",
 	"city": "address_city", "town": "address_city",
 	"region": "address_region", "state": "address_region", "province": "address_region",
 	"postal code": "address_postal", "zip": "address_postal", "zip code": "address_postal", "postcode": "address_postal",
@@ -257,8 +256,7 @@ var headerToField = map[string]string{
 	"telefon":         "phone", "handy": "phone", "mobiltelefon": "phone",
 	"webseite": "url", "website (de)": "url",
 	"geburtstag": "birthday", "geburtsdatum": "birthday",
-	"jahrestag": "anniversary",
-	"adresse":   "address_street", "anschrift": "address_street", "straße": "address_street", "strasse": "address_street",
+	"adresse": "address_street", "anschrift": "address_street", "straße": "address_street", "strasse": "address_street",
 	"stadt": "address_city", "ort": "address_city",
 	"bundesland": "address_region",
 	"plz":        "address_postal", "postleitzahl": "address_postal",
@@ -415,7 +413,6 @@ func ContactToPreviewMap(contact *models.Contact) map[string]interface{} {
 	set("email", contact.Email)
 	set("phone", contact.Phone)
 	set("birthday", contact.Birthday)
-	set("anniversary", contact.Anniversary)
 	set("address", contact.Address)
 	set("gender", contact.Gender)
 	set("pronouns", contact.Pronouns)
@@ -456,10 +453,6 @@ func ValidateImportedContact(contact *models.Contact) []string {
 
 	if contact.Birthday != "" && !IsValidBirthdayFormat(contact.Birthday) {
 		errors = append(errors, "Invalid birthday format (expected YYYY-MM-DD or --MM-DD)")
-	}
-
-	if contact.Anniversary != "" && !IsValidBirthdayFormat(contact.Anniversary) {
-		errors = append(errors, "Invalid anniversary format (expected YYYY-MM-DD or --MM-DD)")
 	}
 
 	return errors
@@ -882,10 +875,6 @@ func buildContactFromRow(userID uint, headers []string, row []string, mappings [
 			if v != "" {
 				contact.Birthday = NormalizeBirthday(v)
 			}
-		case "anniversary":
-			if v != "" {
-				contact.Anniversary = NormalizeBirthday(v)
-			}
 		case "organization":
 			contact.Organization = v
 		case "department":
@@ -1089,9 +1078,6 @@ func MergeImportedContact(existing *models.Contact, incoming *models.Contact) {
 	if incoming.Role != "" {
 		existing.Role = incoming.Role
 	}
-	if incoming.Anniversary != "" {
-		existing.Anniversary = incoming.Anniversary
-	}
 	// Like every field here, an import only adds: it never brings a contact back to life.
 	if incoming.IsDeceased {
 		existing.IsDeceased = true
@@ -1238,7 +1224,6 @@ func CreateMergeNote(db *gorm.DB, userID uint, contactID uint, original *models.
 		"email":               {"Email", original.Email},
 		"phone":               {"Phone", original.Phone},
 		"birthday":            {"Birthday", original.Birthday},
-		"anniversary":         {"Anniversary", original.Anniversary},
 		"address":             {"Address", original.Address},
 		"gender":              {"Gender", original.Gender},
 		"pronouns":            {"Pronouns", original.Pronouns},

@@ -152,6 +152,7 @@ func RegisterOperations(open, public, protected, admin huma.API) {
 	controllers.RegisterContactOperations(protected)
 	controllers.RegisterRelationshipOperations(protected)
 	controllers.RegisterEmploymentHistoryOperations(protected)
+	controllers.RegisterLifeEventOperations(protected)
 	controllers.RegisterImportOperations(protected)
 	controllers.RegisterDataExportOperations(protected)
 	controllers.RegisterNoteOperations(protected)

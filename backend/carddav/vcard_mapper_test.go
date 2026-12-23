@@ -40,7 +40,6 @@ func TestVCardRoundTrip(t *testing.T) {
 		JobTitle:     "Mathematician",
 		Role:         "Pioneer",
 		Birthday:     "1815-12-10",
-		Anniversary:  "1835-07-08",
 		Circles:      []string{"friends", "history"},
 	}
 
@@ -86,9 +85,6 @@ func TestVCardRoundTrip(t *testing.T) {
 	}
 	if got.JobTitle != "Mathematician" || got.Role != "Pioneer" {
 		t.Errorf("title/role lost: title=%q role=%q", got.JobTitle, got.Role)
-	}
-	if got.Anniversary != "1835-07-08" {
-		t.Errorf("anniversary lost: %q", got.Anniversary)
 	}
 }
 
@@ -416,7 +412,7 @@ func TestVCardToContact_UpdateClearsRemovedProperties(t *testing.T) {
 		Phones:       []models.ContactPhone{{Type: "cell", Value: "+441234567"}},
 		URLs:         []models.ContactURL{{Type: "home", Value: "https://example.com"}},
 		Organization: "Analytical Engines", JobTitle: "Programmer",
-		Circles: []string{"Family"}, Gender: "female", Anniversary: "1835-07-08",
+		Circles: []string{"Family"}, Gender: "female",
 		HowWeMet: "At a lecture", Note: "Met at the Royal Society",
 	}
 
@@ -442,7 +438,6 @@ func TestVCardToContact_UpdateClearsRemovedProperties(t *testing.T) {
 	// Not every client can round-trip these, and Meerkat-only fields are not in a card at all.
 	assert.Equal(t, []string{"Family"}, contact.Circles)
 	assert.Equal(t, "female", contact.Gender)
-	assert.Equal(t, "1835-07-08", contact.Anniversary)
 	assert.Equal(t, "At a lecture", contact.HowWeMet)
 }
 
@@ -585,11 +580,8 @@ func TestBirthdayMapping(t *testing.T) {
 	} {
 		card := vcard.Card{}
 		card.Set(vcard.FieldBirthday, &tc.field)
-		anniversary := tc.field
-		card.Set(vcard.FieldAnniversary, &anniversary)
 		got, _, _, _ := VCardToContact(card, nil)
 		assert.Equal(t, tc.want, got.Birthday, "birthday from %q", tc.field.Value)
-		assert.Equal(t, tc.want, got.Anniversary, "anniversary from %q", tc.field.Value)
 	}
 
 	// Export: a yearless birthday is served the way Apple writes it.
@@ -613,13 +605,28 @@ func TestBirthdayMapping(t *testing.T) {
 
 	// A stored date on a day that does not exist is not sent to clients.
 	for _, stored := range []string{"--04-31", "1990-02-30"} {
-		card := ContactToVCard(&models.Contact{Firstname: "Ada", Birthday: stored, Anniversary: stored}, "")
+		card := ContactToVCard(&models.Contact{Firstname: "Ada", Birthday: stored}, "")
 		assert.Nil(t, card.Get(vcard.FieldBirthday), stored)
-		assert.Nil(t, card.Get(vcard.FieldAnniversary), stored)
 		// The card coming back without BDAY does not remove what it never carried.
 		got, _, _, _ := VCardToContact(card, &models.Contact{Firstname: "Ada", Birthday: stored})
 		assert.Equal(t, stored, got.Birthday, "kept")
 	}
+}
+
+// ANNIVERSARY has no contact field (anniversaries are life events), so a card's own
+// is kept with the unmapped properties and served back unchanged.
+func TestAnniversaryIsAnUnmappedProperty(t *testing.T) {
+	card := vcard.Card{}
+	card.SetValue(vcard.FieldVersion, "4.0")
+	card.SetValue(vcard.FieldFormattedName, "Ada Lovelace")
+	card.SetValue(vcard.FieldAnniversary, "1835-07-08")
+
+	contact, _, _, _ := VCardToContact(card, nil)
+	assert.Equal(t, "1835-07-08", ContactToVCard(contact, "").Value(vcard.FieldAnniversary))
+
+	// What migration 000057 writes for a former contacts.anniversary.
+	migrated := &models.Contact{Firstname: "Ada", VCardExtra: `{"properties":{"ANNIVERSARY":[{"Group":"","Params":null,"Value":"--07-08"}]}}`}
+	assert.Equal(t, "--07-08", ContactToVCard(migrated, "").Value(vcard.FieldAnniversary))
 }
 
 func TestDeathDateIsExported(t *testing.T) {

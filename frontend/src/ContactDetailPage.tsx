@@ -47,6 +47,7 @@ import {
 import { ContactDetailHeaderSkeleton, TimelineSkeleton } from './components/LoadingSkeletons';
 import NoteIcon from '@mui/icons-material/Note';
 import EventIcon from '@mui/icons-material/Event';
+import CelebrationIcon from '@mui/icons-material/Celebration';
 import NotificationsActiveIcon from '@mui/icons-material/NotificationsActive';
 import AddNoteDialog from './components/AddNoteDialog';
 import AddActivityDialog from './components/AddActivityDialog';
@@ -55,7 +56,9 @@ import ReminderList from './components/ReminderList';
 import EditTimelineItemDialog from './components/EditTimelineItemDialog';
 import ContactHeader from './components/ContactHeader';
 import ContactInformation from './components/ContactInformation';
-import ContactTimeline from './components/ContactTimeline';
+import ContactTimeline, { sortTimeline, TimelineEntry } from './components/ContactTimeline';
+import LifeEventDialog from './components/LifeEventDialog';
+import { getLifeEvents, LifeEvent } from './api/lifeEvents';
 import ProfilePictureUploadDialog from './components/ProfilePictureUploadDialog';
 import { useContactDialogs } from './hooks/useContactDialogs';
 import { useTimelineEditing } from './hooks/useTimelineEditing';
@@ -89,7 +92,7 @@ export const CONTACT_DETAIL_COLUMNS = [
   'circles', 'photo', 'custom_fields', 'archived',
   'emails', 'phones', 'addresses', 'urls', 'impps',
   'prefix', 'middle_name', 'suffix', 'organization', 'department',
-  'job_title', 'role', 'anniversary', 'is_deceased', 'deceased_date', 'immich_person_id'
+  'job_title', 'role', 'is_deceased', 'deceased_date', 'immich_person_id'
 ];
 
 // The route reuses one component instance for every contact. Keying by id resets
@@ -123,6 +126,9 @@ function ContactDetail() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [activities, setActivities] = useState<Activity[]>([]);
   const [completions, setCompletions] = useState<ReminderCompletion[]>([]);
+  const [lifeEvents, setLifeEvents] = useState<LifeEvent[]>([]);
+  // The life event dialog: 'new', the event being edited, or closed.
+  const [lifeEventDialog, setLifeEventDialog] = useState<LifeEvent | 'new' | null>(null);
   
   // Profile editing state
   const [editingProfile, setEditingProfile] = useState(false);
@@ -168,14 +174,16 @@ function ContactDetail() {
     if (!id) return;
 
     try {
-      const [notesData, activitiesData, completionsData] = await Promise.all([
+      const [notesData, activitiesData, completionsData, lifeEventsData] = await Promise.all([
         getContactNotes(id),
         getContactActivities(id),
-        getCompletionsForContact(parseInt(id))
+        getCompletionsForContact(parseInt(id)),
+        getLifeEvents(id)
       ]);
       setNotes(notesData.notes || []);
       setActivities(activitiesData.activities || []);
       setCompletions(completionsData || []);
+      setLifeEvents(lifeEventsData);
     } catch (err) {
       handleFetchError(err, 'refreshing notes and activities');
     }
@@ -282,11 +290,12 @@ function ContactDetail() {
     const fetchData = async () => {
       try {
         // First batch: parallel fetch of core data
-        const [contactData, notesData, activitiesData, completionsData, user] = await Promise.all([
+        const [contactData, notesData, activitiesData, completionsData, lifeEventsData, user] = await Promise.all([
           getContact(id, CONTACT_DETAIL_COLUMNS),
           getContactNotes(id),
           getContactActivities(id),
           getCompletionsForContact(parseInt(id)),
+          getLifeEvents(id),
           getCurrentUser().catch(err => {
             console.error('Error fetching current user preferences:', err);
             return null;
@@ -297,6 +306,7 @@ function ContactDetail() {
         setNotes(notesData.notes || []);
         setActivities(activitiesData.activities || []);
         setCompletions(completionsData || []);
+        setLifeEvents(lifeEventsData);
         setCustomFieldNames(user?.custom_field_names ?? []);
         setEnabledFields(resolveEnabledFields(user?.enabled_contact_fields ?? null));
         setHideEmptyFields(user?.hide_empty_contact_fields ?? false);
@@ -343,9 +353,9 @@ function ContactDetail() {
     };
   }, [id, reloadKey, refreshReminders, refreshRelationships, refreshEmploymentHistory]);
 
-  // Combine and sort notes, activities, and completions for timeline
+  // Combine and sort notes, activities, completions and life events for timeline
   // note.date / activity.date are date-only; CreatedAt and completed_at are real instants.
-  const timelineItems: Array<{ type: 'note' | 'activity' | 'completion'; data: Note | Activity | ReminderCompletion; date: string; instant?: boolean }> = [
+  const timelineItems = sortTimeline([
     ...notes.map(note => ({
       type: 'note' as const,
       data: note,
@@ -363,8 +373,9 @@ function ContactDetail() {
       data: completion,
       date: completion.completed_at,
       instant: true
-    }))
-  ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    })),
+    ...lifeEvents.map((event): TimelineEntry => ({ type: 'life_event', data: event, date: event.date }))
+  ]);
 
   const handleDeleteCompletion = async (completionId: number) => {
     if (!(await confirm({ message: t('timeline.deleteCompletionConfirm'), confirmLabel: t('common.delete'), destructive: true }))) {
@@ -382,7 +393,7 @@ function ContactDetail() {
   const handleEditStart = (field: string, currentValue: string) => {
     setEditingField(field);
     // For date fields, convert from ISO to display format
-    if ((field === 'birthday' || field === 'anniversary') && currentValue) {
+    if (field === 'birthday' && currentValue) {
       setEditValue(formatBirthdayForInput(currentValue));
     } else {
       setEditValue(currentValue || '');
@@ -401,7 +412,7 @@ function ContactDetail() {
 
     let valueToSave = editValue;
 
-    if (field === 'birthday' || field === 'anniversary') {
+    if (field === 'birthday') {
       // Convert from display format to ISO format for storage
       const parsed = parseBirthdayInput(editValue);
       if (parsed === null) {
@@ -865,7 +876,7 @@ function ContactDetail() {
           onEditSave={handleEditSave}
           onEditValueChange={(value) => {
             setEditValue(
-              editingField === 'birthday' || editingField === 'anniversary'
+              editingField === 'birthday'
                 ? autoFormatBirthdayInput(value, editValue)
                 : value
             );
@@ -927,12 +938,21 @@ function ContactDetail() {
                 >
                   {t('contactDetail.addActivity')}
                 </Button>
+                <Button
+                  startIcon={<CelebrationIcon />}
+                  onClick={() => setLifeEventDialog('new')}
+                  variant="outlined"
+                  size="small"
+                >
+                  {t('lifeEvents.add')}
+                </Button>
               </Box>
               <Divider sx={{ mb: 2 }} />
               
               <ContactTimeline
                 timelineItems={timelineItems}
                 onEditItem={handleStartEditTimelineItem}
+                onEditLifeEvent={setLifeEventDialog}
                 onDeleteCompletion={handleDeleteCompletion}
               />
             </CardContent>
@@ -976,6 +996,15 @@ function ContactDetail() {
         onSave={handleSaveActivity}
         preselectedContactId={contact?.ID}
       />
+
+      {lifeEventDialog && contact && (
+        <LifeEventDialog
+          contactId={contact.ID}
+          event={lifeEventDialog === 'new' ? undefined : lifeEventDialog}
+          onClose={() => setLifeEventDialog(null)}
+          onSaved={refreshNotesAndActivities}
+        />
+      )}
 
       <ReminderDialog
         open={reminderDialogOpen}

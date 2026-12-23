@@ -46,7 +46,6 @@ const emptyForm = {
   gender: '',
   pronouns: '',
   birthday: '',
-  anniversary: '',
   organization: '',
   department: '',
   job_title: '',
@@ -88,8 +87,6 @@ export default function AddContactDialog({
   const handleChange = (field: string) => (event: React.ChangeEvent<HTMLInputElement>) => {
     if (field === 'birthday') {
       setFormData({ ...formData, birthday: autoFormatBirthdayInput(event.target.value, formData.birthday) });
-    } else if (field === 'anniversary') {
-      setFormData({ ...formData, anniversary: autoFormatBirthdayInput(event.target.value, formData.anniversary) });
     } else {
       setFormData({ ...formData, [field]: event.target.value });
     }
@@ -128,16 +125,6 @@ export default function AddContactDialog({
       birthdayISO = parsed;
     }
 
-    let anniversaryISO = '';
-    if (formData.anniversary.trim()) {
-      const parsed = parseBirthdayInput(formData.anniversary);
-      if (parsed === null) {
-        setError(t('contactDetail.birthdayError'));
-        return;
-      }
-      anniversaryISO = parsed;
-    }
-
     setLoading(true);
     setError('');
 
@@ -168,7 +155,6 @@ export default function AddContactDialog({
         gender: formData.gender.trim(),
         pronouns: formData.pronouns.trim(),
         birthday: birthdayISO,
-        anniversary: anniversaryISO,
         organization: formData.organization,
         department: formData.department,
         job_title: formData.job_title,
@@ -344,16 +330,6 @@ export default function AddContactDialog({
                 />
               )}
             </>
-          )}
-          {isOn('anniversary') && (
-            <TextField
-              label={t('contacts.anniversary')}
-              fullWidth
-              value={formData.anniversary}
-              onChange={handleChange('anniversary')}
-              placeholder={getBirthdayPlaceholder()}
-              helperText={t('contacts.birthdayFormat')}
-            />
           )}
 
           {isOn('organization') && (

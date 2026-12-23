@@ -22,27 +22,42 @@ import EventIcon from '@mui/icons-material/Event';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import NotificationsIcon from '@mui/icons-material/Notifications';
+import CelebrationIcon from '@mui/icons-material/Celebration';
 import { Note } from '../api/notes';
 import { Activity } from '../api/activities';
 import { ReminderCompletion } from '../api/reminders';
+import { LifeEvent, lifeEventTypeKey } from '../api/lifeEvents';
 import { useDateFormat } from '../DateFormatProvider';
 import { contactDisplayName } from '../utils/contactName';
 import { responsiveTimelineSx } from './timelineLayout';
 import ItemImage from './ItemImage';
 
+// instant: date is a real timestamp (shown by local day) rather than a date-only value.
+// A life event's date is in the birthday format, so it may have no year.
+export type TimelineEntry =
+  | { type: 'note' | 'activity' | 'completion'; data: Note | Activity | ReminderCompletion; date: string; instant?: boolean }
+  | { type: 'life_event'; data: LifeEvent; date: string; instant?: false };
+
+/** Latest first; life events without a year have no place in time and come last. */
+export function sortTimeline(items: TimelineEntry[]): TimelineEntry[] {
+  const time = (item: TimelineEntry) => new Date(item.date).getTime() || -Infinity;
+  return [...items].sort((a, b) => (time(b) === time(a) ? 0 : time(b) > time(a) ? 1 : -1));
+}
+
 interface ContactTimelineProps {
-  // instant: date is a real timestamp (shown by local day) rather than a date-only value.
-  timelineItems: Array<{ type: 'note' | 'activity' | 'completion'; data: Note | Activity | ReminderCompletion; date: string; instant?: boolean }>;
+  timelineItems: TimelineEntry[];
   onEditItem: (type: 'note' | 'activity', item: Note | Activity) => void;
+  onEditLifeEvent?: (event: LifeEvent) => void;
   onDeleteCompletion?: (completionId: number) => void;
 }
 
-export default function ContactTimeline({ timelineItems, onEditItem, onDeleteCompletion }: ContactTimelineProps) {
+export default function ContactTimeline({ timelineItems, onEditItem, onEditLifeEvent, onDeleteCompletion }: ContactTimelineProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { formatDate, formatDateRange, formatInstantDate } = useDateFormat();
+  const { formatDate, formatDateRange, formatInstantDate, formatBirthday } = useDateFormat();
 
-  const formatItemDate = (item: ContactTimelineProps['timelineItems'][number]) => {
+  const formatItemDate = (item: TimelineEntry) => {
+    if (item.type === 'life_event') return formatBirthday(item.date);
     if (item.instant) return formatInstantDate(item.date);
     return item.type === 'activity' ? formatDateRange(item.date, (item.data as Activity).end_date) : formatDate(item.date);
   };
@@ -60,8 +75,7 @@ export default function ContactTimeline({ timelineItems, onEditItem, onDeleteCom
   return (
     <Timeline position="right" sx={responsiveTimelineSx}>
       {timelineItems.map((item, index) => {
-        const itemDate = new Date(item.date);
-        const isValidDate = !isNaN(itemDate.getTime());
+        const isValidDate = item.type === 'life_event' || !isNaN(new Date(item.date).getTime());
 
         return (
           <TimelineItem key={`${item.type}-${item.data.ID}`}>
@@ -75,9 +89,10 @@ export default function ContactTimeline({ timelineItems, onEditItem, onDeleteCom
               </Typography>
             </TimelineOppositeContent>
             <TimelineSeparator>
-              <TimelineDot color={item.type === 'note' ? 'primary' : item.type === 'activity' ? 'secondary' : 'success'}>
+              <TimelineDot color={item.type === 'note' ? 'primary' : item.type === 'activity' ? 'secondary' : item.type === 'life_event' ? 'warning' : 'success'}>
                 {item.type === 'note' ? <NoteIcon fontSize="small" /> :
                  item.type === 'activity' ? <EventIcon fontSize="small" /> :
+                 item.type === 'life_event' ? <CelebrationIcon fontSize="small" /> :
                  <NotificationsIcon fontSize="small" />}
               </TimelineDot>
               {index < timelineItems.length - 1 && <TimelineConnector />}
@@ -96,16 +111,21 @@ export default function ContactTimeline({ timelineItems, onEditItem, onDeleteCom
                 <Typography variant="subtitle2" sx={{ fontWeight: 500 }}>
                   {item.type === 'note' ? t('contactDetail.note') :
                    item.type === 'activity' ? (item.data as Activity).title :
+                   item.type === 'life_event' ? t(lifeEventTypeKey(item.data.type), item.data.type) :
                    t('timeline.reminderCompleted')}
                 </Typography>
-                <Typography variant="body2" sx={{ mt: 1 }}>
-                  {item.type === 'note'
-                    ? (item.data as Note).content
-                    : item.type === 'activity'
-                    ? (item.data as Activity).description || t('contactDetail.noDescription')
-                    : (item.data as ReminderCompletion).message}
-                </Typography>
-                {item.type !== 'completion' && (
+                {!(item.type === 'life_event' && !item.data.note) && (
+                  <Typography variant="body2" sx={{ mt: 1, whiteSpace: item.type === 'life_event' ? 'pre-wrap' : undefined }}>
+                    {item.type === 'note'
+                      ? (item.data as Note).content
+                      : item.type === 'activity'
+                      ? (item.data as Activity).description || t('contactDetail.noDescription')
+                      : item.type === 'life_event'
+                      ? item.data.note
+                      : (item.data as ReminderCompletion).message}
+                  </Typography>
+                )}
+                {(item.type === 'note' || item.type === 'activity') && (
                   <ItemImage
                     type={item.type === 'note' ? 'notes' : 'activities'}
                     id={item.data.ID}
@@ -182,7 +202,9 @@ export default function ContactTimeline({ timelineItems, onEditItem, onDeleteCom
                     className="action-icon"
                     size="small"
                     aria-label={t('common.edit')}
-                    onClick={() => onEditItem(item.type as 'note' | 'activity', item.data as Note | Activity)}
+                    onClick={() => (item.type === 'life_event'
+                      ? onEditLifeEvent?.(item.data)
+                      : onEditItem(item.type as 'note' | 'activity', item.data as Note | Activity))}
                     sx={{
                       position: 'absolute',
                       top: 8,
