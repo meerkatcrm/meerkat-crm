@@ -30,8 +30,8 @@ func RegisterApiTokenOperations(a huma.API) {
 	}, createApiToken)
 	api.Register(a, huma.Operation{
 		OperationID: "revoke-api-token", Method: http.MethodDelete, Path: "/api-tokens/{id}",
-		Summary: "Revoke an API token", Tags: tags,
-		Description: "The token stops working and stays in the list, marked as revoked.",
+		Summary: "Revoke an API token, or delete a revoked one", Tags: tags,
+		Description: "The token stops working and stays in the list, marked as revoked. Called for a token that is already revoked, it removes the token from the list for good.",
 	}, revokeApiToken)
 }
 
@@ -125,6 +125,13 @@ func revokeApiToken(ctx context.Context, in *idInput) (*out[MessageBody], error)
 	token, appErr := loadOwned[models.ApiToken](r.db, r.userID, in.ID, "API token")
 	if appErr != nil {
 		return nil, appErr
+	}
+	if token.RevokedAt != nil {
+		// Not a soft delete: the row has no use left, and nothing should keep the hash.
+		if err := r.db.Unscoped().Delete(&token).Error; err != nil {
+			return nil, apperrors.ErrDatabase("delete").WithError(err)
+		}
+		return respond(MessageBody{Message: "Token deleted successfully"}), nil
 	}
 	if err := r.db.Model(&token).Update("revoked_at", r.clock().Now()).Error; err != nil {
 		return nil, apperrors.ErrDatabase("update").WithError(err)

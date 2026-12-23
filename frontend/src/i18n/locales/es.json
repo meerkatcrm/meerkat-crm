@@ -1231,6 +1231,9 @@
     "createError": "Error al crear el token API",
     "revokeError": "Error al revocar el token API",
     "revokeSuccess": "Token revocado exitosamente",
+    "deleteMessage": "¿Eliminar el token revocado «{{name}}» de la lista? Esta acción no se puede deshacer.",
+    "deleteSuccess": "Token eliminado",
+    "deleteError": "No se pudo eliminar el token de API",
     "columns": {
       "name": "Nombre",
       "created": "Creado",

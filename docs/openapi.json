@@ -5880,7 +5880,7 @@
     },
     "/api-tokens/{id}": {
       "delete": {
-        "description": "The token stops working and stays in the list, marked as revoked.",
+        "description": "The token stops working and stays in the list, marked as revoked. Called for a token that is already revoked, it removes the token from the list for good.",
         "operationId": "revoke-api-token",
         "parameters": [
           {
@@ -5916,7 +5916,7 @@
             "description": "Error"
           }
         },
-        "summary": "Revoke an API token",
+        "summary": "Revoke an API token, or delete a revoked one",
         "tags": [
           "api tokens"
         ]

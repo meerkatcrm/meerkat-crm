@@ -202,6 +202,30 @@ func TestRevokeApiToken_Success(t *testing.T) {
 	assert.WithinDuration(t, time.Now(), *updated.RevokedAt, 5*time.Second)
 }
 
+// A second DELETE removes a revoked token for good, the row included.
+func TestRevokeApiToken_RevokedTokenIsDeleted(t *testing.T) {
+	db, router := setupRouter()
+	db.AutoMigrate(&models.ApiToken{})
+
+	var user models.User
+	db.First(&user)
+
+	now := time.Now()
+	token := models.ApiToken{UserID: user.ID, Name: "revoked", TokenHash: "h1", RevokedAt: &now}
+	db.Create(&token)
+
+	mountContacts(router)
+
+	req, _ := http.NewRequest("DELETE", "/api-tokens/"+strconv.Itoa(int(token.ID)), nil)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	assert.Equal(t, http.StatusOK, w.Code)
+
+	var left int64
+	db.Unscoped().Model(&models.ApiToken{}).Where("id = ?", token.ID).Count(&left)
+	assert.Zero(t, left)
+}
+
 func TestRevokeApiToken_NotFound(t *testing.T) {
 	db, router := setupRouter()
 	db.AutoMigrate(&models.ApiToken{})

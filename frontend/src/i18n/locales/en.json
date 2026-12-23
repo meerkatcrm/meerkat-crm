@@ -1231,6 +1231,9 @@
     "createError": "Failed to create API token",
     "revokeError": "Failed to revoke API token",
     "revokeSuccess": "Token revoked successfully",
+    "deleteMessage": "Delete the revoked token \"{{name}}\" from the list? This cannot be undone.",
+    "deleteSuccess": "Token deleted",
+    "deleteError": "Failed to delete API token",
     "columns": {
       "name": "Name",
       "created": "Created",
