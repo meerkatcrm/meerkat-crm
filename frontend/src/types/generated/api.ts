@@ -2949,7 +2949,7 @@ export interface components {
         ImmichPhoto: {
             file_name: string;
             id: string;
-            /** @description The day it was taken where it was taken, YYYY-MM-DD */
+            /** @description The day it was taken where it was taken, YYYY-MM-DD; empty when Immich has no time for it */
             taken_on: string;
         };
         ImmichPhotos: {

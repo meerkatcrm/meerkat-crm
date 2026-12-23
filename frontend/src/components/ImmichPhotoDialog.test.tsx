@@ -118,3 +118,11 @@ test('an empty page with more to come offers to load more, not that there are no
   expect(await screen.findByRole('button', { name: 'Load more' })).toBeInTheDocument();
   expect(screen.queryByText('No photos found.')).toBeNull();
 });
+
+test('a photo whose picture cannot be loaded is shown by its file name and can still be chosen', async () => {
+  api.getImmichPhotos.mockResolvedValue({ photos: [photo('a')], next_page: 0, unlinked: false });
+  renderDialog({});
+  fireEvent.error(await screen.findByRole('img', { name: 'a.jpg' }));
+  expect(screen.queryByRole('img')).toBeNull();
+  expect(screen.getByRole('button', { name: 'a.jpg' })).toBeEnabled();
+});

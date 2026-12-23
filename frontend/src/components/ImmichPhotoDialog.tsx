@@ -32,6 +32,26 @@ interface ImmichPhotoDialogProps {
   contactId?: number;
 }
 
+// A photo of the grid, or its file name when the picture cannot be loaded: a key
+// that may list photos and not view them, or a photo deleted meanwhile.
+function Thumbnail({ photo }: { photo: ImmichPhoto }) {
+  const [failed, setFailed] = useState(false);
+  return failed ? (
+    <Typography variant="caption" color="text.secondary" sx={{ p: 0.5, overflowWrap: 'anywhere' }}>
+      {photo.file_name}
+    </Typography>
+  ) : (
+    <Box
+      component="img"
+      src={immichPhotoUrl(photo.id)}
+      alt={photo.file_name}
+      loading="lazy"
+      onError={() => setFailed(true)}
+      sx={{ width: '100%', height: '100%', objectFit: 'cover' }}
+    />
+  );
+}
+
 // Picks a photo from the user's Immich server: of the day of the note or activity,
 // of the note's contact, or one of the latest.
 export default function ImmichPhotoDialog({ open, onClose, onPick, from, to, contactId }: ImmichPhotoDialogProps) {
@@ -139,16 +159,10 @@ export default function ImmichPhotoDialog({ open, onClose, onPick, from, to, con
               key={photo.id}
               disabled={loading}
               onClick={() => pick(photo)}
-              title={formatDate(photo.taken_on)}
+              title={photo.taken_on ? formatDate(photo.taken_on) : undefined}
               sx={{ aspectRatio: '1', borderRadius: 1, overflow: 'hidden', bgcolor: 'action.hover' }}
             >
-              <Box
-                component="img"
-                src={immichPhotoUrl(photo.id)}
-                alt={photo.file_name}
-                loading="lazy"
-                sx={{ width: '100%', height: '100%', objectFit: 'cover' }}
-              />
+              <Thumbnail photo={photo} />
             </ButtonBase>
           ))}
         </Box>

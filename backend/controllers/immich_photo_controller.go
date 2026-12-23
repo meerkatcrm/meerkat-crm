@@ -44,7 +44,7 @@ func registerImmichPhotoOperations(a huma.API, tags []string) {
 type ImmichPhoto struct {
 	ID       string `json:"id"`
 	FileName string `json:"file_name"`
-	TakenOn  string `json:"taken_on" doc:"The day it was taken where it was taken, YYYY-MM-DD"`
+	TakenOn  string `json:"taken_on" doc:"The day it was taken where it was taken, YYYY-MM-DD; empty when Immich has no time for it"`
 }
 
 // ImmichPhotos is one page of photos on the Immich server.
@@ -88,6 +88,7 @@ func listImmichPhotos(ctx context.Context, in *immichPhotosInput) (*out[ImmichPh
 	if from != "" {
 		first, errFrom := time.Parse(time.DateOnly, from)
 		last, errTo := time.Parse(time.DateOnly, to)
+		// huma has refused a value that is not a date.
 		if errFrom != nil || errTo != nil || last.Before(first) {
 			return nil, apperrors.ErrInvalidInput("to", "must be a day on or after from")
 		}
@@ -109,7 +110,11 @@ func listImmichPhotos(ctx context.Context, in *immichPhotosInput) (*out[ImmichPh
 			return nil, immichPhotoError(r, err)
 		}
 		for _, asset := range assets {
-			day := asset.TakenAt.Format(time.DateOnly)
+			// A photo Immich has no time for is in no day, and still one to choose.
+			day := ""
+			if !asset.TakenAt.IsZero() {
+				day = asset.TakenAt.Format(time.DateOnly)
+			}
 			if immich.ValidID(asset.ID) && (from == "" || (day >= from && day <= to)) {
 				result.Photos = append(result.Photos, ImmichPhoto{ID: asset.ID, FileName: asset.FileName, TakenOn: day})
 			}
