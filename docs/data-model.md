@@ -63,7 +63,7 @@ Life events are the special dates in a contact's life: an anniversary, a wedding
 
 Life events are shown on the timeline between the notes and activities, by their date; events without a year come last. Click the pencil on an event to change or delete it.
 
-There is no separate Anniversary field: an anniversary is a life event. Anniversaries entered before life events existed were turned into *Anniversary* events. A vCard's `ANNIVERSARY` is kept with the contact and served back unchanged over CardDAV and in the vCard export. A contact that is new from a vCard (a `.vcf` import, or one added on a phone or by contact sync) also gets it as an *Anniversary* life event. After that the two are separate: changing the life event does not change the vCard, and a changed vCard does not change the life event.
+There is no separate Anniversary field: an anniversary is a life event. Anniversaries entered before life events existed were turned into *Anniversary* events. A vCard's `ANNIVERSARY` is kept with the contact and served back unchanged over CardDAV and in the vCard export. A contact that is new from a vCard (a `.vcf` import, or one added on a phone or by contact sync) also gets it as an *Anniversary* life event. So does an existing contact that a `.vcf` import updates, unless it already has that event. After that the two are separate: changing the life event does not change the vCard, and a changed vCard does not change the life event.
 
 ## Employment History
 

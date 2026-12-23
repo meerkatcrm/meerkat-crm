@@ -58,11 +58,14 @@ func TestLifeEvents(t *testing.T) {
 
 	// An update replaces every field, so a note left out is emptied.
 	one := path + "/" + strconv.Itoa(int(wedding.ID))
+	longAgo := time.Now().Add(-time.Hour)
+	require.NoError(t, db.Model(&models.LifeEvent{}).Where("id = ?", wedding.ID).UpdateColumn("updated_at", longAgo).Error)
 	w := doJSON(t, router, http.MethodPut, one, map[string]string{"type": "Engagement", "date": "2014-02-14"})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	var stored models.LifeEvent
 	require.NoError(t, db.First(&stored, wedding.ID).Error)
 	assert.Equal(t, []string{"Engagement", "2014-02-14", ""}, []string{stored.Type, stored.Date, stored.Note})
+	assert.WithinDuration(t, time.Now(), stored.UpdatedAt, time.Minute, "an update moves updated_at")
 
 	// Another contact's path does not reach the event.
 	other := models.Contact{UserID: user.ID, Firstname: "Bob"}
