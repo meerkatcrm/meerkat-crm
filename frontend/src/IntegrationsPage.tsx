@@ -32,8 +32,10 @@ import { copyToClipboard } from './utils/clipboard';
 import AddIcon from '@mui/icons-material/Add';
 import KeyIcon from '@mui/icons-material/Key';
 import BlockIcon from '@mui/icons-material/Block';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
-import { getApiTokens, createApiToken, revokeApiToken, ApiToken, ApiTokenCreateResponse } from './api/apiTokens';
+import { getApiTokens, createApiToken, revokeApiToken, deleteRevokedApiToken, ApiToken, ApiTokenCreateResponse } from './api/apiTokens';
+import { useConfirm } from './components/ConfirmDialog';
 import { useSnackbar } from './context/SnackbarContext';
 import WebhooksSettings from './components/WebhooksSettings';
 import McpSettings from './components/McpSettings';
@@ -49,6 +51,7 @@ export default function IntegrationsPage() {
   const { t } = useTranslation();
   const { formatDateTime } = useDateFormat();
   const { showSuccess, showError } = useSnackbar();
+  const { confirm, confirmDialog } = useConfirm();
 
   const [tokens, setTokens] = useState<ApiToken[]>([]);
   const [loading, setLoading] = useState(true);
@@ -109,6 +112,18 @@ export default function IntegrationsPage() {
       setTimeout(() => setCopied(false), 2000);
     } else {
       showError(t('apiTokens.createdDialog.copyFailed'));
+    }
+  };
+
+  const handleDelete = async (token: ApiToken) => {
+    const message = t('apiTokens.deleteMessage', { name: token.name });
+    if (!(await confirm({ message, confirmLabel: t('common.delete'), destructive: true }))) return;
+    try {
+      await deleteRevokedApiToken(token.id);
+      showSuccess(t('apiTokens.deleteSuccess'));
+      await fetchTokens();
+    } catch (err) {
+      showError(err instanceof Error ? err.message : t('apiTokens.deleteError'));
     }
   };
 
@@ -217,6 +232,13 @@ export default function IntegrationsPage() {
                           )}
                         </TableCell>
                         <TableCell>
+                          {token.revoked_at && (
+                            <Tooltip title={t('common.delete')}>
+                              <IconButton size="small" aria-label={t('common.delete')} onClick={() => handleDelete(token)}>
+                                <DeleteOutlineIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                          )}
                           {!token.revoked_at && (
                             <Tooltip title={t('apiTokens.revokeDialog.title')}>
                               <IconButton
@@ -242,6 +264,8 @@ export default function IntegrationsPage() {
       <McpSettings />
 
       <WebhooksSettings />
+
+      {confirmDialog}
 
       {/* Create dialog */}
       <AppDialog open={createDialogOpen} onClose={() => setCreateDialogOpen(false)} maxWidth="sm" fullWidth>

@@ -1231,6 +1231,9 @@
     "createError": "API-Token konnte nicht erstellt werden",
     "revokeError": "API-Token konnte nicht widerrufen werden",
     "revokeSuccess": "Token erfolgreich widerrufen",
+    "deleteMessage": "Den widerrufenen Token „{{name}}“ aus der Liste löschen? Dies kann nicht rückgängig gemacht werden.",
+    "deleteSuccess": "Token gelöscht",
+    "deleteError": "API-Token konnte nicht gelöscht werden",
     "columns": {
       "name": "Name",
       "created": "Erstellt",

@@ -198,8 +198,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Revoke an API token
-         * @description The token stops working and stays in the list, marked as revoked.
+         * Revoke an API token, or delete a revoked one
+         * @description The token stops working and stays in the list, marked as revoked. Called for a token that is already revoked, it removes the token from the list for good.
          */
         delete: operations["revoke-api-token"];
         options?: never;

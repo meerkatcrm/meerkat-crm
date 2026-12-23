@@ -1231,6 +1231,9 @@
     "createError": "Échec de la création du jeton API",
     "revokeError": "Échec de la révocation du jeton API",
     "revokeSuccess": "Jeton révoqué avec succès",
+    "deleteMessage": "Supprimer le jeton révoqué « {{name}} » de la liste ? Cette action est irréversible.",
+    "deleteSuccess": "Jeton supprimé",
+    "deleteError": "Impossible de supprimer le jeton API",
     "columns": {
       "name": "Nom",
       "created": "Créé",

@@ -1231,6 +1231,9 @@
     "createError": "创建 API 令牌失败",
     "revokeError": "撤销 API 令牌失败",
     "revokeSuccess": "令牌已成功撤销",
+    "deleteMessage": "要从列表中删除已撤销的令牌“{{name}}”吗？此操作无法撤销。",
+    "deleteSuccess": "令牌已删除",
+    "deleteError": "删除 API 令牌失败",
     "columns": {
       "name": "名称",
       "created": "创建时间",
