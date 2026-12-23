@@ -19,10 +19,10 @@ document.addEventListener('visibilitychange', forgetCurrentUser);
 window.addEventListener('focus', forgetCurrentUser);
 
 // Get current authenticated user's information. Every caller gets the same
-// object: read it, never change it.
+// object, frozen so that none changes it for the others.
 export function getCurrentUser(): Promise<User> {
   if (!currentUser) {
-    const request = apiJson<User>('/users/me', { method: 'GET' });
+    const request = apiJson<User>('/users/me', { method: 'GET' }).then(user => Object.freeze(user));
     currentUser = request;
     // A failed request is not kept.
     request.catch(() => {

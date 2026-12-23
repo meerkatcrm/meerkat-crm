@@ -29,6 +29,7 @@ describe('getCurrentUser', () => {
     expect(first.username).toBe('mira');
     expect(second).toBe(first);
     expect(third).toBe(first);
+    expect(Object.isFrozen(first)).toBe(true);
   });
 
   test('asks again after a write', async () => {
