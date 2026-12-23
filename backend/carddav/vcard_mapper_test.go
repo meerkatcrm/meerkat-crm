@@ -623,6 +623,23 @@ func TestAnniversaryIsAnUnmappedProperty(t *testing.T) {
 
 	contact, _, _, _ := VCardToContact(card, nil)
 	assert.Equal(t, "1835-07-08", ContactToVCard(contact, "").Value(vcard.FieldAnniversary))
+	// A new contact gets it as a life event too.
+	require.Len(t, contact.LifeEvents, 1)
+	assert.Equal(t, []string{"Anniversary", "1835-07-08"}, []string{contact.LifeEvents[0].Type, contact.LifeEvents[0].Date})
+
+	// A client that has no field for it sends the card back without: it is kept.
+	contact.LifeEvents = nil
+	without := vcard.Card{}
+	without.SetValue(vcard.FieldVersion, "3.0")
+	without.SetValue(vcard.FieldFormattedName, "Ada Lovelace")
+	updated, _, _, _ := VCardToContact(without, contact)
+	assert.Equal(t, "1835-07-08", ContactToVCard(updated, "").Value(vcard.FieldAnniversary))
+	// One that changes it is followed.
+	without.SetValue(vcard.FieldAnniversary, "1836-01-02")
+	updated.ID = 7 // a stored contact
+	updated, _, _, _ = VCardToContact(without, updated)
+	assert.Empty(t, updated.LifeEvents, "an update creates no event")
+	assert.Equal(t, "1836-01-02", ContactToVCard(updated, "").Value(vcard.FieldAnniversary))
 
 	// What migration 000057 writes for a former contacts.anniversary.
 	migrated := &models.Contact{Firstname: "Ada", VCardExtra: `{"properties":{"ANNIVERSARY":[{"Group":"","Params":null,"Value":"--07-08"}]}}`}

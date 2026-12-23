@@ -96,6 +96,9 @@ type Contact struct {
 	Notes               []Note              `json:"notes,omitempty"`                // One-to-many relationship with notes
 	Reminders           []Reminder          `json:"reminders,omitempty"`            // One-to-many relationship with reminders
 	EmploymentHistories []EmploymentHistory `json:"employment_histories,omitempty"` // One-to-many relationship with employment history entries
+	// Set only on a new contact read from a vCard, so that its ANNIVERSARY is created
+	// with it as a life event; never loaded. The API has its own life event routes.
+	LifeEvents []LifeEvent `json:"-"`
 
 	// Multi-valued vCard fields (stored as JSON arrays). The legacy Email/Phone/Address
 	// scalars above are kept in sync (see BeforeSave) as the denormalized "primary" value
@@ -177,6 +180,10 @@ func (c *Contact) BeforeCreate(tx *gorm.DB) error {
 	// Generate VCardUID if not set (required for unique constraint)
 	if c.VCardUID == "" {
 		c.VCardUID = uuid.New().String()
+	}
+	// Whoever built them did not know the owner yet.
+	for i := range c.LifeEvents {
+		c.LifeEvents[i].UserID = c.UserID
 	}
 	return nil
 }

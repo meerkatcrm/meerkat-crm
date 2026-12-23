@@ -453,6 +453,13 @@ func mergeVCardExtra(target, source string) string {
 
 // moveContactData re-points everything attached to source at target.
 func moveContactData(tx *gorm.DB, userID, targetID, sourceID uint) error {
+	// A life event both contacts have, such as the same anniversary, is kept once.
+	if err := tx.Where(`contact_id = ? AND user_id = ? AND EXISTS (
+			SELECT 1 FROM life_events t WHERE t.contact_id = ? AND t.user_id = ? AND t.deleted_at IS NULL
+			AND t.type = life_events.type AND t.date = life_events.date)`,
+		sourceID, userID, targetID, userID).Delete(&models.LifeEvent{}).Error; err != nil {
+		return err
+	}
 	for _, model := range []any{&models.Note{}, &models.Reminder{}, &models.ReminderCompletion{}, &models.EmploymentHistory{}, &models.LifeEvent{}} {
 		if err := tx.Model(model).Where("contact_id = ? AND user_id = ?", sourceID, userID).
 			Update("contact_id", targetID).Error; err != nil {

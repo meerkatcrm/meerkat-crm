@@ -168,6 +168,13 @@ func TestMergeContacts(t *testing.T) {
 	assert.Equal(t, models.MergeMovedCounts{Notes: 1, Activities: 2, Reminders: 1, Relationships: 2, EmploymentHistories: 1}, preview.Moved)
 	assert.Len(t, preview.Conflicts, 3) // lastname, photo, custom Shoe size
 
+	for _, event := range []models.LifeEvent{
+		{UserID: userID, ContactID: target.ID, Type: "Anniversary", Date: "2015-06-01"},
+		{UserID: userID, ContactID: source.ID, Type: "Anniversary", Date: "2015-06-01"},
+		{UserID: userID, ContactID: source.ID, Type: "Wedding", Date: "2015-06-01"},
+	} {
+		require.NoError(t, db.Omit("Contact").Create(&event).Error)
+	}
 	result, err := MergeContacts(db, userID, target.ID, source.ID, map[string]string{
 		"lastname":                "source",
 		"photo":                   "source",
@@ -199,6 +206,8 @@ func TestMergeContacts(t *testing.T) {
 
 	// Related data now belongs to the target.
 	var count int64
+	db.Model(&models.LifeEvent{}).Where("contact_id = ?", target.ID).Count(&count)
+	assert.EqualValues(t, 2, count, "the anniversary both had is kept once, the source's wedding moves")
 	db.Model(&models.EmploymentHistory{}).Where("contact_id = ?", target.ID).Count(&count)
 	assert.EqualValues(t, 2, count)
 	db.Model(&models.Note{}).Where("contact_id = ?", target.ID).Count(&count)
