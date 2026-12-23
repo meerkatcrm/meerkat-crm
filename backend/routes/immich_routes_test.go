@@ -233,6 +233,7 @@ func TestImmich(t *testing.T) {
 	assert.Empty(t, photos.Photos)
 	assert.Equal(t, http.StatusNotFound, call("a", http.MethodGet, "/immich/photos?contact_id=2", nil, nil), "another user's contact")
 	assert.Equal(t, http.StatusBadRequest, call("a", http.MethodGet, "/immich/photos?from=2024-05-02&to=2024-05-01", nil, nil))
+	assert.Equal(t, http.StatusBadRequest, call("a", http.MethodGet, "/immich/photos?to=2024-05-02", nil, nil), "a last day without a first")
 	// A value that is not a date is refused with the parameter it is in.
 	for _, field := range []string{"from", "to"} {
 		other := map[string]string{"from": "to", "to": "from"}[field]

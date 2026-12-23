@@ -56,7 +56,7 @@ type ImmichPhotos struct {
 
 type immichPhotosInput struct {
 	From      string `query:"from" format:"date" doc:"First day the photos were taken on"`
-	To        string `query:"to" format:"date" doc:"Last day; left out, the first day alone"`
+	To        string `query:"to" format:"date" doc:"Last day, only with from; left out, the first day alone"`
 	ContactID uint   `query:"contact_id" doc:"Only photos the Immich person this contact is linked to is in"`
 	Page      int    `query:"page" minimum:"1" default:"1"`
 }
@@ -84,6 +84,9 @@ func listImmichPhotos(ctx context.Context, in *immichPhotosInput) (*out[ImmichPh
 	from, to := in.From, in.To
 	if to == "" {
 		to = from
+	}
+	if from == "" && to != "" {
+		return nil, apperrors.ErrInvalidInput("from", "is required with to")
 	}
 	if from != "" {
 		first, errFrom := time.Parse(time.DateOnly, from)
@@ -136,7 +139,7 @@ func listImmichPhotos(ctx context.Context, in *immichPhotosInput) (*out[ImmichPh
 // the same way, so the message names the permissions as what the key needs.
 func immichPhotoError(r request, err error) error {
 	if errors.Is(err, immich.ErrUnauthorized) {
-		return apperrors.ErrExternal("Immich", "the API key was refused for the photos - it needs the asset.read and asset.view permissions")
+		return apperrors.ErrExternal("Immich", "the API key was refused for the photos - check that it is valid and has the asset.read and asset.view permissions")
 	}
 	return immichError(r, err)
 }

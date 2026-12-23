@@ -7062,7 +7062,7 @@ export interface operations {
             query?: {
                 /** @description First day the photos were taken on */
                 from?: string;
-                /** @description Last day; left out, the first day alone */
+                /** @description Last day, only with from; left out, the first day alone */
                 to?: string;
                 /** @description Only photos the Immich person this contact is linked to is in */
                 contact_id?: number;

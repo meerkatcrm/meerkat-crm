@@ -10045,12 +10045,12 @@
             }
           },
           {
-            "description": "Last day; left out, the first day alone",
+            "description": "Last day, only with from; left out, the first day alone",
             "explode": false,
             "in": "query",
             "name": "to",
             "schema": {
-              "description": "Last day; left out, the first day alone",
+              "description": "Last day, only with from; left out, the first day alone",
               "format": "date",
               "type": "string"
             }
