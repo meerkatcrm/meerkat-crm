@@ -33,19 +33,22 @@ const root = ReactDOM.createRoot(
 
 root.render(
   <React.StrictMode>
-    <AppThemeProvider>
-      <DateFormatProvider>
-        <SnackbarProvider>
-          <ErrorBoundary
-            name="Application"
-            onError={logError}
-            showDetails={import.meta.env.MODE === 'development'}
-          >
-            <App />
-          </ErrorBoundary>
-        </SnackbarProvider>
-      </DateFormatProvider>
-    </AppThemeProvider>
+    {/* A language other than English is a file of its own: nothing is shown until it is there. */}
+    <React.Suspense fallback={null}>
+      <AppThemeProvider>
+        <DateFormatProvider>
+          <SnackbarProvider>
+            <ErrorBoundary
+              name="Application"
+              onError={logError}
+              showDetails={import.meta.env.MODE === 'development'}
+            >
+              <App />
+            </ErrorBoundary>
+          </SnackbarProvider>
+        </DateFormatProvider>
+      </AppThemeProvider>
+    </React.Suspense>
   </React.StrictMode>
 );
 
