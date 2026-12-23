@@ -37,7 +37,9 @@ export function telHref(phone: string): string | undefined {
   // "+49 (0)30 1234": the zero is only dialled without the country code.
   const number = match[0].replace(/^([\s(]*(?:\+|00)[\d\s().-]*?)\(0\)/, '$1');
   const digits = number.replace(/\D/g, '');
+  // Fewer than the 5 digits the server asks for, then a word: "1 800 flowers", not a label.
+  if (digits.length < (/^[a-z]/i.test(after) ? 5 : 3)) return undefined;
   // A number has at most 15 digits (E.164), and "00" may come before them: more are two numbers.
-  if (digits.length < 3 || digits.length > 17) return undefined;
+  if (digits.length > (digits.startsWith('00') ? 17 : 15)) return undefined;
   return `tel:${/^\D*\+/.test(number) ? '+' : ''}${digits}`;
 }
