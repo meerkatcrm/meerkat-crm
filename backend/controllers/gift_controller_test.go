@@ -75,6 +75,9 @@ func TestGiftForSeveralContactsShowsOnEachAndFollowsItsEdits(t *testing.T) {
 	w = doRequest(router, http.MethodDelete, fmt.Sprintf("/gifts/%d", gift.ID), nil, "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	require.Empty(t, giftsOf(t, router, ben.ID))
+	var rows int64
+	require.NoError(t, db.Unscoped().Model(&models.Gift{}).Count(&rows).Error)
+	require.Zero(t, rows, "a deleted gift is gone, not kept out of sight")
 	var links int64
 	require.NoError(t, db.Table("gift_contacts").Count(&links).Error)
 	require.Zero(t, links, "a deleted gift keeps no link to a contact")
@@ -85,18 +88,24 @@ func TestGiftIsRefusedWithoutContactOrWithBadInput(t *testing.T) {
 	anna := newTestContact(t, db, user.ID, "Anna")
 	stranger := newTestContact(t, db, newTestUser(t, db, "other", false).ID, "Stranger")
 
-	for name, body := range map[string]map[string]any{
-		"no contact":        {"title": "Book", "status": "idea", "contact_ids": []uint{}},
-		"unknown status":    {"title": "Book", "status": "wished", "contact_ids": []uint{anna.ID}},
-		"no title":          {"title": "", "status": "idea", "contact_ids": []uint{anna.ID}},
-		"title of spaces":   {"title": "   ", "status": "idea", "contact_ids": []uint{anna.ID}},
-		"bad date":          {"title": "Book", "status": "given", "date": "last year", "contact_ids": []uint{anna.ID}},
-		"script as link":    {"title": "Book", "status": "idea", "url": "javascript:alert(1)", "contact_ids": []uint{anna.ID}},
-		"another's contact": {"title": "Book", "status": "idea", "contact_ids": []uint{anna.ID, stranger.ID}},
+	for name, tc := range map[string]struct {
+		status int
+		field  string // named in the error's details; "" when the answer has none
+		body   map[string]any
+	}{
+		"no contact":        {http.StatusBadRequest, "contact_ids", map[string]any{"title": "Book", "status": "idea", "contact_ids": []uint{}}},
+		"unknown status":    {http.StatusBadRequest, "status", map[string]any{"title": "Book", "status": "wished", "contact_ids": []uint{anna.ID}}},
+		"no title":          {http.StatusBadRequest, "title", map[string]any{"title": "", "status": "idea", "contact_ids": []uint{anna.ID}}},
+		"title of spaces":   {http.StatusBadRequest, "title", map[string]any{"title": "   ", "status": "idea", "contact_ids": []uint{anna.ID}}},
+		"bad date":          {http.StatusBadRequest, "date", map[string]any{"title": "Book", "status": "given", "date": "last year", "contact_ids": []uint{anna.ID}}},
+		"script as link":    {http.StatusBadRequest, "url", map[string]any{"title": "Book", "status": "idea", "url": "javascript:alert(1)", "contact_ids": []uint{anna.ID}}},
+		"another's contact": {http.StatusNotFound, "", map[string]any{"title": "Book", "status": "idea", "contact_ids": []uint{anna.ID, stranger.ID}}},
 	} {
-		w := doJSON(t, router, http.MethodPost, "/gifts", body)
-		require.GreaterOrEqual(t, w.Code, 400, name)
-		require.Less(t, w.Code, 500, name)
+		w := doJSON(t, router, http.MethodPost, "/gifts", tc.body)
+		require.Equal(t, tc.status, w.Code, "%s: %s", name, w.Body.String())
+		if tc.field != "" {
+			require.Contains(t, w.Body.String(), `"`+tc.field+`"`, name)
+		}
 	}
 	var count int64
 	require.NoError(t, db.Model(&models.Gift{}).Count(&count).Error)

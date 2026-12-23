@@ -205,12 +205,12 @@ func deleteGift(ctx context.Context, in *idInput) (*out[MessageBody], error) {
 	if appErr != nil {
 		return nil, appErr
 	}
-	// A deleted gift is not brought back, so its links to contacts go with it.
+	// A deleted gift is not brought back: its row and its links to contacts are removed.
 	if err := r.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Exec("DELETE FROM gift_contacts WHERE gift_id = ?", gift.ID).Error; err != nil {
 			return err
 		}
-		return tx.Delete(&gift).Error
+		return tx.Unscoped().Delete(&gift).Error
 	}); err != nil {
 		return nil, apperrors.ErrDatabase("Failed to delete gift").WithError(err)
 	}
