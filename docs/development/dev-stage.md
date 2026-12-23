@@ -40,9 +40,9 @@ To change ports or the password, `cp dev/.env.example dev/.env` and edit it. A c
 `make stage-seed` ends with `seeded`. It can be run again at any time. Then:
 
 1. Sign in to Meerkat. There are four contacts: two created in Meerkat (Mira, Milo) and two pulled from Baikal (Berta, Bruno).
-2. Under Settings → Data, the CardDAV connection shows a successful sync and the calendar subscription is listed. Sync the calendar there to import its event.
+2. Under Settings → Integrations, the CardDAV connection shows a successful sync and the calendar subscription is listed. Sync the calendar there to import its event.
 3. Add a contact in Meerkat, sync again, and it appears in Baikal. `make stage-seed` also runs a contact sync.
-4. Under Settings → Data, Immich shows a sync without an error. Mira, Milo and Bruno have the drawn face of the Immich person of their name; Milo got his birthday from Immich, and Mira's was written to Immich. Ida Immich matches no contact: link her by hand from a contact's page (the Immich button in its header).
+4. Under Settings → Integrations, Immich shows a sync without an error. Mira, Milo and Bruno have the drawn face of the Immich person of their name; Milo got his birthday from Immich, and Mira's was written to Immich. Ida Immich matches no contact: link her by hand from a contact's page (the Immich button in its header).
 
 ## Addresses inside and outside the stage
 

@@ -68,7 +68,7 @@ Instead of (or in addition to) running its own CardDAV server, Meerkat can conne
 
 ### Setup
 
-1. Open **Settings → Data → Contact Sync (CardDAV)** and click **Connect server**.
+1. Open **Settings → Integrations → Contact Sync (CardDAV)** and click **Connect server**.
 2. Enter the server's base URL and your credentials. If your server supports app passwords (Nextcloud does), use one instead of your account password. Examples:
    - Nextcloud: `https://cloud.example.com/remote.php/dav` (the bare hostname also works via `/.well-known/carddav` discovery)
    - Radicale: `https://radicale.example.com`

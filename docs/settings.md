@@ -29,7 +29,7 @@ Define custom fields that appear on all your contacts for tracking information t
 
 ## Calendar Feed (ICS)
 
-Under **Settings › Data** you can publish your birthdays and reminders as a calendar feed and subscribe to it from any calendar app (Google Calendar, Apple Calendar, Thunderbird, Outlook, ...). Changes in Meerkat show up the next time your calendar app refreshes the subscription, typically within a few hours.
+Under **Settings › Integrations** you can publish your birthdays and reminders as a calendar feed and subscribe to it from any calendar app (Google Calendar, Apple Calendar, Thunderbird, Outlook, ...). Changes in Meerkat show up the next time your calendar app refreshes the subscription, typically within a few hours.
 
 1. Click **Create feed URL** and copy the URL. It is shown only once, because Meerkat stores just a hash of its secret token.
 2. Add the URL to your calendar app as a subscription ("add calendar from URL").
@@ -43,7 +43,7 @@ Reminders are exported with their next date. A reminder set to recur from comple
 
 ## Immich
 
-Under **Settings › Data** you can connect your [Immich](https://immich.app) photo library, so contacts take their profile photo and birthday from the people Immich recognises in your photos.
+Under **Settings › Integrations** you can connect your [Immich](https://immich.app) photo library, so contacts take their profile photo and birthday from the people Immich recognises in your photos.
 
 1. In Immich, open **Account Settings › API Keys** and create a key with the permission `person.read`. Add `person.update` if Meerkat should write birthdays to Immich.
 2. In Meerkat, enter the address of your Immich server and the key, and click **Connect**. The address must be reachable from the Meerkat server.
@@ -57,7 +57,7 @@ When Immich answers slowly, connecting, the list of people and linking a person 
 
 ## Export and Import Data
 
-**Export Data** (Settings › Data) downloads everything in your account as one CSV file: contacts, relationships, activities, notes and reminders, including custom fields. **Export Contacts as VCF** downloads your contacts as vCards, with profile photos, for use in other contact apps.
+**Export Data** (Settings › Import & export) downloads everything in your account as one CSV file: contacts, relationships, activities, notes and reminders, including custom fields. **Export Contacts as VCF** downloads your contacts as vCards, with profile photos, for use in other contact apps.
 
 **Import Data** reads a CSV file made with Export Data back into the account you are signed in to. Use it to restore a backup, to move your data to another account, or to move it to another Meerkat instance.
 
