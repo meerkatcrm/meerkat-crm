@@ -68,10 +68,16 @@ func TestMigration57_AnniversariesBecomeLifeEvents(t *testing.T) {
 	_, err = db.Exec(`UPDATE contacts SET vcard_extra = '{"properties":{"ANNIVERSARY":[{"Group":"","Params":null,"Value":"1999-09-09"}]}}' WHERE id = 3`)
 	require.NoError(t, err)
 
+	// A card whose date a phone changed after the upgrade: the event still has the old one.
+	_, err = db.Exec(`UPDATE contacts SET vcard_extra = json_set(vcard_extra, '$.properties.ANNIVERSARY[0].Value', '2002-02-02') WHERE id = 2`)
+	require.NoError(t, err)
+
 	require.NoError(t, m.Migrate(56))
 	var anniversaries string
 	require.NoError(t, db.QueryRow(`SELECT group_concat(anniversary, '|') FROM (SELECT anniversary FROM contacts ORDER BY id)`).Scan(&anniversaries))
 	assert.Equal(t, "2015-06-01|--06-01|1999-09-09|2001-02-03|2010-06-31", anniversaries)
 	assert.False(t, extra(1, "$.properties.ANNIVERSARY").Valid)
+	assert.False(t, extra(3, "$.properties.ANNIVERSARY").Valid)
+	assert.Equal(t, "2002-02-02", extra(2, "$.properties.ANNIVERSARY[0].Value").String, "a date the column does not hold is not thrown away")
 	assert.Equal(t, "bar", extra(1, "$.properties.\"X-FOO\"[0].Value").String)
 }

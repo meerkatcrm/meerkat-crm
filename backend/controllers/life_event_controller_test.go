@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -73,9 +74,15 @@ func TestLifeEvents(t *testing.T) {
 	assert.Len(t, list(), 2)
 	assert.Equal(t, http.StatusNotFound, doJSON(t, router, http.MethodDelete, one, nil).Code)
 
-	// In the trash and back with the contact.
+	// In the trash and back with the contact. The event deleted by hand stays deleted:
+	// it went well before the contact did (see models.deletedWithWindow).
+	require.NoError(t, db.Unscoped().Model(&models.LifeEvent{}).Where("id = ?", wedding.ID).
+		UpdateColumn("deleted_at", time.Now().Add(-time.Minute)).Error)
 	require.NoError(t, models.DeleteContactCascade(db, user.ID, contact.ID))
 	var left int64
 	db.Model(&models.LifeEvent{}).Where("contact_id = ?", contact.ID).Count(&left)
 	assert.Zero(t, left)
+	_, err := models.RestoreContactCascade(db, user.ID, contact.ID)
+	require.NoError(t, err)
+	assert.Len(t, list(), 2)
 }
