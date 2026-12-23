@@ -67,6 +67,7 @@ test('an event needs a type and a date that exists', () => {
   type(/^Date/, '31.02.2015');
   save();
   expect(screen.getByRole('dialog')).toHaveTextContent('Invalid date. Check the date');
+  expect(screen.getByRole('dialog')).toHaveTextContent('Event is required');
   expect(api.createLifeEvent).not.toHaveBeenCalled();
 });
 

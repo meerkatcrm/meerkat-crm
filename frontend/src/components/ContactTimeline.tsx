@@ -40,7 +40,10 @@ export type TimelineEntry =
 
 /** Latest first; life events without a year have no place in time and come last. */
 export function sortTimeline(items: TimelineEntry[]): TimelineEntry[] {
-  const time = (item: TimelineEntry) => new Date(item.date).getTime() || -Infinity;
+  const time = (item: TimelineEntry) => {
+    const ms = new Date(item.date).getTime();
+    return Number.isNaN(ms) ? -Infinity : ms;
+  };
   return [...items].sort((a, b) => (time(b) === time(a) ? 0 : time(b) > time(a) ? 1 : -1));
 }
 

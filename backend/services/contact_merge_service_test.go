@@ -172,6 +172,8 @@ func TestMergeContacts(t *testing.T) {
 		{UserID: userID, ContactID: target.ID, Type: "Anniversary", Date: "2015-06-01"},
 		{UserID: userID, ContactID: source.ID, Type: "Anniversary", Date: "2015-06-01"},
 		{UserID: userID, ContactID: source.ID, Type: "Wedding", Date: "2015-06-01"},
+		{UserID: userID, ContactID: target.ID, Type: "Graduation", Date: "2010-07-01"},
+		{UserID: userID, ContactID: source.ID, Type: "Graduation", Date: "2010-07-01", Note: "With honours"},
 	} {
 		require.NoError(t, db.Omit("Contact").Create(&event).Error)
 	}
@@ -207,7 +209,7 @@ func TestMergeContacts(t *testing.T) {
 	// Related data now belongs to the target.
 	var count int64
 	db.Model(&models.LifeEvent{}).Where("contact_id = ?", target.ID).Count(&count)
-	assert.EqualValues(t, 2, count, "the anniversary both had is kept once, the source's wedding moves")
+	assert.EqualValues(t, 4, count, "the anniversary both had is kept once; the wedding and the graduation with a note move")
 	db.Model(&models.EmploymentHistory{}).Where("contact_id = ?", target.ID).Count(&count)
 	assert.EqualValues(t, 2, count)
 	db.Model(&models.Note{}).Where("contact_id = ?", target.ID).Count(&count)

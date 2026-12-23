@@ -230,7 +230,8 @@ func PreviewContactMerge(db *gorm.DB, userID, targetID, sourceID uint) (*models.
 		{&preview.Moved.Notes, db.Model(&models.Note{}).Where("contact_id = ? AND user_id = ?", sourceID, userID)},
 		{&preview.Moved.Reminders, db.Model(&models.Reminder{}).Where("contact_id = ? AND user_id = ?", sourceID, userID)},
 		{&preview.Moved.EmploymentHistories, db.Model(&models.EmploymentHistory{}).Where("contact_id = ? AND user_id = ?", sourceID, userID)},
-		{&preview.Moved.LifeEvents, db.Model(&models.LifeEvent{}).Where("contact_id = ? AND user_id = ?", sourceID, userID)},
+		{&preview.Moved.LifeEvents, db.Model(&models.LifeEvent{}).Where("contact_id = ? AND user_id = ?", sourceID, userID).
+			Where("NOT "+duplicateLifeEvent, targetID, userID)},
 		{&preview.Moved.Relationships, db.Model(&models.Relationship{}).Where("contact_id = ? AND user_id = ?", sourceID, userID)},
 		{&preview.Moved.Activities, db.Table("activity_contacts").Where("contact_id = ? AND activity_id IN (SELECT id FROM activities WHERE user_id = ? AND deleted_at IS NULL)", sourceID, userID)},
 	}
@@ -451,13 +452,18 @@ func mergeVCardExtra(target, source string) string {
 	return string(merged)
 }
 
+// duplicateLifeEvent is true for a life event that the contact and user in its two
+// arguments already have: same type and date, and a note that says nothing new.
+const duplicateLifeEvent = `EXISTS (
+	SELECT 1 FROM life_events t WHERE t.contact_id = ? AND t.user_id = ? AND t.deleted_at IS NULL
+	AND t.type = life_events.type AND t.date = life_events.date
+	AND (life_events.note = '' OR life_events.note = t.note))`
+
 // moveContactData re-points everything attached to source at target.
 func moveContactData(tx *gorm.DB, userID, targetID, sourceID uint) error {
 	// A life event both contacts have, such as the same anniversary, is kept once.
-	if err := tx.Where(`contact_id = ? AND user_id = ? AND EXISTS (
-			SELECT 1 FROM life_events t WHERE t.contact_id = ? AND t.user_id = ? AND t.deleted_at IS NULL
-			AND t.type = life_events.type AND t.date = life_events.date)`,
-		sourceID, userID, targetID, userID).Delete(&models.LifeEvent{}).Error; err != nil {
+	if err := tx.Where("contact_id = ? AND user_id = ?", sourceID, userID).
+		Where(duplicateLifeEvent, targetID, userID).Delete(&models.LifeEvent{}).Error; err != nil {
 		return err
 	}
 	for _, model := range []any{&models.Note{}, &models.Reminder{}, &models.ReminderCompletion{}, &models.EmploymentHistory{}, &models.LifeEvent{}} {

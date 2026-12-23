@@ -8,6 +8,7 @@ import {
   Button,
   Box,
   FormControl,
+  FormHelperText,
   InputLabel,
   Select,
   MenuItem,
@@ -100,6 +101,7 @@ export default function LifeEventDialog({ contactId, event, onClose, onSaved }: 
                 <MenuItem key={name} value={name}>{t(lifeEventTypeKey(name), name)}</MenuItem>
               ))}
             </Select>
+            {type !== CUSTOM && typeError && <FormHelperText>{typeError}</FormHelperText>}
           </FormControl>
           {type === CUSTOM && (
             <TextField
