@@ -22,13 +22,16 @@ test.each([
   ['+49 4102 / 123456', 'tel:+494102123456'],
   ['030 123456\n0171 999999', 'tel:030123456'],
   ['Tel. 030 123456 (office)', 'tel:030123456'],
+  ['Büro: 030 123456', 'tel:030123456'],
+  ['Tel 030 123456', 'tel:030123456'],
+  ['Tel.: +49 30 123456', 'tel:+4930123456'],
   ['030 123456 Büro', 'tel:030123456'],
   ['+1 555 010 0000 EXT 12', 'tel:+15550100000'],
 ])('dials %s as %s', (phone, href) => {
   expect(telHref(phone)).toBe(href);
 });
 
-test.each(['', 'unknown', '-', '12', '1-800-555-CALL', '1 800 555 CALL', '1-800-55-pizza'])('does not link %j as a phone number', (phone) => {
+test.each(['', 'unknown', '-', '12', '1-800-555-CALL', '1 800 555 CALL', '1-800-55-pizza', '1-800-FLOWERS', 'born 1984', 'call the office, room 404', 'ask Tom (2 kids) at 555-1234'])('does not link %j as a phone number', (phone) => {
   expect(telHref(phone)).toBeUndefined();
 });
 
