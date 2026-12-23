@@ -37,8 +37,15 @@ import { getApiTokens, createApiToken, revokeApiToken, ApiToken, ApiTokenCreateR
 import { useSnackbar } from './context/SnackbarContext';
 import WebhooksSettings from './components/WebhooksSettings';
 import McpSettings from './components/McpSettings';
+import PhoneIphoneIcon from '@mui/icons-material/PhoneIphone';
+import ContactSyncSettings from './components/ContactSyncSettings';
+import CircleFilterSettings from './components/CircleFilterSettings';
+import CardDavDeceasedSetting from './components/CardDavDeceasedSetting';
+import CalendarSyncSettings from './components/CalendarSyncSettings';
+import IcsFeedSettings from './components/IcsFeedSettings';
+import ImmichSettings from './components/ImmichSettings';
 
-export default function ApiTokensPage() {
+export default function IntegrationsPage() {
   const { t } = useTranslation();
   const { formatDateTime } = useDateFormat();
   const { showSuccess, showError } = useSnackbar();
@@ -129,12 +136,28 @@ export default function ApiTokensPage() {
   return (
     <Box sx={{ maxWidth: 1200, mx: 'auto', mt: 2, p: 2 }}>
       <Typography variant="h5" gutterBottom sx={{ mb: 1.5 }}>
-        {t('nav.integrations')}
+        {t('nav.settings')} › {t('nav.integrations')}
       </Typography>
 
-      <WebhooksSettings />
+      <Typography variant="overline" component="h2" sx={{ color: 'text.secondary' }}>
+        {t('settings.integrations.sync')}
+      </Typography>
 
-      <McpSettings />
+      <ContactSyncSettings />
+
+      <CircleFilterSettings filter="carddav" icon={<PhoneIphoneIcon fontSize="inherit" />}>
+        <CardDavDeceasedSetting />
+      </CircleFilterSettings>
+
+      <CalendarSyncSettings />
+
+      <IcsFeedSettings />
+
+      <ImmichSettings />
+
+      <Typography variant="overline" component="h2" sx={{ color: 'text.secondary' }}>
+        {t('settings.integrations.developer')}
+      </Typography>
 
       <Card sx={{ mb: 2 }}>
         <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
@@ -215,6 +238,10 @@ export default function ApiTokensPage() {
           )}
         </CardContent>
       </Card>
+
+      <McpSettings />
+
+      <WebhooksSettings />
 
       {/* Create dialog */}
       <AppDialog open={createDialogOpen} onClose={() => setCreateDialogOpen(false)} maxWidth="sm" fullWidth>

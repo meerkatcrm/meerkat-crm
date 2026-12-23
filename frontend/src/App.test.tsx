@@ -102,6 +102,6 @@ test.each([
   render(<App />);
   await expectAppShell();
   fireEvent.click(screen.getByRole('button', { name: 'Settings', hidden: true }));
-  expect(await screen.findByRole('link', { name: 'Profile', hidden: true })).toBeInTheDocument();
+  expect(await screen.findByRole('link', { name: 'Account', hidden: true })).toBeInTheDocument();
   expect(screen.queryAllByRole('link', { name: 'Users', hidden: true })).toHaveLength(isAdmin ? 1 : 0);
 });

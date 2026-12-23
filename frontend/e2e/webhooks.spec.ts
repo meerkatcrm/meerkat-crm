@@ -8,7 +8,7 @@ test.describe('Webhooks', () => {
     await signInAsNewUser(page, uniqueUser('e2e_webhook'));
     const name = `E2E hook ${Date.now()}`;
 
-    await page.goto('/api-tokens');
+    await page.goto('/settings/integrations');
     await page.getByRole('button', { name: 'Add Webhook' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('textbox', { name: 'Name' }).fill(name);

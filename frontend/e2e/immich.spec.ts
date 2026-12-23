@@ -11,7 +11,7 @@ test.describe('Immich', () => {
     const created = await page.request.post(`${API_BASE_URL}/contacts`, { data: { firstname: 'Ida', lastname: 'Immich' } });
     const contact = (await created.json()).contact;
 
-    await page.goto('/settings/data');
+    await page.goto('/settings/integrations');
     await page.getByRole('textbox', { name: 'Server URL' }).fill('http://fixtures/immich');
     await page.getByLabel(/^API key/).fill('e2e-key');
     await page.getByRole('button', { name: 'Connect', exact: true }).click();
@@ -38,7 +38,7 @@ test.describe('Immich', () => {
   test('an address that is not an Immich server is refused', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_immich_bad'));
 
-    await page.goto('/settings/data');
+    await page.goto('/settings/integrations');
     await page.getByRole('textbox', { name: 'Server URL' }).fill('http://fixtures/missing');
     await page.getByLabel(/^API key/).fill('e2e-key');
     await page.getByRole('button', { name: 'Connect', exact: true }).click();

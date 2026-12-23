@@ -6,7 +6,7 @@ test.describe('API tokens', () => {
   test('a created token works until it is revoked', async ({ page }) => {
     const name = `E2E token ${Date.now()}`;
 
-    await page.goto('/api-tokens');
+    await page.goto('/settings/integrations');
     await page.getByRole('button', { name: 'Create Token' }).click();
     const createDialog = page.getByRole('dialog');
     await createDialog.getByLabel('Token Name').fill(name);

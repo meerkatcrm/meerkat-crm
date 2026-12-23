@@ -28,9 +28,6 @@ import { isDemoMode } from './auth';
 import { updateLanguage, updateDateFormat } from './api/users';
 import { ThemePreference, useThemePreference } from './AppThemeProvider';
 import { DateFormat, useDateFormat } from './DateFormatProvider';
-import SelfContactSettings from './components/SelfContactSettings';
-import CircleFilterSettings from './components/CircleFilterSettings';
-import CakeIcon from '@mui/icons-material/Cake';
 
 export default function SettingsPage() {
   const { t, i18n } = useTranslation();
@@ -106,56 +103,8 @@ export default function SettingsPage() {
   return (
     <Box sx={{ maxWidth: 1200, mx: 'auto', mt: 2, p: 2 }}>
       <Typography variant="h5" gutterBottom sx={{ mb: 1.5 }}>
-        {t('settings.title')}
+        {t('nav.settings')} › {t('nav.account')}
       </Typography>
-
-      <Card sx={{ mb: 2 }}>
-        <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-            <InfoIcon sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} />
-            <Typography variant="subtitle1" sx={{ fontWeight: 500 }}>
-              {t('settings.about.title')}
-            </Typography>
-          </Box>
-          <Divider sx={{ mb: 1.5 }} />
-
-          <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, alignItems: 'flex-start', gap: 2 }}>
-            <img
-              src="/meerkat-crm-logo.svg"
-              alt="Meerkat CRM Logo"
-              style={{ height: 100, flexShrink: 0 }}
-            />
-            <Stack spacing={1} sx={{ minWidth: 0 }}>
-              <Typography variant="body2" sx={{
-                color: "text.secondary"
-              }}>
-                {t('settings.about.description')}
-              </Typography>
-              <Typography variant="body2" sx={{
-                color: "text.secondary"
-              }}>
-                {t('settings.about.contribute')}
-              </Typography>
-              <Box sx={{ display: 'flex', alignItems: 'center', mt: 0.5 }}>
-                <GitHubIcon sx={{ mr: 1, fontSize: 18, color: 'text.secondary' }} />
-                <Link
-                  href="https://github.com/meerkatcrm/meerkat-crm"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  underline="hover"
-                  sx={{ overflowWrap: 'anywhere' }}
-                >
-                  github.com/meerkatcrm/meerkat-crm
-                </Link>
-              </Box>
-            </Stack>
-          </Box>
-        </CardContent>
-      </Card>
-
-      <SelfContactSettings />
-
-      <CircleFilterSettings filter="birthday" icon={<CakeIcon fontSize="inherit" />} />
 
       <Card sx={{ mb: 2 }}>
         <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
@@ -330,6 +279,50 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
       )}
+
+      <Card sx={{ mb: 2 }}>
+        <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
+            <InfoIcon sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} />
+            <Typography variant="subtitle1" sx={{ fontWeight: 500 }}>
+              {t('settings.about.title')}
+            </Typography>
+          </Box>
+          <Divider sx={{ mb: 1.5 }} />
+
+          <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, alignItems: 'flex-start', gap: 2 }}>
+            <img
+              src="/meerkat-crm-logo.svg"
+              alt="Meerkat CRM Logo"
+              style={{ height: 100, flexShrink: 0 }}
+            />
+            <Stack spacing={1} sx={{ minWidth: 0 }}>
+              <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>
+                {t('settings.about.description')}
+              </Typography>
+              <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>
+                {t('settings.about.contribute')}
+              </Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center', mt: 0.5 }}>
+                <GitHubIcon sx={{ mr: 1, fontSize: 18, color: 'text.secondary' }} />
+                <Link
+                  href="https://github.com/meerkatcrm/meerkat-crm"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  underline="hover"
+                  sx={{ overflowWrap: 'anywhere' }}
+                >
+                  github.com/meerkatcrm/meerkat-crm
+                </Link>
+              </Box>
+            </Stack>
+          </Box>
+        </CardContent>
+      </Card>
     </Box>
   );
 }

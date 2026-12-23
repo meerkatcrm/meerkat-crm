@@ -12,7 +12,7 @@ test.describe('Contact field settings', () => {
     await page.goto(`/contacts/${contact.ID}`);
     await expect(page.getByText('Birthday', { exact: true })).toBeVisible();
 
-    await page.goto('/settings/data');
+    await page.goto('/settings/contacts');
     const birthday = page.getByRole('switch', { name: 'Birthday', exact: true });
     await expect(birthday).toBeChecked();
     await birthday.click();
@@ -35,7 +35,7 @@ test.describe('Contact field settings', () => {
       emails: [{ type: 'home', value: 'filled@example.com' }],
     });
 
-    await page.goto('/settings/data');
+    await page.goto('/settings/contacts');
     const hideEmpty = page.getByRole('switch', { name: 'Only show filled-in fields' });
     await hideEmpty.click();
     await expect(hideEmpty).toBeChecked();
@@ -55,7 +55,7 @@ test.describe('Custom fields', () => {
     await signInAsNewUser(page, uniqueUser('e2e_custom'));
     const contact = await createTestContact(page.request);
 
-    await page.goto('/settings/data');
+    await page.goto('/settings/contacts');
     const newField = page.getByPlaceholder('New field name...');
     const add = page.getByRole('button', { name: 'Add', exact: true });
     await newField.fill('Favourite snack');
@@ -87,7 +87,7 @@ test.describe('Custom fields', () => {
     const stored = await (await page.request.get(`${API_BASE_URL}/contacts/${contact.ID}`)).json();
     expect(stored.custom_fields).toMatchObject({ 'Favourite snack': 'Scorpions' });
 
-    await page.goto('/settings/data');
+    await page.goto('/settings/contacts');
     await page.getByRole('listitem').filter({ hasText: 'Favourite snack' }).getByRole('button', { name: 'Delete' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
     await expect(page.getByRole('listitem').filter({ hasText: 'Favourite snack' })).toHaveCount(0);

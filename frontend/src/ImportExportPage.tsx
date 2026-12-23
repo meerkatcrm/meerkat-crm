@@ -15,24 +15,13 @@ import DownloadIcon from '@mui/icons-material/Download';
 import CloudDownloadIcon from '@mui/icons-material/CloudDownload';
 import UploadIcon from '@mui/icons-material/Upload';
 import { exportDataAsCsv, exportContactsAsVcf } from './api/export';
-import CustomFieldsSettings from './components/CustomFieldsSettings';
-import ContactFieldSettings from './components/ContactFieldSettings';
-import CalendarSyncSettings from './components/CalendarSyncSettings';
-import ContactSyncSettings from './components/ContactSyncSettings';
-import IcsFeedSettings from './components/IcsFeedSettings';
-import ImmichSettings from './components/ImmichSettings';
-import PhoneIphoneIcon from '@mui/icons-material/PhoneIphone';
-import CircleFilterSettings from './components/CircleFilterSettings';
-import CardDavDeceasedSetting from './components/CardDavDeceasedSetting';
 import MonicaImportDialog from './components/MonicaImportDialog';
 import ImportDataDialog from './components/ImportDataDialog';
 
-export default function DataSettingsPage() {
+export default function ImportExportPage() {
   const { t } = useTranslation();
   const [monicaDialogOpen, setMonicaDialogOpen] = useState(false);
   const [importDataOpen, setImportDataOpen] = useState(false);
-  // Bumped after an import that added custom fields, so that card loads the new list.
-  const [customFieldsVersion, setCustomFieldsVersion] = useState(0);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
   const [exportSuccess, setExportSuccess] = useState('');
@@ -75,24 +64,8 @@ export default function DataSettingsPage() {
   return (
     <Box sx={{ maxWidth: 1200, mx: 'auto', mt: 2, p: 2 }}>
       <Typography variant="h5" gutterBottom sx={{ mb: 1.5 }}>
-        {t('settings.data.title')}
+        {t('nav.settings')} › {t('nav.importExport')}
       </Typography>
-
-      <ContactFieldSettings />
-
-      <CustomFieldsSettings key={customFieldsVersion} />
-
-      <CalendarSyncSettings />
-
-      <IcsFeedSettings />
-
-      <ContactSyncSettings />
-
-      <CircleFilterSettings filter="carddav" icon={<PhoneIphoneIcon fontSize="inherit" />}>
-        <CardDavDeceasedSetting />
-      </CircleFilterSettings>
-
-      <ImmichSettings />
 
       <Card sx={{ mb: 2 }}>
         <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
@@ -131,37 +104,6 @@ export default function DataSettingsPage() {
       <Card sx={{ mb: 2 }}>
         <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
           <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-            <DownloadIcon sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} />
-            <Typography variant="subtitle1" sx={{ fontWeight: 500 }}>
-              {t('settings.export.title')}
-            </Typography>
-          </Box>
-          <Divider sx={{ mb: 1.5 }} />
-
-          <Stack spacing={1.5}>
-            <Typography variant="body2" sx={{
-              color: "text.secondary"
-            }}>
-              {t('settings.export.description')}
-            </Typography>
-            {exportError && <Alert severity="error" sx={{ py: 0 }}>{exportError}</Alert>}
-            {exportSuccess && <Alert severity="success" sx={{ py: 0 }}>{exportSuccess}</Alert>}
-            <Button
-              variant="contained"
-              size="small"
-              startIcon={exporting ? <CircularProgress size={16} color="inherit" /> : <DownloadIcon />}
-              onClick={handleExportData}
-              disabled={exporting}
-            >
-              {exporting ? t('settings.export.exporting') : t('settings.export.downloadButton')}
-            </Button>
-          </Stack>
-        </CardContent>
-      </Card>
-
-      <Card sx={{ mb: 2 }}>
-        <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
             <UploadIcon sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} />
             <Typography variant="subtitle1" sx={{ fontWeight: 500 }}>
               {t('settings.dataImport.title')}
@@ -190,10 +132,39 @@ export default function DataSettingsPage() {
       <ImportDataDialog
         open={importDataOpen}
         onClose={() => setImportDataOpen(false)}
-        onImportComplete={(result) => {
-          if (result.custom_fields_added.length > 0) setCustomFieldsVersion((v) => v + 1);
-        }}
+        onImportComplete={() => undefined}
       />
+
+      <Card sx={{ mb: 2 }}>
+        <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
+            <DownloadIcon sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} />
+            <Typography variant="subtitle1" sx={{ fontWeight: 500 }}>
+              {t('settings.export.title')}
+            </Typography>
+          </Box>
+          <Divider sx={{ mb: 1.5 }} />
+
+          <Stack spacing={1.5}>
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
+              {t('settings.export.description')}
+            </Typography>
+            {exportError && <Alert severity="error" sx={{ py: 0 }}>{exportError}</Alert>}
+            {exportSuccess && <Alert severity="success" sx={{ py: 0 }}>{exportSuccess}</Alert>}
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={exporting ? <CircularProgress size={16} color="inherit" /> : <DownloadIcon />}
+              onClick={handleExportData}
+              disabled={exporting}
+            >
+              {exporting ? t('settings.export.exporting') : t('settings.export.downloadButton')}
+            </Button>
+          </Stack>
+        </CardContent>
+      </Card>
 
       <Card sx={{ mb: 2 }}>
         <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>

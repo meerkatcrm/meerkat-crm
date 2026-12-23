@@ -24,7 +24,7 @@ async function addCalendar(page: Page, name: string, url: string) {
 test.describe('Calendar sync', () => {
   test('imports events as activities, without duplicates on a second sync', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_calendar'));
-    await page.goto('/settings/data');
+    await page.goto('/settings/integrations');
 
     await addCalendar(page, 'E2E calendar', CALENDAR_URL);
     await expect(page.getByRole('alert').filter({ hasText: 'Sync complete: 1 created' })).toBeVisible({ timeout: 15000 });
@@ -39,7 +39,7 @@ test.describe('Calendar sync', () => {
 
   test('refuses a URL without a calendar and says why; a calendar can be deleted', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_calendar_bad'));
-    await page.goto('/settings/data');
+    await page.goto('/settings/integrations');
 
     await page.getByRole('button', { name: 'Add calendar' }).click();
     const dialog = page.getByRole('dialog');
@@ -69,7 +69,7 @@ test.describe('Contact sync and the phone sync filter', () => {
     await createTestContact(page.request, { firstname: 'Allowed', lastname: 'Friend', circles: ['Friends'] });
     await createTestContact(page.request, { firstname: 'Blocked', lastname: 'Relative', circles: ['Family'] });
 
-    await page.goto('/settings/data');
+    await page.goto('/settings/integrations');
     await page.getByRole('radio', { name: 'Only sync contacts in these circles' }).check();
     await page.getByRole('combobox', { name: 'Circles' }).click();
     await page.getByRole('option', { name: 'Friends', exact: true }).click();
@@ -86,7 +86,7 @@ test.describe('Contact sync and the phone sync filter', () => {
     // The local account connects to the remote one over CardDAV.
     const local = uniqueUser('e2e_dav_local');
     await signInAsNewUser(page, local);
-    await page.goto('/settings/data');
+    await page.goto('/settings/integrations');
     await page.getByRole('button', { name: 'Connect server' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('textbox', { name: /^Server URL/ }).fill(ownCardDAVUrl(remote.username));
@@ -118,7 +118,7 @@ test.describe('Contact sync and the phone sync filter', () => {
     await expect(page.getByText('Blocked Relative')).toHaveCount(0);
 
     // Disconnecting keeps what was imported.
-    await page.goto('/settings/data');
+    await page.goto('/settings/integrations');
     await page.getByRole('button', { name: 'Disconnect' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Disconnect' }).click();
     await expect(page.getByRole('button', { name: 'Connect server' })).toBeVisible();
