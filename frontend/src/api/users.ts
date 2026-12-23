@@ -97,6 +97,15 @@ export async function updateContactFieldDisplay(hideEmpty: boolean): Promise<boo
   return data?.hide_empty_contact_fields ?? hideEmpty;
 }
 
+export async function updateHiddenContactTabs(tabs: string[]): Promise<string[]> {
+  const data = await apiJson<Schemas['HiddenContactTabs'] | undefined>('/users/hidden-contact-tabs', {
+    method: 'PATCH',
+    body: JSON.stringify({ tabs }),
+    errorMessage: 'Unable to update the contact tabs.',
+  });
+  return data?.hidden_contact_tabs ?? tabs;
+}
+
 export async function updateMcpEnabled(enabled: boolean): Promise<boolean> {
   const data = await apiJson<Schemas['MCPSaved'] | undefined>('/users/mcp', {
     method: 'PATCH',

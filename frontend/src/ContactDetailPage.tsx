@@ -159,6 +159,7 @@ function ContactDetail() {
   // Enabled extended contact fields (UI visibility)
   const [enabledFields, setEnabledFields] = useState<Set<ContactFieldKey>>(() => resolveEnabledFields(null));
   const [hideEmptyFields, setHideEmptyFields] = useState(false);
+  const [hiddenTabs, setHiddenTabs] = useState<string[]>([]);
   // The contact marked as the user themself in Settings, if any.
   const [selfContactId, setSelfContactId] = useState<number | null>(null);
 
@@ -299,6 +300,7 @@ function ContactDetail() {
         setCustomFieldNames(user?.custom_field_names ?? []);
         setEnabledFields(resolveEnabledFields(user?.enabled_contact_fields ?? null));
         setHideEmptyFields(user?.hide_empty_contact_fields ?? false);
+        setHiddenTabs(user?.hidden_contact_tabs ?? []);
         setSelfContactId(user?.self_contact_id ?? null);
 
         // Second batch: refresh reminders, relationships, and employment history in parallel
@@ -872,6 +874,7 @@ function ContactDetail() {
           onUpdateContact={handleUpdateContactFields}
           enabledFields={enabledFields}
           hideEmptyFields={hideEmptyFields}
+          hiddenTabs={hiddenTabs}
           relationships={relationships}
           incomingRelationships={incomingRelationships}
           onAddRelationship={handleAddRelationship}

@@ -31,6 +31,9 @@ type User struct {
 	BirthdayCircleMode     string   `gorm:"column:birthday_circle_mode;default:'all'" json:"birthday_circle_mode"`
 	BirthdayCircles        []string `gorm:"column:birthday_circles;type:text;serializer:json" json:"birthday_circles"`
 	HideEmptyContactFields bool     `gorm:"default:false" json:"hide_empty_contact_fields"`
+	// The optional tabs of a contact's page that the user switched off. Hidden rather than
+	// shown ones are stored, so a tab added later shows without a migration.
+	HiddenContactTabs []string `gorm:"type:text;serializer:json" json:"hidden_contact_tabs"`
 	// Whether the MCP endpoint answers this user's API tokens. See controllers.MCPHandler.
 	MCPEnabled bool `gorm:"column:mcp_enabled;default:false" json:"mcp_enabled"`
 	// The contact that represents this user ("me"), if they marked one. See SetSelfContact.

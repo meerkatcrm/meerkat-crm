@@ -1083,6 +1083,7 @@
     },
     "contactFields": {
       "title": "Champs de contact",
+      "tabs": "Onglets",
       "description": "Choisissez quels champs étendus apparaissent dans le formulaire de contact. Les champs désactivés sont masqués mais leurs données sont conservées et continuent de se synchroniser.",
       "loading": "Chargement…",
       "loadError": "Impossible de charger les paramètres des champs de contact.",

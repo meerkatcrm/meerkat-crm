@@ -17,6 +17,8 @@ export interface User {
   enabled_contact_fields?: string[] | null;
   // When true, the contact detail page hides empty fields until the user expands them.
   hide_empty_contact_fields?: boolean;
+  // The optional tabs of a contact's page that the user switched off.
+  hidden_contact_tabs?: string[];
   // The contact marked as the user themself ("me"); null when none is.
   self_contact_id?: number | null;
   // Whether the MCP endpoint answers the user's API tokens. Off by default.

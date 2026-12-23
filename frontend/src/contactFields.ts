@@ -87,3 +87,12 @@ export function resolveEnabledFields(stored: string[] | null | undefined): Set<C
   const keys = stored == null ? DEFAULT_ENABLED_CONTACT_FIELDS : (stored as ContactFieldKey[]);
   return new Set(keys);
 }
+
+// The tabs of a contact's page that Settings can switch off. A new optional tab is added
+// here and to the enum of HiddenContactTabsBody on the server; the hidden ones are stored,
+// so it shows for everyone until they switch it off.
+export const OPTIONAL_CONTACT_TABS = [
+  { key: 'employment_history', labelKey: 'employmentHistory.title' },
+] as const;
+
+export type ContactTabKey = (typeof OPTIONAL_CONTACT_TABS)[number]['key'];

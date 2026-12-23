@@ -1824,6 +1824,13 @@
               "null"
             ]
           },
+          "hidden_contact_tabs": {
+            "description": "The optional tabs of a contact's page that are switched off",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "hide_empty_contact_fields": {
             "type": "boolean"
           },
@@ -1871,6 +1878,7 @@
           "custom_field_names",
           "enabled_contact_fields",
           "hide_empty_contact_fields",
+          "hidden_contact_tabs",
           "self_contact_id",
           "mcp_enabled",
           "carddav_hide_deceased",
@@ -2646,6 +2654,40 @@
           "id",
           "type",
           "label"
+        ],
+        "type": "object"
+      },
+      "HiddenContactTabs": {
+        "additionalProperties": false,
+        "properties": {
+          "hidden_contact_tabs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "hidden_contact_tabs"
+        ],
+        "type": "object"
+      },
+      "HiddenContactTabsBody": {
+        "additionalProperties": true,
+        "properties": {
+          "tabs": {
+            "description": "The tabs to hide; an empty list shows all of them",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "tabs"
         ],
         "type": "object"
       },
@@ -10738,6 +10780,48 @@
           }
         },
         "summary": "Set which optional contact fields are shown",
+        "tags": [
+          "user settings"
+        ]
+      }
+    },
+    "/users/hidden-contact-tabs": {
+      "patch": {
+        "description": "A hidden tab keeps its data. Read the setting from GET /users/me.",
+        "operationId": "update-hidden-contact-tabs",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HiddenContactTabsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HiddenContactTabs"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Set which optional tabs of a contact's page are hidden",
         "tags": [
           "user settings"
         ]

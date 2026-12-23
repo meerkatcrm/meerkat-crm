@@ -1083,6 +1083,7 @@
     },
     "contactFields": {
       "title": "Campos de Contacto",
+      "tabs": "Pestañas",
       "description": "Elige qué campos extendidos aparecen en el formulario de contacto. Los campos desactivados se ocultan, pero sus datos se conservan y se siguen sincronizando.",
       "loading": "Cargando…",
       "loadError": "No se pudo cargar la configuración de los campos de contacto.",

@@ -551,6 +551,43 @@ func TestEnabledContactFieldsNullVsEmpty(t *testing.T) {
 	assert.Equal(t, "[]", rawField())
 }
 
+// TestHiddenContactTabsRoundTrip verifies that no tab is hidden by default, that the
+// setting is exposed on /users/me, can be set and cleared again, and that an unknown
+// tab is refused.
+func TestHiddenContactTabsRoundTrip(t *testing.T) {
+	_, router := setupRouter()
+
+	mountContacts(router)
+
+	patch := func(jsonBody string) int {
+		req, _ := http.NewRequest("PATCH", "/users/hidden-contact-tabs", bytes.NewBufferString(jsonBody))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		return w.Code
+	}
+	fromMe := func() string {
+		req, _ := http.NewRequest("GET", "/users/me", nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		assert.Equal(t, http.StatusOK, w.Code)
+		var body map[string]json.RawMessage
+		json.Unmarshal(w.Body.Bytes(), &body)
+		return string(body["hidden_contact_tabs"])
+	}
+
+	assert.Equal(t, "[]", fromMe())
+
+	assert.Equal(t, http.StatusOK, patch(`{"tabs":["employment_history"]}`))
+	assert.JSONEq(t, `["employment_history"]`, fromMe())
+
+	assert.Equal(t, http.StatusOK, patch(`{"tabs":[]}`))
+	assert.Equal(t, "[]", fromMe())
+
+	assert.NotEqual(t, http.StatusOK, patch(`{"tabs":["no_such_tab"]}`))
+	assert.Equal(t, "[]", fromMe())
+}
+
 // TestContactFieldDisplayRoundTrip verifies the hide-empty preference defaults to
 // false, is exposed on /users/me, can be turned on and back off (false is GORM's
 // zero value), and that a body without the key is rejected.
