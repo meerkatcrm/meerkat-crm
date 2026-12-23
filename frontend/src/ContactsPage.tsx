@@ -26,8 +26,15 @@ import {
   Button,
   FormControlLabel,
   Switch,
-  Checkbox
+  Checkbox,
+  IconButton,
+  Menu,
+  ListItemIcon,
+  ListItemText,
+  useMediaQuery,
+  useTheme
 } from '@mui/material';
+import MoreVertIcon from '@mui/icons-material/MoreVert';
 import ChecklistIcon from '@mui/icons-material/Checklist';
 import EditIcon from '@mui/icons-material/Edit';
 import PersonAddIcon from '@mui/icons-material/PersonAdd';
@@ -59,6 +66,8 @@ export default function ContactsPage() {
   const [showArchived, setShowArchived] = useState(false);
   const [selfContactId, setSelfContactId] = useState<number | null>(null);
   const [selectMode, setSelectMode] = useState(false);
+  const isPhone = useMediaQuery(useTheme().breakpoints.down('sm'));
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
   const [selectingAll, setSelectingAll] = useState(false);
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
@@ -256,14 +265,37 @@ export default function ContactsPage() {
     isNavigableSort(listParams.sort)
       ? { params: listParams, index: (page - 1) * pageSize + index, total: totalContacts }
       : undefined;
-  
+
+  const toggleSelectMode = () => (selectMode ? exitSelectMode() : setSelectMode(true));
+
+  // Buttons on a wide screen, one menu on a phone.
+  const secondaryActions = [
+    { icon: <CallMergeIcon />, label: t('contacts.duplicates.button'), onClick: () => navigate('/contacts/duplicates') },
+    { icon: <DeleteOutlineIcon />, label: t('trash.title'), onClick: () => navigate('/contacts/trash') },
+    { icon: <FileUploadIcon />, label: t('contacts.import.button', 'Import'), onClick: () => setImportDialogOpen(true) },
+  ];
+
+  const archivedSwitch = (
+    <FormControlLabel
+      control={
+        <Switch
+          checked={showArchived}
+          onChange={(e) => setShowArchived(e.target.checked)}
+          size="small"
+        />
+      }
+      label={t('contacts.showArchived')}
+      sx={{ m: 0, whiteSpace: 'nowrap' }}
+    />
+  );
+
   return (
     <Box sx={{ maxWidth: 1200, mx: 'auto', mt: 2, p: 2 }}>
       <Typography variant="h5" gutterBottom sx={{ mb: 2 }}>
         {t('contacts.title')}
       </Typography>
       <Stack
-        direction={{ xs: 'column', sm: 'row' }}
+        direction="row"
         spacing={1.5}
         useFlexGap
         sx={{
@@ -271,7 +303,7 @@ export default function ContactsPage() {
           alignItems: "center",
           flexWrap: "wrap"
         }}>
-        <FormControl sx={{ minWidth: 180 }} size="small">
+        <FormControl sx={{ minWidth: { xs: 0, sm: 180 }, flex: { xs: '1 1 40%', sm: 'none' } }} size="small">
           <InputLabel id="circle-select-label">{t('contacts.filterByCircle')}</InputLabel>
           <Select
             labelId="circle-select-label"
@@ -285,7 +317,7 @@ export default function ContactsPage() {
             ))}
           </Select>
         </FormControl>
-        <FormControl sx={{ minWidth: 150 }} size="small">
+        <FormControl sx={{ minWidth: { xs: 0, sm: 150 }, flex: { xs: '1 1 40%', sm: 'none' } }} size="small">
           <InputLabel id="sort-select-label">{t('contacts.sortBy')}</InputLabel>
           <Select
             labelId="sort-select-label"
@@ -301,63 +333,68 @@ export default function ContactsPage() {
             <MenuItem value="random-asc">{t('contacts.sort.random')}</MenuItem>
           </Select>
         </FormControl>
-        <FormControlLabel
-          control={
-            <Switch
-              checked={showArchived}
-              onChange={(e) => setShowArchived(e.target.checked)}
-              size="small"
-            />
-          }
-          label={t('contacts.showArchived')}
-          sx={{ m: 0, whiteSpace: 'nowrap' }}
-        />
+        {!isPhone && archivedSwitch}
         <Stack
-          direction={{ xs: 'column', sm: 'row' }}
+          direction="row"
           spacing={1.5}
           useFlexGap
-          sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+          sx={{ alignItems: 'center', flexWrap: 'wrap', ml: { xs: 'auto', sm: 0 } }}
         >
-          <Button
-            variant={selectMode ? 'contained' : 'outlined'}
-            startIcon={<ChecklistIcon />}
-            onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
-            sx={{ whiteSpace: 'nowrap' }}
-          >
-            {selectMode ? t('contacts.select.done') : t('contacts.select.button')}
-          </Button>
-          <Button
-            variant="outlined"
-            startIcon={<CallMergeIcon />}
-            onClick={() => navigate('/contacts/duplicates')}
-            sx={{ whiteSpace: 'nowrap' }}
-          >
-            {t('contacts.duplicates.button')}
-          </Button>
-          <Button
-            variant="outlined"
-            startIcon={<DeleteOutlineIcon />}
-            onClick={() => navigate('/contacts/trash')}
-            sx={{ whiteSpace: 'nowrap' }}
-          >
-            {t('trash.title')}
-          </Button>
-          <Button
-            variant="outlined"
-            startIcon={<FileUploadIcon />}
-            onClick={() => setImportDialogOpen(true)}
-            sx={{ whiteSpace: 'nowrap' }}
-          >
-            {t('contacts.import.button', 'Import')}
-          </Button>
-          <Button
-            variant="outlined"
-            startIcon={<PersonAddIcon />}
-            onClick={() => setAddDialogOpen(true)}
-            sx={{ whiteSpace: 'nowrap' }}
-          >
-            {t('contacts.add.button')}
-          </Button>
+          {/* A phone keeps the way out of select mode in view; the way in is in the menu. */}
+          {(!isPhone || selectMode) && (
+            <Button
+              variant={selectMode ? 'contained' : 'outlined'}
+              startIcon={<ChecklistIcon />}
+              onClick={toggleSelectMode}
+              sx={{ whiteSpace: 'nowrap' }}
+            >
+              {selectMode ? t('contacts.select.done') : t('contacts.select.button')}
+            </Button>
+          )}
+          {!isPhone && secondaryActions.map(action => (
+            <Button
+              key={action.label}
+              variant="outlined"
+              startIcon={action.icon}
+              onClick={action.onClick}
+              sx={{ whiteSpace: 'nowrap' }}
+            >
+              {action.label}
+            </Button>
+          ))}
+          {!(isPhone && selectMode) && (
+            <Button
+              variant="contained"
+              startIcon={<PersonAddIcon />}
+              onClick={() => setAddDialogOpen(true)}
+              sx={{ whiteSpace: 'nowrap' }}
+            >
+              {t('contacts.add.button')}
+            </Button>
+          )}
+          {isPhone && (
+            <>
+              <IconButton
+                aria-label={t('contacts.moreActions')}
+                aria-haspopup="menu"
+                onClick={e => setMenuAnchor(e.currentTarget)}
+              >
+                <MoreVertIcon />
+              </IconButton>
+              <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
+                {[
+                  ...(selectMode ? [] : [{ icon: <ChecklistIcon />, label: t('contacts.select.button'), onClick: toggleSelectMode }]),
+                  ...secondaryActions,
+                ].map(action => (
+                  <MenuItem key={action.label} onClick={() => { setMenuAnchor(null); action.onClick(); }}>
+                    <ListItemIcon>{action.icon}</ListItemIcon>
+                    <ListItemText>{action.label}</ListItemText>
+                  </MenuItem>
+                ))}
+                <MenuItem>{archivedSwitch}</MenuItem>
+              </Menu>
+            </>
+          )}
         </Stack>
       </Stack>
       {(totalContacts > 0 || searchQuery || selectedCircle) && (

@@ -99,6 +99,7 @@
   },
   "contacts": {
     "title": "Contactos",
+    "moreActions": "Más acciones",
     "filterByCircle": "Filtrar por Círculo",
     "allCircles": "Todos los Círculos",
     "filteredMessage": "{{count}} de {{total}} contactos en '{{circle}}'",
