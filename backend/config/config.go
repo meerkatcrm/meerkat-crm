@@ -104,7 +104,7 @@ func LoadConfig() *Config {
 		DBPath:                  getEnv("SQLITE_DB_PATH", "meerkat.db"),
 		ReminderTime:            getEnv("REMINDER_TIME", "12:00"),
 		ReminderTimezone:        getEnv("REMINDER_TIMEZONE", "UTC"),
-		FrontendURL:             getEnv("FRONTEND_URL", "*"),
+		FrontendURL:             frontendURL(),
 		Port:                    getEnv("PORT", "8080"),
 		ResendAPIKey:            getEnv("RESEND_API_KEY", ""),
 		ResendFromEmail:         getEnv("RESEND_FROM_EMAIL", ""),
@@ -192,6 +192,16 @@ func LoadConfig() *Config {
 	}
 
 	return cfg
+}
+
+// frontendURL reads FRONTEND_URL. Unlike the other settings, one that is set to nothing
+// stays empty and fails validation: its default "*" lets every origin call the API, and
+// nobody should get that from a blank line.
+func frontendURL() string {
+	if value, set := os.LookupEnv("FRONTEND_URL"); set {
+		return value
+	}
+	return "*"
 }
 
 // getEnv reads a variable, or its default when it is not set or set to nothing: a compose
