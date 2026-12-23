@@ -49,7 +49,7 @@ type GiftBody struct {
 	URL         string `json:"url,omitempty" validate:"max=2000,safeurl" maxLength:"2000" doc:"A link to the gift, such as a shop page"`
 	Status      string `json:"status" validate:"required,oneof=idea given received" enum:"idea,given,received" doc:"idea: something to give the contacts; given: given to them; received: received from them"`
 	Date        string `json:"date,omitempty" validate:"omitempty,partialdate" doc:"When it was given or received, or the occasion an idea is for: YYYY, YYYY-MM or YYYY-MM-DD"`
-	ContactIDs  []uint `json:"contact_ids" validate:"required,min=1" minItems:"1" maxItems:"1000" doc:"The contacts the gift is for or from"`
+	ContactIDs  []uint `json:"contact_ids" nullable:"false" validate:"required,min=1" minItems:"1" maxItems:"1000" doc:"The contacts the gift is for or from"`
 }
 
 func (b *GiftBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {

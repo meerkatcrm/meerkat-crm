@@ -2621,10 +2621,7 @@
             },
             "maxItems": 1000,
             "minItems": 1,
-            "type": [
-              "array",
-              "null"
-            ]
+            "type": "array"
           },
           "date": {
             "description": "When it was given or received, or the occasion an idea is for: YYYY, YYYY-MM or YYYY-MM-DD",

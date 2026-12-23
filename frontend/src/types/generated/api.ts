@@ -2785,7 +2785,7 @@ export interface components {
         };
         GiftBody: {
             /** @description The contacts the gift is for or from */
-            contact_ids: number[] | null;
+            contact_ids: number[];
             /** @description When it was given or received, or the occasion an idea is for: YYYY, YYYY-MM or YYYY-MM-DD */
             date?: string;
             description?: string;
