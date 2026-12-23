@@ -202,8 +202,8 @@ func TestRevokeApiToken_Success(t *testing.T) {
 	assert.WithinDuration(t, time.Now(), *updated.RevokedAt, 5*time.Second)
 }
 
-// A second DELETE removes a revoked token for good, the row included.
-func TestRevokeApiToken_RevokedTokenIsDeleted(t *testing.T) {
+// Repeating a revoke changes nothing; only purge=true deletes, and only a revoked token.
+func TestRevokeApiToken_PurgeDeletesOnlyRevokedTokens(t *testing.T) {
 	db, router := setupRouter()
 	db.AutoMigrate(&models.ApiToken{})
 
@@ -211,19 +211,33 @@ func TestRevokeApiToken_RevokedTokenIsDeleted(t *testing.T) {
 	db.First(&user)
 
 	now := time.Now()
-	token := models.ApiToken{UserID: user.ID, Name: "revoked", TokenHash: "h1", RevokedAt: &now}
-	db.Create(&token)
+	revoked := models.ApiToken{UserID: user.ID, Name: "revoked", TokenHash: "h1", RevokedAt: &now}
+	active := models.ApiToken{UserID: user.ID, Name: "active", TokenHash: "h2"}
+	db.Create(&revoked)
+	db.Create(&active)
 
 	mountContacts(router)
 
-	req, _ := http.NewRequest("DELETE", "/api-tokens/"+strconv.Itoa(int(token.ID)), nil)
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
-	assert.Equal(t, http.StatusOK, w.Code)
+	del := func(id uint, query string) int {
+		req, _ := http.NewRequest("DELETE", "/api-tokens/"+strconv.Itoa(int(id))+query, nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		return w.Code
+	}
+	rows := func(id uint) int64 {
+		var n int64
+		db.Unscoped().Model(&models.ApiToken{}).Where("id = ?", id).Count(&n)
+		return n
+	}
 
-	var left int64
-	db.Unscoped().Model(&models.ApiToken{}).Where("id = ?", token.ID).Count(&left)
-	assert.Zero(t, left)
+	assert.Equal(t, http.StatusOK, del(revoked.ID, ""))
+	assert.EqualValues(t, 1, rows(revoked.ID), "a repeated revoke keeps the row")
+
+	assert.Equal(t, http.StatusConflict, del(active.ID, "?purge=true"))
+	assert.EqualValues(t, 1, rows(active.ID), "a working token is not deleted")
+
+	assert.Equal(t, http.StatusOK, del(revoked.ID, "?purge=true"))
+	assert.Zero(t, rows(revoked.ID))
 }
 
 func TestRevokeApiToken_NotFound(t *testing.T) {

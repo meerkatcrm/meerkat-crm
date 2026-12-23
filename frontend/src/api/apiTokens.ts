@@ -33,9 +33,9 @@ export async function revokeApiToken(id: number): Promise<void> {
     });
   }
 
-/** Removes a revoked token from the list. The server deletes on the same call that revokes an active one. */
+/** Removes a revoked token from the list for good. The server refuses it for a token that still works. */
 export async function deleteRevokedApiToken(id: number): Promise<void> {
-  await apiJson(`/api-tokens/${id}`, {
+  await apiJson(`/api-tokens/${id}?purge=true`, {
     method: 'DELETE',
     errorMessage: 'Unable to delete API token.',
   });

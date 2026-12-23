@@ -5880,7 +5880,7 @@
     },
     "/api-tokens/{id}": {
       "delete": {
-        "description": "The token stops working and stays in the list, marked as revoked. Called for a token that is already revoked, it removes the token from the list for good.",
+        "description": "The token stops working and stays in the list, marked as revoked; repeating the call changes nothing. With purge=true a token that is already revoked is removed from the list for good.",
         "operationId": "revoke-api-token",
         "parameters": [
           {
@@ -5891,6 +5891,16 @@
               "format": "int64",
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "description": "Remove a revoked token from the list for good. Refused for a token that still works",
+            "explode": false,
+            "in": "query",
+            "name": "purge",
+            "schema": {
+              "description": "Remove a revoked token from the list for good. Refused for a token that still works",
+              "type": "boolean"
             }
           }
         ],

@@ -199,7 +199,7 @@ export interface paths {
         post?: never;
         /**
          * Revoke an API token, or delete a revoked one
-         * @description The token stops working and stays in the list, marked as revoked. Called for a token that is already revoked, it removes the token from the list for good.
+         * @description The token stops working and stays in the list, marked as revoked; repeating the call changes nothing. With purge=true a token that is already revoked is removed from the list for good.
          */
         delete: operations["revoke-api-token"];
         options?: never;
@@ -4027,7 +4027,10 @@ export interface operations {
     };
     "revoke-api-token": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Remove a revoked token from the list for good. Refused for a token that still works */
+                purge?: boolean;
+            };
             header?: never;
             path: {
                 id: number;
