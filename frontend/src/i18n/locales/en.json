@@ -548,7 +548,7 @@
     "description": "Connect your Immich photo library. Contacts are linked to the people Immich recognises in your photos by name, and take over their face picture and birthday where they have none. Meerkat also syncs by itself at regular intervals.",
     "url": "Server URL",
     "apiKey": "API key",
-    "apiKeyHelp": "Create it in Immich under Account Settings, API Keys. It needs the permission person.read, and person.update to write birthdays.",
+    "apiKeyHelp": "Create it in Immich under Account Settings, API Keys. It needs the person.read permission. For the optional birthday sync from Meerkat to Immich, also give it person.update.",
     "changeKey": "Change API key",
     "newApiKey": "New API key",
     "keyChanged": "API key updated",

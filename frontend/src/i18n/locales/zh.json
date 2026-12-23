@@ -548,7 +548,7 @@
     "description": "连接你的 Immich 照片库。联系人会按姓名与 Immich 在照片中识别出的人物关联，并在自己没有头像或生日时采用对方的。Meerkat 还会定期自动同步。",
     "url": "服务器地址",
     "apiKey": "API 密钥",
-    "apiKeyHelp": "在 Immich 的“账户设置 → API 密钥”中创建。需要 person.read 权限；写入生日还需要 person.update。",
+    "apiKeyHelp": "在 Immich 的“账户设置 → API 密钥”中创建。需要 person.read 权限。如需使用可选的生日同步（从 Meerkat 到 Immich），还要授予 person.update 权限。",
     "changeKey": "更改 API 密钥",
     "newApiKey": "新的 API 密钥",
     "keyChanged": "API 密钥已更新",
