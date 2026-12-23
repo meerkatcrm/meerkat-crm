@@ -194,15 +194,17 @@ func LoadConfig() *Config {
 	return cfg
 }
 
+// getEnv reads a variable, or its default when it is not set or set to nothing: a compose
+// file passes `REMINDER_TIME=` for a variable its .env leaves blank.
 func getEnv(key, fallback string) string {
-	if value, exists := os.LookupEnv(key); exists {
+	if value := os.Getenv(key); value != "" {
 		return value
 	}
 	return fallback
 }
 
 func getIntEnv(key string, fallback int) int {
-	if value, exists := os.LookupEnv(key); exists {
+	if value := os.Getenv(key); value != "" {
 		intValue, err := strconv.Atoi(value)
 		if err != nil {
 			log.Printf("WARN: Invalid integer value for %s: %s. Using default: %d", key, value, fallback)
@@ -268,7 +270,7 @@ func (c Config) PrivateURLsAllowed() bool {
 }
 
 func getBoolEnv(key string, fallback bool) bool {
-	if value, exists := os.LookupEnv(key); exists {
+	if value := os.Getenv(key); value != "" {
 		boolValue, err := strconv.ParseBool(value)
 		if err != nil {
 			log.Printf("WARN: Invalid boolean value for %s: %s. Using default: %v", key, value, fallback)
