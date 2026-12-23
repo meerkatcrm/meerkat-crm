@@ -715,7 +715,7 @@
     },
     "export": {
       "title": "Esporta Dati",
-      "description": "Scarica tutti i tuoi dati come file CSV. Include contatti, attività, note, promemoria e rapporti. Le foto profilo non sono incluse.",
+      "description": "Scarica tutti i tuoi dati come file CSV. Include contatti, attività, note, promemoria e rapporti. Le foto non sono incluse.",
       "downloadButton": "Scarica CSV",
       "exporting": "Esportazione in corso...",
       "success": "I tuoi dati sono stati esportati con successo.",
