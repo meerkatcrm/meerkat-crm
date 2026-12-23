@@ -75,6 +75,9 @@ func TestGiftForSeveralContactsShowsOnEachAndFollowsItsEdits(t *testing.T) {
 	w = doRequest(router, http.MethodDelete, fmt.Sprintf("/gifts/%d", gift.ID), nil, "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	require.Empty(t, giftsOf(t, router, ben.ID))
+	var links int64
+	require.NoError(t, db.Table("gift_contacts").Count(&links).Error)
+	require.Zero(t, links, "a deleted gift keeps no link to a contact")
 }
 
 func TestGiftIsRefusedWithoutContactOrWithBadInput(t *testing.T) {

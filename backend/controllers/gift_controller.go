@@ -179,7 +179,7 @@ func updateGift(ctx context.Context, in *idGiftBodyInput) (*out[Gift], error) {
 	if err := r.db.Transaction(func(tx *gorm.DB) error {
 		// A contact in the trash is no choice in the app, so the gift stays theirs:
 		// only the links to the other contacts are replaced.
-		if err := tx.Exec("DELETE FROM gift_contacts WHERE gift_id = ? AND contact_id IN (SELECT id FROM contacts WHERE deleted_at IS NULL)", gift.ID).Error; err != nil {
+		if err := tx.Exec("DELETE FROM gift_contacts WHERE gift_id = ? AND contact_id IN (SELECT id FROM contacts WHERE user_id = ? AND deleted_at IS NULL)", gift.ID, r.userID).Error; err != nil {
 			return err
 		}
 		if err := tx.Model(&gift).Omit("Contacts.*").Association("Contacts").Append(contacts); err != nil {
@@ -205,7 +205,13 @@ func deleteGift(ctx context.Context, in *idInput) (*out[MessageBody], error) {
 	if appErr != nil {
 		return nil, appErr
 	}
-	if err := r.db.Delete(&gift).Error; err != nil {
+	// A deleted gift is not brought back, so its links to contacts go with it.
+	if err := r.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("DELETE FROM gift_contacts WHERE gift_id = ?", gift.ID).Error; err != nil {
+			return err
+		}
+		return tx.Delete(&gift).Error
+	}); err != nil {
 		return nil, apperrors.ErrDatabase("Failed to delete gift").WithError(err)
 	}
 	return respond(MessageBody{Message: "Gift deleted"}), nil
