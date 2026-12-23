@@ -101,7 +101,7 @@ export default function DeviceAuthPage() {
           {state.step === 'approve' && (
             <>
               <Alert severity="success">{t('deviceAuth.approved')}</Alert>
-              <Button component={Link} to="/api-tokens" sx={{ alignSelf: 'flex-start' }}>{t('deviceAuth.manage')}</Button>
+              <Button component={Link} to="/settings/integrations" sx={{ alignSelf: 'flex-start' }}>{t('deviceAuth.manage')}</Button>
             </>
           )}
           {state.step === 'deny' && <Alert severity="info">{t('deviceAuth.denied')}</Alert>}

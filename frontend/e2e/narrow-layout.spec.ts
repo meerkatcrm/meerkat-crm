@@ -46,7 +46,9 @@ test('the logout button keeps its accessible name at phone width', async ({ page
 test('the import dialog does not scroll sideways at phone width', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto('/contacts');
-  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  // At phone width the secondary actions are in the More actions menu.
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Import', exact: true }).click();
   const content = page.getByRole('dialog').locator('.MuiDialogContent-root');
   await expect(content).toBeVisible();
   const overflow = await content.evaluate((el) => el.scrollWidth - el.clientWidth);

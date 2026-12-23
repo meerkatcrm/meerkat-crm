@@ -35,6 +35,8 @@ import {
   useTheme
 } from '@mui/material';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
+import CheckBoxIcon from '@mui/icons-material/CheckBox';
+import CheckBoxOutlineBlankIcon from '@mui/icons-material/CheckBoxOutlineBlank';
 import ChecklistIcon from '@mui/icons-material/Checklist';
 import EditIcon from '@mui/icons-material/Edit';
 import PersonAddIcon from '@mui/icons-material/PersonAdd';
@@ -275,20 +277,6 @@ export default function ContactsPage() {
     { icon: <FileUploadIcon />, label: t('contacts.import.button', 'Import'), onClick: () => setImportDialogOpen(true) },
   ];
 
-  const archivedSwitch = (
-    <FormControlLabel
-      control={
-        <Switch
-          checked={showArchived}
-          onChange={(e) => setShowArchived(e.target.checked)}
-          size="small"
-        />
-      }
-      label={t('contacts.showArchived')}
-      sx={{ m: 0, whiteSpace: 'nowrap' }}
-    />
-  );
-
   return (
     <Box sx={{ maxWidth: 1200, mx: 'auto', mt: 2, p: 2 }}>
       <Typography variant="h5" gutterBottom sx={{ mb: 2 }}>
@@ -333,7 +321,19 @@ export default function ContactsPage() {
             <MenuItem value="random-asc">{t('contacts.sort.random')}</MenuItem>
           </Select>
         </FormControl>
-        {!isPhone && archivedSwitch}
+        {!isPhone && (
+          <FormControlLabel
+            control={
+              <Switch
+                checked={showArchived}
+                onChange={(e) => setShowArchived(e.target.checked)}
+                size="small"
+              />
+            }
+            label={t('contacts.showArchived')}
+            sx={{ m: 0, whiteSpace: 'nowrap' }}
+          />
+        )}
         <Stack
           direction="row"
           spacing={1.5}
@@ -391,7 +391,11 @@ export default function ContactsPage() {
                     <ListItemText>{action.label}</ListItemText>
                   </MenuItem>
                 ))}
-                <MenuItem>{archivedSwitch}</MenuItem>
+                {/* A checkable item, not a switch inside one: a menu item may hold no control of its own. */}
+                <MenuItem role="menuitemcheckbox" aria-checked={showArchived} onClick={() => setShowArchived(!showArchived)}>
+                  <ListItemIcon>{showArchived ? <CheckBoxIcon /> : <CheckBoxOutlineBlankIcon />}</ListItemIcon>
+                  <ListItemText>{t('contacts.showArchived')}</ListItemText>
+                </MenuItem>
               </Menu>
             </>
           )}
