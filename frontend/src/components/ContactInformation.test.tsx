@@ -238,3 +238,43 @@ test('keeps the note hidden for a user who switched it off', () => {
   );
   expect(screen.queryByText('Met at a wedding in Lisbon')).not.toBeInTheDocument();
 });
+
+function editDeceased(contact: object, onUpdateContact = vi.fn().mockResolvedValue(undefined)) {
+  renderWithI18n(<ContactInformation {...baseProps} contact={{ firstname: 'Jane', ...contact }} onUpdateContact={onUpdateContact} />);
+  const field = screen.getByTestId('HeartBrokenIcon').closest('.MuiBox-root') as HTMLElement;
+  fireEvent.click(within(field).getByLabelText('Edit'));
+  return onUpdateContact;
+}
+
+test('the date of death is typed into a text box with a placeholder, like every other date', async () => {
+  const onUpdateContact = editDeceased({ is_deceased: true, deceased_date: '2020-01-15' });
+
+  const input = screen.getByRole('textbox', { name: 'Date of death' }) as HTMLInputElement;
+  expect(input.value).not.toBe(''); // the stored date, in the user's format
+  expect(input.placeholder).not.toBe('');
+  expect(screen.queryAllByRole('spinbutton')).toHaveLength(0);
+  expect(screen.getByRole('button', { name: 'Choose date' })).toBeInTheDocument();
+
+  fireEvent.click(screen.getByText('Save'));
+  await waitFor(() => expect(onUpdateContact).toHaveBeenCalledWith({ is_deceased: true, deceased_date: '2020-01-15' }));
+});
+
+test('a date of death that cannot be read is not saved, and says so', async () => {
+  const onUpdateContact = editDeceased({ is_deceased: true, deceased_date: '' });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Date of death' }), { target: { value: 'tomorrow' } });
+  fireEvent.click(screen.getByText('Save'));
+  expect(await screen.findByText(/Invalid date/)).toBeInTheDocument();
+  expect(onUpdateContact).not.toHaveBeenCalled();
+
+  // Cancelled and opened again, the editor starts clean.
+  fireEvent.click(screen.getByText('Cancel'));
+  const field = screen.getByTestId('HeartBrokenIcon').closest('.MuiBox-root') as HTMLElement;
+  fireEvent.click(within(field).getByLabelText('Edit'));
+  expect(screen.queryByText(/Invalid date/)).not.toBeInTheDocument();
+});
+
+test('an empty field shows the same dash, whatever its kind', () => {
+  renderWithI18n(<ContactInformation {...baseProps} contact={{ firstname: 'Jane', is_deceased: false }} onUpdateContact={vi.fn()} />);
+  expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(2); // birthday and deceased
+  expect(screen.queryByText('-')).not.toBeInTheDocument();
+});
