@@ -297,10 +297,19 @@ func ParseRevision(card vcard.Card) (time.Time, bool) {
 // Returns the updated contact, photo data if embedded, media type, and photo URL if remote
 func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact, []byte, string, string) {
 	contact := existing
+	var storedAnniversary []vcard.Field
 	if contact == nil {
 		contact = &models.Contact{}
 	} else {
+		var stored VCardExtra
+		if json.Unmarshal([]byte(contact.VCardExtra), &stored) == nil {
+			storedAnniversary = stored.Properties[vcard.FieldAnniversary]
+		}
 		clearVCardOwnedFields(contact)
+	}
+	// A new contact's anniversary also becomes a life event, created with it.
+	if date := normalizeBirthday(card.Get(vcard.FieldAnniversary)); contact.ID == 0 && date != "" {
+		contact.LifeEvents = []models.LifeEvent{{Type: models.LifeEventAnniversary, Date: date}}
 	}
 
 	// UID
@@ -471,6 +480,11 @@ func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact,
 
 	// Store unmapped properties in VCardExtra
 	extra := extractUnmappedProperties(card)
+	// Common clients (iOS, Android) have no field for ANNIVERSARY and may drop it on
+	// save, so a card without one keeps the stored one.
+	if len(storedAnniversary) > 0 && card.Get(vcard.FieldAnniversary) == nil {
+		extra.Properties[vcard.FieldAnniversary] = storedAnniversary
+	}
 	if len(extra.Properties) > 0 {
 		extraJSON, _ := json.Marshal(extra)
 		contact.VCardExtra = string(extraJSON)
@@ -1080,7 +1094,7 @@ const appleOmitYear = "1604"
 // without a year: YYYY-MM-DD, YYYYMMDD, --MM-DD, --MMDD. A time part is ignored.
 var vcardDateRe = regexp.MustCompile(`^(\d{4}|--)-?(0[1-9]|1[0-2])-?(0[1-9]|[12]\d|3[01])(T|$)`)
 
-// normalizeBirthday converts a BDAY field to the stored format,
+// normalizeBirthday converts a BDAY or ANNIVERSARY field to the stored format,
 // YYYY-MM-DD or --MM-DD. A value that is not a date yields "" rather than being
 // stored as is. The year is dropped when the client flags it with
 // X-APPLE-OMIT-YEAR, and for 1604 even without the flag, as Apple clients do,

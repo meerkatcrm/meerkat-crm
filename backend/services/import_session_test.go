@@ -197,6 +197,7 @@ func TestVCFImport_V21KeepsFields(t *testing.T) {
 		"FN:Jane Doe\r\n"+
 		"TEL;CELL:+49 170 1234567\r\n"+
 		"EMAIL;HOME:jane@example.com\r\n"+
+		"ANNIVERSARY:20150601\r\n"+
 		"END:VCARD\r\n"), db, userID)
 	require.NoError(t, err)
 	require.Len(t, previews, 1)
@@ -215,6 +216,12 @@ func TestVCFImport_V21KeepsFields(t *testing.T) {
 	assert.Equal(t, []models.ContactPhone{{Type: "cell", Value: "+49 170 1234567"}}, stored.Phones)
 	assert.Equal(t, "jane@example.com", stored.Email)
 	assert.Equal(t, []models.ContactEmail{{Type: "home", Value: "jane@example.com"}}, stored.Emails)
+
+	// The card's anniversary is a life event of the new contact.
+	var events []models.LifeEvent
+	require.NoError(t, db.Where("contact_id = ?", stored.ID).Find(&events).Error)
+	require.Len(t, events, 1)
+	assert.Equal(t, models.LifeEvent{Model: events[0].Model, UserID: userID, ContactID: stored.ID, Type: "Anniversary", Date: "2015-06-01"}, events[0])
 }
 
 const (
