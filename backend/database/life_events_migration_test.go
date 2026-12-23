@@ -30,6 +30,7 @@ func TestMigration57_AnniversariesBecomeLifeEvents(t *testing.T) {
 
 	rows, err := db.Query(`SELECT contact_id, user_id, type, date, deleted_at IS NOT NULL FROM life_events ORDER BY contact_id`)
 	require.NoError(t, err)
+	defer rows.Close()
 	type event struct {
 		contact, user int
 		kind, date    string
@@ -41,7 +42,7 @@ func TestMigration57_AnniversariesBecomeLifeEvents(t *testing.T) {
 		require.NoError(t, rows.Scan(&e.contact, &e.user, &e.kind, &e.date, &e.deleted))
 		events = append(events, e)
 	}
-	require.NoError(t, rows.Close())
+	require.NoError(t, rows.Err())
 	assert.Equal(t, []event{
 		{1, 1, "Anniversary", "2015-06-01", false},
 		{2, 1, "Anniversary", "--06-01", false},
@@ -63,10 +64,14 @@ func TestMigration57_AnniversariesBecomeLifeEvents(t *testing.T) {
 	require.NoError(t, db.QueryRow(`SELECT COALESCE(vcard_extra, '') FROM contacts WHERE id = 3`).Scan(&untouched))
 	assert.Empty(t, untouched)
 
+	// One that only the card has, as after a phone changed a contact that has no event.
+	_, err = db.Exec(`UPDATE contacts SET vcard_extra = '{"properties":{"ANNIVERSARY":[{"Group":"","Params":null,"Value":"1999-09-09"}]}}' WHERE id = 3`)
+	require.NoError(t, err)
+
 	require.NoError(t, m.Migrate(56))
 	var anniversaries string
 	require.NoError(t, db.QueryRow(`SELECT group_concat(anniversary, '|') FROM (SELECT anniversary FROM contacts ORDER BY id)`).Scan(&anniversaries))
-	assert.Equal(t, "2015-06-01|--06-01||2001-02-03|2010-06-31", anniversaries)
+	assert.Equal(t, "2015-06-01|--06-01|1999-09-09|2001-02-03|2010-06-31", anniversaries)
 	assert.False(t, extra(1, "$.properties.ANNIVERSARY").Valid)
 	assert.Equal(t, "bar", extra(1, "$.properties.\"X-FOO\"[0].Value").String)
 }
