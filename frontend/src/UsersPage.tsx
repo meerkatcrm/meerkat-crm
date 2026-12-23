@@ -1,4 +1,4 @@
-import { useState, useEffect, FormEvent } from 'react';
+import { useState, useEffect, SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDateFormat } from './DateFormatProvider';
 import { useNavigate } from 'react-router-dom';
@@ -127,7 +127,7 @@ export default function UsersPage() {
     setEditError('');
   };
 
-  const handleEditSubmit = async (event: FormEvent) => {
+  const handleEditSubmit = async (event: SubmitEvent) => {
     event.preventDefault();
     if (!editingUser) return;
 

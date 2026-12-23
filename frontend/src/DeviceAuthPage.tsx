@@ -1,4 +1,4 @@
-import { useEffect, useState, FormEvent } from 'react';
+import { useEffect, useState, SubmitEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Alert, Box, Button, CircularProgress, Paper, Stack, TextField, Typography } from '@mui/material';
@@ -38,7 +38,7 @@ export default function DeviceAuthPage() {
     };
   }, [userCode]);
 
-  const submitCode = (e: FormEvent) => {
+  const submitCode = (e: SubmitEvent) => {
     e.preventDefault();
     if (typed.trim()) setSearchParams({ user_code: typed.trim() });
   };

@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { SubmitEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   DialogTitle,
@@ -53,7 +53,7 @@ export default function ForgotPasswordDialog({ open, onClose }: ForgotPasswordDi
     setMessage('');
   };
 
-  const handleRequest = async (event: FormEvent) => {
+  const handleRequest = async (event: SubmitEvent) => {
     event.preventDefault();
     if (!email) {
       setError(t('passwordReset.validation.emailRequired'));
@@ -75,7 +75,7 @@ export default function ForgotPasswordDialog({ open, onClose }: ForgotPasswordDi
     }
   };
 
-  const handleConfirm = async (event: FormEvent) => {
+  const handleConfirm = async (event: SubmitEvent) => {
     event.preventDefault();
     if (!token) {
       setError(t('passwordReset.validation.tokenRequired'));

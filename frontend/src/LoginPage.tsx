@@ -56,7 +56,7 @@ export default function LoginPage({ setToken }: LoginPageProps) {
       : t('login.tooManyAttempts');
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault();
     setLoading(true);
     setError('');
