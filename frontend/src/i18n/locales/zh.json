@@ -99,6 +99,7 @@
   },
   "contacts": {
     "title": "联系人",
+    "moreActions": "更多操作",
     "filterByCircle": "按圈子筛选",
     "allCircles": "所有圈子",
     "filteredMessage": "“{{circle}}”中共 {{total}} 位联系人，显示 {{count}} 位",
