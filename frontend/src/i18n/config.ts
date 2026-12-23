@@ -19,7 +19,12 @@ i18n
       _namespace: string,
       done: (error: unknown, translations?: Record<string, unknown>) => void
     ) {
-      lazyLocales[`./locales/${language}.json`]().then(locale => done(null, locale.default), done);
+      const load = lazyLocales[`./locales/${language}.json`];
+      if (!load) {
+        done(new Error(`No translations for "${language}"`));
+        return;
+      }
+      load().then(locale => done(null, locale.default), done);
     },
   })
   .use(LanguageDetector)

@@ -43,13 +43,16 @@ describe('getCurrentUser', () => {
     expect((await getCurrentUser()).self_contact_id).toBe(7);
   });
 
-  test('asks again when the tab is shown again', async () => {
+  test.each([
+    ['the tab is shown again', () => document.dispatchEvent(new Event('visibilitychange'))],
+    ['the window gets the focus', () => window.dispatchEvent(new Event('focus'))],
+  ])('asks again when %s', async (_name, comeBack) => {
     fetchMock
       .mockResolvedValueOnce(json({ id: 1, mcp_enabled: false }))
       .mockResolvedValueOnce(json({ id: 1, mcp_enabled: true }));
 
     expect((await getCurrentUser()).mcp_enabled).toBe(false);
-    document.dispatchEvent(new Event('visibilitychange'));
+    comeBack();
 
     expect((await getCurrentUser()).mcp_enabled).toBe(true);
   });
