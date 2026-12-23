@@ -6,6 +6,10 @@ import "gorm.io/gorm"
 // column became.
 const LifeEventAnniversary = "Anniversary"
 
+// MaxLifeEventNoteLength is the validation limit on LifeEventInput.Note, which a
+// struct tag has to repeat; TestLifeEventNoteLimit holds the two together.
+const MaxLifeEventNoteLength = 1000
+
 // LifeEvent is a dated event in a contact's life, shown on the contact's timeline:
 // an anniversary, a wedding, a graduation. Type is one of the names the web app
 // offers or any text the user wrote.
@@ -23,5 +27,5 @@ type LifeEvent struct {
 type LifeEventInput struct {
 	Type string `json:"type" validate:"required,min=1,max=50" maxLength:"50" doc:"What happened: Anniversary, Wedding, Graduation, or any other text"`
 	Date string `json:"date" validate:"required,birthday" doc:"YYYY-MM-DD, or --MM-DD when the year is unknown"`
-	Note string `json:"note,omitempty" validate:"max=1000" maxLength:"1000"`
+	Note string `json:"note,omitempty" validate:"max=1000" maxLength:"1000"` // MaxLifeEventNoteLength
 }
