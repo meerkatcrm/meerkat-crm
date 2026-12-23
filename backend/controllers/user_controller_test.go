@@ -584,7 +584,7 @@ func TestHiddenContactTabsRoundTrip(t *testing.T) {
 	assert.Equal(t, http.StatusOK, patch(`{"tabs":[]}`))
 	assert.Equal(t, "[]", fromMe())
 
-	assert.NotEqual(t, http.StatusOK, patch(`{"tabs":["no_such_tab"]}`))
+	assert.Equal(t, http.StatusBadRequest, patch(`{"tabs":["no_such_tab"]}`))
 	assert.Equal(t, "[]", fromMe())
 }
 

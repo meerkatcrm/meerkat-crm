@@ -442,8 +442,8 @@ function AppContent({ token, setToken }: { token: string | null; setToken: (toke
           <Route path="/settings/contacts" element={<LazyPage><ContactSettingsPage /></LazyPage>} />
           <Route path="/settings/integrations" element={<LazyPage><IntegrationsPage /></LazyPage>} />
           <Route path="/settings/import-export" element={<LazyPage><ImportExportPage /></LazyPage>} />
-          {/* Where these pages were before the settings were regrouped. */}
-          <Route path="/settings/data" element={<Navigate to="/settings/contacts" replace />} />
+          {/* Where these pages were before the settings were regrouped. Most cards of the old Data page are under Integrations. */}
+          <Route path="/settings/data" element={<Navigate to="/settings/integrations" replace />} />
           <Route path="/api-tokens" element={<Navigate to="/settings/integrations" replace />} />
           <Route path="/network" element={<LazyPage><NetworkPage /></LazyPage>} />
           <Route path="/users" element={<LazyPage><UsersPage /></LazyPage>} />

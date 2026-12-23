@@ -31,7 +31,7 @@ func RegisterApiTokenOperations(a huma.API) {
 	api.Register(a, huma.Operation{
 		OperationID: "revoke-api-token", Method: http.MethodDelete, Path: "/api-tokens/{id}",
 		Summary: "Revoke an API token, or delete a revoked one", Tags: tags,
-		Description: "The token stops working and stays in the list, marked as revoked. Called for a token that is already revoked, it removes the token from the list for good.",
+		Description: "The token stops working and stays in the list, marked as revoked; repeating the call changes nothing. With purge=true a token that is already revoked is removed from the list for good.",
 	}, revokeApiToken)
 }
 
@@ -117,7 +117,12 @@ func newAPIToken(db *gorm.DB, userID uint, name string) (*ApiTokenCreated, *appe
 	}, nil
 }
 
-func revokeApiToken(ctx context.Context, in *idInput) (*out[MessageBody], error) {
+type revokeApiTokenInput struct {
+	ID    uint `path:"id" minimum:"1"`
+	Purge bool `query:"purge" doc:"Remove a revoked token from the list for good. Refused for a token that still works"`
+}
+
+func revokeApiToken(ctx context.Context, in *revokeApiTokenInput) (*out[MessageBody], error) {
 	r, err := requestOf(ctx)
 	if err != nil {
 		return nil, err
@@ -126,12 +131,19 @@ func revokeApiToken(ctx context.Context, in *idInput) (*out[MessageBody], error)
 	if appErr != nil {
 		return nil, appErr
 	}
-	if token.RevokedAt != nil {
+	if in.Purge {
+		// Deleting is asked for by name, so that repeating a revoke stays harmless.
+		if token.RevokedAt == nil {
+			return nil, apperrors.ErrConflict("Revoke the token before deleting it")
+		}
 		// Not a soft delete: the row has no use left, and nothing should keep the hash.
 		if err := r.db.Unscoped().Delete(&token).Error; err != nil {
 			return nil, apperrors.ErrDatabase("delete").WithError(err)
 		}
 		return respond(MessageBody{Message: "Token deleted successfully"}), nil
+	}
+	if token.RevokedAt != nil {
+		return respond(MessageBody{Message: "Token revoked successfully"}), nil
 	}
 	if err := r.db.Model(&token).Update("revoked_at", r.clock().Now()).Error; err != nil {
 		return nil, apperrors.ErrDatabase("update").WithError(err)
