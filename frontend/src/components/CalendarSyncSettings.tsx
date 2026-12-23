@@ -271,20 +271,18 @@ export default function CalendarSyncSettings() {
                     secondaryAction={
                       <Stack direction="row" spacing={0.5}>
                         <Tooltip title={t('settings.calendarSync.syncNow')}>
-                          <span>
-                            <IconButton
-                              size="small"
-                              onClick={() => handleSync(cal)}
-                              disabled={!!syncing[cal.id]}
-                              aria-label={t('settings.calendarSync.syncNow')}
-                            >
-                              {syncing[cal.id] ? (
-                                <CircularProgress size={18} />
-                              ) : (
-                                <SyncIcon fontSize="small" />
-                              )}
-                            </IconButton>
-                          </span>
+                          <IconButton
+                            size="small"
+                            onClick={() => handleSync(cal)}
+                            disabled={!!syncing[cal.id]}
+                            aria-label={t('settings.calendarSync.syncNow')}
+                          >
+                            {syncing[cal.id] ? (
+                              <CircularProgress size={18} />
+                            ) : (
+                              <SyncIcon fontSize="small" />
+                            )}
+                          </IconButton>
                         </Tooltip>
                         <IconButton size="small" onClick={() => openEdit(cal)} aria-label={t('common.edit')}>
                           <EditIcon fontSize="small" />

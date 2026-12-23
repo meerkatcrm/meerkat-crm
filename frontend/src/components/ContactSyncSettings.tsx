@@ -339,22 +339,20 @@ export default function ContactSyncSettings() {
                 </Box>
                 <Stack direction="row" spacing={0.5}>
                   <Tooltip title={t('settings.contactSync.syncNow')}>
-                    <span>
-                      <Button
-                        size="small"
-                        onClick={handleSync}
-                        disabled={syncing || syncRunning}
-                        startIcon={
-                          syncing || syncRunning ? (
-                            <CircularProgress size={16} />
-                          ) : (
-                            <SyncIcon fontSize="small" />
-                          )
-                        }
-                      >
-                        {t('settings.contactSync.syncNow')}
-                      </Button>
-                    </span>
+                    <Button
+                      size="small"
+                      onClick={handleSync}
+                      disabled={syncing || syncRunning}
+                      startIcon={
+                        syncing || syncRunning ? (
+                          <CircularProgress size={16} />
+                        ) : (
+                          <SyncIcon fontSize="small" />
+                        )
+                      }
+                    >
+                      {t('settings.contactSync.syncNow')}
+                    </Button>
                   </Tooltip>
                   <Button size="small" onClick={openDialog} startIcon={<EditIcon fontSize="small" />}>
                     {t('common.edit')}

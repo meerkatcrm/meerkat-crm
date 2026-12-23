@@ -20,7 +20,15 @@ const alertOverride = {
   },
 } as const;
 
+// Shared by both themes: one keyboard focus ring on every button-like component, and
+// dialogs, menus and collapses that follow the system's reduced-motion setting.
+const accessibility = {
+  focusVisible: true,
+  motion: { reducedMotion: "system" },
+} as const;
+
 export const lightTheme = createTheme({
+  ...accessibility,
   palette: {
     mode: "light",
 
@@ -113,6 +121,7 @@ export const lightTheme = createTheme({
 });
 
 export const darkTheme = createTheme({
+  ...accessibility,
   palette: {
     mode: "dark",
 

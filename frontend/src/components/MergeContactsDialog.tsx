@@ -272,11 +272,9 @@ export default function MergeContactsDialog({
             }}>
               {renderContactCard(preview.target, 'keep')}
               <Tooltip title={t('contacts.merge.swap')}>
-                <span>
-                  <IconButton onClick={handleSwap} disabled={merging} aria-label={t('contacts.merge.swap')}>
-                    <SwapHorizIcon />
-                  </IconButton>
-                </span>
+                <IconButton onClick={handleSwap} disabled={merging} aria-label={t('contacts.merge.swap')}>
+                  <SwapHorizIcon />
+                </IconButton>
               </Tooltip>
               {renderContactCard(preview.source, 'remove')}
             </Stack>
