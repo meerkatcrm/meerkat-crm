@@ -30,7 +30,7 @@ func newImportSessionTestDB(t *testing.T) *gorm.DB {
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, db.AutoMigrate(
-		&models.User{}, &models.Contact{}, &models.Note{}, &models.EmploymentHistory{},
+		&models.User{}, &models.Contact{}, &models.Note{}, &models.EmploymentHistory{}, &models.LifeEvent{},
 		&models.Reminder{}, &models.Relationship{},
 	))
 	// Recreate the partial unique index the real migration adds, since

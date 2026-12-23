@@ -250,7 +250,6 @@
     "department": "Reparto",
     "jobTitle": "Posizione",
     "role": "Ruolo",
-    "anniversary": "Anniversario",
     "deceased": "Deceduto/a",
     "fieldType": "Tipo",
     "types": {
@@ -300,6 +299,8 @@
       "remindersCount_other": "{{count}} promemoria",
       "employmentHistoriesCount_one": "{{count}} impiego",
       "employmentHistoriesCount_other": "{{count}} impieghi",
+      "lifeEventsCount_one": "{{count}} evento della vita",
+      "lifeEventsCount_other": "{{count}} eventi della vita",
       "relationshipsCount_one": "{{count}} relazione",
       "relationshipsCount_other": "{{count}} relazioni",
       "deleteWarning": "{{name}} verrà eliminato dopo l’unione. L’operazione non può essere annullata.",
@@ -746,6 +747,7 @@
         "relationships": "Relazioni",
         "activities": "Attività",
         "notes": "Note",
+        "life_events": "Eventi della vita",
         "reminders": "Promemoria"
       },
       "existingHint": "\"Già presenti\" significa che nel tuo account esiste un contatto o una voce corrispondente; resta invariato. Foto profilo e immagini non fanno parte dell'esportazione.",
@@ -1218,6 +1220,29 @@
       "cat": "Gatto",
       "pet": "Animale domestico",
       "other": "Altro"
+    }
+  },
+  "lifeEvents": {
+    "add": "Aggiungi evento della vita",
+    "edit": "Modifica evento della vita",
+    "type": "Evento",
+    "customType": "Evento personalizzato...",
+    "customTypeLabel": "Inserisci un evento personalizzato",
+    "typeRequired": "L'evento è obbligatorio",
+    "date": "Data",
+    "note": "Nota",
+    "saveError": "Impossibile salvare l'evento della vita.",
+    "types": {
+      "anniversary": "Anniversario",
+      "first_met": "Primo incontro",
+      "engagement": "Fidanzamento",
+      "wedding": "Matrimonio",
+      "child_born": "Nascita di un figlio",
+      "graduation": "Laurea",
+      "new_job": "Nuovo lavoro",
+      "moved": "Trasloco",
+      "retirement": "Pensionamento",
+      "divorce": "Divorzio"
     }
   },
   "apiTokens": {

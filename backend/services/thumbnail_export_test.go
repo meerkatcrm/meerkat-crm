@@ -38,7 +38,7 @@ func thumbTestDB(t *testing.T) *gorm.DB {
 	require.NoError(t, err)
 	sqlDB, _ := db.DB()
 	sqlDB.SetMaxOpenConns(1)
-	require.NoError(t, db.AutoMigrate(&models.User{}, &models.Contact{}, &models.EmploymentHistory{}))
+	require.NoError(t, db.AutoMigrate(&models.User{}, &models.Contact{}, &models.EmploymentHistory{}, &models.LifeEvent{}))
 	return db
 }
 

@@ -250,7 +250,6 @@
     "department": "Department",
     "jobTitle": "Job Title",
     "role": "Role",
-    "anniversary": "Anniversary",
     "deceased": "Deceased",
     "fieldType": "Type",
     "types": {
@@ -300,6 +299,8 @@
       "remindersCount_other": "{{count}} reminders",
       "employmentHistoriesCount_one": "{{count}} job",
       "employmentHistoriesCount_other": "{{count}} jobs",
+      "lifeEventsCount_one": "{{count}} life event",
+      "lifeEventsCount_other": "{{count}} life events",
       "relationshipsCount_one": "{{count}} relationship",
       "relationshipsCount_other": "{{count}} relationships",
       "deleteWarning": "{{name}} will be deleted after the merge. This cannot be undone.",
@@ -746,6 +747,7 @@
         "relationships": "Relationships",
         "activities": "Activities",
         "notes": "Notes",
+        "life_events": "Life events",
         "reminders": "Reminders"
       },
       "existingHint": "\"Already there\" means a matching contact or entry exists in your account; it is left unchanged. Profile photos and images are not part of the export.",
@@ -1218,6 +1220,29 @@
       "cat": "Cat",
       "pet": "Pet",
       "other": "Other"
+    }
+  },
+  "lifeEvents": {
+    "add": "Add Life Event",
+    "edit": "Edit Life Event",
+    "type": "Event",
+    "customType": "Custom event...",
+    "customTypeLabel": "Enter custom event",
+    "typeRequired": "Event is required",
+    "date": "Date",
+    "note": "Note",
+    "saveError": "Could not save the life event.",
+    "types": {
+      "anniversary": "Anniversary",
+      "first_met": "First met",
+      "engagement": "Engagement",
+      "wedding": "Wedding",
+      "child_born": "Child born",
+      "graduation": "Graduation",
+      "new_job": "New job",
+      "moved": "Moved",
+      "retirement": "Retirement",
+      "divorce": "Divorce"
     }
   },
   "apiTokens": {

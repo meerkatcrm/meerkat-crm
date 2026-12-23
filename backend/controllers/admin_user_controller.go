@@ -281,6 +281,10 @@ func deleteUser(ctx context.Context, in *idInput) (*out[MessageBody], error) {
 			return err
 		}
 
+		if err := tx.Where("user_id = ?", userID).Delete(&models.LifeEvent{}).Error; err != nil {
+			return err
+		}
+
 		// Delete relationships
 		if err := tx.Where("user_id = ?", userID).Delete(&models.Relationship{}).Error; err != nil {
 			return err

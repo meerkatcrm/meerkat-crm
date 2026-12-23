@@ -116,7 +116,6 @@ type Contact struct {
 	URLs               []models.ContactURL     `json:"urls" nullable:"false"`
 	IMPPs              []models.ContactIMPP    `json:"impps" nullable:"false"`
 	Birthday           string                  `json:"birthday" doc:"YYYY-MM-DD, or --MM-DD when the year is unknown"`
-	Anniversary        string                  `json:"anniversary" doc:"Same format as birthday"`
 	IsDeceased         bool                    `json:"is_deceased"`
 	DeceasedDate       string                  `json:"deceased_date" doc:"YYYY-MM-DD"`
 	Photo              string                  `json:"photo" doc:"File name of the profile photo, empty when there is none. Served by GET /contacts/{id}/profile_picture."`
@@ -239,7 +238,7 @@ func toContact(c models.Contact) Contact {
 		Email: c.Email, Phone: c.Phone, Address: c.Address,
 		Emails: mapSlice(c.Emails, same), Phones: mapSlice(c.Phones, same), Addresses: mapSlice(c.Addresses, same),
 		URLs: mapSlice(c.URLs, same), IMPPs: mapSlice(c.IMPPs, same),
-		Birthday: c.Birthday, Anniversary: c.Anniversary, IsDeceased: c.IsDeceased, DeceasedDate: c.DeceasedDate,
+		Birthday: c.Birthday, IsDeceased: c.IsDeceased, DeceasedDate: c.DeceasedDate,
 		Photo: c.Photo, PhotoThumbnail: models.ThumbnailURL(c.ID, c.PhotoThumbnailFile), ImmichPersonID: c.ImmichPersonID,
 		HowWeMet: c.HowWeMet, FoodPreference: c.FoodPreference, WorkInformation: c.WorkInformation,
 		ContactInformation: c.ContactInformation, Note: c.Note,
@@ -298,7 +297,7 @@ var contactSelectableFields = []string{
 	"circles", "photo", "photo_thumbnail", "custom_fields", "archived",
 	"emails", "phones", "addresses", "urls", "impps",
 	"prefix", "middle_name", "suffix", "organization", "department",
-	"job_title", "role", "anniversary", "is_deceased", "deceased_date", "immich_person_id",
+	"job_title", "role", "is_deceased", "deceased_date", "immich_person_id",
 }
 
 // contactIncludes maps a value of ?includes= to the association it preloads and
@@ -339,7 +338,6 @@ func applyContactInput(contact *models.Contact, in *models.ContactInput) {
 	contact.Prefix = in.Prefix
 	contact.MiddleName = in.MiddleName
 	contact.Suffix = in.Suffix
-	contact.Anniversary = in.Anniversary
 	contact.IsDeceased = in.IsDeceased
 	contact.DeceasedDate = in.DeceasedDate
 }
@@ -355,7 +353,7 @@ func selectedContactFields(fields string) []string {
 	return selected
 }
 
-// checkContactDates refuses a new birthday or anniversary on a day that does not exist.
+// checkContactDates refuses a new birthday on a day that does not exist.
 // Only a value that differs from the stored one is
 // checked: every edit sends the stored dates back, and an import or a phone may have
 // stored one this would refuse, which must not block the contact's other fields.
@@ -364,9 +362,6 @@ func checkContactDates(in *models.ContactInput, stored models.Contact) error {
 		if err := checkBirthday(in.Birthday); err != nil {
 			return err
 		}
-	}
-	if in.Anniversary != "" && in.Anniversary != stored.Anniversary && !models.IsBirthday(in.Anniversary) {
-		return apperrors.ErrInvalidInput("anniversary", "is not a date that exists")
 	}
 	return nil
 }

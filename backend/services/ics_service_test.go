@@ -22,7 +22,7 @@ func setupICSTestDB(t *testing.T) *gorm.DB {
 	sqlDB, err := db.DB()
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
-	require.NoError(t, db.AutoMigrate(&models.User{}, &models.Contact{}, &models.Reminder{}, &models.EmploymentHistory{}))
+	require.NoError(t, db.AutoMigrate(&models.User{}, &models.Contact{}, &models.Reminder{}, &models.EmploymentHistory{}, &models.LifeEvent{}))
 	return db
 }
 

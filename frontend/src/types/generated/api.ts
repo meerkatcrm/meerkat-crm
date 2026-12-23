@@ -856,6 +856,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/contacts/{id}/life-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a contact's life events, latest first
+         * @description Events without a year come last.
+         */
+        get: operations["list-life-events"];
+        put?: never;
+        /** Add a life event to a contact */
+        post: operations["create-life-event"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/{id}/life-events/{eid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace a life event's fields */
+        put: operations["update-life-event"];
+        post?: never;
+        /** Delete a life event */
+        delete: operations["delete-life-event"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/contacts/{id}/merge": {
         parameters: {
             query?: never;
@@ -1141,7 +1180,7 @@ export interface paths {
         };
         /**
          * Download all of the account's data as one CSV file
-         * @description The file holds one section each for contacts, relationships, activities, notes and reminders (`=== CONTACTS ===` and so on). `POST /import` reads it back.
+         * @description The file holds one section each for contacts, relationships, activities, notes, life events and reminders (`=== CONTACTS ===` and so on). `POST /import` reads it back.
          */
         get: operations["export-data"];
         put?: never;
@@ -2237,8 +2276,6 @@ export interface components {
             /** @description The first of addresses, on one line */
             address: string;
             addresses: components["schemas"]["ContactAddress"][];
-            /** @description Same format as birthday */
-            anniversary: string;
             archived: boolean;
             /** @description YYYY-MM-DD, or --MM-DD when the year is unknown */
             birthday: string;
@@ -2298,7 +2335,6 @@ export interface components {
         ContactBody: {
             address?: string;
             addresses?: components["schemas"]["ContactAddress"][] | null;
-            anniversary?: string;
             birthday?: string;
             circles?: string[] | null;
             contact_information?: string;
@@ -2498,6 +2534,7 @@ export interface components {
             contacts: components["schemas"]["DataImportCount"];
             custom_fields_added: string[];
             dry_run: boolean;
+            life_events: components["schemas"]["DataImportCount"];
             /** Format: int64 */
             more_warnings: number;
             notes: components["schemas"]["DataImportCount"];
@@ -2874,6 +2911,32 @@ export interface components {
             language: string;
             message: string;
         };
+        LifeEvent: {
+            /** Format: int64 */
+            ID: number;
+            /** Format: int64 */
+            contact_id: number;
+            /** @description YYYY-MM-DD, or --MM-DD when the year is unknown */
+            date: string;
+            note: string;
+            /** @description What happened: Anniversary, Wedding, Graduation, or any other text */
+            type: string;
+        };
+        LifeEventBody: {
+            /** @description YYYY-MM-DD, or --MM-DD when the year is unknown */
+            date: string;
+            note?: string;
+            /** @description What happened: Anniversary, Wedding, Graduation, or any other text */
+            type: string;
+        } & {
+            [key: string]: unknown;
+        };
+        LifeEventList: {
+            life_events: components["schemas"]["LifeEvent"][];
+        };
+        LifeEventSaved: {
+            life_event: components["schemas"]["LifeEvent"];
+        };
         MCPBody: {
             mcp_enabled: boolean;
         } & {
@@ -2892,6 +2955,8 @@ export interface components {
             activities: number;
             /** Format: int64 */
             employment_histories: number;
+            /** Format: int64 */
+            life_events: number;
             /** Format: int64 */
             notes: number;
             /** Format: int64 */
@@ -5497,6 +5562,145 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IncomingRelationshipList"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-life-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LifeEventList"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "create-life-event": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The contact */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LifeEventBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LifeEventSaved"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-life-event": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The contact */
+                id: number;
+                /** @description The life event */
+                eid: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LifeEventBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LifeEventSaved"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "delete-life-event": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The contact */
+                id: number;
+                /** @description The life event */
+                eid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBody"];
                 };
             };
             /** @description Error */

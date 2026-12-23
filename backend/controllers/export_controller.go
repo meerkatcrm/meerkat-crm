@@ -32,7 +32,7 @@ func RegisterDataExportOperations(a huma.API) {
 	api.Register(a, huma.Operation{
 		OperationID: "export-data", Method: http.MethodGet, Path: "/export",
 		Summary: "Download all of the account's data as one CSV file", Tags: tags,
-		Description: "The file holds one section each for contacts, relationships, activities, notes and reminders " +
+		Description: "The file holds one section each for contacts, relationships, activities, notes, life events and reminders " +
 			"(`=== CONTACTS ===` and so on). `POST /import` reads it back.",
 		Responses: map[string]*huma.Response{"200": {
 			Description: "The CSV file, as an attachment",
@@ -109,6 +109,12 @@ func exportData(ctx context.Context, _ *struct{}) (*huma.StreamResponse, error) 
 		return nil, apperrors.ErrInternal("Failed to fetch reminders")
 	}
 
+	var lifeEvents []models.LifeEvent
+	if err := db.Where("user_id = ?", userID).Order("contact_id ASC, date ASC, id ASC").Find(&lifeEvents).Error; err != nil {
+		log.Error().Err(err).Msg("Failed to fetch life events for export")
+		return nil, apperrors.ErrInternal("Failed to fetch life events")
+	}
+
 	// Generate combined CSV content
 	var buf bytes.Buffer
 	writer := csv.NewWriter(&buf)
@@ -152,7 +158,6 @@ func exportData(ctx context.Context, _ *struct{}) (*huma.StreamResponse, error) 
 			contact.Department,
 			contact.JobTitle,
 			contact.Role,
-			contact.Anniversary,
 			strconv.FormatBool(contact.IsDeceased),
 			contact.DeceasedDate,
 			strconv.FormatBool(contact.Archived),
@@ -301,6 +306,28 @@ func exportData(ctx context.Context, _ *struct{}) (*huma.StreamResponse, error) 
 		}
 		if err := writer.Write(record); err != nil {
 			log.Error().Err(err).Msg("Failed to write note record")
+			return nil, apperrors.ErrInternal("Failed to generate export")
+		}
+	}
+	writer.Flush()
+
+	// Write life events section
+	buf.WriteString("\n=== LIFE EVENTS ===\n")
+	if err := writer.Write([]string{"ID", "Contact ID", "Contact Name", "Type", "Date", "Note"}); err != nil {
+		log.Error().Err(err).Msg("Failed to write life event headers")
+		return nil, apperrors.ErrInternal("Failed to generate export")
+	}
+	contactNames := make(map[uint]string, len(contacts))
+	for _, contact := range contacts {
+		contactNames[contact.ID] = fmt.Sprintf("%s %s", contact.Firstname, contact.Lastname)
+	}
+	for _, event := range lifeEvents {
+		record := []string{
+			fmt.Sprintf("%d", event.ID), fmt.Sprintf("%d", event.ContactID), contactNames[event.ContactID],
+			event.Type, event.Date, event.Note,
+		}
+		if err := writer.Write(record); err != nil {
+			log.Error().Err(err).Msg("Failed to write life event record")
 			return nil, apperrors.ErrInternal("Failed to generate export")
 		}
 	}

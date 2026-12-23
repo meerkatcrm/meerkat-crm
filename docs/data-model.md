@@ -57,6 +57,14 @@ When a reminder is due, you can complete or skip it. The difference is that sele
 Relationships let you map connections between contacts. You can select a suggested relationship or enter your own title. 
 Relationships can either link to an existing contact or you can enter details manually without creating a dedicated contact. Relationships are shown both on the outgoing contact ("Sister: Eva") as well as on the incoming contact detail page ("Sister of Jon").
 
+## Life Events
+
+Life events are the special dates in a contact's life: an anniversary, a wedding, a graduation, a move. Add one with **Add Life Event** on the contact's **Timeline** tab: pick an event from the list or choose *Custom event* and type your own, and give it a date. The year is optional, and a note can say more.
+
+Life events are shown on the timeline between the notes and activities, by their date; events without a year come last. Click the pencil on an event to change or delete it.
+
+There is no separate Anniversary field: an anniversary is a life event. Anniversaries entered before life events existed were turned into *Anniversary* events. A vCard's `ANNIVERSARY` is kept with the contact and served back unchanged over CardDAV and in the vCard export, but it is not shown as a life event, and a life event is not written to the vCard.
+
 ## Employment History
 
 Each contact has an **Employment History** tab on its detail page listing past and current jobs. An entry holds an organization, department, job title and role (at least one of them is required), and optionally a start date, end date and notes. Dates can be partial: `YYYY`, `YYYY-MM` or `YYYY-MM-DD`. The end date must not be before the start date or in the future.

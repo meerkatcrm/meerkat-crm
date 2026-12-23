@@ -57,8 +57,6 @@ type ContactInput struct {
 	JobTitle     string `json:"job_title,omitempty" validate:"max=200"`
 	Role         string `json:"role,omitempty" validate:"max=200"`
 
-	Anniversary string `json:"anniversary,omitempty" validate:"omitempty,birthday"`
-
 	IsDeceased   bool   `json:"is_deceased,omitempty"`
 	DeceasedDate string `json:"deceased_date,omitempty" validate:"omitempty,deceased_date"`
 }

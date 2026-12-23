@@ -167,13 +167,6 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 		card.SetValue(vcard.FieldBirthday, contact.Birthday)
 	}
 
-	// ANNIVERSARY, a vCard 4.0 property. A yearless one stays "--MM-DD", unlike BDAY
-	// above: Apple's parser ignores ANNIVERSARY altogether, so it cannot misread it,
-	// and the 4.0 clients that do read it understand the 4.0 form.
-	if models.IsBirthday(contact.Anniversary) { // as for BDAY, not one on a day that does not exist
-		card.SetValue(vcard.FieldAnniversary, contact.Anniversary)
-	}
-
 	// DEATHDATE (RFC 6474). Export only: the common clients have no field for it and
 	// drop it on save, so a card without it says nothing about the contact.
 	// As for BDAY, not one on a day that does not exist.
@@ -181,7 +174,7 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 		card.SetValue(fieldDeathDate, contact.DeceasedDate)
 	}
 
-	// GENDER is vCard 4.0, like ANNIVERSARY above; 3.0 clients ignore it. Without
+	// GENDER is vCard 4.0; 3.0 clients ignore it. Without
 	// it a two-way sync would strip the value from the remote on the next push.
 	if contact.Gender != "" {
 		card.SetGender(mapGenderToVCard(contact.Gender))
@@ -465,13 +458,6 @@ func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact,
 		contact.Role = role
 	}
 
-	// ANNIVERSARY. A value that is not a date keeps the stored anniversary, as a
-	// missing one does (see clearVCardOwnedFields); a bad BDAY clears the birthday,
-	// as a missing BDAY does (but for a stored one that is no date: clearVCardOwnedFields).
-	if anniv := normalizeBirthday(card.Get(vcard.FieldAnniversary)); anniv != "" {
-		contact.Anniversary = anniv
-	}
-
 	// NOTE
 	contact.Note = noteFromCard(card)
 
@@ -498,8 +484,8 @@ func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact,
 // or birthday the client removed is simply absent, and keeping the stored value
 // would serve it straight back (and, with two-way sync, push it to the server).
 //
-// Left alone on purpose: circles, gender, pronouns and anniversary. Common clients (iOS,
-// Android) have no field for CATEGORIES, GENDER, PRONOUNS or ANNIVERSARY and may drop them
+// Left alone on purpose: circles, gender and pronouns. Common clients (iOS,
+// Android) have no field for CATEGORIES, GENDER or PRONOUNS and may drop them
 // on save, which must not empty what is core Meerkat data. Names are always
 // present (N or FN) and are overwritten below.
 func clearVCardOwnedFields(contact *models.Contact) {
@@ -1094,7 +1080,7 @@ const appleOmitYear = "1604"
 // without a year: YYYY-MM-DD, YYYYMMDD, --MM-DD, --MMDD. A time part is ignored.
 var vcardDateRe = regexp.MustCompile(`^(\d{4}|--)-?(0[1-9]|1[0-2])-?(0[1-9]|[12]\d|3[01])(T|$)`)
 
-// normalizeBirthday converts a BDAY or ANNIVERSARY field to the stored format,
+// normalizeBirthday converts a BDAY field to the stored format,
 // YYYY-MM-DD or --MM-DD. A value that is not a date yields "" rather than being
 // stored as is. The year is dropped when the client flags it with
 // X-APPLE-OMIT-YEAR, and for 1604 even without the flag, as Apple clients do,
@@ -1144,7 +1130,6 @@ func mappedVCardFields() map[string]bool {
 		vcard.FieldIMPP:          true,
 		vcard.FieldTitle:         true,
 		vcard.FieldRole:          true,
-		vcard.FieldAnniversary:   true,
 		fieldDeathDate:           true,
 		vcard.FieldNote:          true,
 		fieldABLabel:             true,

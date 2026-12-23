@@ -11,7 +11,7 @@ import (
 
 func TestDeleteContactCascade(t *testing.T) {
 	db := setupTestDB(t)
-	if err := db.AutoMigrate(&Reminder{}, &ReminderCompletion{}, &Note{}, &Relationship{}, &Activity{}, &User{}, &ContactDuplicateDismissal{}); err != nil {
+	if err := db.AutoMigrate(&LifeEvent{}, &Reminder{}, &ReminderCompletion{}, &Note{}, &Relationship{}, &Activity{}, &User{}, &ContactDuplicateDismissal{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 
@@ -159,7 +159,7 @@ func TestDeleteContactCascade(t *testing.T) {
 // Two linked contacts are both deleted; restoring one must not link it to the other in the trash.
 func TestRestoredRelationshipDoesNotPointIntoTheTrash(t *testing.T) {
 	db := setupTestDB(t)
-	if err := db.AutoMigrate(&Reminder{}, &Note{}, &Relationship{}, &User{}); err != nil {
+	if err := db.AutoMigrate(&LifeEvent{}, &Reminder{}, &Note{}, &Relationship{}, &User{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	ada := Contact{UserID: 1, Firstname: "Ada"}
@@ -191,7 +191,7 @@ func TestRestoredRelationshipDoesNotPointIntoTheTrash(t *testing.T) {
 
 func TestRestoreContactCascadeReplacesAReleasedVCardUID(t *testing.T) {
 	db := setupTestDB(t)
-	if err := db.AutoMigrate(&Reminder{}, &Note{}, &Relationship{}); err != nil {
+	if err := db.AutoMigrate(&LifeEvent{}, &Reminder{}, &Note{}, &Relationship{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	old := Contact{UserID: 1, Firstname: "Old", VCardUID: "uid-1"}

@@ -250,7 +250,6 @@
     "department": "Département",
     "jobTitle": "Poste",
     "role": "Rôle",
-    "anniversary": "Anniversaire de mariage",
     "deceased": "Décédé(e)",
     "fieldType": "Type",
     "types": {
@@ -300,6 +299,8 @@
       "remindersCount_other": "{{count}} rappels",
       "employmentHistoriesCount_one": "{{count}} emploi",
       "employmentHistoriesCount_other": "{{count}} emplois",
+      "lifeEventsCount_one": "{{count}} événement de vie",
+      "lifeEventsCount_other": "{{count}} événements de vie",
       "relationshipsCount_one": "{{count}} relation",
       "relationshipsCount_other": "{{count}} relations",
       "deleteWarning": "{{name}} sera supprimé après la fusion. Cette action est irréversible.",
@@ -746,6 +747,7 @@
         "relationships": "Relations",
         "activities": "Activités",
         "notes": "Notes",
+        "life_events": "Événements de vie",
         "reminders": "Rappels"
       },
       "existingHint": "« Déjà présents » signifie qu'un contact ou une entrée correspondante existe dans votre compte ; il reste inchangé. Les photos de profil et les images ne font pas partie de l'export.",
@@ -1218,6 +1220,29 @@
       "cat": "Chat",
       "pet": "Animal",
       "other": "Autre"
+    }
+  },
+  "lifeEvents": {
+    "add": "Ajouter un événement de vie",
+    "edit": "Modifier l'événement de vie",
+    "type": "Événement",
+    "customType": "Événement personnalisé...",
+    "customTypeLabel": "Saisir un événement personnalisé",
+    "typeRequired": "L'événement est requis",
+    "date": "Date",
+    "note": "Note",
+    "saveError": "Impossible d'enregistrer l'événement de vie.",
+    "types": {
+      "anniversary": "Anniversaire de mariage",
+      "first_met": "Première rencontre",
+      "engagement": "Fiançailles",
+      "wedding": "Mariage",
+      "child_born": "Naissance d'un enfant",
+      "graduation": "Diplôme",
+      "new_job": "Nouvel emploi",
+      "moved": "Déménagement",
+      "retirement": "Retraite",
+      "divorce": "Divorce"
     }
   },
   "apiTokens": {

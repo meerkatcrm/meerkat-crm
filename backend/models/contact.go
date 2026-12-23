@@ -117,11 +117,8 @@ type Contact struct {
 	JobTitle     string `gorm:"type:text" json:"job_title" validate:"max=200"`
 	Role         string `gorm:"type:text" json:"role" validate:"max=200"`
 
-	// Anniversary date (vCard X-ANNIVERSARY), same format as Birthday
-	Anniversary string `json:"anniversary" validate:"omitempty,birthday"`
-
 	// Deceased status. DeceasedDate is a full YYYY-MM-DD date only (unlike
-	// Birthday/Anniversary, no --MM-DD year-unknown variant is supported).
+	// Birthday, no --MM-DD year-unknown variant is supported).
 	IsDeceased   bool   `gorm:"default:false" json:"is_deceased"`
 	DeceasedDate string `json:"deceased_date" validate:"omitempty,deceased_date"`
 

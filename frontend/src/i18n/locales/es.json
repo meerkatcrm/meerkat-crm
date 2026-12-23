@@ -250,7 +250,6 @@
     "department": "Departamento",
     "jobTitle": "Cargo",
     "role": "Rol",
-    "anniversary": "Aniversario",
     "deceased": "Fallecido/a",
     "fieldType": "Tipo",
     "types": {
@@ -300,6 +299,8 @@
       "remindersCount_other": "{{count}} recordatorios",
       "employmentHistoriesCount_one": "{{count}} empleo",
       "employmentHistoriesCount_other": "{{count}} empleos",
+      "lifeEventsCount_one": "{{count}} evento de vida",
+      "lifeEventsCount_other": "{{count}} eventos de vida",
       "relationshipsCount_one": "{{count}} relación",
       "relationshipsCount_other": "{{count}} relaciones",
       "deleteWarning": "{{name}} se eliminará tras la fusión. Esta acción no se puede deshacer.",
@@ -746,6 +747,7 @@
         "relationships": "Relaciones",
         "activities": "Actividades",
         "notes": "Notas",
+        "life_events": "Eventos de vida",
         "reminders": "Recordatorios"
       },
       "existingHint": "\"Ya existentes\" significa que hay un contacto o entrada coincidente en tu cuenta; se deja sin cambios. Las fotos de perfil y las imágenes no forman parte de la exportación.",
@@ -1218,6 +1220,29 @@
       "cat": "Gato",
       "pet": "Mascota",
       "other": "Otro"
+    }
+  },
+  "lifeEvents": {
+    "add": "Añadir evento de vida",
+    "edit": "Editar evento de vida",
+    "type": "Evento",
+    "customType": "Evento personalizado...",
+    "customTypeLabel": "Introduce un evento personalizado",
+    "typeRequired": "El evento es obligatorio",
+    "date": "Fecha",
+    "note": "Nota",
+    "saveError": "No se pudo guardar el evento de vida.",
+    "types": {
+      "anniversary": "Aniversario",
+      "first_met": "Primer encuentro",
+      "engagement": "Compromiso",
+      "wedding": "Boda",
+      "child_born": "Nacimiento de un hijo",
+      "graduation": "Graduación",
+      "new_job": "Nuevo trabajo",
+      "moved": "Mudanza",
+      "retirement": "Jubilación",
+      "divorce": "Divorcio"
     }
   },
   "apiTokens": {

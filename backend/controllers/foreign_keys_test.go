@@ -63,7 +63,7 @@ func TestDeletePathsWithForeignKeysEnforced(t *testing.T) {
 	for _, model := range []any{
 		&models.User{}, &models.ApiToken{}, &models.Webhook{}, &models.CalendarSubscription{},
 		&models.CalendarEventLink{}, &models.CardDAVConnection{}, &models.CardDAVContactLink{},
-		&models.CardDAVSync{}, &models.ReminderCompletion{}, &models.EmploymentHistory{},
+		&models.CardDAVSync{}, &models.ReminderCompletion{}, &models.EmploymentHistory{}, &models.LifeEvent{},
 		&models.ContactDuplicateDismissal{},
 	} {
 		column := "user_id"
