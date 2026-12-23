@@ -51,6 +51,9 @@ type GiftBody struct {
 }
 
 func (b *GiftBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {
+	// Trimmed first, so a title of spaces is refused as a missing one.
+	b.Title = strings.TrimSpace(b.Title)
+	b.URL = strings.TrimSpace(b.URL)
 	return api.ValidateBody(prefix, b)
 }
 
@@ -90,9 +93,9 @@ type idGiftBodyInput struct {
 }
 
 func applyGiftBody(gift *models.Gift, body *GiftBody) {
-	gift.Title = strings.TrimSpace(body.Title)
+	gift.Title = body.Title
 	gift.Description = body.Description
-	gift.URL = strings.TrimSpace(body.URL)
+	gift.URL = body.URL
 	gift.Status = body.Status
 	gift.Date = body.Date
 }

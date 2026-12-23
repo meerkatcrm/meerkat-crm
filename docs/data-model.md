@@ -61,7 +61,7 @@ Relationships can either link to an existing contact or you can enter details ma
 
 Each contact has a **Gifts** tab on its detail page. A gift is one of three things: an **idea** for something to give, a gift you have **given**, or a gift you **received** from the contact. It has a title and, optionally, notes, a link (to a shop page, for example) and a date. The date can be partial: `YYYY`, `YYYY-MM` or `YYYY-MM-DD`.
 
-A gift can belong to several contacts, like an activity: a present for a couple shows on both of their pages, and each names the other. It needs at least one contact. **Mark as given** turns an idea into a given gift, dated today unless the idea already had a date.
+A gift can belong to several contacts, like an activity: a present for a couple shows on both of their pages, and each names the other. It needs at least one contact. **Mark as given** turns an idea into a given gift, dated the day it was planned for if that day has come, otherwise today.
 
 Merging contacts moves the source's gifts to the target. A contact in the trash keeps its gifts and gets them back on restore; deleting it for good also deletes the gifts that were for no one else. Gifts are not part of the data export.
 

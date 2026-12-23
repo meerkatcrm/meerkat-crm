@@ -79,6 +79,7 @@ func TestGiftIsRefusedWithoutContactOrWithBadInput(t *testing.T) {
 		"no contact":        {"title": "Book", "status": "idea", "contact_ids": []uint{}},
 		"unknown status":    {"title": "Book", "status": "wished", "contact_ids": []uint{anna.ID}},
 		"no title":          {"title": "", "status": "idea", "contact_ids": []uint{anna.ID}},
+		"title of spaces":   {"title": "   ", "status": "idea", "contact_ids": []uint{anna.ID}},
 		"bad date":          {"title": "Book", "status": "given", "date": "last year", "contact_ids": []uint{anna.ID}},
 		"script as link":    {"title": "Book", "status": "idea", "url": "javascript:alert(1)", "contact_ids": []uint{anna.ID}},
 		"another's contact": {"title": "Book", "status": "idea", "contact_ids": []uint{anna.ID, stranger.ID}},

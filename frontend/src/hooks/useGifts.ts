@@ -53,10 +53,15 @@ export function useGifts(contactId: string | undefined, notifier?: ErrorNotifier
     }
   };
 
-  /** An idea that was given: today, unless the idea already names its day. */
+  /**
+   * An idea that was given: on the day it was planned for when that is a full day that
+   * has come, else today. A planned month, year or later day is not when it was given.
+   */
   const handleMarkGiftGiven = async (gift: Gift) => {
+    const today = todayISO();
+    const date = gift.date.length === today.length && gift.date <= today ? gift.date : today;
     try {
-      await updateGift(gift.ID, { ...giftBody(gift), status: 'given', date: gift.date || todayISO() });
+      await updateGift(gift.ID, { ...giftBody(gift), status: 'given', date });
       await refreshGifts();
     } catch (err) {
       handleError(err, { operation: 'updating gift' }, notifier);
