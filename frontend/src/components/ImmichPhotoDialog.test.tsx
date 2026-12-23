@@ -25,14 +25,18 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function renderDialog(props: { from?: string; to?: string; contactId?: number }) {
-  render(
+function dialog(props: { open: boolean; from?: string; to?: string; contactId?: number }) {
+  return (
     <I18nextProvider i18n={i18n}>
       <DateFormatProvider>
-        <ImmichPhotoDialog open onClose={onClose} onPick={onPick} {...props} />
+        <ImmichPhotoDialog onClose={onClose} onPick={onPick} {...props} />
       </DateFormatProvider>
     </I18nextProvider>
   );
+}
+
+function renderDialog(props: { from?: string; to?: string; contactId?: number }) {
+  render(dialog({ open: true, ...props }));
 }
 
 test('lists the photos of the day first, and a chosen one is handed over as a file', async () => {
@@ -93,4 +97,24 @@ test('an answer that arrives after the filter changed is dropped', async () => {
   answerMore({ photos: [photo('b')], next_page: 0, unlinked: false });
   await waitFor(() => expect(screen.queryByRole('progressbar')).toBeNull());
   expect(screen.queryByRole('button', { name: 'b.jpg' })).toBeNull();
+});
+
+test('a photo that arrives after the dialog was closed is not attached', async () => {
+  api.getImmichPhotos.mockResolvedValue({ photos: [photo('a')], next_page: 0, unlinked: false });
+  let answer: (file: File) => void = () => {};
+  api.fetchImmichPhoto.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  const { rerender } = render(dialog({ open: true }));
+  fireEvent.click(await screen.findByRole('button', { name: 'a.jpg' }));
+
+  rerender(dialog({ open: false }));
+  answer(new File(['x'], 'a.jpg'));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(onPick).not.toHaveBeenCalled();
+});
+
+test('an empty page with more to come offers to load more, not that there are no photos', async () => {
+  api.getImmichPhotos.mockResolvedValue({ photos: [], next_page: 6, unlinked: false });
+  renderDialog({ from: '2024-05-02' });
+  expect(await screen.findByRole('button', { name: 'Load more' })).toBeInTheDocument();
+  expect(screen.queryByText('No photos found.')).toBeNull();
 });

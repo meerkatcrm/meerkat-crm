@@ -127,10 +127,11 @@ func listImmichPhotos(ctx context.Context, in *immichPhotosInput) (*out[ImmichPh
 }
 
 // immichPhotoError is immichError for the photos: a key that works for the people
-// and is refused here lacks a permission.
+// and is refused here lacks a permission. Immich answers a key it no longer knows
+// the same way, so the message names the permissions as what the key needs.
 func immichPhotoError(r request, err error) error {
 	if errors.Is(err, immich.ErrUnauthorized) {
-		return apperrors.ErrExternal("Immich", "the API key may not read photos - give it the asset.read and asset.view permissions")
+		return apperrors.ErrExternal("Immich", "the API key was refused for the photos - it needs the asset.read and asset.view permissions")
 	}
 	return immichError(r, err)
 }

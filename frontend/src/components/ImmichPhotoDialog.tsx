@@ -84,16 +84,21 @@ export default function ImmichPhotoDialog({ open, onClose, onPick, from, to, con
     return drop;
   }, [open, load, drop]);
 
+  // Counted like a page: a photo that arrives after the dialog was closed or the
+  // filter changed is not attached.
   const pick = async (photo: ImmichPhoto) => {
+    const request = ++latest.current;
     setLoading(true);
     setError('');
     try {
-      onPick(await fetchImmichPhoto(photo));
+      const file = await fetchImmichPhoto(photo);
+      if (request !== latest.current) return;
+      onPick(file);
       onClose();
     } catch (err) {
-      setError(getErrorMessage(err));
+      if (request === latest.current) setError(getErrorMessage(err));
     } finally {
-      setLoading(false);
+      if (request === latest.current) setLoading(false);
     }
   };
 
@@ -148,7 +153,7 @@ export default function ImmichPhotoDialog({ open, onClose, onPick, from, to, con
           ))}
         </Box>
         {loading && <CircularProgress size={24} sx={{ display: 'block', mt: 1.5 }} />}
-        {!loading && !error && photos.length === 0 && (
+        {!loading && !error && photos.length === 0 && nextPage === 0 && (
           <Typography variant="body2" color="text.secondary">
             {t(unlinked ? 'immich.photos.unlinked' : 'immich.photos.none')}
           </Typography>

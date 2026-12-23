@@ -281,7 +281,8 @@ func (c *Client) WebURL(ctx context.Context) string {
 type Asset struct {
 	ID       string `json:"id"`
 	FileName string `json:"originalFileName"`
-	// TakenAt is when the photo was taken, as the camera's clock showed it.
+	// TakenAt is when the photo was taken, as the camera's clock showed it. Should a
+	// server leave that out, it is the UTC time the photo was taken at.
 	TakenAt time.Time `json:"-"`
 }
 
