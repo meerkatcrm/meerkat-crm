@@ -1,5 +1,5 @@
 // Package immich is a client for the few Immich API calls Meerkat needs: the named
-// people, their face thumbnails and their birthdays.
+// people, their face thumbnails and their birthdays, and the photos.
 package immich
 
 import (
@@ -275,4 +275,98 @@ func (c *Client) WebURL(ctx context.Context) string {
 		}
 	}
 	return c.baseURL.String()
+}
+
+// Asset is a photo on the Immich server.
+type Asset struct {
+	ID       string `json:"id"`
+	FileName string `json:"originalFileName"`
+	// TakenAt is when the photo was taken, as the camera's clock showed it. Should a
+	// server leave that out, it is the UTC time the photo was taken at, and the day
+	// of a photo taken around midnight may then be the one before or after. Zero
+	// when the server tells neither.
+	TakenAt time.Time `json:"-"`
+}
+
+func (a *Asset) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		ID            string `json:"id"`
+		FileName      string `json:"originalFileName"`
+		LocalDateTime string `json:"localDateTime"`
+		FileCreatedAt string `json:"fileCreatedAt"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	a.ID, a.FileName, a.TakenAt = raw.ID, raw.FileName, assetTime(raw.LocalDateTime)
+	if a.TakenAt.IsZero() {
+		a.TakenAt = assetTime(raw.FileCreatedAt)
+	}
+	return nil
+}
+
+// assetTime reads a time with or without an offset, and is the zero time for anything
+// else: one photo with a time that cannot be read must not cost the whole answer.
+func assetTime(value string) time.Time {
+	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04:05"} {
+		if t, err := time.Parse(layout, value); err == nil {
+			return t
+		}
+	}
+	return time.Time{}
+}
+
+// AssetQuery narrows a search for photos. Zero fields do not narrow it.
+type AssetQuery struct {
+	// TakenAfter and TakenBefore are instants; Immich compares them with the UTC
+	// time of the photo, not with the camera's clock.
+	TakenAfter, TakenBefore time.Time
+	// PersonID keeps the photos the person is in.
+	PersonID string
+	Page     int
+	Size     int
+}
+
+// Assets searches the photos, newest first, and tells whether there is a next page.
+// The key needs the asset.read permission.
+//
+// The fields sent are the ones every server version reads: version 3.2 has newer
+// spellings of them (filter, cursor) and keeps these.
+func (c *Client) Assets(ctx context.Context, q AssetQuery) (assets []Asset, more bool, err error) {
+	body := map[string]any{"type": "IMAGE", "order": "desc", "page": max(q.Page, 1), "size": q.Size}
+	if !q.TakenAfter.IsZero() {
+		body["takenAfter"] = q.TakenAfter.UTC().Format(time.RFC3339)
+	}
+	if !q.TakenBefore.IsZero() {
+		body["takenBefore"] = q.TakenBefore.UTC().Format(time.RFC3339)
+	}
+	if q.PersonID != "" {
+		if !ValidID(q.PersonID) {
+			return nil, false, ErrNotFound
+		}
+		body["personIds"] = []string{q.PersonID}
+	}
+	var result struct {
+		Assets struct {
+			Items    []Asset `json:"items"`
+			NextPage *string `json:"nextPage"`
+		} `json:"assets"`
+	}
+	if err := c.json(ctx, http.MethodPost, "/search/metadata", nil, body, &result); err != nil {
+		return nil, false, err
+	}
+	return result.Assets.Items, result.Assets.NextPage != nil && *result.Assets.NextPage != "", nil
+}
+
+// AssetImage returns a photo scaled down by Immich and its media type: the small
+// thumbnail, or with preview the large one. The key needs the asset.view permission.
+func (c *Client) AssetImage(ctx context.Context, id string, preview bool) ([]byte, string, error) {
+	if !ValidID(id) {
+		return nil, "", ErrNotFound
+	}
+	size := "thumbnail"
+	if preview {
+		size = "preview"
+	}
+	return c.do(ctx, http.MethodGet, "/assets/"+id+"/thumbnail", url.Values{"size": {size}}, nil)
 }

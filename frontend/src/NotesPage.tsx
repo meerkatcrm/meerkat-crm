@@ -134,6 +134,7 @@ const NotesPage: React.FC = () => {
       noteContent: note.content || '',
       noteDate: note.date ? formatDate(note.date) : '',
       itemId: note.ID,
+      contactId: note.contact_id ?? undefined,
       image: note.image,
     });
   };

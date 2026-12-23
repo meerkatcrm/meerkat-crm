@@ -239,7 +239,7 @@ export default function AddActivityDialog({
             onLoadingChange={setLoadingCircle}
           />
 
-          <ImageAttachmentField type="activities" value={image} onChange={setImage} />
+          <ImageAttachmentField type="activities" value={image} onChange={setImage} date={date} endDate={endDate} />
         </Box>
       </DialogContent>
       <DialogActions>

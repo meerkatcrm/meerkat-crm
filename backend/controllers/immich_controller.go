@@ -20,8 +20,8 @@ import (
 )
 
 // RegisterImmichOperations adds the operations on the caller's connection to an
-// Immich server, and on the Immich person a contact is linked to, to a, the
-// authenticated API.
+// Immich server, on the Immich person a contact is linked to and on the photos, to
+// a, the authenticated API.
 func RegisterImmichOperations(a huma.API) {
 	tags := []string{"immich"}
 	api.Register(a, huma.Operation{
@@ -33,7 +33,7 @@ func RegisterImmichOperations(a huma.API) {
 		OperationID: "save-immich-connection", Method: http.MethodPut, Path: "/immich/connection",
 		Summary: "Set up or change the Immich connection", Tags: tags,
 		Description: "The server is asked for a person first, so a wrong address or key is refused. " +
-			"The key needs the person.read permission, and person.update to write birthdays. Refused in demo mode, and with 409 while a sync runs.",
+			"The key needs the person.read permission, person.update to write birthdays, and asset.read and asset.view for the photos. Refused in demo mode, and with 409 while a sync runs.",
 	}, saveImmichConnection)
 	api.Register(a, huma.Operation{
 		OperationID: "delete-immich-connection", Method: http.MethodDelete, Path: "/immich/connection",
@@ -71,6 +71,7 @@ func RegisterImmichOperations(a huma.API) {
 		Summary: "Remove a contact's link to an Immich person", Tags: tags,
 		Description: "The contact keeps its photo and birthday.",
 	}, unlinkContactImmichPerson)
+	registerImmichPhotoOperations(a, tags)
 }
 
 // ImmichConnectionBody is the request body that sets up or changes the Immich connection.

@@ -551,7 +551,7 @@
     "description": "Connectez votre photothèque Immich. Les contacts sont liés par leur nom aux personnes qu'Immich reconnaît sur vos photos et reprennent leur portrait et leur date d'anniversaire lorsqu'ils n'en ont pas. Meerkat synchronise aussi de lui-même à intervalles réguliers.",
     "url": "URL du serveur",
     "apiKey": "Clé API",
-    "apiKeyHelp": "Créez-la dans Immich sous Paramètres du compte, Clés API. Elle a besoin de l'autorisation person.read. Pour la synchronisation facultative des anniversaires de Meerkat vers Immich, accordez-lui aussi person.update.",
+    "apiKeyHelp": "Créez-la dans Immich sous Paramètres du compte, Clés API. Elle a besoin de l'autorisation person.read. Pour la synchronisation facultative des anniversaires de Meerkat vers Immich, accordez-lui aussi person.update. Pour choisir des photos pour les notes et les activités, accordez-lui aussi asset.read et asset.view.",
     "changeKey": "Changer la clé API",
     "newApiKey": "Nouvelle clé API",
     "keyChanged": "Clé API mise à jour",
@@ -577,6 +577,15 @@
       "open": "Ouvrir dans Immich",
       "usePhoto": "Utiliser la photo d'Immich",
       "unlink": "Supprimer le lien"
+    },
+    "photos": {
+      "pick": "Choisir dans Immich",
+      "title": "Choisir une photo dans Immich",
+      "contact": "De ce contact",
+      "latest": "Les plus récentes",
+      "none": "Aucune photo trouvée.",
+      "unlinked": "Ce contact n'est lié à aucune personne Immich. Liez-le d'abord sur la page du contact.",
+      "more": "Charger plus"
     }
   },
   "search": {

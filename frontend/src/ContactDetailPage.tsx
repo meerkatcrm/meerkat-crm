@@ -1011,6 +1011,7 @@ function ContactDetail() {
         open={noteDialogOpen}
         onClose={() => setNoteDialogOpen(false)}
         onSave={handleSaveNote}
+        contactId={contact?.ID}
       />
       
       <AddActivityDialog

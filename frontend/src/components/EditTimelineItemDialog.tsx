@@ -35,6 +35,8 @@ export interface TimelineItemValues {
   activityContacts?: TimelineContact[];
   /** The edited note or activity, and its current image. */
   itemId?: number;
+  /** The contact an edited note is about. */
+  contactId?: number;
   image?: string;
   imageChange?: ImageChange;
 }
@@ -108,6 +110,8 @@ export default function EditTimelineItemDialog({
               image={values.image}
               value={values.imageChange}
               onChange={(imageChange) => onChange({ ...values, imageChange })}
+              date={values.noteDate}
+              contactId={values.contactId}
             />
           </Box>
         ) : (
@@ -179,6 +183,8 @@ export default function EditTimelineItemDialog({
               image={values.image}
               value={values.imageChange}
               onChange={(imageChange) => onChange({ ...values, imageChange })}
+              date={values.activityDate}
+              endDate={values.activityEndDate}
             />
           </Box>
         )}

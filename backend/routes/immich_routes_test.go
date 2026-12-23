@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -20,8 +21,9 @@ import (
 )
 
 const (
-	immichAda = "00000000-0000-4000-8000-00000000000a"
-	immichBob = "00000000-0000-4000-8000-00000000000b"
+	immichAda   = "00000000-0000-4000-8000-00000000000a"
+	immichBob   = "00000000-0000-4000-8000-00000000000b"
+	immichPhoto = "00000000-0000-4000-8000-0000000000f2"
 )
 
 // Immich through the real route table, against a server that knows two people and
@@ -30,6 +32,7 @@ func TestImmich(t *testing.T) {
 	var picture bytes.Buffer
 	require.NoError(t, png.Encode(&picture, image.NewRGBA(image.Rect(0, 0, 8, 8))))
 	immich := http.NewServeMux()
+	var photosRefused atomic.Bool // the key lacks the permissions for photos
 	immich.HandleFunc("GET /api/people", func(w http.ResponseWriter, _ *http.Request) {
 		w.Write([]byte(`{"people":[{"id":"` + immichAda + `","name":"Ada Lovelace","birthDate":"1815-12-10"},
 			{"id":"` + immichBob + `","name":"Bob Builder","birthDate":null},
@@ -43,12 +46,45 @@ func TestImmich(t *testing.T) {
 		w.Write([]byte(`{"id":"` + immichBob + `","name":"Bob Builder","birthDate":"1990-05-06"}`))
 	})
 	immich.HandleFunc("GET /api/people/{id}/thumbnail", func(w http.ResponseWriter, _ *http.Request) { w.Write(picture.Bytes()) })
+	// Three photos around the night of 2 May: by the camera's clock one each on the
+	// 1st, the 2nd and the 3rd. Ada is in the second only.
+	immich.HandleFunc("POST /api/search/metadata", func(w http.ResponseWriter, r *http.Request) {
+		var query struct {
+			PersonIDs []string `json:"personIds"`
+			Page      int      `json:"page"`
+		}
+		require.NoError(t, json.NewDecoder(r.Body).Decode(&query))
+		switch {
+		case len(query.PersonIDs) > 0:
+			assert.Equal(t, []string{immichAda}, query.PersonIDs)
+			w.Write([]byte(`{"assets":{"nextPage":null,"items":[{"id":"` + immichPhoto + `","originalFileName":"b.jpg","localDateTime":"2024-05-02T12:00:00.000Z"},
+				{"id":"00000000-0000-4000-8000-0000000000f4","originalFileName":"undated.jpg"}]}}`))
+		case query.Page == 1:
+			// Only a photo of the day before: the next page is read for the answer.
+			w.Write([]byte(`{"assets":{"nextPage":"2","items":[{"id":"00000000-0000-4000-8000-0000000000f1","originalFileName":"a.jpg","localDateTime":"2024-05-01T23:50:00.000Z","fileCreatedAt":"2024-05-02T06:50:00.000Z"}]}}`))
+		default:
+			w.Write([]byte(`{"assets":{"nextPage":null,"items":[
+				{"id":"` + immichPhoto + `","originalFileName":"b.jpg","localDateTime":"2024-05-02T12:00:00.000Z"},
+				{"id":"00000000-0000-4000-8000-0000000000f3","originalFileName":"c.jpg","localDateTime":"2024-05-03T00:10:00.000Z","fileCreatedAt":"2024-05-02T22:10:00.000Z"}]}}`))
+		}
+	})
+	immich.HandleFunc("GET /api/assets/{id}/thumbnail", func(w http.ResponseWriter, r *http.Request) {
+		if r.PathValue("id") != immichPhoto {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.Write(picture.Bytes())
+	})
 	immich.HandleFunc("GET /api/server/config", func(w http.ResponseWriter, _ *http.Request) {
 		w.Write([]byte(`{"externalDomain":"https://photos.example.com/"}`))
 	})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("x-api-key") != "good" && r.URL.Path != "/api/server/config" {
 			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		if photosRefused.Load() && !strings.HasPrefix(r.URL.Path, "/api/people") {
+			w.WriteHeader(http.StatusForbidden)
 			return
 		}
 		immich.ServeHTTP(w, r)
@@ -169,6 +205,62 @@ func TestImmich(t *testing.T) {
 	require.Equal(t, http.StatusOK, thumbnail.Code)
 	assert.Equal(t, "image/jpeg", thumbnail.Header().Get("Content-Type"), "re-encoded, not passed on")
 	assert.Equal(t, http.StatusBadRequest, call("a", http.MethodGet, "/immich/thumbnail?person_id=1%2F..%2Fx", nil, nil))
+
+	// The photos of a day, of the person a contact is linked to, and one of them.
+	var photos struct {
+		Photos []struct {
+			ID      string `json:"id"`
+			TakenOn string `json:"taken_on"`
+		} `json:"photos"`
+		NextPage int  `json:"next_page"`
+		Unlinked bool `json:"unlinked"`
+	}
+	require.Equal(t, http.StatusOK, call("a", http.MethodGet, "/immich/photos?from=2024-05-02", nil, &photos))
+	require.Len(t, photos.Photos, 1, "not the photos of the days next to it")
+	assert.Equal(t, immichPhoto, photos.Photos[0].ID)
+	assert.Equal(t, "2024-05-02", photos.Photos[0].TakenOn)
+	assert.Zero(t, photos.NextPage)
+	require.Equal(t, http.StatusOK, call("a", http.MethodGet, "/immich/photos?from=2024-05-01&to=2024-05-03", nil, &photos))
+	assert.Len(t, photos.Photos, 1, "a page with photos is answered as it is")
+	assert.Equal(t, 2, photos.NextPage)
+	require.Equal(t, http.StatusOK, call("a", http.MethodGet, "/immich/photos?contact_id=1", nil, &photos))
+	require.Len(t, photos.Photos, 2)
+	assert.Empty(t, photos.Photos[1].TakenOn, "a photo without a time is listed without a day")
+	require.Equal(t, http.StatusOK, call("a", http.MethodGet, "/immich/photos?contact_id=1&from=2024-05-02", nil, &photos))
+	assert.Len(t, photos.Photos, 1, "and is in no day")
+	require.Equal(t, http.StatusOK, call("a", http.MethodGet, "/immich/photos?contact_id=3", nil, &photos))
+	assert.True(t, photos.Unlinked)
+	assert.Empty(t, photos.Photos)
+	assert.Equal(t, http.StatusNotFound, call("a", http.MethodGet, "/immich/photos?contact_id=2", nil, nil), "another user's contact")
+	assert.Equal(t, http.StatusBadRequest, call("a", http.MethodGet, "/immich/photos?from=2024-05-02&to=2024-05-01", nil, nil))
+	assert.Equal(t, http.StatusBadRequest, call("a", http.MethodGet, "/immich/photos?to=2024-05-02", nil, nil), "a last day without a first")
+	// A value that is not a date is refused with the parameter it is in.
+	for _, field := range []string{"from", "to"} {
+		other := map[string]string{"from": "to", "to": "from"}[field]
+		w := request(router, http.MethodGet, "/api/v1/immich/photos?"+field+"=2024-13-40&"+other+"=2024-05-02", func(r *http.Request) {
+			r.Header.Set("Authorization", "Bearer "+as["a"])
+		})
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Contains(t, w.Body.String(), `"`+field+`":"expected string to be RFC 3339 date"`)
+	}
+	assert.Equal(t, http.StatusNotFound, call("b", http.MethodGet, "/immich/photos", nil, nil))
+	photo := request(router, http.MethodGet, "/api/v1/immich/photo?size=preview&asset_id="+immichPhoto, func(r *http.Request) {
+		r.Header.Set("Authorization", "Bearer "+as["a"])
+	})
+	require.Equal(t, http.StatusOK, photo.Code)
+	assert.Equal(t, "image/jpeg", photo.Header().Get("Content-Type"), "re-encoded, not passed on")
+	assert.Equal(t, http.StatusNotFound, call("a", http.MethodGet, "/immich/photo?asset_id="+immichAda, nil, nil))
+	assert.Equal(t, http.StatusNotFound, call("b", http.MethodGet, "/immich/photo?asset_id="+immichPhoto, nil, nil))
+	// A key made for the people alone is told which permissions it lacks.
+	photosRefused.Store(true)
+	var refused struct {
+		Error struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	assert.Equal(t, http.StatusServiceUnavailable, call("a", http.MethodGet, "/immich/photos", nil, &refused))
+	assert.Contains(t, refused.Error.Message, "asset.read")
+	photosRefused.Store(false)
 
 	// Linking by hand: the contact's own photo stays unless the person's is asked for.
 	link := map[string]any{"person_id": immichBob}
