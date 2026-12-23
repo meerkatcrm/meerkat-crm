@@ -43,15 +43,17 @@ Reminders are exported with their next date. A reminder set to recur from comple
 
 ## Immich
 
-Under **Settings › Integrations** you can connect your [Immich](https://immich.app) photo library, so contacts take their profile photo and birthday from the people Immich recognises in your photos.
+Under **Settings › Integrations** you can connect your [Immich](https://immich.app) photo library, so contacts take their profile photo and birthday from the people Immich recognises in your photos, and notes and activities can take their image from your library.
 
-1. In Immich, open **Account Settings › API Keys** and create a key with the permission `person.read`. Add `person.update` if Meerkat should write birthdays to Immich.
+1. In Immich, open **Account Settings › API Keys** and create a key with the permission `person.read`. Add `person.update` if Meerkat should write birthdays to Immich, and `asset.read` and `asset.view` to choose photos for notes and activities.
 2. In Meerkat, enter the address of your Immich server and the key, and click **Connect**. The address must be reachable from the Meerkat server.
 3. Click **Sync now**.
 
 A sync links each contact to the Immich person of the same first and last name. It links only when exactly one contact and one person have that name; everyone else you link by hand with the Immich button on a contact's page. A linked contact without a photo gets the person's face picture, and one without a birthday gets the person's. Photos and birthdays you set in Meerkat are never overwritten: to replace a photo, choose **Use the Immich photo** on the contact. With **Write birthdays to Immich** on, an Immich person without a birthday gets the contact's; nothing else is changed in Immich.
 
 Meerkat also syncs by itself once a day (the server's `IMMICH_SYNC_INTERVAL_HOURS`), so people you name in Immich later are picked up without a click. A link you remove by hand stays removed: later syncs do not link that contact by name again. **Open in Immich** on a linked contact shows the person's photos in Immich. **Change API key** stores a new key for the same server, for example after you replaced the key in Immich; the links stay. **Disconnect** removes the connection and the links; contacts keep their photos and birthdays.
+
+With the connection in place, the image of a note or an activity can come from Immich: **Choose from Immich** next to **Attach image** shows the photos taken on the date of the note or activity. For a note on a contact that is linked to an Immich person, **Of this contact** shows the photos that person is in, and **Latest** the newest photos of the library. The photo you choose is copied into Meerkat, like one uploaded from disk: it stays when the photo is deleted in Immich or the connection is removed. A key made before this was possible lacks the two `asset` permissions; Immich lets you add them to the key under **Account Settings › API Keys**.
 
 When Immich answers slowly, connecting, the list of people and linking a person give up after a few seconds with "the server did not answer in time" and change nothing; try again, or let the next sync do it, which waits longer.
 

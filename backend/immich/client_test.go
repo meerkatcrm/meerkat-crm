@@ -3,9 +3,11 @@ package immich
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -119,4 +121,35 @@ func TestTheKeyDoesNotFollowARedirectFromHTTPSToHTTP(t *testing.T) {
 	assert.Error(t, c.http.CheckRedirect(next, []*http.Request{first}))
 	// The other way is what a proxy does to an address entered with http.
 	assert.NoError(t, c.http.CheckRedirect(first, []*http.Request{next}))
+}
+
+func TestAssetsSendsTheQueryAndReadsThePage(t *testing.T) {
+	c := client(t, func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "POST /api/search/metadata", r.Method+" "+r.URL.Path)
+		body, _ := io.ReadAll(r.Body)
+		assert.JSONEq(t, `{"type":"IMAGE","order":"desc","page":2,"size":50,"personIds":["`+person+`"],
+			"takenAfter":"2024-05-01T00:00:00Z","takenBefore":"2024-05-03T00:00:00Z"}`, string(body))
+		fmt.Fprint(w, `{"assets":{"nextPage":"3","items":[
+			{"id":"a","originalFileName":"a.jpg","localDateTime":"2024-05-02T23:30:00.000Z","fileCreatedAt":"2024-05-03T03:30:00.000Z"},
+			{"id":"b","originalFileName":"b.jpg","fileCreatedAt":"2024-05-02T10:00:00.000Z"}]}}`)
+	})
+	day := time.Date(2024, 5, 1, 0, 0, 0, 0, time.UTC)
+	assets, more, err := c.Assets(context.Background(), AssetQuery{TakenAfter: day, TakenBefore: day.AddDate(0, 0, 2), PersonID: person, Page: 2, Size: 50})
+	require.NoError(t, err)
+	assert.True(t, more)
+	assert.Equal(t, []Asset{
+		{ID: "a", FileName: "a.jpg", TakenAt: time.Date(2024, 5, 2, 23, 30, 0, 0, time.UTC)},
+		{ID: "b", FileName: "b.jpg", TakenAt: time.Date(2024, 5, 2, 10, 0, 0, 0, time.UTC)},
+	}, assets)
+}
+
+func TestAssetImageAsksForTheSize(t *testing.T) {
+	c := client(t, func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, r.URL.Path+"?"+r.URL.RawQuery)
+	})
+	data, _, err := c.AssetImage(context.Background(), person, true)
+	require.NoError(t, err)
+	assert.Equal(t, "/api/assets/"+person+"/thumbnail?size=preview", string(data))
+	_, _, err = c.AssetImage(context.Background(), "../people", false)
+	assert.ErrorIs(t, err, ErrNotFound)
 }

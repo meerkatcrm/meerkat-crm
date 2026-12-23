@@ -551,7 +551,7 @@
     "description": "Verbinde deine Immich-Fotobibliothek. Kontakte werden über den Namen mit den Personen verknüpft, die Immich in deinen Fotos erkennt, und übernehmen deren Gesichtsbild und Geburtstag, wenn sie selbst keinen haben. Meerkat synchronisiert außerdem regelmäßig von selbst.",
     "url": "Server-URL",
     "apiKey": "API-Schlüssel",
-    "apiKeyHelp": "Erstelle ihn in Immich unter Kontoeinstellungen, API-Schlüssel. Er braucht die Berechtigung person.read. Für die optionale Geburtstags-Synchronisierung von Meerkat nach Immich gib ihm zusätzlich person.update.",
+    "apiKeyHelp": "Erstelle ihn in Immich unter Kontoeinstellungen, API-Schlüssel. Er braucht die Berechtigung person.read. Für die optionale Geburtstags-Synchronisierung von Meerkat nach Immich gib ihm zusätzlich person.update. Um Fotos für Notizen und Aktivitäten auszuwählen, gib ihm zusätzlich asset.read und asset.view.",
     "changeKey": "API-Schlüssel ändern",
     "newApiKey": "Neuer API-Schlüssel",
     "keyChanged": "API-Schlüssel aktualisiert",
@@ -577,6 +577,15 @@
       "open": "In Immich öffnen",
       "usePhoto": "Immich-Foto verwenden",
       "unlink": "Verknüpfung entfernen"
+    },
+    "photos": {
+      "pick": "Aus Immich wählen",
+      "title": "Foto aus Immich wählen",
+      "contact": "Von diesem Kontakt",
+      "latest": "Neueste",
+      "none": "Keine Fotos gefunden.",
+      "unlinked": "Dieser Kontakt ist mit keiner Immich-Person verknüpft. Verknüpfe ihn zuerst auf der Kontaktseite.",
+      "more": "Mehr laden"
     }
   },
   "search": {

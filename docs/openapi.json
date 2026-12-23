@@ -2986,6 +2986,53 @@
         ],
         "type": "object"
       },
+      "ImmichPhoto": {
+        "additionalProperties": false,
+        "properties": {
+          "file_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "taken_on": {
+            "description": "The day it was taken where it was taken, YYYY-MM-DD",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "file_name",
+          "taken_on"
+        ],
+        "type": "object"
+      },
+      "ImmichPhotos": {
+        "additionalProperties": false,
+        "properties": {
+          "next_page": {
+            "description": "The page to ask for next, 0 when this is the last",
+            "format": "int64",
+            "type": "integer"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/ImmichPhoto"
+            },
+            "type": "array"
+          },
+          "unlinked": {
+            "description": "The contact asked for is linked to no Immich person: there are no photos to list",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "photos",
+          "next_page",
+          "unlinked"
+        ],
+        "type": "object"
+      },
       "ImmichSyncStats": {
         "additionalProperties": false,
         "properties": {
@@ -9849,7 +9896,7 @@
         ]
       },
       "put": {
-        "description": "The server is asked for a person first, so a wrong address or key is refused. The key needs the person.read permission, and person.update to write birthdays. Refused in demo mode, and with 409 while a sync runs.",
+        "description": "The server is asked for a person first, so a wrong address or key is refused. The key needs the person.read permission, person.update to write birthdays, and asset.read and asset.view for the photos. Refused in demo mode, and with 409 while a sync runs.",
         "operationId": "save-immich-connection",
         "requestBody": {
           "content": {
@@ -9915,6 +9962,146 @@
           }
         },
         "summary": "List the named people on the Immich server",
+        "tags": [
+          "immich"
+        ]
+      }
+    },
+    "/immich/photo": {
+      "get": {
+        "description": "The key needs the asset.view permission. Refused in demo mode.",
+        "operationId": "get-immich-photo",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "thumbnail for a list, preview to use the photo",
+            "explode": false,
+            "in": "query",
+            "name": "size",
+            "schema": {
+              "default": "thumbnail",
+              "description": "thumbnail for a list, preview to use the photo",
+              "enum": [
+                "thumbnail",
+                "preview"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The photo, a JPEG file"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Download a photo from the Immich server, scaled down",
+        "tags": [
+          "immich"
+        ]
+      }
+    },
+    "/immich/photos": {
+      "get": {
+        "description": "Newest first, narrowed to the days they were taken on, to the Immich person a contact is linked to, or both. The key needs the asset.read permission. Refused in demo mode.",
+        "operationId": "list-immich-photos",
+        "parameters": [
+          {
+            "description": "First day the photos were taken on",
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "description": "First day the photos were taken on",
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Last day; left out, the first day alone",
+            "explode": false,
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "description": "Last day; left out, the first day alone",
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only photos the Immich person this contact is linked to is in",
+            "explode": false,
+            "in": "query",
+            "name": "contact_id",
+            "schema": {
+              "description": "Only photos the Immich person this contact is linked to is in",
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImmichPhotos"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List photos on the Immich server",
         "tags": [
           "immich"
         ]

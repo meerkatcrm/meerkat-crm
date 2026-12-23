@@ -1,0 +1,167 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  Alert,
+  Box,
+  Button,
+  ButtonBase,
+  CircularProgress,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  ToggleButton,
+  ToggleButtonGroup,
+  Typography,
+} from '@mui/material';
+import AppDialog from './AppDialog';
+import { fetchImmichPhoto, getImmichPhotos, ImmichPhoto, ImmichPhotoQuery, immichPhotoUrl } from '../api/immich';
+import { useDateFormat } from '../DateFormatProvider';
+import { getErrorMessage } from '../utils/errorHandler';
+
+type Filter = 'date' | 'contact' | 'latest';
+
+interface ImmichPhotoDialogProps {
+  open: boolean;
+  onClose: () => void;
+  /** Called with the chosen photo as a file. */
+  onPick: (file: File) => void;
+  /** The day of the note or activity (YYYY-MM-DD), and the last day of an activity that spans several. */
+  from?: string;
+  to?: string;
+  /** The contact a note is about. */
+  contactId?: number;
+}
+
+// Picks a photo from the user's Immich server: of the day of the note or activity,
+// of the note's contact, or one of the latest.
+export default function ImmichPhotoDialog({ open, onClose, onPick, from, to, contactId }: ImmichPhotoDialogProps) {
+  const { t } = useTranslation();
+  const { formatDate } = useDateFormat();
+  const filters: Filter[] = [...(from ? ['date' as const] : []), ...(contactId ? ['contact' as const] : []), 'latest'];
+  const [chosen, setChosen] = useState<Filter>('date');
+  const filter = filters.includes(chosen) ? chosen : filters[0];
+  const [photos, setPhotos] = useState<ImmichPhoto[]>([]);
+  const [nextPage, setNextPage] = useState(0);
+  const [unlinked, setUnlinked] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const query = useMemo<ImmichPhotoQuery>(
+    () => (filter === 'date' ? { from, to } : filter === 'contact' ? { contactId } : {}),
+    [filter, from, to, contactId]
+  );
+
+  // Loads a page of the photos; stale tells an answer that arrives after the
+  // query changed or the dialog closed.
+  const load = useCallback(
+    async (page: number, stale: () => boolean = () => false) => {
+      setLoading(true);
+      setError('');
+      try {
+        const result = await getImmichPhotos(query, page);
+        if (stale()) return;
+        setPhotos((prev) => (page === 1 ? result.photos : [...prev, ...result.photos]));
+        setNextPage(result.next_page);
+        setUnlinked(result.unlinked);
+      } catch (err) {
+        if (!stale()) setError(getErrorMessage(err));
+      } finally {
+        if (!stale()) setLoading(false);
+      }
+    },
+    [query]
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    setPhotos([]);
+    setNextPage(0);
+    setUnlinked(false);
+    load(1, () => cancelled);
+    return () => {
+      cancelled = true;
+    };
+  }, [open, load]);
+
+  const pick = async (photo: ImmichPhoto) => {
+    setLoading(true);
+    setError('');
+    try {
+      onPick(await fetchImmichPhoto(photo));
+      onClose();
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const filterLabel = (f: Filter) =>
+    f === 'date'
+      ? to && to !== from
+        ? `${formatDate(from!)} – ${formatDate(to)}`
+        : formatDate(from!)
+      : t(`immich.photos.${f}`);
+
+  return (
+    <AppDialog open={open} onClose={onClose} maxWidth="md" fullWidth>
+      <DialogTitle>{t('immich.photos.title')}</DialogTitle>
+      <DialogContent>
+        {filters.length > 1 && (
+          <ToggleButtonGroup
+            exclusive
+            size="small"
+            value={filter}
+            onChange={(_, value: Filter | null) => value && setChosen(value)}
+            sx={{ mb: 2 }}
+          >
+            {filters.map((f) => (
+              <ToggleButton key={f} value={f}>
+                {filterLabel(f)}
+              </ToggleButton>
+            ))}
+          </ToggleButtonGroup>
+        )}
+        {error && (
+          <Alert severity="error" sx={{ mb: 1.5 }}>
+            {error}
+          </Alert>
+        )}
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 1 }}>
+          {photos.map((photo) => (
+            <ButtonBase
+              key={photo.id}
+              disabled={loading}
+              onClick={() => pick(photo)}
+              title={formatDate(photo.taken_on)}
+              sx={{ aspectRatio: '1', borderRadius: 1, overflow: 'hidden', bgcolor: 'action.hover' }}
+            >
+              <Box
+                component="img"
+                src={immichPhotoUrl(photo.id)}
+                alt={photo.file_name}
+                loading="lazy"
+                sx={{ width: '100%', height: '100%', objectFit: 'cover' }}
+              />
+            </ButtonBase>
+          ))}
+        </Box>
+        {loading && <CircularProgress size={24} sx={{ display: 'block', mt: 1.5 }} />}
+        {!loading && !error && photos.length === 0 && (
+          <Typography variant="body2" color="text.secondary">
+            {t(unlinked ? 'immich.photos.unlinked' : 'immich.photos.none')}
+          </Typography>
+        )}
+        {!loading && nextPage > 0 && (
+          <Button size="small" onClick={() => load(nextPage)} sx={{ mt: 1.5 }}>
+            {t('immich.photos.more')}
+          </Button>
+        )}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>{t('common.close')}</Button>
+      </DialogActions>
+    </AppDialog>
+  );
+}

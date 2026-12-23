@@ -19,9 +19,11 @@ interface AddNoteDialogProps {
   open: boolean;
   onClose: () => void;
   onSave: (content: string, date: string, image?: File) => Promise<void>;
+  /** The contact the note is about, when it is about one. */
+  contactId?: number;
 }
 
-export default function AddNoteDialog({ open, onClose, onSave }: AddNoteDialogProps) {
+export default function AddNoteDialog({ open, onClose, onSave, contactId }: AddNoteDialogProps) {
   const { t } = useTranslation();
   const { formatDate, parseDateInput } = useDateFormat();
   const [content, setContent] = useState('');
@@ -84,7 +86,7 @@ export default function AddNoteDialog({ open, onClose, onSave }: AddNoteDialogPr
             autoFocus
           />
           <DateField label={t('noteDialog.date')} value={date} onChange={setDate} fullWidth />
-          <ImageAttachmentField type="notes" value={image} onChange={setImage} />
+          <ImageAttachmentField type="notes" value={image} onChange={setImage} date={date} contactId={contactId} />
         </Box>
       </DialogContent>
       <DialogActions>

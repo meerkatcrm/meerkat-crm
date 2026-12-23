@@ -144,7 +144,7 @@ def seed_immich():
         return result
 
     def new_key():
-        permissions = ["person.read", "person.update"]
+        permissions = ["person.read", "person.update", "asset.read", "asset.view"]
         return must_immich("POST", "/api-keys", {"name": "Meerkat", "permissions": permissions})["secret"]
 
     if must_immich("GET", "/people")["people"]:

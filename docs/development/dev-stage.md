@@ -50,7 +50,7 @@ Meerkat reaches Baikal by its service name. Enter these URLs in Meerkat's settin
 
 - Contacts: `http://baikal/dav.php/`
 - Calendar: `http://baikal/dav.php/calendars/dev/default/`
-- Immich: `http://immich:2283`, with an API key from Immich's Account Settings (permissions `person.read` and `person.update`)
+- Immich: `http://immich:2283`, with an API key from Immich's Account Settings (permissions `person.read`, `person.update`, `asset.read` and `asset.view`)
 
 A backend started natively with `go run main.go` uses `http://localhost:8800/dav.php/` and `http://localhost:2283` instead. Set `CARDDAV_ENABLED=true` in `backend/my_environment.env` if it should also serve CardDAV.
 

@@ -551,7 +551,7 @@
     "description": "连接你的 Immich 照片库。联系人会按姓名与 Immich 在照片中识别出的人物关联，并在自己没有头像或生日时采用对方的。Meerkat 还会定期自动同步。",
     "url": "服务器地址",
     "apiKey": "API 密钥",
-    "apiKeyHelp": "在 Immich 的“账户设置 → API 密钥”中创建。需要 person.read 权限。如需使用可选的生日同步（从 Meerkat 到 Immich），还要授予 person.update 权限。",
+    "apiKeyHelp": "在 Immich 的“账户设置 → API 密钥”中创建。需要 person.read 权限。如需使用可选的生日同步（从 Meerkat 到 Immich），还要授予 person.update 权限。如需为笔记和活动选择照片，还要授予 asset.read 和 asset.view 权限。",
     "changeKey": "更改 API 密钥",
     "newApiKey": "新的 API 密钥",
     "keyChanged": "API 密钥已更新",
@@ -577,6 +577,15 @@
       "open": "在 Immich 中打开",
       "usePhoto": "使用 Immich 的照片",
       "unlink": "移除关联"
+    },
+    "photos": {
+      "pick": "从 Immich 选择",
+      "title": "从 Immich 选择照片",
+      "contact": "此联系人的照片",
+      "latest": "最新",
+      "none": "未找到照片。",
+      "unlinked": "此联系人尚未关联 Immich 人物。请先在联系人页面进行关联。",
+      "more": "加载更多"
     }
   },
   "search": {

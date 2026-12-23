@@ -1320,7 +1320,7 @@ export interface paths {
         get: operations["get-immich-connection"];
         /**
          * Set up or change the Immich connection
-         * @description The server is asked for a person first, so a wrong address or key is refused. The key needs the person.read permission, and person.update to write birthdays. Refused in demo mode, and with 409 while a sync runs.
+         * @description The server is asked for a person first, so a wrong address or key is refused. The key needs the person.read permission, person.update to write birthdays, and asset.read and asset.view for the photos. Refused in demo mode, and with 409 while a sync runs.
          */
         put: operations["save-immich-connection"];
         post?: never;
@@ -1343,6 +1343,46 @@ export interface paths {
         };
         /** List the named people on the Immich server */
         get: operations["list-immich-people"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/immich/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a photo from the Immich server, scaled down
+         * @description The key needs the asset.view permission. Refused in demo mode.
+         */
+        get: operations["get-immich-photo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/immich/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List photos on the Immich server
+         * @description Newest first, narrowed to the days they were taken on, to the Immich person a contact is linked to, or both. The key needs the asset.read permission. Refused in demo mode.
+         */
+        get: operations["list-immich-photos"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2905,6 +2945,22 @@ export interface components {
             use_photo?: boolean;
         } & {
             [key: string]: unknown;
+        };
+        ImmichPhoto: {
+            file_name: string;
+            id: string;
+            /** @description The day it was taken where it was taken, YYYY-MM-DD */
+            taken_on: string;
+        };
+        ImmichPhotos: {
+            /**
+             * Format: int64
+             * @description The page to ask for next, 0 when this is the last
+             */
+            next_page: number;
+            photos: components["schemas"]["ImmichPhoto"][];
+            /** @description The contact asked for is linked to no Immich person: there are no photos to list */
+            unlinked: boolean;
         };
         ImmichSyncStats: {
             /**
@@ -6955,6 +7011,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImmichPeople"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-immich-photo": {
+        parameters: {
+            query: {
+                asset_id: string;
+                /** @description thumbnail for a list, preview to use the photo */
+                size?: "thumbnail" | "preview";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The photo, a JPEG file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-immich-photos": {
+        parameters: {
+            query?: {
+                /** @description First day the photos were taken on */
+                from?: string;
+                /** @description Last day; left out, the first day alone */
+                to?: string;
+                /** @description Only photos the Immich person this contact is linked to is in */
+                contact_id?: number;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImmichPhotos"];
                 };
             };
             /** @description Error */
