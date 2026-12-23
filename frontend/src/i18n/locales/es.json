@@ -548,7 +548,7 @@
     "description": "Conecta tu biblioteca de fotos de Immich. Los contactos se vinculan por su nombre con las personas que Immich reconoce en tus fotos y toman su retrato y su cumpleaños cuando no tienen uno. Meerkat también sincroniza por sí solo a intervalos regulares.",
     "url": "URL del servidor",
     "apiKey": "Clave de API",
-    "apiKeyHelp": "Créala en Immich en Configuración de la cuenta, Claves API. Necesita el permiso person.read, y person.update para escribir cumpleaños.",
+    "apiKeyHelp": "Créala en Immich en Configuración de la cuenta, Claves API. Necesita el permiso person.read. Para la sincronización opcional de cumpleaños de Meerkat a Immich, dale también person.update.",
     "changeKey": "Cambiar la clave de API",
     "newApiKey": "Nueva clave de API",
     "keyChanged": "Clave de API actualizada",
