@@ -7,8 +7,9 @@ type Schemas = components['schemas'];
 
 // Most pages read the user's preferences, so one answer serves them all until
 // the next write. Login and logout are writes too, so no user sees another's.
-// Coming back to the tab or window drops it as well: the preferences, or the
-// signed-in user, may have changed in another one or on another device meanwhile.
+// It is also dropped when the tab is hidden or shown and when the window gets
+// the focus: the preferences, or the signed-in user, may change in another tab
+// or on another device meanwhile.
 let currentUser: Promise<User> | undefined;
 const forgetCurrentUser = () => {
   currentUser = undefined;
@@ -17,7 +18,8 @@ onApiWrite(forgetCurrentUser);
 document.addEventListener('visibilitychange', forgetCurrentUser);
 window.addEventListener('focus', forgetCurrentUser);
 
-// Get current authenticated user's information
+// Get current authenticated user's information. Every caller gets the same
+// object: read it, never change it.
 export function getCurrentUser(): Promise<User> {
   if (!currentUser) {
     const request = apiJson<User>('/users/me', { method: 'GET' });
