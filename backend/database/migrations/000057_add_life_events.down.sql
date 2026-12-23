@@ -16,9 +16,12 @@ WHERE anniversary = '' AND json_valid(vcard_extra)
   AND date(replace(json_extract(vcard_extra, '$.properties.ANNIVERSARY[0].Value'), '--', '2000-'))
       = replace(json_extract(vcard_extra, '$.properties.ANNIVERSARY[0].Value'), '--', '2000-');
 
--- The column is mapped to ANNIVERSARY again, so the unmapped copy would be emitted twice.
+-- The column is mapped to ANNIVERSARY again, and the card is served from it. The
+-- unmapped copy goes only where the column now holds the same date: one that differs
+-- (a phone changed the card after the upgrade) or is no date stays stored.
 UPDATE contacts
 SET vcard_extra = json_remove(vcard_extra, '$.properties.ANNIVERSARY')
-WHERE json_valid(vcard_extra) AND json_type(vcard_extra, '$.properties.ANNIVERSARY') IS NOT NULL;
+WHERE json_valid(vcard_extra)
+  AND json_extract(vcard_extra, '$.properties.ANNIVERSARY[0].Value') = anniversary;
 
 DROP TABLE IF EXISTS life_events;

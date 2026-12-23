@@ -719,6 +719,9 @@ func (imp *dataImporter) importActivities(s *exportSection) error {
 	})
 }
 
+// maxLifeEventNoteLength is the max of models.LifeEventInput.Note.
+const maxLifeEventNoteLength = 1000
+
 // legacyAnniversaryColumn is the CONTACTS column that held contacts.anniversary.
 const legacyAnniversaryColumn = "Anniversary"
 
@@ -739,6 +742,11 @@ func (imp *dataImporter) importLifeEvents(s *exportSection) error {
 // has one of that type on that date. label names the event in a warning.
 func (imp *dataImporter) addLifeEvent(contactID uint, in models.LifeEventInput, label string) error {
 	count := &imp.result.LifeEvents
+	// As for a contact's note: the validator's max counts characters, not bytes.
+	if runes := []rune(in.Note); len(runes) > maxLifeEventNoteLength {
+		in.Note = string(runes[:maxLifeEventNoteLength])
+		imp.result.warn("%s: its note was shortened to %d characters", label, maxLifeEventNoteLength)
+	}
 	if problems := middleware.ValidateStruct(in); len(problems) > 0 || !models.IsBirthday(in.Date) {
 		count.Skipped++
 		imp.result.warn("%s was skipped: its type or date is missing or invalid", label)
