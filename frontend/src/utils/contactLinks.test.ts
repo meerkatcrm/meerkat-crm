@@ -52,6 +52,7 @@ test.each([
 test.each([
   ['anna@example.com', 'mailto:anna@example.com'],
   [' anna+crm@example.com ', 'mailto:anna%2Bcrm@example.com'],
+  ['mailto:anna@example.com', 'mailto:anna@example.com'],
   ['50%40off@example.com', 'mailto:50%2540off@example.com'],
   ['a?bcc=x&y@example.com', 'mailto:a%3Fbcc%3Dx%26y@example.com'],
 ])('writes to %s', (email, href) => {
