@@ -83,6 +83,7 @@ test('editing starts from the event, a type that is not listed as custom, and ca
   cleanup();
   const again = renderDialog({ ID: 3, contact_id: 7, type: 'Wedding', date: '--06-01', note: '' });
   fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+  expect(await screen.findByText('Delete this life event?')).toBeInTheDocument();
   fireEvent.click(await screen.findByRole('button', { name: 'Delete', hidden: false }));
   await waitFor(() => expect(again.onClose).toHaveBeenCalled());
   expect(api.deleteLifeEvent).toHaveBeenCalledWith(7, 3);
@@ -114,4 +115,15 @@ test('the timeline shows life events by date, those without a year last, and ope
   expect(screen.getByText('01.06.')).toBeInTheDocument(); // no year
   fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[1]);
   expect(onEditLifeEvent).toHaveBeenCalledWith(items[1].data);
+});
+
+test('what the server refuses is said in the dialog, not on a field', async () => {
+  vi.mocked(api.createLifeEvent).mockRejectedValueOnce(new Error('boom'));
+  const p = renderDialog();
+  pick('Wedding');
+  type(/^Date/, '01.06.2015');
+  save();
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not save the life event.');
+  expect(screen.getByLabelText(/^Note/)).not.toBeInvalid();
+  expect(p.onClose).not.toHaveBeenCalled();
 });

@@ -1232,6 +1232,7 @@
     "date": "Date",
     "note": "Note",
     "saveError": "Impossible d'enregistrer l'événement de vie.",
+    "deleteConfirm": "Supprimer cet événement de vie ?",
     "types": {
       "anniversary": "Anniversaire de mariage",
       "first_met": "Première rencontre",

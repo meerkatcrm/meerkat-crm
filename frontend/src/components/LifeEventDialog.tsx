@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  Alert,
   DialogTitle,
   DialogContent,
   DialogActions,
@@ -75,7 +76,7 @@ export default function LifeEventDialog({ contactId, event, onClose, onSaved }: 
 
   const handleDelete = async () => {
     if (!event) return;
-    if (await confirm({ message: t('contactDetail.confirmDelete'), confirmLabel: t('common.delete'), destructive: true })) {
+    if (await confirm({ message: t('lifeEvents.deleteConfirm'), confirmLabel: t('common.delete'), destructive: true })) {
       void run(() => deleteLifeEvent(contactId, event.ID));
     }
   };
@@ -136,13 +137,12 @@ export default function LifeEventDialog({ contactId, event, onClose, onSaved }: 
             label={t('lifeEvents.note')}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            error={!!error}
-            helperText={error}
             slotProps={{ htmlInput: { maxLength: 1000 } }}
             multiline
             minRows={2}
             fullWidth
           />
+          {error && <Alert severity="error">{error}</Alert>}
         </Box>
       </DialogContent>
       <DialogActions sx={{ justifyContent: 'space-between', px: 3, pb: 2 }}>

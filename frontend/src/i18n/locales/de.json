@@ -1232,6 +1232,7 @@
     "date": "Datum",
     "note": "Notiz",
     "saveError": "Das Lebensereignis konnte nicht gespeichert werden.",
+    "deleteConfirm": "Dieses Lebensereignis löschen?",
     "types": {
       "anniversary": "Jahrestag",
       "first_met": "Kennengelernt",

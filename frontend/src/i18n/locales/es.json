@@ -1232,6 +1232,7 @@
     "date": "Fecha",
     "note": "Nota",
     "saveError": "No se pudo guardar el evento de vida.",
+    "deleteConfirm": "¿Eliminar este evento de vida?",
     "types": {
       "anniversary": "Aniversario",
       "first_met": "Primer encuentro",

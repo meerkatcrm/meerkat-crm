@@ -1232,6 +1232,7 @@
     "date": "Date",
     "note": "Note",
     "saveError": "Could not save the life event.",
+    "deleteConfirm": "Delete this life event?",
     "types": {
       "anniversary": "Anniversary",
       "first_met": "First met",

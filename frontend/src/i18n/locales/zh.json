@@ -1232,6 +1232,7 @@
     "date": "日期",
     "note": "备注",
     "saveError": "无法保存人生大事。",
+    "deleteConfirm": "要删除这个人生大事吗？",
     "types": {
       "anniversary": "纪念日",
       "first_met": "初次见面",
