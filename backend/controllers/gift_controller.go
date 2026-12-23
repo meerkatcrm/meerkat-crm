@@ -32,6 +32,8 @@ func RegisterGiftOperations(a huma.API) {
 	api.Register(a, huma.Operation{
 		OperationID: "update-gift", Method: http.MethodPut, Path: "/gifts/{id}",
 		Summary: "Replace a gift's details and contacts", Tags: tags,
+		Description: "Every field is replaced: a description, link or date left out is removed. The contacts are " +
+			"replaced too, except that a contact in the trash keeps its link until it is restored.",
 	}, updateGift)
 	api.Register(a, huma.Operation{
 		OperationID: "delete-gift", Method: http.MethodDelete, Path: "/gifts/{id}",

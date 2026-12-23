@@ -134,6 +134,8 @@ Every request and response carries an `X-Request-ID` header created by the middl
 
 A gift has a `title`, a `status` (`idea`, `given` or `received`), at least one contact in `contact_ids`, and optionally a `description`, a `url` and a `date` (`YYYY`, `YYYY-MM` or `YYYY-MM-DD`).
 
+`PUT /gifts/:id` replaces the contacts, except that a contact in the trash keeps its link: it can be neither chosen nor removed until it is restored.
+
 ### Life Events
 
 | Method | Path | Description |

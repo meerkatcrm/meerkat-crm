@@ -1254,7 +1254,10 @@ export interface paths {
         };
         /** Get a gift and its contacts */
         get: operations["get-gift"];
-        /** Replace a gift's details and contacts */
+        /**
+         * Replace a gift's details and contacts
+         * @description Every field is replaced: a description, link or date left out is removed. The contacts are replaced too, except that a contact in the trash keeps its link until it is restored.
+         */
         put: operations["update-gift"];
         post?: never;
         /** Delete a gift */

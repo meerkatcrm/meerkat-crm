@@ -9617,6 +9617,7 @@
         ]
       },
       "put": {
+        "description": "Every field is replaced: a description, link or date left out is removed. The contacts are replaced too, except that a contact in the trash keeps its link until it is restored.",
         "operationId": "update-gift",
         "parameters": [
           {
