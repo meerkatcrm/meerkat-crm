@@ -57,7 +57,7 @@ When Immich answers slowly, connecting, the list of people and linking a person 
 
 ## Export and Import Data
 
-**Export Data** (Settings › Import & export) downloads everything in your account as one CSV file: contacts, relationships, activities, notes and reminders, including custom fields. **Export Contacts as VCF** downloads your contacts as vCards, with profile photos, for use in other contact apps.
+**Export Data** (Settings › Import & export) downloads everything in your account as one CSV file: contacts, relationships, activities, notes, life events and reminders, including custom fields. **Export Contacts as VCF** downloads your contacts as vCards, with profile photos, for use in other contact apps.
 
 **Import Data** reads a CSV file made with Export Data back into the account you are signed in to. Use it to restore a backup, to move your data to another account, or to move it to another Meerkat instance.
 

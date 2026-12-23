@@ -33,10 +33,11 @@ const (
 	sectionRelationships = "RELATIONSHIPS"
 	sectionActivities    = "ACTIVITIES"
 	sectionNotes         = "NOTES"
+	sectionLifeEvents    = "LIFE EVENTS"
 	sectionReminders     = "REMINDERS"
 )
 
-var sectionMarkerRe = regexp.MustCompile(`^=== ([A-Z]+) ===$`)
+var sectionMarkerRe = regexp.MustCompile(`^=== ([A-Z]+(?: [A-Z]+)*) ===$`)
 
 // exportSection is one "=== NAME ===" block of a data export: its header row and data rows.
 type exportSection struct {
@@ -165,6 +166,7 @@ type DataImportResult struct {
 	Relationships     models.DataImportCount `json:"relationships"`
 	Activities        models.DataImportCount `json:"activities"`
 	Notes             models.DataImportCount `json:"notes"`
+	LifeEvents        models.DataImportCount `json:"life_events"`
 	Reminders         models.DataImportCount `json:"reminders"`
 	CustomFieldsAdded []string               `json:"custom_fields_added" nullable:"false"`
 	Warnings          []string               `json:"warnings" nullable:"false"`
@@ -196,6 +198,9 @@ type dataImporter struct {
 	// contactsByName maps "Firstname Lastname" as the export writes it to contact IDs,
 	// for activities exported before the "Contact IDs" column existed.
 	contactsByName map[string][]uint
+	// legacyAnniversary: the file is from before life events, so the "Anniversary"
+	// column of its contacts is the former field, not a custom field of that name.
+	legacyAnniversary bool
 }
 
 // ImportDataExport adds the data of a parsed export to userID's account. Contacts that
@@ -218,6 +223,8 @@ func ImportDataExport(db *gorm.DB, userID uint, parsed *ParsedDataExport, dryRun
 			matched:        map[uint]bool{},
 			contactsByName: map[string][]uint{},
 		}
+		_, hasLifeEvents := parsed.sections[sectionLifeEvents]
+		imp.legacyAnniversary = !hasLifeEvents
 		steps := []struct {
 			section string
 			run     func(*exportSection) error
@@ -226,6 +233,7 @@ func ImportDataExport(db *gorm.DB, userID uint, parsed *ParsedDataExport, dryRun
 			{sectionRelationships, imp.importRelationships},
 			{sectionActivities, imp.importActivities},
 			{sectionNotes, imp.importNotes},
+			{sectionLifeEvents, imp.importLifeEvents},
 			{sectionReminders, imp.importReminders},
 		}
 		for _, step := range steps {
@@ -320,7 +328,6 @@ var droppableContactFields = map[string]func(*models.Contact){
 	"Email":        func(c *models.Contact) { c.Email = "" },
 	"Phone":        func(c *models.Contact) { c.Phone = "" },
 	"Birthday":     func(c *models.Contact) { c.Birthday = "" },
-	"Anniversary":  func(c *models.Contact) { c.Anniversary = "" },
 	"DeceasedDate": func(c *models.Contact) { c.DeceasedDate = "" },
 }
 
@@ -353,7 +360,6 @@ func contactFromExportRow(userID uint, row exportRow, customColumns []customColu
 		Department:         text("Department"),
 		JobTitle:           text("Job Title"),
 		Role:               text("Role"),
-		Anniversary:        text("Anniversary"),
 		DeceasedDate:       text("Deceased Date"),
 	}
 	var deceasedOK, archivedOK bool
@@ -443,7 +449,8 @@ func (imp *dataImporter) importContacts(s *exportSection) error {
 	var customColumns []customColumn
 	fixedSeen := map[string]bool{}
 	for i, h := range s.headers {
-		if slices.Contains(models.ContactExportHeaders, h) && !fixedSeen[h] {
+		fixed := slices.Contains(models.ContactExportHeaders, h) || (imp.legacyAnniversary && h == legacyAnniversaryColumn)
+		if fixed && !fixedSeen[h] {
 			fixedSeen[h] = true
 			continue
 		}
@@ -499,6 +506,13 @@ func (imp *dataImporter) importContacts(s *exportSection) error {
 			count.Created++
 			if len(dropped) > 0 {
 				imp.result.warn("Contact %q (row %d): invalid values were left out (%s)", contactLabel(row), n, strings.Join(dropped, ", "))
+			}
+		}
+
+		if date := strings.TrimSpace(row.get(legacyAnniversaryColumn)); imp.legacyAnniversary && date != "" {
+			in := models.LifeEventInput{Type: models.LifeEventAnniversary, Date: date}
+			if err := imp.addLifeEvent(id, in, fmt.Sprintf("The anniversary of %q (row %d)", contactLabel(row), n)); err != nil {
+				return err
 			}
 		}
 
@@ -703,6 +717,60 @@ func (imp *dataImporter) importActivities(s *exportSection) error {
 		count.Created++
 		return nil
 	})
+}
+
+// legacyAnniversaryColumn is the CONTACTS column that held contacts.anniversary.
+const legacyAnniversaryColumn = "Anniversary"
+
+func (imp *dataImporter) importLifeEvents(s *exportSection) error {
+	return s.each(func(n int, row exportRow) error {
+		contactID, ok := imp.contactFor(row.get("Contact ID"))
+		if !ok {
+			imp.result.LifeEvents.Skipped++
+			imp.result.warn("Life event %q (row %d) was skipped: its contact is not in the import", row.get("Type"), n)
+			return nil
+		}
+		in := models.LifeEventInput{Type: strings.TrimSpace(row.get("Type")), Date: strings.TrimSpace(row.get("Date")), Note: row.get("Note")}
+		return imp.addLifeEvent(contactID, in, fmt.Sprintf("Life event %q (row %d)", in.Type, n))
+	})
+}
+
+// addLifeEvent gives a contact a life event, unless the contact already existed and
+// has one of that type on that date. label names the event in a warning.
+func (imp *dataImporter) addLifeEvent(contactID uint, in models.LifeEventInput, label string) error {
+	count := &imp.result.LifeEvents
+	// As for a contact's note: the validator's max counts characters, not bytes.
+	runes := []rune(in.Note)
+	shortened := len(runes) > models.MaxLifeEventNoteLength
+	if shortened {
+		in.Note = string(runes[:models.MaxLifeEventNoteLength])
+	}
+	if problems := middleware.ValidateStruct(in); len(problems) > 0 || !models.IsBirthday(in.Date) {
+		count.Skipped++
+		imp.result.warn("%s was skipped: its type or date is missing or invalid", label)
+		return nil
+	}
+	if shortened {
+		imp.result.warn("%s: its note was shortened to %d characters", label, models.MaxLifeEventNoteLength)
+	}
+	if imp.matched[contactID] {
+		var existing int64
+		if err := imp.tx.Model(&models.LifeEvent{}).
+			Where("user_id = ? AND contact_id = ? AND type = ? AND date = ?", imp.userID, contactID, in.Type, in.Date).
+			Count(&existing).Error; err != nil {
+			return err
+		}
+		if existing > 0 {
+			count.Existing++
+			return nil
+		}
+	}
+	event := models.LifeEvent{UserID: imp.userID, ContactID: contactID, Type: in.Type, Date: in.Date, Note: in.Note}
+	if err := imp.tx.Omit("Contact").Create(&event).Error; err != nil {
+		return fmt.Errorf("create life event: %w", err)
+	}
+	count.Created++
+	return nil
 }
 
 func (imp *dataImporter) importNotes(s *exportSection) error {

@@ -50,7 +50,6 @@ export const IMPORTABLE_CONTACT_FIELDS = [
   'pronouns',
   // Dates
   'birthday',
-  'anniversary',
   // Multi-value: email / phone
   'email',
   'email_label',
@@ -95,7 +94,6 @@ export const CONTACT_FIELD_LABELS: Record<string, string> = {
   gender: 'Gender',
   pronouns: 'Pronouns',
   birthday: 'Birthday',
-  anniversary: 'Anniversary',
   email: 'Email',
   email_label: 'Email – Type',
   phone: 'Phone',

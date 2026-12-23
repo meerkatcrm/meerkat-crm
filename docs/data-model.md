@@ -67,6 +67,14 @@ Merging contacts moves the source's gifts to the target. A contact in the trash 
 
 If you do not use gifts, switch the tab off under **Settings → Contacts → Contact Fields → Tabs**.
 
+## Life Events
+
+Life events are the special dates in a contact's life: an anniversary, a wedding, a graduation, a move. Add one with **Add Life Event** on the contact's **Timeline** tab: pick an event from the list or choose *Custom event* and type your own, and give it a date. The year is optional, and a note can say more.
+
+Life events are shown on the timeline between the notes and activities, by their date; events without a year come last. Click the pencil on an event to change or delete it.
+
+There is no separate Anniversary field: an anniversary is a life event. Anniversaries entered before life events existed were turned into *Anniversary* events. A vCard's `ANNIVERSARY` is kept with the contact and served back unchanged over CardDAV and in the vCard export. A contact that is new from a vCard (a `.vcf` import, or one added on a phone or by contact sync) also gets it as an *Anniversary* life event. So does an existing contact that a `.vcf` import updates, unless it already has that event. After that the two are separate: changing the life event does not change the vCard, and a changed vCard does not change the life event.
+
 ## Employment History
 
 Each contact has an **Employment History** tab on its detail page listing past and current jobs. An entry holds an organization, department, job title and role (at least one of them is required), and optionally a start date, end date and notes. Dates can be partial: `YYYY`, `YYYY-MM` or `YYYY-MM-DD`. The end date must not be before the start date or in the future.

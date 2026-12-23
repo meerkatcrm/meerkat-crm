@@ -12,7 +12,7 @@ func setupTestDB(t *testing.T) *gorm.DB {
 	if err != nil {
 		t.Fatalf("failed to open test db: %v", err)
 	}
-	if err := db.AutoMigrate(&Contact{}, &EmploymentHistory{}); err != nil {
+	if err := db.AutoMigrate(&Contact{}, &EmploymentHistory{}, &LifeEvent{}); err != nil {
 		t.Fatalf("failed to migrate test db: %v", err)
 	}
 	return db

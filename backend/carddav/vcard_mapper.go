@@ -167,13 +167,6 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 		card.SetValue(vcard.FieldBirthday, contact.Birthday)
 	}
 
-	// ANNIVERSARY, a vCard 4.0 property. A yearless one stays "--MM-DD", unlike BDAY
-	// above: Apple's parser ignores ANNIVERSARY altogether, so it cannot misread it,
-	// and the 4.0 clients that do read it understand the 4.0 form.
-	if models.IsBirthday(contact.Anniversary) { // as for BDAY, not one on a day that does not exist
-		card.SetValue(vcard.FieldAnniversary, contact.Anniversary)
-	}
-
 	// DEATHDATE (RFC 6474). Export only: the common clients have no field for it and
 	// drop it on save, so a card without it says nothing about the contact.
 	// As for BDAY, not one on a day that does not exist.
@@ -181,7 +174,7 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 		card.SetValue(fieldDeathDate, contact.DeceasedDate)
 	}
 
-	// GENDER is vCard 4.0, like ANNIVERSARY above; 3.0 clients ignore it. Without
+	// GENDER is vCard 4.0; 3.0 clients ignore it. Without
 	// it a two-way sync would strip the value from the remote on the next push.
 	if contact.Gender != "" {
 		card.SetGender(mapGenderToVCard(contact.Gender))
@@ -304,10 +297,19 @@ func ParseRevision(card vcard.Card) (time.Time, bool) {
 // Returns the updated contact, photo data if embedded, media type, and photo URL if remote
 func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact, []byte, string, string) {
 	contact := existing
+	var storedAnniversary []vcard.Field
 	if contact == nil {
 		contact = &models.Contact{}
 	} else {
+		var stored VCardExtra
+		if json.Unmarshal([]byte(contact.VCardExtra), &stored) == nil {
+			storedAnniversary = stored.Properties[vcard.FieldAnniversary]
+		}
 		clearVCardOwnedFields(contact)
+	}
+	// A new contact's anniversary also becomes a life event, created with it.
+	if date := normalizeBirthday(card.Get(vcard.FieldAnniversary)); contact.ID == 0 && date != "" {
+		contact.LifeEvents = []models.LifeEvent{{Type: models.LifeEventAnniversary, Date: date}}
 	}
 
 	// UID
@@ -465,13 +467,6 @@ func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact,
 		contact.Role = role
 	}
 
-	// ANNIVERSARY. A value that is not a date keeps the stored anniversary, as a
-	// missing one does (see clearVCardOwnedFields); a bad BDAY clears the birthday,
-	// as a missing BDAY does (but for a stored one that is no date: clearVCardOwnedFields).
-	if anniv := normalizeBirthday(card.Get(vcard.FieldAnniversary)); anniv != "" {
-		contact.Anniversary = anniv
-	}
-
 	// NOTE
 	contact.Note = noteFromCard(card)
 
@@ -485,6 +480,11 @@ func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact,
 
 	// Store unmapped properties in VCardExtra
 	extra := extractUnmappedProperties(card)
+	// Common clients (iOS, Android) have no field for ANNIVERSARY and may drop it on
+	// save, so a card without one keeps the stored one.
+	if len(storedAnniversary) > 0 && card.Get(vcard.FieldAnniversary) == nil {
+		extra.Properties[vcard.FieldAnniversary] = storedAnniversary
+	}
 	if len(extra.Properties) > 0 {
 		extraJSON, _ := json.Marshal(extra)
 		contact.VCardExtra = string(extraJSON)
@@ -498,8 +498,8 @@ func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact,
 // or birthday the client removed is simply absent, and keeping the stored value
 // would serve it straight back (and, with two-way sync, push it to the server).
 //
-// Left alone on purpose: circles, gender, pronouns and anniversary. Common clients (iOS,
-// Android) have no field for CATEGORIES, GENDER, PRONOUNS or ANNIVERSARY and may drop them
+// Left alone on purpose: circles, gender and pronouns. Common clients (iOS,
+// Android) have no field for CATEGORIES, GENDER or PRONOUNS and may drop them
 // on save, which must not empty what is core Meerkat data. Names are always
 // present (N or FN) and are overwritten below.
 func clearVCardOwnedFields(contact *models.Contact) {
@@ -1144,7 +1144,6 @@ func mappedVCardFields() map[string]bool {
 		vcard.FieldIMPP:          true,
 		vcard.FieldTitle:         true,
 		vcard.FieldRole:          true,
-		vcard.FieldAnniversary:   true,
 		fieldDeathDate:           true,
 		vcard.FieldNote:          true,
 		fieldABLabel:             true,

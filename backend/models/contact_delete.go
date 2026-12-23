@@ -46,7 +46,7 @@ func DeleteContactCascade(tx *gorm.DB, userID, contactID uint) error {
 
 // contactChildren are the soft-deleted models that go to the trash with their contact.
 func contactChildren() []any {
-	return []any{&Reminder{}, &Note{}, &Relationship{}, &EmploymentHistory{}}
+	return []any{&Reminder{}, &Note{}, &Relationship{}, &EmploymentHistory{}, &LifeEvent{}}
 }
 
 // deletedWithWindow is how long before a contact's own deletion its children may have
@@ -58,7 +58,7 @@ func contactChildren() []any {
 const deletedWithWindow = 2 * time.Second
 
 // RestoreContactCascade takes a contact out of the trash, with the notes, reminders,
-// relationships and employment history that were deleted with it. It returns
+// relationships, employment history and life events that were deleted with it. It returns
 // gorm.ErrRecordNotFound when the user has no such contact in the trash. Call it
 // inside a transaction.
 func RestoreContactCascade(tx *gorm.DB, userID, contactID uint) (*Contact, error) {

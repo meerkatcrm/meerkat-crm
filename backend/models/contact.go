@@ -96,6 +96,9 @@ type Contact struct {
 	Notes               []Note              `json:"notes,omitempty"`                // One-to-many relationship with notes
 	Reminders           []Reminder          `json:"reminders,omitempty"`            // One-to-many relationship with reminders
 	EmploymentHistories []EmploymentHistory `json:"employment_histories,omitempty"` // One-to-many relationship with employment history entries
+	// Set only on a new contact read from a vCard, so that its ANNIVERSARY is created
+	// with it as a life event; never loaded. The API has its own life event routes.
+	LifeEvents []LifeEvent `json:"-"`
 
 	// Multi-valued vCard fields (stored as JSON arrays). The legacy Email/Phone/Address
 	// scalars above are kept in sync (see BeforeSave) as the denormalized "primary" value
@@ -117,11 +120,8 @@ type Contact struct {
 	JobTitle     string `gorm:"type:text" json:"job_title" validate:"max=200"`
 	Role         string `gorm:"type:text" json:"role" validate:"max=200"`
 
-	// Anniversary date (vCard X-ANNIVERSARY), same format as Birthday
-	Anniversary string `json:"anniversary" validate:"omitempty,birthday"`
-
 	// Deceased status. DeceasedDate is a full YYYY-MM-DD date only (unlike
-	// Birthday/Anniversary, no --MM-DD year-unknown variant is supported).
+	// Birthday, no --MM-DD year-unknown variant is supported).
 	IsDeceased   bool   `gorm:"default:false" json:"is_deceased"`
 	DeceasedDate string `json:"deceased_date" validate:"omitempty,deceased_date"`
 
@@ -180,6 +180,10 @@ func (c *Contact) BeforeCreate(tx *gorm.DB) error {
 	// Generate VCardUID if not set (required for unique constraint)
 	if c.VCardUID == "" {
 		c.VCardUID = uuid.New().String()
+	}
+	// Whoever built them did not know the owner yet.
+	for i := range c.LifeEvents {
+		c.LifeEvents[i].UserID = c.UserID
 	}
 	return nil
 }

@@ -23,7 +23,7 @@ func seedExportSource(t *testing.T, db *gorm.DB, userID uint) {
 
 	alice := models.Contact{
 		UserID: userID, Firstname: "Alice", Lastname: "Johnson", Nickname: "Ally",
-		Gender: "female", Birthday: "1990-01-15", Anniversary: "--06-01",
+		Gender: "female", Birthday: "1990-01-15",
 		HowWeMet: "Work conference", Note: "Line one\nLine two, with \"quotes\"",
 		Circles:      []string{"Friends", "Work"},
 		Emails:       []models.ContactEmail{{Type: "work", Value: "alice@example.com"}, {Value: "alice@home.example"}},
@@ -36,6 +36,7 @@ func seedExportSource(t *testing.T, db *gorm.DB, userID uint) {
 		CustomFields: map[string]string{"Pet name": "Rex"},
 	}
 	require.NoError(t, db.Create(&alice).Error)
+	require.NoError(t, db.Create(&models.LifeEvent{UserID: userID, ContactID: alice.ID, Type: "Anniversary", Date: "--06-01", Note: "By the lake"}).Error)
 	// Two contacts with the same name: activities must still link the right one.
 	bob1 := models.Contact{UserID: userID, Firstname: "Bob", Lastname: "Smith", Emails: []models.ContactEmail{{Value: "bob1@example.com"}}}
 	bob2 := models.Contact{UserID: userID, Firstname: "Bob", Lastname: "Smith", Emails: []models.ContactEmail{{Value: "bob2@example.com"}}}
@@ -123,7 +124,11 @@ func TestImportData_RoundTripIntoAnotherUser(t *testing.T) {
 	assert.Equal(t, "Ally", alice.Nickname)
 	assert.Equal(t, "female", alice.Gender)
 	assert.Equal(t, "1990-01-15", alice.Birthday)
-	assert.Equal(t, "--06-01", alice.Anniversary)
+	var events []models.LifeEvent
+	require.NoError(t, db.Where("contact_id = ?", alice.ID).Find(&events).Error)
+	require.Len(t, events, 1)
+	assert.Equal(t, []string{"Anniversary", "--06-01", "By the lake"}, []string{events[0].Type, events[0].Date, events[0].Note})
+	assert.Equal(t, target.ID, events[0].UserID)
 	assert.Equal(t, "Line one\nLine two, with \"quotes\"", alice.Note)
 	assert.Equal(t, []string{"Friends", "Work"}, alice.Circles)
 	assert.Equal(t, []models.ContactEmail{{Type: "work", Value: "alice@example.com"}, {Value: "alice@home.example"}}, alice.Emails)

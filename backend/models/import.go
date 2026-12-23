@@ -10,7 +10,7 @@ import (
 var ImportableContactFields = []string{
 	// Scalars
 	"firstname", "lastname", "middle_name", "prefix", "suffix", "nickname", "gender", "pronouns",
-	"birthday", "anniversary", "organization", "department", "job_title", "role",
+	"birthday", "organization", "department", "job_title", "role",
 	"how_we_met", "food_preference", "work_information", "contact_information", "note", "circles",
 	// Multi-value values
 	"email", "phone", "url", "impp",
@@ -187,7 +187,7 @@ var ContactExportHeaders = []string{
 	"Birthday", "Address", "How We Met", "Food Preference", "Work Information",
 	"Contact Information", "Note", "Circles",
 	"Prefix", "Middle Name", "Suffix", "Organization", "Department", "Job Title", "Role",
-	"Anniversary", "Deceased", "Deceased Date", "Archived",
+	"Deceased", "Deceased Date", "Archived",
 	"Emails", "Phones", "Addresses", "URLs", "Messaging",
 	"Created At", "Updated At",
 }

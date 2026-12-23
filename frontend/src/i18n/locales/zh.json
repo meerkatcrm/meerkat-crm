@@ -250,7 +250,6 @@
     "department": "部门",
     "jobTitle": "职位",
     "role": "角色",
-    "anniversary": "纪念日",
     "deceased": "已故",
     "fieldType": "类型",
     "types": {
@@ -302,6 +301,8 @@
       "employmentHistoriesCount_other": "{{count}} 个工作经历",
       "giftsCount_one": "{{count}} 份礼物",
       "giftsCount_other": "{{count}} 份礼物",
+      "lifeEventsCount_one": "{{count}} 个人生大事",
+      "lifeEventsCount_other": "{{count}} 个人生大事",
       "relationshipsCount_one": "{{count}} 个关系",
       "relationshipsCount_other": "{{count}} 个关系",
       "deleteWarning": "合并后将删除 {{name}}。此操作无法撤销。",
@@ -748,6 +749,7 @@
         "relationships": "关系",
         "activities": "活动",
         "notes": "笔记",
+        "life_events": "人生大事",
         "reminders": "提醒"
       },
       "existingHint": "“已存在”表示您的账户中已有匹配的联系人或条目，它将保持不变。头像和图片不包含在导出文件中。",
@@ -1251,6 +1253,30 @@
       "cat": "猫",
       "pet": "宠物",
       "other": "其他"
+    }
+  },
+  "lifeEvents": {
+    "add": "添加人生大事",
+    "edit": "编辑人生大事",
+    "type": "事件",
+    "customType": "自定义事件...",
+    "customTypeLabel": "输入自定义事件",
+    "typeRequired": "请选择事件",
+    "date": "日期",
+    "note": "备注",
+    "saveError": "无法保存人生大事。",
+    "deleteConfirm": "要删除这个人生大事吗？",
+    "types": {
+      "anniversary": "纪念日",
+      "first_met": "初次见面",
+      "engagement": "订婚",
+      "wedding": "结婚",
+      "child_born": "孩子出生",
+      "graduation": "毕业",
+      "new_job": "新工作",
+      "moved": "搬家",
+      "retirement": "退休",
+      "divorce": "离婚"
     }
   },
   "apiTokens": {

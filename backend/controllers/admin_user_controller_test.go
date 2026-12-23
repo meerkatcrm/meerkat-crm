@@ -40,6 +40,7 @@ func seedUserData(t *testing.T, db *gorm.DB, user models.User) {
 		&reminder, &webhook, &softDeletedWebhook, &calendar, &connection,
 		&models.Note{UserID: user.ID, Content: "n", Date: time.Now(), ContactID: &contact.ID},
 		&models.EmploymentHistory{UserID: user.ID, ContactID: contact.ID, Organization: "o"},
+		&models.LifeEvent{UserID: user.ID, ContactID: contact.ID, Type: "Wedding", Date: "2015-06-01"},
 		&models.Relationship{UserID: user.ID, Name: "r", Type: "Friend", ContactID: contact.ID},
 		&models.ApiToken{UserID: user.ID, Name: "t", TokenHash: "hash-" + user.Username},
 		&models.CardDAVSync{UserID: user.ID, SyncToken: "s", LastModified: time.Now()},

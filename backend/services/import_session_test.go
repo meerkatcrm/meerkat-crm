@@ -30,7 +30,7 @@ func newImportSessionTestDB(t *testing.T) *gorm.DB {
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, db.AutoMigrate(
-		&models.User{}, &models.Contact{}, &models.Note{}, &models.EmploymentHistory{},
+		&models.User{}, &models.Contact{}, &models.Note{}, &models.EmploymentHistory{}, &models.LifeEvent{},
 		&models.Reminder{}, &models.Relationship{},
 	))
 	// Recreate the partial unique index the real migration adds, since
@@ -191,13 +191,15 @@ func TestVCFImport_V21KeepsFields(t *testing.T) {
 	log := zerolog.Nop()
 	const userID = uint(1)
 
-	contacts, previews, _, err := ParseVCF(strings.NewReader("BEGIN:VCARD\r\n"+
-		"VERSION:2.1\r\n"+
-		"N:Doe;Jane;;;\r\n"+
-		"FN:Jane Doe\r\n"+
-		"TEL;CELL:+49 170 1234567\r\n"+
-		"EMAIL;HOME:jane@example.com\r\n"+
-		"END:VCARD\r\n"), db, userID)
+	const card = "BEGIN:VCARD\r\n" +
+		"VERSION:2.1\r\n" +
+		"N:Doe;Jane;;;\r\n" +
+		"FN:Jane Doe\r\n" +
+		"TEL;CELL:+49 170 1234567\r\n" +
+		"EMAIL;HOME:jane@example.com\r\n" +
+		"ANNIVERSARY:20150601\r\n" +
+		"END:VCARD\r\n"
+	contacts, previews, _, err := ParseVCF(strings.NewReader(card), db, userID)
 	require.NoError(t, err)
 	require.Len(t, previews, 1)
 
@@ -215,6 +217,30 @@ func TestVCFImport_V21KeepsFields(t *testing.T) {
 	assert.Equal(t, []models.ContactPhone{{Type: "cell", Value: "+49 170 1234567"}}, stored.Phones)
 	assert.Equal(t, "jane@example.com", stored.Email)
 	assert.Equal(t, []models.ContactEmail{{Type: "home", Value: "jane@example.com"}}, stored.Emails)
+
+	// The card's anniversary is a life event of the new contact.
+	var events []models.LifeEvent
+	require.NoError(t, db.Where("contact_id = ?", stored.ID).Find(&events).Error)
+	require.Len(t, events, 1)
+	assert.Equal(t, models.LifeEvent{Model: events[0].Model, UserID: userID, ContactID: stored.ID, Type: "Anniversary", Date: "2015-06-01"}, events[0])
+
+	// Importing the card again into the contact adds the event only when it is missing.
+	update := func() int64 {
+		contacts, previews, _, err := ParseVCF(strings.NewReader(card), db, userID)
+		require.NoError(t, err)
+		require.NotNil(t, previews[0].DuplicateMatch)
+		_, appErr := mgr.ConfirmVCF(db, userID, models.ImportConfirmRequest{
+			SessionID: mgr.CreateVCFSession(userID, contacts, previews),
+			Actions:   []models.RowImportAction{{RowIndex: 0, Action: "update"}},
+		}, &config.Config{}, &log)
+		require.Nil(t, appErr)
+		var count int64
+		require.NoError(t, db.Model(&models.LifeEvent{}).Where("contact_id = ?", stored.ID).Count(&count).Error)
+		return count
+	}
+	assert.EqualValues(t, 1, update(), "already there")
+	require.NoError(t, db.Delete(&events[0]).Error)
+	assert.EqualValues(t, 1, update(), "added to the existing contact")
 }
 
 const (

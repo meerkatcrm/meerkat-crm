@@ -1253,14 +1253,12 @@ func TestContact_RefusesABirthdayThatDoesNotExist(t *testing.T) {
 		w := doJSON(t, router, http.MethodPost, "/contacts", map[string]string{"firstname": "Ada", "birthday": birthday})
 		assert.Equal(t, http.StatusCreated, w.Code, birthday+": "+w.Body.String())
 	}
-	w := doJSON(t, router, http.MethodPost, "/contacts", map[string]string{"firstname": "Ada", "anniversary": "2010-06-31"})
-	assert.Equal(t, http.StatusBadRequest, w.Code, "anniversary")
 
 	// A date that an import stored before stays editable around: only a new value is checked.
 	contact := models.Contact{UserID: userID, Firstname: "Old", Birthday: "1990-02-30"}
 	require.NoError(t, db.Create(&contact).Error)
 	path := "/contacts/" + strconv.Itoa(int(contact.ID))
-	w = doJSON(t, router, http.MethodPut, path, map[string]string{"firstname": "Older", "birthday": "1990-02-30"})
+	w := doJSON(t, router, http.MethodPut, path, map[string]string{"firstname": "Older", "birthday": "1990-02-30"})
 	assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	w = doJSON(t, router, http.MethodPut, path, map[string]string{"firstname": "Older", "birthday": "1990-02-31"})
 	assert.Equal(t, http.StatusBadRequest, w.Code)

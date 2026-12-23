@@ -142,6 +142,8 @@ func (e *isolationEnv) seed(t *testing.T) {
 	create(&relationship)
 	job := models.EmploymentHistory{UserID: b, ContactID: contact.ID, Organization: "BSecretOrg"}
 	create(&job)
+	lifeEvent := models.LifeEvent{UserID: b, ContactID: contact.ID, Type: "BSecretEvent", Date: "2020-05-17"}
+	create(&lifeEvent)
 	reminder := models.Reminder{UserID: b, ContactID: &contact.ID, Message: "BSecretReminder", RemindAt: now, Recurrence: "once"}
 	create(&reminder)
 	completion := models.ReminderCompletion{UserID: b, ReminderID: &reminder.ID, ContactID: contact.ID, Message: "BSecretCompletion", CompletedAt: now}
@@ -165,7 +167,7 @@ func (e *isolationEnv) seed(t *testing.T) {
 
 	e.ids = map[string]uint{
 		"contacts": contact.ID, "activities": activity.ID, "gifts": gift.ID, "notes": note.ID,
-		"relationships": relationship.ID, "employment-history": job.ID,
+		"relationships": relationship.ID, "employment-history": job.ID, "life-events": lifeEvent.ID,
 		"reminders": reminder.ID, "reminder-completions": completion.ID,
 		"api-tokens": token.ID, "webhooks": webhook.ID, "calendars": calendar.ID, "users": b,
 		"carddav-connection": connection.ID, // only sent in the body
@@ -459,7 +461,12 @@ func (e *isolationEnv) send(method, path string) *httptest.ResponseRecorder {
 			r.SetBasicAuth("a", isolationPassword)
 			return
 		}
-		r.Body = io.NopCloser(bytes.NewReader(e.body(path)))
+		body := e.body(path)
+		if strings.Contains(path, "/life-events") {
+			// A life event's date is a day, not the timestamp the other routes take.
+			body = []byte(`{"type":"Wedding","date":"2020-05-17"}`)
+		}
+		r.Body = io.NopCloser(bytes.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set("Authorization", "Bearer "+e.token)
 	})

@@ -178,7 +178,7 @@ func TestMCPUpdateContactKeepsTheOtherFields(t *testing.T) {
 		Addresses: []models.ContactAddress{{Street: "Hauptstr. 1", City: "Berlin"}}, URLs: []models.ContactURL{{Value: "https://example.com"}},
 		IMPPs: []models.ContactIMPP{{Type: "signal", Value: "anna"}}, Circles: []string{"Family"},
 		HowWeMet: "At school", FoodPreference: "Vegetarian", WorkInformation: "Remote", ContactInformation: "Evenings", Note: "Likes tea",
-		CustomFields: map[string]string{"Shoe size": "38"}, Prefix: "Dr.", MiddleName: "Maria", Suffix: "PhD", Anniversary: "2015-06-01",
+		CustomFields: map[string]string{"Shoe size": "38"}, Prefix: "Dr.", MiddleName: "Maria", Suffix: "PhD",
 		Organization: "Acme", Department: "R&D", JobTitle: "Engineer", Role: "Lead",
 		Archived: true, IsDeceased: true, DeceasedDate: "2024-02-03",
 	})

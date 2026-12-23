@@ -1065,10 +1065,6 @@
             },
             "type": "array"
           },
-          "anniversary": {
-            "description": "Same format as birthday",
-            "type": "string"
-          },
           "archived": {
             "type": "boolean"
           },
@@ -1238,7 +1234,6 @@
           "urls",
           "impps",
           "birthday",
-          "anniversary",
           "is_deceased",
           "deceased_date",
           "photo",
@@ -1297,9 +1292,6 @@
               "array",
               "null"
             ]
-          },
-          "anniversary": {
-            "type": "string"
           },
           "birthday": {
             "type": "string"
@@ -1979,6 +1971,9 @@
           "dry_run": {
             "type": "boolean"
           },
+          "life_events": {
+            "$ref": "#/components/schemas/DataImportCount"
+          },
           "more_warnings": {
             "format": "int64",
             "type": "integer"
@@ -2005,6 +2000,7 @@
           "relationships",
           "activities",
           "notes",
+          "life_events",
           "reminders",
           "custom_fields_added",
           "warnings",
@@ -3305,6 +3301,90 @@
         ],
         "type": "object"
       },
+      "LifeEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "ID": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "contact_id": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "date": {
+            "description": "YYYY-MM-DD, or --MM-DD when the year is unknown",
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "type": {
+            "description": "What happened: Anniversary, Wedding, Graduation, or any other text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ID",
+          "contact_id",
+          "type",
+          "date",
+          "note"
+        ],
+        "type": "object"
+      },
+      "LifeEventBody": {
+        "additionalProperties": true,
+        "properties": {
+          "date": {
+            "description": "YYYY-MM-DD, or --MM-DD when the year is unknown",
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "type": {
+            "description": "What happened: Anniversary, Wedding, Graduation, or any other text",
+            "maxLength": 50,
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "date"
+        ],
+        "type": "object"
+      },
+      "LifeEventList": {
+        "additionalProperties": false,
+        "properties": {
+          "life_events": {
+            "items": {
+              "$ref": "#/components/schemas/LifeEvent"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "life_events"
+        ],
+        "type": "object"
+      },
+      "LifeEventSaved": {
+        "additionalProperties": false,
+        "properties": {
+          "life_event": {
+            "$ref": "#/components/schemas/LifeEvent"
+          }
+        },
+        "required": [
+          "life_event"
+        ],
+        "type": "object"
+      },
       "MCPBody": {
         "additionalProperties": true,
         "properties": {
@@ -3364,6 +3444,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "life_events": {
+            "format": "int64",
+            "type": "integer"
+          },
           "notes": {
             "format": "int64",
             "type": "integer"
@@ -3383,7 +3467,8 @@
           "reminders",
           "relationships",
           "employment_histories",
-          "gifts"
+          "gifts",
+          "life_events"
         ],
         "type": "object"
       },
@@ -8108,6 +8193,225 @@
         ]
       }
     },
+    "/contacts/{id}/life-events": {
+      "get": {
+        "description": "Events without a year come last.",
+        "operationId": "list-life-events",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LifeEventList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List a contact's life events, latest first",
+        "tags": [
+          "life events"
+        ]
+      },
+      "post": {
+        "operationId": "create-life-event",
+        "parameters": [
+          {
+            "description": "The contact",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The contact",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LifeEventBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LifeEventSaved"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Add a life event to a contact",
+        "tags": [
+          "life events"
+        ]
+      }
+    },
+    "/contacts/{id}/life-events/{eid}": {
+      "delete": {
+        "operationId": "delete-life-event",
+        "parameters": [
+          {
+            "description": "The contact",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The contact",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The life event",
+            "in": "path",
+            "name": "eid",
+            "required": true,
+            "schema": {
+              "description": "The life event",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Delete a life event",
+        "tags": [
+          "life events"
+        ]
+      },
+      "put": {
+        "operationId": "update-life-event",
+        "parameters": [
+          {
+            "description": "The contact",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The contact",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The life event",
+            "in": "path",
+            "name": "eid",
+            "required": true,
+            "schema": {
+              "description": "The life event",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LifeEventBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LifeEventSaved"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Replace a life event's fields",
+        "tags": [
+          "life events"
+        ]
+      }
+    },
     "/contacts/{id}/merge": {
       "post": {
         "description": "A field only one of the two fills is kept. Where both fill it differently, resolutions names the winner; without one this contact's value stays. Lists are joined, and the other contact's notes, activities, reminders, relationships and employment history move over.",
@@ -9126,7 +9430,7 @@
     },
     "/export": {
       "get": {
-        "description": "The file holds one section each for contacts, relationships, activities, notes and reminders (`=== CONTACTS ===` and so on). `POST /import` reads it back.",
+        "description": "The file holds one section each for contacts, relationships, activities, notes, life events and reminders (`=== CONTACTS ===` and so on). `POST /import` reads it back.",
         "operationId": "export-data",
         "responses": {
           "200": {

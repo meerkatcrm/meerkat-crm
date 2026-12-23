@@ -22,7 +22,7 @@ func TestIcsFeed(t *testing.T) {
 	require.NoError(t, i18n.Init())
 	cfg := testConfig()
 	router, db := newRouter(t, cfg, nil)
-	require.NoError(t, db.AutoMigrate(&models.IcsFeed{}, &models.Reminder{}, &models.EmploymentHistory{}))
+	require.NoError(t, db.AutoMigrate(&models.IcsFeed{}, &models.Reminder{}, &models.EmploymentHistory{}, &models.LifeEvent{}))
 
 	as := map[string]func(*http.Request){}
 	for _, name := range []string{"a", "b"} {

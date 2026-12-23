@@ -7,7 +7,7 @@ import AddContactDialog from './AddContactDialog';
 import * as contactsApi from '../api/contacts';
 import { ApiError } from '../api/client';
 import * as remindersApi from '../api/reminders';
-import { DEFAULT_ENABLED_CONTACT_FIELDS, ContactFieldKey } from '../contactFields';
+import { ContactFieldKey } from '../contactFields';
 
 vi.mock('../api/contacts');
 vi.mock('../api/reminders');
@@ -21,8 +21,6 @@ configure({ asyncUtilTimeout: 10000 });
 
 const contacts = vi.mocked(contactsApi);
 const reminders = vi.mocked(remindersApi);
-// Anniversary is opt-in through Settings.
-const withAnniversary = new Set<ContactFieldKey>([...DEFAULT_ENABLED_CONTACT_FIELDS, 'anniversary']);
 const created = { ID: 42, firstname: 'Anna', lastname: 'Schmidt' } as contactsApi.Contact;
 
 function renderDialog(
@@ -96,23 +94,21 @@ test.each<[DateFormat, string, string]>([
   ['us', '04/30', '--04-30'],
   ['iso', '1990-04-30', '1990-04-30'],
 ])('in %s format the birthday %s is stored as %s', async (format, input, stored) => {
-  const p = renderDialog({ enabledFields: withAnniversary }, format);
+  const p = renderDialog({}, format);
   firstName();
   type('Birthday', input);
-  type('Anniversary', input);
   submit();
   await waitFor(() => expect(p.onContactAdded).toHaveBeenCalled());
-  expect(payload()).toMatchObject({ birthday: stored, anniversary: stored });
+  expect(payload()).toMatchObject({ birthday: stored });
 });
 
 test.each([
   ['Birthday', '99.99.2000'],
-  ['Anniversary', '99.99.2000'],
   ['Birthday', '30.02.1990'],
   ['Birthday', '31.04.'],
   ['Birthday', 'tomorrow'],
 ])('an invalid %s (%s) blocks the save', (label, input) => {
-  const p = renderDialog({ enabledFields: withAnniversary });
+  const p = renderDialog();
   firstName();
   type(label, input);
   submit();
@@ -122,9 +118,8 @@ test.each([
 });
 
 test('date fields show the placeholder of the preferred format', () => {
-  renderDialog({ enabledFields: withAnniversary }, 'us');
+  renderDialog({}, 'us');
   expect(field('Birthday')).toHaveAttribute('placeholder', 'MM/DD/YYYY');
-  expect(field('Anniversary')).toHaveAttribute('placeholder', 'MM/DD/YYYY');
 });
 
 test('empty multi-value rows are dropped and the first real value becomes the primary', async () => {

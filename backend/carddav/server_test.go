@@ -36,7 +36,7 @@ func newServer(t *testing.T) *server {
 	require.NoError(t, err)
 	sqlDB, _ := db.DB()
 	sqlDB.SetMaxOpenConns(1)
-	require.NoError(t, db.AutoMigrate(&models.User{}, &models.Contact{}, &models.ApiToken{}, &models.EmploymentHistory{}, &models.Note{}, &models.Relationship{}, &models.Reminder{}, &models.Activity{}))
+	require.NoError(t, db.AutoMigrate(&models.User{}, &models.Contact{}, &models.ApiToken{}, &models.EmploymentHistory{}, &models.LifeEvent{}, &models.Note{}, &models.Relationship{}, &models.Reminder{}, &models.Activity{}))
 	hash, err := bcrypt.GenerateFromPassword([]byte(alicePassword), bcrypt.MinCost)
 	require.NoError(t, err)
 	alice := models.User{Username: "alice", Email: "alice@example.com", Password: string(hash)}

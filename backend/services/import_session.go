@@ -463,6 +463,10 @@ func (m *ImportSessionManager) ConfirmVCF(db *gorm.DB, userID uint, req models.I
 					result.FailRow(&preview, fmt.Sprintf("Failed to update contact: %v", err))
 				} else {
 					result.Updated++
+					// The card's anniversary, which a new contact gets as a life event.
+					if err := addMissingLifeEvents(tx, userID, existing.ID, vcfData.Contact.LifeEvents); err != nil {
+						log.Warn().Err(err).Uint("contact_id", existing.ID).Msg("Failed to add life events")
+					}
 					// Queue photo processing only if contact doesn't already have a photo
 					if existing.Photo == "" && (len(vcfData.PhotoData) > 0 || vcfData.PhotoURL != "") {
 						photoTasks = append(photoTasks, photoTask{
@@ -563,4 +567,25 @@ func buildActionMap(actions []models.RowImportAction) map[int]string {
 		actionMap[action.RowIndex] = action.Action
 	}
 	return actionMap
+}
+
+// addMissingLifeEvents gives a contact those of events it does not have yet: an import
+// only adds, and one with the same type and date is already there.
+func addMissingLifeEvents(tx *gorm.DB, userID, contactID uint, events []models.LifeEvent) error {
+	for _, e := range events {
+		var existing int64
+		if err := tx.Model(&models.LifeEvent{}).
+			Where("user_id = ? AND contact_id = ? AND type = ? AND date = ?", userID, contactID, e.Type, e.Date).
+			Count(&existing).Error; err != nil {
+			return err
+		}
+		if existing > 0 {
+			continue
+		}
+		event := models.LifeEvent{UserID: userID, ContactID: contactID, Type: e.Type, Date: e.Date, Note: e.Note}
+		if err := tx.Omit("Contact").Create(&event).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }

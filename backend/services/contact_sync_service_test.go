@@ -30,8 +30,8 @@ func newContactSyncDB(t *testing.T) *gorm.DB {
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, db.AutoMigrate(
-		&models.User{}, &models.Contact{}, models.Contact{}, &models.Gift{}, &models.JobExecution{},
-		&models.CardDAVConnection{}, &models.CardDAVContactLink{}, &models.EmploymentHistory{},
+		&models.User{}, &models.Contact{}, &models.JobExecution{},
+		&models.CardDAVConnection{}, &models.CardDAVContactLink{}, &models.EmploymentHistory{}, &models.LifeEvent{}, &models.Gift{},
 		&models.Reminder{}, &models.Note{}, &models.Relationship{}, &models.Activity{},
 		&models.ReminderCompletion{}, &models.ContactDuplicateDismissal{},
 	))
