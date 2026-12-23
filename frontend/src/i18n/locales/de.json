@@ -715,7 +715,7 @@
     },
     "export": {
       "title": "Daten exportieren",
-      "description": "Laden Sie alle Ihre Daten als CSV-Datei herunter. Dies umfasst Kontakte, Aktivitäten, Notizen, Erinnerungen und Beziehungen. Profilfotos sind nicht enthalten.",
+      "description": "Laden Sie alle Ihre Daten als CSV-Datei herunter. Dies umfasst Kontakte, Aktivitäten, Notizen, Erinnerungen und Beziehungen. Fotos sind nicht enthalten.",
       "downloadButton": "CSV herunterladen",
       "exporting": "Exportiere...",
       "success": "Ihre Daten wurden erfolgreich exportiert.",
