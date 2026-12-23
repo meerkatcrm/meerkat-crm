@@ -1,15 +1,29 @@
 // Admin API calls for user management
-import { apiJson } from './client';
+import { apiJson, onApiWrite } from './client';
 import type { components } from '../types/generated/api';
 import type { User, UserUpdateInput } from '../types';
 
 type Schemas = components['schemas'];
 
+// Most pages read the user's preferences, so one answer serves them all until
+// the next write. Login and logout are writes too, so no user sees another's.
+// A change made in another tab or device shows after the next write or reload.
+let currentUser: Promise<User> | undefined;
+onApiWrite(() => {
+  currentUser = undefined;
+});
+
 // Get current authenticated user's information
-export async function getCurrentUser(): Promise<User> {
-  return apiJson('/users/me', {
-    method: 'GET',
-  });
+export function getCurrentUser(): Promise<User> {
+  if (!currentUser) {
+    const request = apiJson<User>('/users/me', { method: 'GET' });
+    currentUser = request;
+    // A failed request is not kept.
+    request.catch(() => {
+      if (currentUser === request) currentUser = undefined;
+    });
+  }
+  return currentUser;
 }
 
 

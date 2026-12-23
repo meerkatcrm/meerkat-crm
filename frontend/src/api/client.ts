@@ -119,6 +119,17 @@ export interface ApiRequestInit extends RequestInit {
   errorMessage?: string;
 }
 
+// Called after every request that may have changed server state.
+const writeListeners: Array<() => void> = [];
+
+/**
+ * Registers a callback for the end of every non-GET request, successful or not.
+ * A module that keeps a GET response in memory uses it to drop the copy.
+ */
+export function onApiWrite(listener: () => void): void {
+  writeListeners.push(listener);
+}
+
 // Centralized fetch wrapper that handles session expiration and timeouts
 export async function apiFetch(
   url: string,
@@ -173,6 +184,9 @@ export async function apiFetch(
   } finally {
     clearTimeout(timeoutId);
     callerSignal?.removeEventListener('abort', forwardAbort);
+    if (!['GET', 'HEAD'].includes((init.method ?? 'GET').toUpperCase())) {
+      writeListeners.forEach(listener => listener());
+    }
   }
 }
 
