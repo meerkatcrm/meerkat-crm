@@ -15,6 +15,9 @@ export function telHref(phone: string): string | undefined {
   const match = phone.match(/(?:[+(][+(\s]*)?\d[^+a-z,;#\r\n]*/i);
   if (!match) return undefined;
 
+  // Only a label may come first ("Tel. 030…"): in "born 1984" the digits are no phone number.
+  if (!/^\P{L}*(?:(?:\p{L}+[.:]+|tel)\s*)?$/iu.test(phone.slice(0, match.index))) return undefined;
+
   // Letters that spell part of the number ("555-CALL"): what is left of it is another number.
   const rest = phone.slice(match.index! + match[0].length);
   const spelled = /^[A-Z]{3}/.test(rest) || (/[\d-]$/.test(match[0]) && /^[a-z]/i.test(rest));
