@@ -282,25 +282,38 @@ type Asset struct {
 	ID       string `json:"id"`
 	FileName string `json:"originalFileName"`
 	// TakenAt is when the photo was taken, as the camera's clock showed it. Should a
-	// server leave that out, it is the UTC time the photo was taken at.
+	// server leave that out, it is the UTC time the photo was taken at, and the day
+	// of a photo taken around midnight may then be the one before or after. Zero
+	// when the server tells neither.
 	TakenAt time.Time `json:"-"`
 }
 
 func (a *Asset) UnmarshalJSON(data []byte) error {
 	var raw struct {
-		ID            string    `json:"id"`
-		FileName      string    `json:"originalFileName"`
-		LocalDateTime time.Time `json:"localDateTime"`
-		FileCreatedAt time.Time `json:"fileCreatedAt"`
+		ID            string `json:"id"`
+		FileName      string `json:"originalFileName"`
+		LocalDateTime string `json:"localDateTime"`
+		FileCreatedAt string `json:"fileCreatedAt"`
 	}
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
 	}
-	a.ID, a.FileName, a.TakenAt = raw.ID, raw.FileName, raw.LocalDateTime
+	a.ID, a.FileName, a.TakenAt = raw.ID, raw.FileName, assetTime(raw.LocalDateTime)
 	if a.TakenAt.IsZero() {
-		a.TakenAt = raw.FileCreatedAt
+		a.TakenAt = assetTime(raw.FileCreatedAt)
 	}
 	return nil
+}
+
+// assetTime reads a time with or without an offset, and is the zero time for anything
+// else: one photo with a time that cannot be read must not cost the whole answer.
+func assetTime(value string) time.Time {
+	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04:05"} {
+		if t, err := time.Parse(layout, value); err == nil {
+			return t
+		}
+	}
+	return time.Time{}
 }
 
 // AssetQuery narrows a search for photos. Zero fields do not narrow it.

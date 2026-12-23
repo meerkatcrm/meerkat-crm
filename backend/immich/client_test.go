@@ -131,7 +131,9 @@ func TestAssetsSendsTheQueryAndReadsThePage(t *testing.T) {
 			"takenAfter":"2024-05-01T00:00:00Z","takenBefore":"2024-05-03T00:00:00Z"}`, string(body))
 		fmt.Fprint(w, `{"assets":{"nextPage":"3","items":[
 			{"id":"a","originalFileName":"a.jpg","localDateTime":"2024-05-02T23:30:00.000Z","fileCreatedAt":"2024-05-03T03:30:00.000Z"},
-			{"id":"b","originalFileName":"b.jpg","fileCreatedAt":"2024-05-02T10:00:00.000Z"}]}}`)
+			{"id":"b","originalFileName":"b.jpg","fileCreatedAt":"2024-05-02T10:00:00.000Z"},
+			{"id":"c","originalFileName":"c.jpg","localDateTime":"2024-05-02T08:15:00.000"},
+			{"id":"d","originalFileName":"d.jpg","localDateTime":"soon","fileCreatedAt":null}]}}`)
 	})
 	day := time.Date(2024, 5, 1, 0, 0, 0, 0, time.UTC)
 	assets, more, err := c.Assets(context.Background(), AssetQuery{TakenAfter: day, TakenBefore: day.AddDate(0, 0, 2), PersonID: person, Page: 2, Size: 50})
@@ -140,6 +142,8 @@ func TestAssetsSendsTheQueryAndReadsThePage(t *testing.T) {
 	assert.Equal(t, []Asset{
 		{ID: "a", FileName: "a.jpg", TakenAt: time.Date(2024, 5, 2, 23, 30, 0, 0, time.UTC)},
 		{ID: "b", FileName: "b.jpg", TakenAt: time.Date(2024, 5, 2, 10, 0, 0, 0, time.UTC)},
+		{ID: "c", FileName: "c.jpg", TakenAt: time.Date(2024, 5, 2, 8, 15, 0, 0, time.UTC)},
+		{ID: "d", FileName: "d.jpg"},
 	}, assets)
 }
 
