@@ -2,36 +2,37 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 import enTranslations from './locales/en.json';
-import deTranslations from './locales/de.json';
-import itTranslations from './locales/it.json';
-import esTranslations from './locales/es.json';
-import frTranslations from './locales/fr.json';
-import zhTranslations from './locales/zh.json';
+
+// English is the fallback and ships with the app. Every other language is a file
+// of its own, fetched when it is first used, so nobody downloads all six.
+const lazyLocales = import.meta.glob<{ default: Record<string, unknown> }>([
+  './locales/*.json',
+  '!./locales/en.json',
+]);
+const languageOf = (path: string) => path.slice('./locales/'.length, -'.json'.length);
 
 i18n
+  .use({
+    type: 'backend' as const,
+    read(
+      language: string,
+      _namespace: string,
+      done: (error: unknown, translations?: Record<string, unknown>) => void
+    ) {
+      lazyLocales[`./locales/${language}.json`]().then(locale => done(null, locale.default), done);
+    },
+  })
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
     resources: {
       en: {
         translation: enTranslations
-      },
-      de: {
-        translation: deTranslations
-      },
-      it: {
-        translation: itTranslations
-      },
-      es: {
-        translation: esTranslations
-      },
-      fr: {
-        translation: frTranslations
-      },
-      zh: {
-        translation: zhTranslations
       }
     },
+    // Without this the bundled English would switch the lazy loading off.
+    partialBundledLanguages: true,
+    supportedLngs: ['en', ...Object.keys(lazyLocales).map(languageOf)],
     fallbackLng: 'en',
     load: 'languageOnly',
     debug: false,
