@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Alert,
@@ -51,22 +51,25 @@ export default function ImmichPhotoDialog({ open, onClose, onPick, from, to, con
     [filter, from, to, contactId]
   );
 
-  // Loads a page of the photos; stale tells an answer that arrives after the
-  // query changed or the dialog closed.
+  // Loads a page of the photos. Only the answer to the latest request counts: an
+  // older one belongs to another filter, or to the dialog before it was closed.
+  const latest = useRef(0);
+  const drop = useCallback(() => void latest.current++, []);
   const load = useCallback(
-    async (page: number, stale: () => boolean = () => false) => {
+    async (page: number) => {
+      const request = ++latest.current;
       setLoading(true);
       setError('');
       try {
         const result = await getImmichPhotos(query, page);
-        if (stale()) return;
+        if (request !== latest.current) return;
         setPhotos((prev) => (page === 1 ? result.photos : [...prev, ...result.photos]));
         setNextPage(result.next_page);
         setUnlinked(result.unlinked);
       } catch (err) {
-        if (!stale()) setError(getErrorMessage(err));
+        if (request === latest.current) setError(getErrorMessage(err));
       } finally {
-        if (!stale()) setLoading(false);
+        if (request === latest.current) setLoading(false);
       }
     },
     [query]
@@ -74,15 +77,12 @@ export default function ImmichPhotoDialog({ open, onClose, onPick, from, to, con
 
   useEffect(() => {
     if (!open) return;
-    let cancelled = false;
     setPhotos([]);
     setNextPage(0);
     setUnlinked(false);
-    load(1, () => cancelled);
-    return () => {
-      cancelled = true;
-    };
-  }, [open, load]);
+    load(1);
+    return drop;
+  }, [open, load, drop]);
 
   const pick = async (photo: ImmichPhoto) => {
     setLoading(true);

@@ -10,9 +10,12 @@ import { ImageChange } from '../api/itemImages';
 const immich = vi.hoisted(() => ({ connection: null as { connected: boolean } | null }));
 vi.mock('../hooks/useImmichConnection', () => ({ useImmichConnection: () => ({ data: immich.connection }) }));
 vi.mock('./ImmichPhotoDialog', () => ({
-  default: (props: { open: boolean; from?: string; contactId?: number; onPick: (file: File) => void }) =>
+  default: (props: { open: boolean; from?: string; to?: string; contactId?: number; onPick: (file: File) => void }) =>
     props.open ? (
-      <button onClick={() => props.onPick(immichFile)}>{`photos of ${props.from} and contact ${props.contactId}`}</button>
+      <>
+        <button onClick={() => props.onPick(immichFile)}>{`photos of ${props.from} and contact ${props.contactId}`}</button>
+        <span data-testid="immich-to">{props.to ?? 'none'}</span>
+      </>
     ) : null,
 }));
 const immichFile = new File(['x'], 'immich.jpg', { type: 'image/jpeg' });
@@ -27,7 +30,7 @@ afterEach(() => {
   immich.connection = null;
 });
 
-function renderField(props: { id?: number; image?: string; value: ImageChange; onChange?: (v: ImageChange) => void; date?: string; contactId?: number }) {
+function renderField(props: { id?: number; image?: string; value: ImageChange; onChange?: (v: ImageChange) => void; date?: string; endDate?: string; contactId?: number }) {
   const onChange = props.onChange ?? vi.fn();
   render(
     <I18nextProvider i18n={i18n}>
@@ -124,4 +127,16 @@ test('with an Immich connection a photo from there is staged like a file, narrow
   fireEvent.click(screen.getByText('Choose from Immich'));
   fireEvent.click(screen.getByText('photos of 2024-05-02 and contact 7'));
   expect(onChange).toHaveBeenCalledWith(immichFile);
+});
+
+test('an end date before the date is not passed on to the Immich photos', () => {
+  immich.connection = { connected: true };
+  renderField({ value: undefined, date: '2024-05-02', endDate: '2024-05-01' });
+  fireEvent.click(screen.getByText('Choose from Immich'));
+  expect(screen.getByTestId('immich-to')).toHaveTextContent('none');
+  cleanup();
+
+  renderField({ value: undefined, date: '2024-05-02', endDate: '2024-05-04' });
+  fireEvent.click(screen.getByText('Choose from Immich'));
+  expect(screen.getByTestId('immich-to')).toHaveTextContent('2024-05-04');
 });

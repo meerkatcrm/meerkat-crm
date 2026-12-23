@@ -35,6 +35,8 @@ export default function ImageAttachmentField({ type, id, image, value, onChange,
   const { parseDateInput } = useDateFormat();
   const { data: immich } = useImmichConnection();
   const [immichOpen, setImmichOpen] = useState(false);
+  const from = (date && parseDateInput(date)) || undefined;
+  const to = (endDate && parseDateInput(endDate)) || undefined;
   const [previewUrl, setPreviewUrl] = useState<string>();
   // Some formats the server accepts cannot be shown here (HEIC outside Safari).
   const [previewFailed, setPreviewFailed] = useState(false);
@@ -106,8 +108,9 @@ export default function ImageAttachmentField({ type, id, image, value, onChange,
           open={immichOpen}
           onClose={() => setImmichOpen(false)}
           onPick={onChange}
-          from={(date && parseDateInput(date)) || undefined}
-          to={(endDate && parseDateInput(endDate)) || undefined}
+          from={from}
+          // An end date before the date is a mistake the form itself points out.
+          to={from && to && to >= from ? to : undefined}
           contactId={contactId}
         />
       )}

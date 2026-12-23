@@ -79,3 +79,18 @@ test('shows what Immich refused', async () => {
   expect(await screen.findByText('the API key may not read photos')).toBeInTheDocument();
   expect(screen.queryByText('No photos found.')).toBeNull();
 });
+
+test('an answer that arrives after the filter changed is dropped', async () => {
+  api.getImmichPhotos.mockResolvedValueOnce({ photos: [photo('a')], next_page: 2, unlinked: false });
+  renderDialog({ from: '2024-05-02', contactId: 7 });
+  let answerMore: (value: unknown) => void = () => {};
+  api.getImmichPhotos.mockReturnValueOnce(new Promise((resolve) => (answerMore = resolve)));
+  fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+
+  api.getImmichPhotos.mockResolvedValueOnce({ photos: [photo('c')], next_page: 0, unlinked: false });
+  fireEvent.click(screen.getByRole('button', { name: 'Of this contact' }));
+  await screen.findByRole('button', { name: 'c.jpg' });
+  answerMore({ photos: [photo('b')], next_page: 0, unlinked: false });
+  await waitFor(() => expect(screen.queryByRole('progressbar')).toBeNull());
+  expect(screen.queryByRole('button', { name: 'b.jpg' })).toBeNull();
+});
