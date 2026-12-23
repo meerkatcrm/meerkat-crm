@@ -227,12 +227,13 @@ func getIntEnv(key string, fallback int) int {
 
 // applyBlockPrivateURLs applies BLOCK_PRIVATE_URLS. When it is set it decides for every
 // outbound feature (webhooks, CalDAV, CardDAV, Monica, Immich) and overrides the older per-feature
-// flags. When it is unset the per-feature flags keep working as before. The default stays
+// flags. When it is unset or blank the per-feature flags keep working as before. The default stays
 // off: LAN servers are a common legitimate setup. It is a security switch, so a value that
 // is not a recognised boolean fails closed: blocking is turned on and an error is logged.
 func applyBlockPrivateURLs(cfg *Config) {
-	value, set := os.LookupEnv("BLOCK_PRIVATE_URLS")
-	if !set {
+	value := os.Getenv("BLOCK_PRIVATE_URLS")
+	if strings.TrimSpace(value) == "" {
+		// Not set, or left blank as in a compose file: nobody decided anything.
 		return
 	}
 	block, ok := parseSwitch(value)
