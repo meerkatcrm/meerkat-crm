@@ -11,6 +11,7 @@ test.each([
   ['+1 555 010 0000x12', 'tel:+15550100000'],
   ['tel:+4930123456;ext=5', 'tel:+4930123456'],
   ['112', 'tel:112'],
+  ['0049 1234 567890123', 'tel:00491234567890123'],
   ['(+49) 30 123456', 'tel:+4930123456'],
   ['+ 49 30 123456', 'tel:+4930123456'],
   ['+49-(0)30-123456', 'tel:+4930123456'],
@@ -29,7 +30,7 @@ test.each([
   expect(telHref(phone)).toBe(href);
 });
 
-test.each(['', 'unknown', '-', '12', '1-800-555-CALL', '1 800 555 CALL', '1-800-55-pizza', '1-800-FLOWERS', 'born 1984', 'call the office, room 404', 'ask Tom (2 kids) at 555-1234'])('does not link %j as a phone number', (phone) => {
+test.each(['', 'unknown', '-', '12', '1-800-555-CALL', '1 800 555 CALL', '1-800-55-pizza', '1-800-FLOWERS', '1 800 flowers', 'born 1984', 'call the office, room 404', 'ask Tom (2 kids) at 555-1234'])('does not link %j as a phone number', (phone) => {
   expect(telHref(phone)).toBeUndefined();
 });
 
@@ -40,6 +41,7 @@ test.each([
   '030 123456, 0171 999999',
   '030 123456 or 0171 999999',
   '030 123456 | 0171 999999',
+  '030 123456-0171 9999',
   '030 123456\n0171 999999',
   '030\n123456',
   '110 / 112',
