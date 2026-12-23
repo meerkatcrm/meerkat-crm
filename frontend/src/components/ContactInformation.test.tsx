@@ -291,3 +291,25 @@ test('a tab switched off in Settings is left out; the others stay', () => {
   expect(screen.queryByRole('tab', { name: 'Employment History' })).not.toBeInTheDocument();
   expect(screen.getByRole('tab', { name: 'Relationships' })).toBeInTheDocument();
 });
+
+test('an e-mail address and a phone number are links, and other text is not', () => {
+  renderWithI18n(
+    <ContactInformation
+      {...baseProps}
+      enabledFields={resolveEnabledFields(['emails', 'phones', 'impps'])}
+      contact={{
+        firstname: 'Jane',
+        emails: [{ type: 'home', value: 'jane@example.com' }],
+        phones: [{ type: 'cell', value: '+49 (0)30 123456' }, { type: 'work', value: 'ask Tom' }],
+        impps: [{ type: 'signal', value: '+49 30 999999' }],
+      }}
+      onUpdateContact={vi.fn()}
+    />
+  );
+
+  expect(screen.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+    ['jane@example.com', 'mailto:jane@example.com'],
+    ['+49 (0)30 123456', 'tel:+4930123456'],
+  ]);
+  expect(screen.getByText(/ask Tom/)).toBeInTheDocument();
+});
