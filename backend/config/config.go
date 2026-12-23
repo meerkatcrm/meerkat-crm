@@ -104,7 +104,7 @@ func LoadConfig() *Config {
 		DBPath:                  getEnv("SQLITE_DB_PATH", "meerkat.db"),
 		ReminderTime:            getEnv("REMINDER_TIME", "12:00"),
 		ReminderTimezone:        getEnv("REMINDER_TIMEZONE", "UTC"),
-		FrontendURL:             getEnv("FRONTEND_URL", "*"),
+		FrontendURL:             frontendURL(),
 		Port:                    getEnv("PORT", "8080"),
 		ResendAPIKey:            getEnv("RESEND_API_KEY", ""),
 		ResendFromEmail:         getEnv("RESEND_FROM_EMAIL", ""),
@@ -194,15 +194,27 @@ func LoadConfig() *Config {
 	return cfg
 }
 
+// frontendURL reads FRONTEND_URL. Unlike the other settings, one that is set to nothing
+// stays empty and fails validation: its default "*" lets every origin call the API, and
+// nobody should get that from a blank line.
+func frontendURL() string {
+	if value, set := os.LookupEnv("FRONTEND_URL"); set {
+		return value
+	}
+	return "*"
+}
+
+// getEnv reads a variable, or its default when it is not set or set to nothing: a compose
+// file passes `REMINDER_TIME=` for a variable its .env leaves blank.
 func getEnv(key, fallback string) string {
-	if value, exists := os.LookupEnv(key); exists {
+	if value := os.Getenv(key); value != "" {
 		return value
 	}
 	return fallback
 }
 
 func getIntEnv(key string, fallback int) int {
-	if value, exists := os.LookupEnv(key); exists {
+	if value := os.Getenv(key); value != "" {
 		intValue, err := strconv.Atoi(value)
 		if err != nil {
 			log.Printf("WARN: Invalid integer value for %s: %s. Using default: %d", key, value, fallback)
@@ -215,12 +227,13 @@ func getIntEnv(key string, fallback int) int {
 
 // applyBlockPrivateURLs applies BLOCK_PRIVATE_URLS. When it is set it decides for every
 // outbound feature (webhooks, CalDAV, CardDAV, Monica, Immich) and overrides the older per-feature
-// flags. When it is unset the per-feature flags keep working as before. The default stays
+// flags. When it is unset or blank the per-feature flags keep working as before. The default stays
 // off: LAN servers are a common legitimate setup. It is a security switch, so a value that
 // is not a recognised boolean fails closed: blocking is turned on and an error is logged.
 func applyBlockPrivateURLs(cfg *Config) {
-	value, set := os.LookupEnv("BLOCK_PRIVATE_URLS")
-	if !set {
+	value := os.Getenv("BLOCK_PRIVATE_URLS")
+	if strings.TrimSpace(value) == "" {
+		// Not set, or left blank as in a compose file: nobody decided anything.
 		return
 	}
 	block, ok := parseSwitch(value)
@@ -268,7 +281,7 @@ func (c Config) PrivateURLsAllowed() bool {
 }
 
 func getBoolEnv(key string, fallback bool) bool {
-	if value, exists := os.LookupEnv(key); exists {
+	if value := os.Getenv(key); value != "" {
 		boolValue, err := strconv.ParseBool(value)
 		if err != nil {
 			log.Printf("WARN: Invalid boolean value for %s: %s. Using default: %v", key, value, fallback)
