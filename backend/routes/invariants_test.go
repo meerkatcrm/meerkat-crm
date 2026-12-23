@@ -459,7 +459,7 @@ func (e *isolationEnv) send(method, path string) *httptest.ResponseRecorder {
 		body := e.body()
 		if strings.Contains(path, "/life-events") {
 			// A life event's date is a day, not the timestamp the other routes take.
-			body = bytes.Replace(body, []byte(`"date":"`), []byte(`"date":"2020-05-17","at":"`), 1)
+			body = []byte(`{"type":"Wedding","date":"2020-05-17"}`)
 		}
 		r.Body = io.NopCloser(bytes.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
