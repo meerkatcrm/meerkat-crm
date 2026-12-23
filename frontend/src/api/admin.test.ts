@@ -43,6 +43,17 @@ describe('getCurrentUser', () => {
     expect((await getCurrentUser()).self_contact_id).toBe(7);
   });
 
+  test('asks again when the tab is shown again', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json({ id: 1, mcp_enabled: false }))
+      .mockResolvedValueOnce(json({ id: 1, mcp_enabled: true }));
+
+    expect((await getCurrentUser()).mcp_enabled).toBe(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    expect((await getCurrentUser()).mcp_enabled).toBe(true);
+  });
+
   test('does not keep a failed request', async () => {
     fetchMock
       .mockResolvedValueOnce(json({ error: { code: 'INTERNAL', message: 'boom' } }, 500))
