@@ -457,7 +457,7 @@ export default function MonicaImportDialog({
                 onChange={(e) => setIncludeExtras(e.target.checked)}
               />
             }
-            label={t('settings.monicaImport.connect.includeExtras', 'Import calls, tasks, gifts and debts as notes')}
+            label={t('settings.monicaImport.connect.includeExtras', 'Import gifts, and calls, tasks and debts as notes')}
           />
 
           <Typography
@@ -532,6 +532,9 @@ export default function MonicaImportDialog({
     }
     if (row.related.reminders > 0) {
       parts.push(t('settings.monicaImport.review.reminders', '{{count}} reminders', { count: row.related.reminders }));
+    }
+    if (row.related.gifts > 0) {
+      parts.push(t('settings.monicaImport.review.gifts', '{{count}} gifts', { count: row.related.gifts }));
     }
     if (row.related.relationships > 0) {
       parts.push(t('settings.monicaImport.review.relationships', '{{count}} relationships', { count: row.related.relationships }));
@@ -734,6 +737,7 @@ export default function MonicaImportDialog({
       [t('settings.monicaImport.result.activities', '{{count}} activities imported', { count: result.activities_created }), result.activities_created],
       [t('settings.monicaImport.result.notes', '{{count}} notes imported', { count: result.notes_created }), result.notes_created],
       [t('settings.monicaImport.result.reminders', '{{count}} reminders imported', { count: result.reminders_created }), result.reminders_created],
+      [t('settings.monicaImport.result.gifts', '{{count}} gifts imported', { count: result.gifts_created }), result.gifts_created],
       [t('settings.monicaImport.result.relationships', '{{count}} relationships imported', { count: result.relationships_created }), result.relationships_created],
       // Only shown when collapsing actually dropped something, so it doubles
       // as confirmation that the option took effect.

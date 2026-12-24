@@ -779,7 +779,7 @@
     },
     "monicaImport": {
       "title": "Aus Monica importieren",
-      "description": "Importiere Kontakte, Aktivitäten, Notizen, Erinnerungen und Beziehungen aus einer Monica-CRM-Instanz über deren API. Anrufe, Aufgaben, Geschenke und Schulden können als Notizen übernommen werden.",
+      "description": "Importiere Kontakte, Aktivitäten, Notizen, Erinnerungen und Beziehungen aus einer Monica-CRM-Instanz über deren API. Geschenke können ebenfalls übernommen werden, Anrufe, Aufgaben und Schulden als Notizen.",
       "button": "Import starten",
       "steps": {
         "connect": "Verbinden",
@@ -804,7 +804,7 @@
         "includeRelationships": "Beziehungen importieren (langsamer: eine Anfrage pro Kontakt nötig)",
         "collapseReciprocal": "Jede Beziehung nur einmal importieren",
         "collapseReciprocalHelp": "Monica speichert jede Beziehung bei beiden Kontakten. Meerkat benötigt nur einen Eintrag — beim anderen Kontakt erscheint er unter „Eingehende Beziehungen“. Deaktiviere dies, um wie in Monica bei jedem Kontakt einen eigenen Eintrag anzulegen.",
-        "includeExtras": "Anrufe, Aufgaben, Geschenke und Schulden als Notizen importieren",
+        "includeExtras": "Geschenke importieren, Anrufe, Aufgaben und Schulden als Notizen",
         "estimate": "Geschätzte Abrufdauer: etwa {{duration}} (Monica begrenzt API-Anfragen)",
         "seconds": "{{count}} Sekunden",
         "minutes": "{{count}} Minuten"
@@ -834,12 +834,14 @@
         "activities": "{{count}} Aktivitäten",
         "notes": "{{count}} Notizen",
         "reminders": "{{count}} Erinnerungen",
+        "gifts": "{{count}} Geschenke",
         "relationships": "{{count}} Beziehungen"
       },
       "result": {
         "activities": "{{count}} Aktivitäten importiert",
         "notes": "{{count}} Notizen importiert",
         "reminders": "{{count}} Erinnerungen importiert",
+        "gifts": "{{count}} Geschenke importiert",
         "relationships": "{{count}} Beziehungen importiert",
         "relationshipsCollapsed": "{{count}} doppelte Gegenrichtungen übersprungen (erscheinen als eingehende Beziehungen)",
         "photos": "{{count}} Fotos importiert",

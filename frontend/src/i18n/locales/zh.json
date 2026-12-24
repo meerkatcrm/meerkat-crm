@@ -779,7 +779,7 @@
     },
     "monicaImport": {
       "title": "从 Monica 导入",
-      "description": "通过 API 从 Monica CRM 实例导入联系人、活动、笔记、提醒和关系。通话、任务、礼物和债务可以作为笔记导入。",
+      "description": "通过 API 从 Monica CRM 实例导入联系人、活动、笔记、提醒和关系。礼物也可以导入，通话、任务和债务可以作为笔记导入。",
       "button": "开始导入",
       "steps": {
         "connect": "连接",
@@ -804,7 +804,7 @@
         "includeRelationships": "导入关系（较慢：每位联系人需要一次请求）",
         "collapseReciprocal": "每段关系只导入一次",
         "collapseReciprocalHelp": "Monica 会在双方联系人上各保存一次关系。Meerkat 只需要一条记录——另一位联系人会在“传入关系”下显示它。关闭此选项将像 Monica 一样在每位联系人上分别创建记录。",
-        "includeExtras": "将通话、任务、礼物和债务作为笔记导入",
+        "includeExtras": "导入礼物，并将通话、任务和债务作为笔记导入",
         "estimate": "预计获取时间：约 {{duration}}（Monica 限制了 API 请求频率）",
         "seconds": "{{count}} 秒",
         "minutes": "{{count}} 分钟"
@@ -834,12 +834,14 @@
         "activities": "{{count}} 项活动",
         "notes": "{{count}} 条笔记",
         "reminders": "{{count}} 条提醒",
+        "gifts": "{{count}} 件礼物",
         "relationships": "{{count}} 段关系"
       },
       "result": {
         "activities": "已导入 {{count}} 项活动",
         "notes": "已导入 {{count}} 条笔记",
         "reminders": "已导入 {{count}} 条提醒",
+        "gifts": "已导入 {{count}} 件礼物",
         "relationships": "已导入 {{count}} 段关系",
         "relationshipsCollapsed": "已跳过 {{count}} 条双向重复关系（显示为传入关系）",
         "photos": "已导入 {{count}} 张照片",

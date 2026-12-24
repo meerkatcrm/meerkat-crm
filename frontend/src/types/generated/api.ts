@@ -3189,6 +3189,8 @@ export interface components {
             /** Format: int64 */
             created: number;
             errors: string[];
+            /** Format: int64 */
+            gifts_created: number;
             issues: components["schemas"]["MonicaImportIssue"][] | null;
             /** Format: int64 */
             notes_created: number;
@@ -3256,6 +3258,8 @@ export interface components {
             activities: number;
             /** Format: int64 */
             extra_notes: number;
+            /** Format: int64 */
+            gifts: number;
             /** Format: int64 */
             notes: number;
             /** Format: int64 */

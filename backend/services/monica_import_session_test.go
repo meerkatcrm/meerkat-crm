@@ -24,7 +24,7 @@ func newMonicaImportDB(t *testing.T) *gorm.DB {
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, db.AutoMigrate(
 		&models.User{}, &models.Contact{}, &models.Activity{},
-		&models.Note{}, &models.Reminder{}, &models.Relationship{}, &models.EmploymentHistory{}, &models.LifeEvent{},
+		&models.Note{}, &models.Reminder{}, &models.Relationship{}, &models.EmploymentHistory{}, &models.LifeEvent{}, &models.Gift{},
 	))
 	return db
 }
@@ -625,4 +625,65 @@ func TestImportNotesReportsSkippedRecords(t *testing.T) {
 		{Status: models.MonicaIssueSkipped, Entity: "note", Contact: "Bob B", Label: "orphan", Reason: models.MonicaReasonContactNotImported, MonicaContactID: 99},
 		{Status: models.MonicaIssueSkipped, Entity: "note", Contact: "Alice A", Label: "", Reason: models.MonicaReasonIncomplete},
 	}, result.Issues)
+}
+
+func TestImportGiftsLinksContactsAndIsIdempotent(t *testing.T) {
+	db := newMonicaImportDB(t)
+	alice := models.Contact{UserID: 1, Firstname: "Alice", Lastname: "A"}
+	bob := models.Contact{UserID: 1, Firstname: "Bob", Lastname: "B"}
+	require.NoError(t, db.Create(&alice).Error)
+	require.NoError(t, db.Create(&bob).Error)
+
+	ref := func(id int, name string) *monica.ContactRef { return &monica.ContactRef{ID: id, FirstName: name} }
+	date := "2024-12-24T00:00:00Z"
+	snapshot := &monica.Snapshot{Gifts: []monica.Gift{
+		{Name: "Book", Comment: "Sci-fi", URL: "https://shop.example/book", Status: "idea", Contact: ref(10, "Alice")},
+		{Name: "Book", Status: "offered", Date: &date, Contact: ref(10, "Alice")}, // the idea, later given: a gift of its own
+		{Name: "Book", Status: "idea", Contact: ref(20, "Bob")},                   // same idea for someone else
+		{Name: "Book", Status: "idea", Contact: ref(10, "Alice")},                 // a true duplicate
+		{Name: "Wine", Status: "received", Contact: ref(30, "Carol")},             // contact not imported
+		{Name: "", Status: "idea", Contact: ref(10, "Alice")},                     // nothing to import
+	}}
+	idMap := map[int]uint{10: alice.ID, 20: bob.ID}
+
+	m := NewMonicaImportManager()
+	var result models.MonicaImportResult
+	require.NoError(t, m.importGifts(db, 1, snapshot, idMap, &result))
+	assert.Equal(t, 3, result.GiftsCreated)
+
+	reasons := map[string]int{}
+	for _, issue := range result.Issues {
+		assert.Equal(t, "gift", issue.Entity)
+		reasons[issue.Reason]++
+	}
+	assert.Equal(t, map[string]int{
+		models.MonicaReasonAlreadyExists: 1, models.MonicaReasonContactNotImported: 1, models.MonicaReasonIncomplete: 1,
+	}, reasons)
+
+	var aliceGifts []models.Gift
+	require.NoError(t, db.Where("id IN (SELECT gift_id FROM gift_contacts WHERE contact_id = ?)", alice.ID).
+		Order("id").Find(&aliceGifts).Error)
+	require.Len(t, aliceGifts, 2)
+	assert.Equal(t, uint(1), aliceGifts[0].UserID)
+	assert.Equal(t, "Book", aliceGifts[0].Title)
+	assert.Equal(t, "Sci-fi", aliceGifts[0].Description)
+	assert.Equal(t, "https://shop.example/book", aliceGifts[0].URL)
+	assert.Equal(t, models.GiftIdea, aliceGifts[0].Status)
+	assert.Equal(t, models.GiftGiven, aliceGifts[1].Status)
+	assert.Equal(t, "2024-12-24", aliceGifts[1].Date)
+
+	// No note stands in for a gift any more.
+	var notes int64
+	require.NoError(t, db.Model(&models.Note{}).Count(&notes).Error)
+	assert.Zero(t, notes)
+
+	// A second run finds the gifts of the first.
+	var rerun models.MonicaImportResult
+	require.NoError(t, m.importGifts(db, 1, snapshot, idMap, &rerun))
+	assert.Zero(t, rerun.GiftsCreated)
+	var gifts, links int64
+	require.NoError(t, db.Model(&models.Gift{}).Count(&gifts).Error)
+	require.NoError(t, db.Table("gift_contacts").Count(&links).Error)
+	assert.Equal(t, int64(3), gifts)
+	assert.Equal(t, int64(3), links)
 }

@@ -779,7 +779,7 @@
     },
     "monicaImport": {
       "title": "Importar desde Monica",
-      "description": "Importa contactos, actividades, notas, recordatorios y relaciones desde una instancia de Monica CRM a través de su API. Las llamadas, tareas, regalos y deudas pueden importarse como notas.",
+      "description": "Importa contactos, actividades, notas, recordatorios y relaciones desde una instancia de Monica CRM a través de su API. Los regalos también pueden importarse, y las llamadas, tareas y deudas como notas.",
       "button": "Iniciar importación",
       "steps": {
         "connect": "Conectar",
@@ -804,7 +804,7 @@
         "includeRelationships": "Importar relaciones (más lento: requiere una petición por contacto)",
         "collapseReciprocal": "Importar cada relación solo una vez",
         "collapseReciprocalHelp": "Monica guarda cada relación en ambos contactos. Meerkat solo necesita una entrada: el otro contacto la muestra en «Relaciones entrantes». Desactiva esta opción para crear una entrada en cada contacto, como hace Monica.",
-        "includeExtras": "Importar llamadas, tareas, regalos y deudas como notas",
+        "includeExtras": "Importar regalos, y llamadas, tareas y deudas como notas",
         "estimate": "Tiempo estimado de obtención: unos {{duration}} (Monica limita las peticiones a la API)",
         "seconds": "{{count}} segundos",
         "minutes": "{{count}} minutos"
@@ -834,12 +834,14 @@
         "activities": "{{count}} actividades",
         "notes": "{{count}} notas",
         "reminders": "{{count}} recordatorios",
+        "gifts": "{{count}} regalos",
         "relationships": "{{count}} relaciones"
       },
       "result": {
         "activities": "{{count}} actividades importadas",
         "notes": "{{count}} notas importadas",
         "reminders": "{{count}} recordatorios importados",
+        "gifts": "{{count}} regalos importados",
         "relationships": "{{count}} relaciones importadas",
         "relationshipsCollapsed": "{{count}} duplicados recíprocos omitidos (se muestran como relaciones entrantes)",
         "photos": "{{count}} fotos importadas",

@@ -779,7 +779,7 @@
     },
     "monicaImport": {
       "title": "Importa da Monica",
-      "description": "Importa contatti, attività, note, promemoria e relazioni da un'istanza Monica CRM tramite la sua API. Chiamate, compiti, regali e debiti possono essere importati come note.",
+      "description": "Importa contatti, attività, note, promemoria e relazioni da un'istanza Monica CRM tramite la sua API. Anche i regali possono essere importati, e chiamate, compiti e debiti come note.",
       "button": "Avvia importazione",
       "steps": {
         "connect": "Connetti",
@@ -804,7 +804,7 @@
         "includeRelationships": "Importa le relazioni (più lento: richiede una richiesta per contatto)",
         "collapseReciprocal": "Importa ogni relazione una sola volta",
         "collapseReciprocalHelp": "Monica salva ogni relazione su entrambi i contatti. A Meerkat basta una sola voce: l'altro contatto la mostra in «Relazioni in entrata». Disattiva questa opzione per creare una voce separata su ogni contatto, come fa Monica.",
-        "includeExtras": "Importa chiamate, compiti, regali e debiti come note",
+        "includeExtras": "Importa i regali, e chiamate, compiti e debiti come note",
         "estimate": "Tempo di recupero stimato: circa {{duration}} (Monica limita le richieste API)",
         "seconds": "{{count}} secondi",
         "minutes": "{{count}} minuti"
@@ -834,12 +834,14 @@
         "activities": "{{count}} attività",
         "notes": "{{count}} note",
         "reminders": "{{count}} promemoria",
+        "gifts": "{{count}} regali",
         "relationships": "{{count}} relazioni"
       },
       "result": {
         "activities": "{{count}} attività importate",
         "notes": "{{count}} note importate",
         "reminders": "{{count}} promemoria importati",
+        "gifts": "{{count}} regali importati",
         "relationships": "{{count}} relazioni importate",
         "relationshipsCollapsed": "{{count}} duplicati reciproci saltati (mostrati come relazioni in entrata)",
         "photos": "{{count}} foto importate",

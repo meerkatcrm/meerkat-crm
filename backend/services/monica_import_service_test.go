@@ -1,10 +1,12 @@
 package services
 
 import (
+	"strings"
 	"testing"
 	"time"
 
 	"meerkat/i18n"
+	"meerkat/models"
 	"meerkat/monica"
 
 	"github.com/stretchr/testify/assert"
@@ -341,21 +343,6 @@ func TestExtraNoteRendering(t *testing.T) {
 	assert.Contains(t, note.Content, "Something nice")
 	assert.Equal(t, time.February, note.Date.Month())
 
-	note, _, ok = MapMonicaGift(monica.Gift{
-		Name: "Book", Comment: "Loves sci-fi", Status: "idea",
-		CreatedAt: "2023-01-01 09:00:00", Contact: &monica.ContactRef{ID: 7},
-	}, "en", time.Now())
-	assert.True(t, ok)
-	assert.Contains(t, note.Content, "Gift (idea, imported from Monica): Book")
-	assert.Contains(t, note.Content, "Loves sci-fi")
-
-	// Legacy boolean gift status
-	note, _, _ = MapMonicaGift(monica.Gift{
-		Name: "Wine", HasBeenReceived: boolPtr(true),
-		CreatedAt: "2023-01-01 09:00:00", Contact: &monica.ContactRef{ID: 7},
-	}, "en", time.Now())
-	assert.Contains(t, note.Content, "Gift (received, imported from Monica): Wine")
-
 	note, _, ok = MapMonicaDebt(monica.Debt{
 		InDebt: "yes", AmountWithCurrency: "€50.00", Reason: "Dinner",
 		CreatedAt: "2023-01-01 09:00:00", Contact: &monica.ContactRef{ID: 7},
@@ -507,4 +494,47 @@ func TestMapMonicaReminderKeepsLeapDayAcrossRollForward(t *testing.T) {
 	// Still recognized as a birthday: the check runs on the original date.
 	require.NotNil(t, reminder.ReoccurFromCompletion)
 	assert.False(t, *reminder.ReoccurFromCompletion)
+}
+
+func TestMapMonicaGift(t *testing.T) {
+	gift, contactID, ok := MapMonicaGift(monica.Gift{
+		Name: " Book ", Comment: "Loves sci-fi", URL: "https://shop.example/book", Status: "idea",
+		CreatedAt: "2023-01-01 09:00:00", Contact: &monica.ContactRef{ID: 7},
+	})
+	assert.True(t, ok)
+	assert.Equal(t, 7, contactID)
+	assert.Equal(t, models.Gift{
+		Title: "Book", Description: "Loves sci-fi", URL: "https://shop.example/book", Status: models.GiftIdea,
+	}, gift, "an undated gift has no date: when Monica created the record is not when it was given")
+
+	// Monica's "offered" is a gift the user gave; its date is kept as a day.
+	gift, _, _ = MapMonicaGift(monica.Gift{
+		Name: "Scarf", Status: "offered", Date: strPtr("2022-12-24T00:00:00Z"), Contact: &monica.ContactRef{ID: 7},
+	})
+	assert.Equal(t, models.GiftGiven, gift.Status)
+	assert.Equal(t, "2022-12-24", gift.Date)
+
+	// Older Monica versions send booleans instead of a status.
+	gift, _, _ = MapMonicaGift(monica.Gift{Name: "Wine", HasBeenReceived: boolPtr(true), Contact: &monica.ContactRef{ID: 7}})
+	assert.Equal(t, models.GiftReceived, gift.Status)
+	gift, _, _ = MapMonicaGift(monica.Gift{Name: "Tea", HasBeenOffered: boolPtr(true), IsAnIdea: boolPtr(false), Contact: &monica.ContactRef{ID: 7}})
+	assert.Equal(t, models.GiftGiven, gift.Status)
+	gift, _, _ = MapMonicaGift(monica.Gift{Name: "Pen", Contact: &monica.ContactRef{ID: 7}})
+	assert.Equal(t, models.GiftIdea, gift.Status)
+
+	// A link the gift form would refuse is kept as text instead of a link.
+	gift, _, _ = MapMonicaGift(monica.Gift{Name: "Trap", Comment: "Careful", URL: "javascript:alert(1)", Contact: &monica.ContactRef{ID: 7}})
+	assert.Empty(t, gift.URL)
+	assert.Equal(t, "Careful\njavascript:alert(1)", gift.Description)
+
+	// Over-long text is cut to what a gift holds.
+	gift, _, _ = MapMonicaGift(monica.Gift{Name: strings.Repeat("ä", 250), Comment: strings.Repeat("x", 2500), Contact: &monica.ContactRef{ID: 7}})
+	assert.Len(t, []rune(gift.Title), 200)
+	assert.Len(t, gift.Description, 2000)
+
+	// Without a name or a contact there is nothing to import.
+	_, _, ok = MapMonicaGift(monica.Gift{Name: "  ", Contact: &monica.ContactRef{ID: 7}})
+	assert.False(t, ok)
+	_, _, ok = MapMonicaGift(monica.Gift{Name: "Orphan"})
+	assert.False(t, ok)
 }

@@ -33,7 +33,7 @@ type MonicaFetchRequest struct {
 	// IncludeRelationships requires one extra API request per contact
 	// (Monica has no account-wide relationships endpoint), so it is opt-in.
 	IncludeRelationships bool `json:"include_relationships,omitempty"`
-	// IncludeExtras imports calls, tasks, gifts and debts as notes.
+	// IncludeExtras imports gifts, and calls, tasks and debts as notes.
 	IncludeExtras bool `json:"include_extras,omitempty"`
 	// CollapseReciprocalRelationships imports only one row per relationship
 	// pair. Monica stores every relationship on both contacts, whereas a
@@ -77,7 +77,8 @@ type MonicaRowRelatedCounts struct {
 	Notes         int `json:"notes"`
 	Reminders     int `json:"reminders"`
 	Relationships int `json:"relationships"`
-	ExtraNotes    int `json:"extra_notes"` // calls/tasks/gifts/debts converted to notes
+	ExtraNotes    int `json:"extra_notes"` // calls/tasks/debts converted to notes
+	Gifts         int `json:"gifts"`
 }
 
 // MonicaImportRowPreview extends the generic import preview row with
@@ -112,6 +113,7 @@ type MonicaImportResult struct {
 	ActivitiesCreated    int `json:"activities_created"`
 	NotesCreated         int `json:"notes_created"`
 	RemindersCreated     int `json:"reminders_created"`
+	GiftsCreated         int `json:"gifts_created"`
 	RelationshipsCreated int `json:"relationships_created"`
 	// RelationshipsCollapsed counts reciprocal halves skipped because the
 	// other direction was imported instead.
