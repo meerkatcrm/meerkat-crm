@@ -37,7 +37,7 @@ func addFullMCPTools(server *mcp.Server, ctx context.Context, s mcpSession) {
 		"Add a job to a contact's employment history, or with job_id change one. An end_date ends it.")
 	mcpToolThat(server, ctx, "set_archived", false, true, s.setArchived,
 		"Archive a contact, which deletes its reminders, or bring it back.")
-	mcpToolThat(server, ctx, "clear_fields", false, true, s.clearFields, "Empty fields of a contact. What was in them is gone.")
+	mcpToolThat(server, ctx, "clear_fields", false, true, s.clearFields, "Empty fields of a contact. What was in them is gone. The employer and job title go by ending the job with save_job.")
 }
 
 // set lays a field that was given over the one that is there.
@@ -410,10 +410,10 @@ func (s mcpSession) setArchived(in mcpSetArchivedInput) (any, error) {
 
 // mcpClearable are the contact fields clear_fields empties, by the name get_contact
 // shows them under, with their name in models.ContactInput. The first name is not
-// among them: a contact needs one.
+// among them: a contact needs one. Nor are the employer and the job title: they are
+// those of the contact's current job, and a save puts them back. save_job ends the job.
 var mcpClearable = map[string][]string{
 	"lastname": {"lastname"}, "nickname": {"nickname"}, "birthday": {"birthday"},
-	"organization": {"organization"}, "job_title": {"job_title"},
 	"how_we_met": {"how_we_met"}, "food_preference": {"food_preference"},
 	"work_information": {"work_information"}, "contact_information": {"contact_information"},
 	"about": {"note"}, "circles": {"circles"},
@@ -424,7 +424,7 @@ var mcpClearable = map[string][]string{
 
 type mcpClearFieldsInput struct {
 	ContactID uint     `json:"contact_id"`
-	Fields    []string `json:"fields" jsonschema:"Of lastname, nickname, birthday, organization, job_title, how_we_met, food_preference, work_information, contact_information, about, circles, emails, phones, addresses, websites, messengers"`
+	Fields    []string `json:"fields" jsonschema:"Of lastname, nickname, birthday, how_we_met, food_preference, work_information, contact_information, about, circles, emails, phones, addresses, websites, messengers"`
 }
 
 func (s mcpSession) clearFields(in mcpClearFieldsInput) (any, error) {

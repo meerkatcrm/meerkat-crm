@@ -163,6 +163,30 @@ func jsonNumber(n any) string {
 	return string(text)
 }
 
+// A field whose name in the contact's body is wrong here would stay as it is, and the
+// tool would still answer.
+func TestMCPFullClearFieldsEmptiesEveryFieldItNames(t *testing.T) {
+	m := newFullMCPTest(t)
+	anna := m.contact(models.Contact{
+		Firstname: "Anna", Lastname: "Meyer", Nickname: "Anni", Birthday: "1990-03-15", HowWeMet: "School", Note: "Tea",
+		FoodPreference: "Vegan", WorkInformation: "w", ContactInformation: "c",
+		Circles: []string{"Family"}, Emails: []models.ContactEmail{{Value: "anna@example.com"}}, Phones: []models.ContactPhone{{Value: "+49 30 1234567"}},
+		Addresses: []models.ContactAddress{{City: "Hamburg"}}, URLs: []models.ContactURL{{Value: "https://example.com"}},
+		IMPPs: []models.ContactIMPP{{Type: "signal", Value: "anna"}},
+	})
+	before := m.ok("get_contact", map[string]any{"contact_id": anna.ID})
+	assert.Equal(t, `Anna "Anni" Meyer`, before["name"])
+	fields := []string{}
+	for field := range mcpClearable {
+		fields = append(fields, field)
+		if field != "lastname" && field != "nickname" { // part of the name
+			assert.Contains(t, before, field)
+		}
+	}
+	assert.Equal(t, map[string]any{"id": float64(anna.ID), "name": "Anna"},
+		m.ok("clear_fields", map[string]any{"contact_id": anna.ID, "fields": fields}))
+}
+
 func TestMCPFullArchivesAndEmptiesFields(t *testing.T) {
 	m := newFullMCPTest(t)
 	anna := m.contact(models.Contact{
@@ -182,7 +206,10 @@ func TestMCPFullArchivesAndEmptiesFields(t *testing.T) {
 	require.NoError(t, m.db.First(&saved, anna.ID).Error)
 	assert.Empty(t, saved.Nickname)
 
-	for name, fields := range map[string][]string{"the first name": {"firstname"}, "no field": {}, "an unknown field": {"lastname", "shoe_size"}} {
+	for name, fields := range map[string][]string{
+		"the first name": {"firstname"}, "no field": {}, "an unknown field": {"lastname", "shoe_size"},
+		"the employer, which is the current job's": {"organization"},
+	} {
 		answer, failed := m.call("clear_fields", map[string]any{"contact_id": anna.ID, "fields": fields})
 		assert.True(t, failed, "%s: %s", name, answer)
 	}
