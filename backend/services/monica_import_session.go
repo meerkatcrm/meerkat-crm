@@ -1336,26 +1336,31 @@ func (m *MonicaImportManager) importExtraNotes(tx *gorm.DB, userID uint, lang st
 	}
 }
 
-func giftKey(contactID uint, title, status, date string) string {
-	return fmt.Sprintf("%d\x1f%s\x1f%s\x1f%s", contactID, textKey(title), status, date)
+// giftKey tells gifts apart by everything the import writes, as activityKey
+// does: two gifts of one title are both kept when their notes or links differ.
+func giftKey(contactID uint, gift models.Gift) string {
+	return fmt.Sprintf("%d\x1f%s\x1f%s\x1f%s\x1f%s", contactID, textKey(gift.Title), gift.Status, gift.Date,
+		textKey(gift.Description+"\x1f"+gift.URL))
 }
 
 func loadGiftKeys(tx *gorm.DB, userID uint) (importKeySet, error) {
 	var rows []struct {
-		ContactID uint
-		Title     string
-		Status    string
-		Date      string
+		ContactID   uint
+		Title       string
+		Description string
+		URL         string `gorm:"column:url"`
+		Status      string
+		Date        string
 	}
 	if err := tx.Model(&models.Gift{}).
 		Joins("JOIN gift_contacts ON gift_contacts.gift_id = gifts.id").
 		Where("gifts.user_id = ?", userID).
-		Select("gift_contacts.contact_id", "gifts.title", "gifts.status", "gifts.date").Scan(&rows).Error; err != nil {
+		Select("gift_contacts.contact_id", "gifts.title", "gifts.description", "gifts.url", "gifts.status", "gifts.date").Scan(&rows).Error; err != nil {
 		return nil, err
 	}
 	keys := make(importKeySet, len(rows))
 	for _, r := range rows {
-		keys[giftKey(r.ContactID, r.Title, r.Status, r.Date)] = true
+		keys[giftKey(r.ContactID, models.Gift{Title: r.Title, Description: r.Description, URL: r.URL, Status: r.Status, Date: r.Date})] = true
 	}
 	return keys, nil
 }
@@ -1381,7 +1386,7 @@ func (m *MonicaImportManager) importGifts(tx *gorm.DB, userID uint, snapshot *mo
 			addNotImportedIssue(result, monicaContactID, "gift", contactName, label)
 			continue
 		}
-		if !seen.addIfNew(giftKey(contactID, gift.Title, gift.Status, gift.Date)) {
+		if !seen.addIfNew(giftKey(contactID, gift)) {
 			addMonicaIssue(result, models.MonicaIssueSkipped, "gift", contactName, label, models.MonicaReasonAlreadyExists, "")
 			continue
 		}

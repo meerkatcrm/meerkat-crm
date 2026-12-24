@@ -617,7 +617,9 @@ func MapMonicaTask(mt monica.Task, lang string, now time.Time) (note models.Note
 }
 
 // MapMonicaGift converts a gift: an idea stays an idea, one Monica calls
-// offered was given. The contact is linked by the caller.
+// offered was given. Received has the same direction in both: Monica's form
+// offers "Gift given" and "Gift received" side by side, so a received gift is
+// one the user got from the contact. The contact is linked by the caller.
 func MapMonicaGift(mg monica.Gift) (gift models.Gift, monicaContactID int, ok bool) {
 	name := strings.TrimSpace(mg.Name)
 	if name == "" || mg.Contact == nil {
@@ -628,14 +630,17 @@ func MapMonicaGift(mg monica.Gift) (gift models.Gift, monicaContactID int, ok bo
 		Description: strings.TrimSpace(mg.Comment),
 		Status:      monicaGiftStatus(mg),
 	}
-	// A link Meerkat would refuse in its own form is kept as text.
+	// A link Meerkat would refuse in its own form is kept as text, after the
+	// comment. The comment is cut to leave room for it, so the link survives.
 	if giftURL := strings.TrimSpace(mg.URL); giftURL != "" {
 		if len(middleware.ValidateStruct(struct {
 			URL string `validate:"max=2000,safeurl"`
 		}{giftURL})) == 0 {
 			gift.URL = giftURL
+		} else if room := 2000 - len([]rune(giftURL)) - 1; gift.Description != "" && room > 0 {
+			gift.Description = truncateRunes(gift.Description, room) + "\n" + giftURL
 		} else {
-			gift.Description = strings.TrimSpace(gift.Description + "\n" + giftURL)
+			gift.Description = giftURL
 		}
 	}
 	gift.Description = truncateRunes(gift.Description, 2000)

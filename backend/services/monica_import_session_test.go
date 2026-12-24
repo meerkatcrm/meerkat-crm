@@ -638,18 +638,19 @@ func TestImportGiftsLinksContactsAndIsIdempotent(t *testing.T) {
 	date := "2024-12-24T00:00:00Z"
 	snapshot := &monica.Snapshot{Gifts: []monica.Gift{
 		{Name: "Book", Comment: "Sci-fi", URL: "https://shop.example/book", Status: "idea", Contact: ref(10, "Alice")},
-		{Name: "Book", Status: "offered", Date: &date, Contact: ref(10, "Alice")}, // the idea, later given: a gift of its own
-		{Name: "Book", Status: "idea", Contact: ref(20, "Bob")},                   // same idea for someone else
-		{Name: "Book", Status: "idea", Contact: ref(10, "Alice")},                 // a true duplicate
-		{Name: "Wine", Status: "received", Contact: ref(30, "Carol")},             // contact not imported
-		{Name: "", Status: "idea", Contact: ref(10, "Alice")},                     // nothing to import
+		{Name: "Book", Status: "offered", Date: &date, Contact: ref(10, "Alice")},                                      // the idea, later given: a gift of its own
+		{Name: "Book", Status: "idea", Contact: ref(20, "Bob")},                                                        // same idea for someone else
+		{Name: "Book", Status: "idea", Contact: ref(10, "Alice")},                                                      // another book: no note, no link
+		{Name: "Book", Comment: "Sci-fi", URL: "https://shop.example/book", Status: "idea", Contact: ref(10, "Alice")}, // a true duplicate
+		{Name: "Wine", Status: "received", Contact: ref(30, "Carol")},                                                  // contact not imported
+		{Name: "", Status: "idea", Contact: ref(10, "Alice")},                                                          // nothing to import
 	}}
 	idMap := map[int]uint{10: alice.ID, 20: bob.ID}
 
 	m := NewMonicaImportManager()
 	var result models.MonicaImportResult
 	require.NoError(t, m.importGifts(db, 1, snapshot, idMap, &result))
-	assert.Equal(t, 3, result.GiftsCreated)
+	assert.Equal(t, 4, result.GiftsCreated)
 
 	reasons := map[string]int{}
 	for _, issue := range result.Issues {
@@ -663,7 +664,7 @@ func TestImportGiftsLinksContactsAndIsIdempotent(t *testing.T) {
 	var aliceGifts []models.Gift
 	require.NoError(t, db.Where("id IN (SELECT gift_id FROM gift_contacts WHERE contact_id = ?)", alice.ID).
 		Order("id").Find(&aliceGifts).Error)
-	require.Len(t, aliceGifts, 2)
+	require.Len(t, aliceGifts, 3)
 	assert.Equal(t, uint(1), aliceGifts[0].UserID)
 	assert.Equal(t, "Book", aliceGifts[0].Title)
 	assert.Equal(t, "Sci-fi", aliceGifts[0].Description)
@@ -684,6 +685,6 @@ func TestImportGiftsLinksContactsAndIsIdempotent(t *testing.T) {
 	var gifts, links int64
 	require.NoError(t, db.Model(&models.Gift{}).Count(&gifts).Error)
 	require.NoError(t, db.Table("gift_contacts").Count(&links).Error)
-	assert.Equal(t, int64(3), gifts)
-	assert.Equal(t, int64(3), links)
+	assert.Equal(t, int64(4), gifts)
+	assert.Equal(t, int64(4), links)
 }
