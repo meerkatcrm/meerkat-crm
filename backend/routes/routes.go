@@ -79,8 +79,10 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			protected.GET("/proxy/image", middleware.ImageProxyRateLimitMiddleware(), controllers.ProxyImage)
 
 			// MCP server for AI assistants. Off for a user until they turn it on in the
-			// settings, and for API tokens only (controllers.MCPHandler).
-			protected.Any("/mcp", controllers.MCPHandler())
+			// settings, and for API tokens only (controllers.MCPHandler). /mcp/full has
+			// the tools of /mcp and those that change what is there.
+			protected.Any("/mcp", controllers.MCPHandler(false))
+			protected.Any("/mcp/full", controllers.MCPHandler(true))
 
 			// Huma operations (see package api): notes, device authorization. The
 			// administrators' ones get the same checks as the admin routes below, on a

@@ -40,6 +40,7 @@ test('the server is off until the user turns it on, and the URL shows only while
   fireEvent.click(toggle);
   await waitFor(() => expect(api.updateMcpEnabled).toHaveBeenCalledWith(true));
   expect(await screen.findByLabelText('Server URL')).toHaveValue(`${window.location.origin}/api/v1/mcp`);
+  expect(screen.getByLabelText('Server URL, full tool set')).toHaveValue(`${window.location.origin}/api/v1/mcp/full`);
 
   fireEvent.click(toggle);
   await waitFor(() => expect(api.updateMcpEnabled).toHaveBeenCalledWith(false));

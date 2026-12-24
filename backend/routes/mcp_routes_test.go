@@ -47,5 +47,7 @@ func TestMCP_TokenReachesTheToolsAndOnlyTheSessionTheSwitch(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, send("PATCH", "/users/mcp", session, turnOn))
 	assert.Equal(t, http.StatusOK, send("POST", "/mcp", apiToken, listTools))
+	assert.Equal(t, http.StatusOK, send("POST", "/mcp/full", apiToken, listTools))
+	assert.Equal(t, http.StatusForbidden, send("POST", "/mcp/full", session, listTools))
 	assert.Equal(t, http.StatusForbidden, send("POST", "/mcp", session, listTools), "the session is refused even when on")
 }

@@ -541,10 +541,12 @@
   },
   "mcp": {
     "title": "Server MCP (assistenti IA)",
-    "description": "Consente a un assistente IA come Claude di consultare i tuoi contatti e aggiungere note, attività e promemoria tramite il Model Context Protocol. I suoi strumenti non possono eliminare nulla, ma il token API che gli dai ha accesso completo al tuo account: dallo solo a un assistente di cui ti fidi. Disattivato finché non lo attivi.",
+    "description": "Consente a un assistente IA come Claude di consultare i tuoi contatti e aggiungere note, attività e promemoria tramite il Model Context Protocol. Gli strumenti del primo server qui sotto non possono eliminare nulla; quelli del set completo possono rimuovere promemoria e svuotare campi, come indica la sua nota. In entrambi i casi il token API che gli dai ha accesso completo al tuo account: dallo solo a un assistente di cui ti fidi. Disattivato finché non lo attivi.",
     "enable": "Consenti agli assistenti IA di connettersi",
     "urlLabel": "URL del server",
-    "tokenHint": "Aggiungi questo URL al tuo assistente come server MCP HTTP e dagli uno dei token API qui sotto come token Bearer. Revocando il token l'assistente perde l'accesso."
+    "tokenHint": "Aggiungi questo URL al tuo assistente come server MCP HTTP e dagli uno dei token API qui sotto come token Bearer. Revocando il token l'assistente perde l'accesso.",
+    "fullUrlLabel": "URL del server, set completo di strumenti",
+    "fullHint": "Il set completo ha gli stessi strumenti e altri: modifica note, attività, promemoria e regali, segna i promemoria come fatti, aggiunge relazioni, eventi della vita e lavori, svuota campi e archivia contatti, eliminandone i promemoria come nell'app. Il suo elenco di strumenti è lungo circa il doppio: aggiungilo come secondo server e attivalo nel tuo assistente solo quando ti serve."
   },
   "immich": {
     "title": "Immich",

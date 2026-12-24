@@ -23,8 +23,49 @@ import { useSnackbar } from '../context/SnackbarContext';
 import { copyToClipboard } from '../utils/clipboard';
 import { getErrorMessage } from '../utils/errorHandler';
 
-// The switch for the MCP server, which is off until the user turns it on, and the URL
-// an AI assistant connects to with one of the user's API tokens.
+// A server URL to copy.
+function ServerUrl({ label, path }: { label: string; path: string }) {
+  const { t } = useTranslation();
+  const { showError } = useSnackbar();
+  const [copied, setCopied] = useState(false);
+  const copiedTimer = useRef<number | undefined>(undefined);
+  const url = new URL(`${API_BASE_URL}${path}`, window.location.origin).href;
+
+  useEffect(() => () => window.clearTimeout(copiedTimer.current), []);
+
+  const handleCopy = async () => {
+    if (await copyToClipboard(url)) {
+      setCopied(true);
+      copiedTimer.current = window.setTimeout(() => setCopied(false), 2000);
+    } else {
+      showError(t('apiTokens.createdDialog.copyFailed'));
+    }
+  };
+
+  return (
+    <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 1.5 }}>
+      <TextField
+        label={label}
+        value={url}
+        fullWidth
+        size="small"
+        slotProps={{
+          input: { readOnly: true },
+          htmlInput: { style: { fontFamily: 'monospace', fontSize: '0.85rem' } },
+        }}
+      />
+      <Tooltip title={copied ? t('apiTokens.createdDialog.copied') : t('apiTokens.createdDialog.copy')}>
+        <IconButton onClick={handleCopy} color={copied ? 'success' : 'default'}>
+          <ContentCopyIcon />
+        </IconButton>
+      </Tooltip>
+    </Stack>
+  );
+}
+
+// The switch for the MCP server, which is off until the user turns it on, and the URLs
+// an AI assistant connects to with one of the user's API tokens: the slim server and
+// the full one, which has more tools.
 export default function McpSettings() {
   const { t } = useTranslation();
   const { showError } = useSnackbar();
@@ -32,11 +73,6 @@ export default function McpSettings() {
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const copiedTimer = useRef<number | undefined>(undefined);
-  const url = new URL(`${API_BASE_URL}/mcp`, window.location.origin).href;
-
-  useEffect(() => () => window.clearTimeout(copiedTimer.current), []);
 
   useEffect(() => {
     getCurrentUser()
@@ -52,15 +88,6 @@ export default function McpSettings() {
       showError(getErrorMessage(err));
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleCopy = async () => {
-    if (await copyToClipboard(url)) {
-      setCopied(true);
-      copiedTimer.current = window.setTimeout(() => setCopied(false), 2000);
-    } else {
-      showError(t('apiTokens.createdDialog.copyFailed'));
     }
   };
 
@@ -89,25 +116,13 @@ export default function McpSettings() {
         )}
         {enabled && (
           <>
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 1.5 }}>
-              <TextField
-                label={t('mcp.urlLabel')}
-                value={url}
-                fullWidth
-                size="small"
-                slotProps={{
-                  input: { readOnly: true },
-                  htmlInput: { style: { fontFamily: 'monospace', fontSize: '0.85rem' } },
-                }}
-              />
-              <Tooltip title={copied ? t('apiTokens.createdDialog.copied') : t('apiTokens.createdDialog.copy')}>
-                <IconButton onClick={handleCopy} color={copied ? 'success' : 'default'}>
-                  <ContentCopyIcon />
-                </IconButton>
-              </Tooltip>
-            </Stack>
+            <ServerUrl label={t('mcp.urlLabel')} path="/mcp" />
             <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
               {t('mcp.tokenHint')}
+            </Typography>
+            <ServerUrl label={t('mcp.fullUrlLabel')} path="/mcp/full" />
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+              {t('mcp.fullHint')}
             </Typography>
           </>
         )}
