@@ -23,16 +23,10 @@
   },
   "monicaImport": {
     "untitledActivity": "活动",
-    "gift": {
-      "idea": "构想",
-      "offered": "已送出",
-      "received": "已收到"
-    },
     "note": {
       "call": "{{date}} 的通话（从 Monica 导入）：\n{{content}}",
       "task": "未完成任务（从 Monica 导入）：{{title}}",
       "taskCompleted": "已完成任务（从 Monica 导入）：{{title}}",
-      "gift": "礼物（{{status}}，从 Monica 导入）：{{name}}",
       "debtYouOwe": "债务（从 Monica 导入）：我欠 {{amount}}",
       "debtTheyOwe": "债务（从 Monica 导入）：欠我 {{amount}}"
     }

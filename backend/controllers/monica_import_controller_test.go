@@ -100,7 +100,11 @@ func fakeMonicaServer(t *testing.T) *httptest.Server {
 			paged(w, []map[string]any{
 				{"content": "Talked about work", "called_at": "2023-04-01 12:00:00", "contact": map[string]any{"id": 101}},
 			})
-		case r.URL.Path == "/api/tasks", r.URL.Path == "/api/gifts", r.URL.Path == "/api/debts":
+		case r.URL.Path == "/api/gifts":
+			paged(w, []map[string]any{
+				{"name": "Fountain pen", "comment": "Saw it in Soho", "url": "https://shop.example/pen", "status": "offered", "date": "2023-12-10T00:00:00Z", "contact": map[string]any{"id": 101}},
+			})
+		case r.URL.Path == "/api/tasks", r.URL.Path == "/api/debts":
 			paged(w, nil)
 		default:
 			t.Errorf("unexpected Monica API path: %s", r.URL.Path)
@@ -210,7 +214,9 @@ func TestMonicaImportEndToEnd(t *testing.T) {
 	assert.Equal(t, 1, adaRow.Related.Notes)
 	assert.Equal(t, 1, adaRow.Related.Reminders)
 	assert.Equal(t, 1, adaRow.Related.Relationships)
-	assert.Equal(t, 1, adaRow.Related.ExtraNotes)
+	assert.Equal(t, 1, adaRow.Related.ExtraNotes) // the call; the gift is counted as a gift
+	assert.Equal(t, 1, adaRow.Related.Gifts)
+	assert.Equal(t, 1, preview.Totals.Gifts)
 
 	// Confirm: add Ada, update Bob.
 	w := postJSON(router, "/contacts/import/monica/confirm", models.MonicaConfirmRequest{
@@ -228,6 +234,7 @@ func TestMonicaImportEndToEnd(t *testing.T) {
 	assert.Equal(t, 1, result.ActivitiesCreated)
 	assert.Equal(t, 2, result.NotesCreated) // "Loves poetry" + the call note (merge note is separate)
 	assert.Equal(t, 1, result.RemindersCreated)
+	assert.Equal(t, 1, result.GiftsCreated)
 	assert.Equal(t, 1, result.RelationshipsCreated)
 	assert.Equal(t, 0, result.PhotosQueued)
 
@@ -261,6 +268,23 @@ func TestMonicaImportEndToEnd(t *testing.T) {
 	assert.Equal(t, int64(1), reminderCount)
 	db.Model(&models.Note{}).Where("contact_id = ?", ada.ID).Count(&noteCount)
 	assert.Equal(t, int64(2), noteCount)
+
+	// The gift is a gift of Ada's, as the Gifts tab reads it.
+	w = getPath(router, fmt.Sprintf("/contacts/%d/gifts", ada.ID))
+	assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var gifts GiftList
+	assert.NoError(t, json.Unmarshal(w.Body.Bytes(), &gifts))
+	if assert.Len(t, gifts.Gifts, 1) {
+		gift := gifts.Gifts[0]
+		assert.Equal(t, "Fountain pen", gift.Title)
+		assert.Equal(t, "Saw it in Soho", gift.Description)
+		assert.Equal(t, "https://shop.example/pen", gift.URL)
+		assert.Equal(t, models.GiftGiven, gift.Status)
+		assert.Equal(t, "2023-12-10", gift.Date)
+		if assert.Len(t, gift.Contacts, 1) {
+			assert.Equal(t, ada.ID, gift.Contacts[0].ID)
+		}
+	}
 
 	// Custom field names registered on the user.
 	var updatedUser models.User
@@ -296,7 +320,9 @@ func TestMonicaImportRerunIsIdempotent(t *testing.T) {
 	runImport()
 	runImport() // second run updates the same contacts and must not duplicate related entities
 
-	var contactCount, activityCount, noteCount, reminderCount, relationshipCount int64
+	var contactCount, activityCount, noteCount, reminderCount, relationshipCount, giftCount int64
+	db.Model(&models.Gift{}).Count(&giftCount)
+	assert.Equal(t, int64(1), giftCount)
 	db.Model(&models.Contact{}).Count(&contactCount)
 	db.Model(&models.Activity{}).Count(&activityCount)
 	// Merge notes from the update pass are expected; imported notes must not double.

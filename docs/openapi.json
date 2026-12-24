@@ -3749,6 +3749,10 @@
             },
             "type": "array"
           },
+          "gifts_created": {
+            "format": "int64",
+            "type": "integer"
+          },
           "issues": {
             "items": {
               "$ref": "#/components/schemas/MonicaImportIssue"
@@ -3809,6 +3813,7 @@
           "activities_created",
           "notes_created",
           "reminders_created",
+          "gifts_created",
           "relationships_created",
           "relationships_collapsed",
           "photos_queued",
@@ -3972,6 +3977,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "gifts": {
+            "format": "int64",
+            "type": "integer"
+          },
           "notes": {
             "format": "int64",
             "type": "integer"
@@ -3990,7 +3999,8 @@
           "notes",
           "reminders",
           "relationships",
-          "extra_notes"
+          "extra_notes",
+          "gifts"
         ],
         "type": "object"
       },

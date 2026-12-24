@@ -496,7 +496,11 @@ func (m *MonicaImportManager) buildPreview(db *gorm.DB, s *monicaImportSession, 
 		addExtra(task.Contact)
 	}
 	for _, gift := range snapshot.Gifts {
-		addExtra(gift.Contact)
+		if gift.Contact != nil {
+			counts := related[gift.Contact.ID]
+			counts.Gifts++
+			related[gift.Contact.ID] = counts
+		}
 	}
 	for _, debt := range snapshot.Debts {
 		addExtra(debt.Contact)
@@ -589,6 +593,7 @@ func (m *MonicaImportManager) Preview(userID uint, sessionID string) (*models.Mo
 		resp.Totals.Reminders += row.Related.Reminders
 		resp.Totals.Relationships += row.Related.Relationships
 		resp.Totals.ExtraNotes += row.Related.ExtraNotes
+		resp.Totals.Gifts += row.Related.Gifts
 	}
 	return resp, nil
 }
@@ -733,6 +738,9 @@ func (m *MonicaImportManager) Confirm(db *gorm.DB, userID uint, req models.Monic
 			return err
 		}
 		m.importExtraNotes(tx, userID, user.Language, snapshot, idMap, noteKeys, &result)
+		if err := m.importGifts(tx, userID, snapshot, idMap, &result); err != nil {
+			return err
+		}
 		result.Issues = rollUpMonicaIssues(result.Issues)
 
 		// Make the custom fields created by the import visible in the UI.
@@ -781,6 +789,7 @@ func (m *MonicaImportManager) Confirm(db *gorm.DB, userID uint, req models.Monic
 		Int("activities", result.ActivitiesCreated).
 		Int("notes", result.NotesCreated).
 		Int("reminders", result.RemindersCreated).
+		Int("gifts", result.GiftsCreated).
 		Int("relationships", result.RelationshipsCreated).
 		Int("photos_queued", result.PhotosQueued).
 		Int("errors", len(result.Errors)).
@@ -1164,7 +1173,7 @@ func (m *MonicaImportManager) importNotes(tx *gorm.DB, userID uint, snapshot *mo
 	}
 }
 
-// importNoteLike creates one note (or call/task/gift/debt converted into a
+// importNoteLike creates one note (or call/task/debt converted into a
 // note), recording why it was left out when it is.
 func (m *MonicaImportManager) importNoteLike(tx *gorm.DB, userID uint, entity string, ref *monica.ContactRef, label string, idMap map[int]uint, seen importKeySet, result *models.MonicaImportResult, mapFn func() (models.Note, int, bool)) {
 	contactName := monicaRefName(ref)
@@ -1303,7 +1312,7 @@ func containsWords(text, phrase string) bool {
 	return true
 }
 
-// importExtraNotes converts calls, tasks, gifts and debts into dated notes.
+// importExtraNotes converts calls, tasks and debts into dated notes.
 func (m *MonicaImportManager) importExtraNotes(tx *gorm.DB, userID uint, lang string, snapshot *monica.Snapshot, idMap map[int]uint, seen importKeySet, result *models.MonicaImportResult) {
 	now := m.now() // once per import, not per row
 	for _, call := range snapshot.Calls {
@@ -1316,11 +1325,6 @@ func (m *MonicaImportManager) importExtraNotes(tx *gorm.DB, userID uint, lang st
 			return MapMonicaTask(task, lang, now)
 		})
 	}
-	for _, gift := range snapshot.Gifts {
-		m.importNoteLike(tx, userID, "gift", gift.Contact, monicaExcerpt(gift.Name), idMap, seen, result, func() (models.Note, int, bool) {
-			return MapMonicaGift(gift, lang, now)
-		})
-	}
 	for _, debt := range snapshot.Debts {
 		label := strings.TrimSpace(debt.AmountWithCurrency)
 		if label == "" {
@@ -1330,6 +1334,77 @@ func (m *MonicaImportManager) importExtraNotes(tx *gorm.DB, userID uint, lang st
 			return MapMonicaDebt(debt, lang, now)
 		})
 	}
+}
+
+// giftKey tells gifts apart by everything the import writes, as activityKey
+// does: two gifts of one title are both kept when their notes or links differ.
+func giftKey(contactID uint, gift models.Gift) string {
+	return fmt.Sprintf("%d\x1f%s\x1f%s\x1f%s\x1f%s", contactID, textKey(gift.Title), gift.Status, gift.Date,
+		textKey(gift.Description+"\x1f"+gift.URL))
+}
+
+func loadGiftKeys(tx *gorm.DB, userID uint) (importKeySet, error) {
+	var rows []struct {
+		ContactID   uint
+		Title       string
+		Description string
+		URL         string `gorm:"column:url"`
+		Status      string
+		Date        string
+	}
+	if err := tx.Model(&models.Gift{}).
+		Joins("JOIN gift_contacts ON gift_contacts.gift_id = gifts.id").
+		Where("gifts.user_id = ?", userID).
+		Select("gift_contacts.contact_id", "gifts.title", "gifts.description", "gifts.url", "gifts.status", "gifts.date").Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	keys := make(importKeySet, len(rows))
+	for _, r := range rows {
+		keys[giftKey(r.ContactID, models.Gift{Title: r.Title, Description: r.Description, URL: r.URL, Status: r.Status, Date: r.Date})] = true
+	}
+	return keys, nil
+}
+
+// importGifts creates Monica's gifts as gifts of their contact.
+func (m *MonicaImportManager) importGifts(tx *gorm.DB, userID uint, snapshot *monica.Snapshot, idMap map[int]uint, result *models.MonicaImportResult) error {
+	if len(snapshot.Gifts) == 0 {
+		return nil
+	}
+	seen, err := loadGiftKeys(tx, userID)
+	if err != nil {
+		return err
+	}
+	for _, mg := range snapshot.Gifts {
+		contactName, label := monicaRefName(mg.Contact), monicaExcerpt(mg.Name)
+		gift, monicaContactID, ok := MapMonicaGift(mg)
+		if !ok {
+			addMonicaIssue(result, models.MonicaIssueSkipped, "gift", contactName, label, models.MonicaReasonIncomplete, "")
+			continue
+		}
+		contactID, imported := idMap[monicaContactID]
+		if !imported {
+			addNotImportedIssue(result, monicaContactID, "gift", contactName, label)
+			continue
+		}
+		if !seen.addIfNew(giftKey(contactID, gift)) {
+			addMonicaIssue(result, models.MonicaIssueSkipped, "gift", contactName, label, models.MonicaReasonAlreadyExists, "")
+			continue
+		}
+		gift.UserID = userID
+		// The gift and its contact are saved together or not at all: a gift is
+		// only reached through a contact.
+		if err := tx.Transaction(func(sp *gorm.DB) error {
+			if err := sp.Create(&gift).Error; err != nil {
+				return err
+			}
+			return sp.Exec("INSERT INTO gift_contacts (gift_id, contact_id) VALUES (?, ?)", gift.ID, contactID).Error
+		}); err != nil {
+			addMonicaFailure(result, models.MonicaIssueFailed, "gift", contactName, label, models.MonicaReasonError, err)
+			continue
+		}
+		result.GiftsCreated++
+	}
+	return nil
 }
 
 // addMonicaIssue records one record that did not make it into Meerkat (or

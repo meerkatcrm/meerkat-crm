@@ -781,7 +781,7 @@
     },
     "monicaImport": {
       "title": "Importer depuis Monica",
-      "description": "Importez contacts, activités, notes, rappels et relations depuis une instance Monica CRM via son API. Les appels, tâches, cadeaux et dettes peuvent être importés sous forme de notes.",
+      "description": "Importez contacts, activités, notes, rappels et relations depuis une instance Monica CRM via son API. Les cadeaux peuvent aussi être importés, et les appels, tâches et dettes sous forme de notes.",
       "button": "Démarrer l'import",
       "steps": {
         "connect": "Connexion",
@@ -806,7 +806,7 @@
         "includeRelationships": "Importer les relations (plus lent : une requête par contact)",
         "collapseReciprocal": "N'importer chaque relation qu'une seule fois",
         "collapseReciprocalHelp": "Monica enregistre chaque relation sur les deux contacts. Meerkat n'a besoin que d'une seule entrée : l'autre contact l'affiche sous « Relations entrantes ». Désactivez cette option pour créer une entrée distincte sur chaque contact, comme le fait Monica.",
-        "includeExtras": "Importer les appels, tâches, cadeaux et dettes comme notes",
+        "includeExtras": "Importer les cadeaux, et les appels, tâches et dettes comme notes",
         "estimate": "Durée estimée de récupération : environ {{duration}} (Monica limite les requêtes API)",
         "seconds": "{{count}} secondes",
         "minutes": "{{count}} minutes"
@@ -836,12 +836,14 @@
         "activities": "{{count}} activités",
         "notes": "{{count}} notes",
         "reminders": "{{count}} rappels",
+        "gifts": "{{count}} cadeaux",
         "relationships": "{{count}} relations"
       },
       "result": {
         "activities": "{{count}} activités importées",
         "notes": "{{count}} notes importées",
         "reminders": "{{count}} rappels importés",
+        "gifts": "{{count}} cadeaux importés",
         "relationships": "{{count}} relations importées",
         "relationshipsCollapsed": "{{count}} doublons réciproques ignorés (affichés comme relations entrantes)",
         "photos": "{{count}} photos importées",

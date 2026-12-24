@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"meerkat/i18n"
+	"meerkat/middleware"
 	"meerkat/models"
 	"meerkat/monica"
 )
@@ -568,7 +569,7 @@ func MapMonicaRelationship(rel monica.Relationship, related *monica.Contact) (re
 	return relationship, rel.OfContact.ID, true
 }
 
-// The extra-entity mappers below turn Monica records without a Meerkat
+// The call, task and debt mappers below turn Monica records without a Meerkat
 // equivalent into dated notes, rendered in the importing user's language.
 
 // MapMonicaCall converts a logged call into a note; calls without content
@@ -615,43 +616,64 @@ func MapMonicaTask(mt monica.Task, lang string, now time.Time) (note models.Note
 	return models.Note{Content: truncateRunes(body, 5000), Date: date}, mt.Contact.ID, true
 }
 
-// MapMonicaGift converts a gift (idea/offered/received) into a note.
-func MapMonicaGift(mg monica.Gift, lang string, now time.Time) (note models.Note, monicaContactID int, ok bool) {
+// MapMonicaGift converts a gift: an idea stays an idea, one Monica calls
+// offered was given. Received has the same direction in both: Monica's form
+// offers "Gift given" and "Gift received" side by side, so a received gift is
+// one the user got from the contact. The contact is linked by the caller.
+func MapMonicaGift(mg monica.Gift) (gift models.Gift, monicaContactID int, ok bool) {
 	name := strings.TrimSpace(mg.Name)
 	if name == "" || mg.Contact == nil {
-		return models.Note{}, 0, false
+		return models.Gift{}, 0, false
 	}
-	status := mg.Status
-	if status == "" {
-		switch {
-		case mg.HasBeenReceived != nil && *mg.HasBeenReceived:
-			status = "received"
-		case mg.HasBeenOffered != nil && *mg.HasBeenOffered:
-			status = "offered"
-		default:
-			status = "idea"
+	gift = models.Gift{
+		Title:       truncateRunes(name, 200),
+		Description: strings.TrimSpace(mg.Comment),
+		Status:      monicaGiftStatus(mg),
+	}
+	// A link Meerkat would refuse in its own form is kept as text, after the
+	// comment. The comment is cut to leave room for it, so the link survives.
+	// A link too long for that is cut instead: the comment is never given up for it.
+	if giftURL := strings.TrimSpace(mg.URL); giftURL != "" {
+		if len(middleware.ValidateStruct(struct {
+			URL string `validate:"max=2000,safeurl"`
+		}{giftURL})) == 0 {
+			gift.URL = giftURL
+		} else if gift.Description == "" {
+			gift.Description = giftURL
+		} else if room := 2000 - len([]rune(giftURL)) - 1; room > 0 {
+			gift.Description = truncateRunes(gift.Description, room) + "\n" + giftURL
+		} else {
+			gift.Description = truncateRunes(gift.Description, 1000) + "\n" + giftURL
 		}
 	}
-	statusLabel := i18n.T(lang, "monicaImport.gift."+status)
-	body := i18n.T(lang, "monicaImport.note.gift", map[string]string{
-		"status": statusLabel,
-		"name":   name,
-	})
-	if comment := strings.TrimSpace(mg.Comment); comment != "" {
-		body += "\n" + comment
-	}
-	if giftURL := strings.TrimSpace(mg.URL); giftURL != "" {
-		body += "\n" + giftURL
-	}
-	date := now
+	gift.Description = truncateRunes(gift.Description, 2000)
+	// Monica dates a gift only when the user did; without one the date stays unknown.
 	if mg.Date != nil {
 		if d, okDate := monicaParseTime(*mg.Date); okDate {
-			date = d
+			gift.Date = d.Format("2006-01-02")
 		}
-	} else if d, okDate := monicaParseTime(mg.CreatedAt); okDate {
-		date = d
 	}
-	return models.Note{Content: truncateRunes(body, 5000), Date: date}, mg.Contact.ID, true
+	return gift, mg.Contact.ID, true
+}
+
+// monicaGiftStatus reads the status of newer Monica versions, or the booleans
+// older ones send instead.
+func monicaGiftStatus(mg monica.Gift) string {
+	switch strings.ToLower(strings.TrimSpace(mg.Status)) {
+	case "offered":
+		return models.GiftGiven
+	case "received":
+		return models.GiftReceived
+	case "idea":
+		return models.GiftIdea
+	}
+	switch {
+	case mg.HasBeenReceived != nil && *mg.HasBeenReceived:
+		return models.GiftReceived
+	case mg.HasBeenOffered != nil && *mg.HasBeenOffered:
+		return models.GiftGiven
+	}
+	return models.GiftIdea
 }
 
 // MapMonicaDebt converts a debt into a note.
