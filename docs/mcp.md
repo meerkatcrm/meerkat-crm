@@ -58,7 +58,7 @@ The tools above are few on purpose: an assistant reads the whole tool list at th
 | `save_life_event` | Adds or changes a life event |
 | `save_job` | Adds, changes or ends a job in the employment history |
 | `set_archived` | Archives a contact, which deletes its reminders, or brings it back |
-| `clear_fields` | Empties fields of a contact |
+| `clear_fields` | Empties fields of a contact. What was in them is gone |
 
 Its tool list is about twice as long. Add it as a second server next to the first, and turn it on in your assistant only for the conversations that need it:
 

@@ -541,7 +541,7 @@
   },
   "mcp": {
     "title": "Servidor MCP (asistentes de IA)",
-    "description": "Permite que un asistente de IA como Claude consulte tus contactos y añada notas, actividades y recordatorios mediante el Model Context Protocol. Sus herramientas no pueden eliminar nada, pero el token de API que le das tiene acceso completo a tu cuenta: dáselo solo a un asistente en el que confíes. Desactivado hasta que lo actives.",
+    "description": "Permite que un asistente de IA como Claude consulte tus contactos y añada notas, actividades y recordatorios mediante el Model Context Protocol. Las herramientas del primer servidor de abajo no pueden eliminar nada; las del completo pueden quitar recordatorios y vaciar campos, como indica su nota. En ambos casos, el token de API que le das tiene acceso completo a tu cuenta: dáselo solo a un asistente en el que confíes. Desactivado hasta que lo actives.",
     "enable": "Permitir que los asistentes de IA se conecten",
     "urlLabel": "URL del servidor",
     "tokenHint": "Añade esta URL a tu asistente como servidor MCP HTTP y dale uno de los tokens de API de abajo como token Bearer. Al revocar el token, el asistente pierde el acceso.",

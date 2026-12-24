@@ -294,10 +294,10 @@ func TestMCPGifts(t *testing.T) {
 	})
 
 	assert.Equal(t, []any{
-		map[string]any{"id": idea["gift_id"].(float64) + 1, "title": "Cookbook", "status": "given", "date": "2025-12",
+		map[string]any{"title": "Cookbook", "status": "given", "date": "2025-12",
 			"text": "For the new flat", "url": "https://example.com/cookbook", "with": []any{"Peter Schulz"}},
-		map[string]any{"id": idea["gift_id"], "title": "Espresso machine", "status": "idea"},
-	}, m.ok("get_contact", map[string]any{"contact_id": anna.ID})["gifts"])
+		map[string]any{"title": "Espresso machine", "status": "idea"},
+	}, m.ok("get_contact", map[string]any{"contact_id": anna.ID})["gifts"], "latest first, and without ids: no tool here takes one")
 	assert.Len(t, m.ok("get_contact", map[string]any{"contact_id": peter.ID, "history": 0})["gifts"], 1)
 
 	for name, arguments := range map[string]map[string]any{

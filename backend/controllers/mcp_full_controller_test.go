@@ -118,10 +118,15 @@ func TestMCPFullRelationshipsLifeEventsAndJobs(t *testing.T) {
 	child := m.ok("save_relationship", map[string]any{"contact_id": anna.ID, "type": "Child", "name": "Mia", "birthday": "2015-03-12"})["relationship_id"]
 	partner := m.ok("save_relationship", map[string]any{"contact_id": anna.ID, "type": "Partner", "related_contact_id": peter.ID})["relationship_id"]
 	assert.ElementsMatch(t, []any{"Child: Mia" + id(child), "Partner: Peter Schulz" + id(partner)}, get()["relationships"])
-	m.ok("save_relationship", map[string]any{"contact_id": anna.ID, "relationship_id": child, "name": "Mia Meyer"})
+	m.ok("save_relationship", map[string]any{"contact_id": anna.ID, "relationship_id": child, "name": "Mia Meyer", "gender": "female"})
 	var rel models.Relationship
 	require.NoError(t, m.db.First(&rel, child).Error)
-	assert.Equal(t, []string{"Mia Meyer", "Child", "2015-03-12"}, []string{rel.Name, rel.Type, rel.Birthday}, "what is not given stays")
+	assert.Equal(t, []string{"Mia Meyer", "Child", "2015-03-12", "female"}, []string{rel.Name, rel.Type, rel.Birthday, rel.Gender}, "what is not given stays")
+	m.ok("save_relationship", map[string]any{"contact_id": anna.ID, "relationship_id": partner, "related_contact_id": 0})
+	var unlinked models.Relationship
+	require.NoError(t, m.db.First(&unlinked, partner).Error)
+	assert.Nil(t, unlinked.RelatedContactID, "0 takes the link to the contact away")
+	assert.Equal(t, "Peter Schulz", unlinked.Name, "and the person keeps their name")
 
 	wedding := m.ok("save_life_event", map[string]any{"contact_id": anna.ID, "type": "Wedding", "date": "2020-06-20", "note": "In Lisbon"})["life_event_id"]
 	m.ok("save_life_event", map[string]any{"contact_id": anna.ID, "life_event_id": wedding, "date": "2020-06-21", "note": ""})
@@ -133,8 +138,8 @@ func TestMCPFullRelationshipsLifeEventsAndJobs(t *testing.T) {
 	job := m.ok("save_job", map[string]any{"contact_id": anna.ID, "organization": "ACME", "job_title": "Engineer", "start_date": "2020"})["job_id"]
 	assert.Equal(t, []any{"Engineer, ACME: 2020" + id(job)}, get()["jobs"])
 	assert.Equal(t, "ACME", get()["organization"], "the current job is the contact's employer")
-	m.ok("save_job", map[string]any{"contact_id": anna.ID, "job_id": job, "end_date": "2025-12"})
-	assert.Equal(t, []any{"Engineer, ACME: 2020 to 2025-12" + id(job)}, get()["jobs"])
+	m.ok("save_job", map[string]any{"contact_id": anna.ID, "job_id": job, "end_date": "2025-12", "department": "R&D", "role": "Lead"})
+	assert.Equal(t, []any{"Engineer, Lead, ACME, R&D: 2020 to 2025-12" + id(job)}, get()["jobs"])
 
 	for name, call := range map[string]struct {
 		tool      string
@@ -142,6 +147,7 @@ func TestMCPFullRelationshipsLifeEventsAndJobs(t *testing.T) {
 	}{
 		"a relationship without a type":     {"save_relationship", map[string]any{"contact_id": anna.ID, "name": "Tom"}},
 		"a relationship of another contact": {"save_relationship", map[string]any{"contact_id": peter.ID, "relationship_id": child, "name": "x"}},
+		"a relationship of no known gender": {"save_relationship", map[string]any{"contact_id": anna.ID, "relationship_id": child, "gender": "x"}},
 		"a relationship to a stranger":      {"save_relationship", map[string]any{"contact_id": anna.ID, "type": "Friend", "related_contact_id": 999}},
 		"a life event on no day":            {"save_life_event", map[string]any{"contact_id": anna.ID, "type": "Wedding", "date": "2021-02-30"}},
 		"a job with nothing in it":          {"save_job", map[string]any{"contact_id": anna.ID, "start_date": "2020"}},

@@ -243,7 +243,7 @@ func toMCPReminder(m models.Reminder) mcpReminder {
 
 // mcpGift is a gift of a contact: an idea, or one given to or received from them.
 type mcpGift struct {
-	ID     uint     `json:"id"`
+	ID     uint     `json:"id,omitempty"` // the full server only
 	Title  string   `json:"title"`
 	Status string   `json:"status"`
 	Date   string   `json:"date,omitempty"`
@@ -418,7 +418,7 @@ func (s mcpSession) contact(id uint, history int) (*mcpContact, error) {
 		return nil, apperrors.ErrDatabase("Failed to retrieve gifts").WithError(err)
 	}
 	for _, g := range gifts {
-		gift := mcpGift{ID: g.ID, Title: g.Title, Status: g.Status, Date: g.Date, Text: clip(g.Description), URL: g.URL}
+		gift := mcpGift{ID: s.id(g.ID), Title: g.Title, Status: g.Status, Date: g.Date, Text: clip(g.Description), URL: g.URL}
 		for _, other := range g.Contacts {
 			if other.ID != c.ID {
 				gift.With = append(gift.With, contactName(other))

@@ -37,7 +37,7 @@ func addFullMCPTools(server *mcp.Server, ctx context.Context, s mcpSession) {
 		"Add a job to a contact's employment history, or with job_id change one. An end_date ends it.")
 	mcpToolThat(server, ctx, "set_archived", false, true, s.setArchived,
 		"Archive a contact, which deletes its reminders, or bring it back.")
-	mcpTool(server, ctx, "clear_fields", false, s.clearFields, "Empty fields of a contact.")
+	mcpToolThat(server, ctx, "clear_fields", false, true, s.clearFields, "Empty fields of a contact. What was in them is gone.")
 }
 
 // set lays a field that was given over the one that is there.
@@ -244,7 +244,8 @@ type mcpSaveRelationshipInput struct {
 	RelationshipID   uint    `json:"relationship_id,omitempty"`
 	Type             *string `json:"type,omitempty" jsonschema:"What the person is to the contact, such as Child, Mother or Partner"`
 	Name             *string `json:"name,omitempty" jsonschema:"The person's name; not needed with related_contact_id"`
-	RelatedContactID *uint   `json:"related_contact_id,omitempty" jsonschema:"The person, if they are a contact"`
+	RelatedContactID *uint   `json:"related_contact_id,omitempty" jsonschema:"The person, if they are a contact; 0 takes the link to a contact away"`
+	Gender           *string `json:"gender,omitempty" jsonschema:"The person's: male, female, other or prefer_not_to_say"`
 	Birthday         *string `json:"birthday,omitempty" jsonschema:"The person's: YYYY-MM-DD, or --MM-DD"`
 	StartDate        *string `json:"start_date,omitempty" jsonschema:"YYYY, YYYY-MM or YYYY-MM-DD"`
 	EndDate          *string `json:"end_date,omitempty"`
@@ -268,10 +269,13 @@ func (s mcpSession) saveRelationship(in mcpSaveRelationshipInput) (any, error) {
 	}
 	set(&body.Type, trimmed(in.Type))
 	set(&body.Name, trimmed(in.Name))
+	set(&body.Gender, in.Gender)
 	set(&body.Birthday, in.Birthday)
 	set(&body.StartDate, in.StartDate)
 	set(&body.EndDate, in.EndDate)
-	if in.RelatedContactID != nil {
+	if in.RelatedContactID != nil && *in.RelatedContactID == 0 {
+		body.RelatedContactID = nil // the person keeps the name they have
+	} else if in.RelatedContactID != nil {
 		related, appErr := loadOwned[models.Contact](r.db, r.userID, *in.RelatedContactID, "Related contact")
 		if appErr != nil {
 			return nil, appErr
@@ -342,6 +346,8 @@ type mcpSaveJobInput struct {
 	JobID        uint    `json:"job_id,omitempty"`
 	Organization *string `json:"organization,omitempty" jsonschema:"The employer"`
 	JobTitle     *string `json:"job_title,omitempty"`
+	Department   *string `json:"department,omitempty"`
+	Role         *string `json:"role,omitempty"`
 	StartDate    *string `json:"start_date,omitempty" jsonschema:"YYYY, YYYY-MM or YYYY-MM-DD"`
 	EndDate      *string `json:"end_date,omitempty" jsonschema:"Not in the future; without one the job is current"`
 	Notes        *string `json:"notes,omitempty"`
@@ -365,6 +371,8 @@ func (s mcpSession) saveJob(in mcpSaveJobInput) (any, error) {
 	}
 	set(&body.Organization, trimmed(in.Organization))
 	set(&body.JobTitle, trimmed(in.JobTitle))
+	set(&body.Department, trimmed(in.Department))
+	set(&body.Role, trimmed(in.Role))
 	set(&body.StartDate, in.StartDate)
 	set(&body.EndDate, in.EndDate)
 	set(&body.Notes, in.Notes)
