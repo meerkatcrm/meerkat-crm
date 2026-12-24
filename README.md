@@ -1,12 +1,12 @@
-# Meerkat CRM - a simple CRM for the personal life
+# Meerkat - a simple CRM for your personal life
 
 <p align="center">
   <img src="docs/assets/meerkat-crm-logo.svg" alt="Meerkat CRM Logo" width="180" />
 </p>
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Backend: Go](https://img.shields.io/badge/Backend-Go-00ADD8?logo=go)](https://golang.org)
-[![Frontend: React](https://img.shields.io/badge/Frontend-React-61DAFB?logo=react)](https://reactjs.org)
+[![Backend: Go](https://img.shields.io/badge/Backend-Go-00ADD8?logo=go)](https://go.dev/)
+[![Frontend: React](https://img.shields.io/badge/Frontend-React-61DAFB?logo=react)](https://react.dev/)
 
 
 ## About the project
@@ -32,22 +32,26 @@ You can find the detailed documentation here: [meerkatcrm.github.io/meerkat-crm/
     - employment history with current and past jobs
     - CardDAV server for two-way synchronization with your phone's contact list and CardDAV client to use with your own external server
     - Network graph to visualize your contacts and relationships
+    - custom fields for anything the standard fields don't cover
+    - life events (e.g. weddings, anniversaries) on the contact's timeline
 - Notes and activities
     - social network style timeline for contacts
     - notes assigned to individual contacts
     - activities with one or multiple contacts
     - general notes (for e.g. journaling)
+    - search across contacts, notes and activities from one search field
 - Reminders
     - Keep in touch through reminders and get e-mail notifications (via SMTP or resend)
     - See upcoming birthdays
 - Integrations
     - Import data (from CSV, VCF and Monica), export data to CSV and VCF
-    - Connect external calendars
-    - Profile photos and birthdays from the people in your Immich library, and its photos as images of notes and activities
+    - Connect external calendars (CalDAV/ICS) to import activities, and subscribe to your reminders and birthdays as a calendar feed
+    - Connect to you immich instance to sync profile photos and birthdays and easily add photos to notes and activities
     - Webhooks to integrate with your own systems
     - SSO
+    - built-in MCP server so your AI assistants can look up contacts and add notes, activities and reminders (off by default)
 - Usability
-    - Multiple languages (currently EN, DE, IT, ES, FR)
+    - Multiple languages (currently EN, DE, IT, ES, FR, ZH)
     - Light and dark mode
 
 
@@ -94,7 +98,7 @@ docker run -d --name meerkat --restart unless-stopped \
   ghcr.io/meerkatcrm/meerkat-crm:latest
 ```
 
-All other settings are optional, see [`.env.example`](.env.example) for e-mail notifications, CardDAV, and SSO. Pass them with additional `-e` flags, or use `--env-file .env`.
+All other settings are optional, see [`.env.example`](.env.example) for e-mail notifications, CardDAV, SSO, backups and monitoring. Pass them with additional `-e` flags, or use `--env-file .env`.
 
 
 ## Community projects
@@ -106,11 +110,10 @@ These projects are maintained by their authors, not by the Meerkat CRM project, 
 ## Contributing
 
 ### Bugs and feature requests
-This application is under development. You can [open an issue](https://github.com/meerkatcrm/meerkat-crm/issues/new/choose) to report a bug or request a new feature.
+Meerkat CRM is actively developed. You can [open an issue](https://github.com/meerkatcrm/meerkat-crm/issues/new/choose) to report a bug or request a new feature.
 
 You can also participate and open up a pull request. 
 
-AI assistants are welcome — this repository uses Claude Code itself, and some pull requests here are opened by maintainer-run automation. The standard is the same either way: you are responsible for the quality of what you submit, and you should understand it well enough to explain it in review. Please don't open hands-off "vibe-coded" pull requests you haven't read and tested — in those cases a feature request is far more useful than a patch nobody can vouch for.
 
 ### Development
 To set up this repository for development, follow these steps:
@@ -125,7 +128,9 @@ To set up this repository for development, follow these steps:
 Ensure you have [Go](https://golang.org/doc/install) installed. Then, set up your environment configuration:
    ```sh
     cd backend
+    
     # Copy the example environment file and configure it with your settings
+    # Set PROFILE_PHOTO_DIR in .env to an absolute path before starting.
     cp .env.example .env
     
     # Install dependencies and run
@@ -140,17 +145,21 @@ Ensure you have [Go](https://golang.org/doc/install) installed. Then, set up you
    ```sh
    cd frontend
 
+   # sets REACT_APP_API_URL to the backend URL
+   cp .env.example .env 
+
    yarn install
    yarn start
+   
+   # The app is then available at http://localhost:7300
    ```
 
 You can find a more comprehensive overview for developers in the [developer README](README-developer.md).
+Run make precommit before opening a pull request; it runs formatting, linting, type checks and unit tests. To run the whole app with test data and real integrations, see the dev stage (docs/development/dev-stage.md).
 
 ## Alternative software
 Notable other personal CRM systems are
-* [MonicaHQ](https://www.monicahq.com/) (Open Source, development seems to have stalled; the new version chandler is available at beta.monicahq.com)
+* [MonicaHQ](https://www.monicahq.com/) (open-source)
 * [Dex](https://getdex.com/) (paid offering with social media integration)
-* [Clay](https://clay.earth/) (paid offering with focus on automation)
+* [Mesh](https://me.sh/) (paid offering with focus on automation)
 
-Other software that can be used to build or configure something similar includes
-* [Twenty](https://twenty.com/) (Open Source "classic" CRM system)
