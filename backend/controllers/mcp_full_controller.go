@@ -139,9 +139,11 @@ func (s mcpSession) updateActivity(in mcpUpdateActivityInput) (any, error) {
 	if err := setDay(&body.Date, "date", in.Date); err != nil {
 		return nil, err
 	}
-	// An activity of one day that moves takes no last day along.
-	if in.Date != nil && body.EndDate != nil && body.EndDate.Before(body.Date) {
-		body.EndDate = nil
+	// An activity of several days keeps its last day, which no tool here changes. Moved
+	// past it, it would lose it without a word, so that is refused.
+	if body.EndDate != nil && body.EndDate.Before(body.Date) {
+		return nil, apperrors.ErrInvalidInput("date", "The activity lasts until "+body.EndDate.Format(time.DateOnly)+
+			", which is before this date. Its last day is changed in the web app.")
 	}
 	// Left out, the contacts stay (ActivityBody); nobody is taken off an activity by an empty list.
 	if len(in.ContactIDs) > 0 {

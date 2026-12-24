@@ -5,6 +5,7 @@ import (
 	"meerkat/models"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -80,6 +81,18 @@ func TestMCPFullChangesNotesActivitiesRemindersAndGifts(t *testing.T) {
 		first(get()["activities"]), "the location is emptied, the rest and the contacts stay")
 	m.ok("update_activity", map[string]any{"activity_id": activityID, "contact_ids": []uint{anna.ID}})
 	assert.NotContains(t, first(get()["activities"]), "with")
+
+	// An activity of several days is not cut to one by moving it past its last day.
+	lastDay := time.Date(2026, 3, 12, 0, 0, 0, 0, time.UTC)
+	require.NoError(t, m.db.Model(&models.Activity{}).Where("id = ?", activityID).Update("end_date", lastDay).Error)
+	answer, failed := m.call("update_activity", map[string]any{"activity_id": activityID, "date": "2026-03-20"})
+	assert.True(t, failed, answer)
+	assert.Contains(t, answer, "2026-03-12")
+	m.ok("update_activity", map[string]any{"activity_id": activityID, "date": "2026-03-10"})
+	var trip models.Activity
+	require.NoError(t, m.db.First(&trip, activityID).Error)
+	require.NotNil(t, trip.EndDate, "moved within its days, it keeps the last one")
+	assert.Equal(t, "2026-03-12", trip.EndDate.Format(time.DateOnly))
 
 	once := m.ok("add_reminder", map[string]any{"contact_id": anna.ID, "message": "Call back", "date": "2026-03-12"})["reminder_id"]
 	assert.Equal(t, "2026-03-20", m.ok("update_reminder", map[string]any{"reminder_id": once, "date": "2026-03-20"})["due"])

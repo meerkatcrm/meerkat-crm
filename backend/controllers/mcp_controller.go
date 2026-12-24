@@ -155,7 +155,12 @@ func mcpToolThat[In any](server *mcp.Server, ctx context.Context, name string, r
 				appErr = apperrors.ErrInternal("The tool failed").WithError(err)
 			}
 			apperrors.LogError(api.Gin(ctx), appErr)
-			return nil, nil, errors.New(appErr.Message)
+			// The reason says what is wrong with a field; the message only names it.
+			message := appErr.Message
+			if reason, ok := appErr.Details["reason"].(string); ok && reason != "" {
+				message += ": " + reason
+			}
+			return nil, nil, errors.New(message)
 		}
 		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(text)}}}, nil, nil
 	})
