@@ -632,15 +632,18 @@ func MapMonicaGift(mg monica.Gift) (gift models.Gift, monicaContactID int, ok bo
 	}
 	// A link Meerkat would refuse in its own form is kept as text, after the
 	// comment. The comment is cut to leave room for it, so the link survives.
+	// A link too long for that is cut instead: the comment is never given up for it.
 	if giftURL := strings.TrimSpace(mg.URL); giftURL != "" {
 		if len(middleware.ValidateStruct(struct {
 			URL string `validate:"max=2000,safeurl"`
 		}{giftURL})) == 0 {
 			gift.URL = giftURL
-		} else if room := 2000 - len([]rune(giftURL)) - 1; gift.Description != "" && room > 0 {
+		} else if gift.Description == "" {
+			gift.Description = giftURL
+		} else if room := 2000 - len([]rune(giftURL)) - 1; room > 0 {
 			gift.Description = truncateRunes(gift.Description, room) + "\n" + giftURL
 		} else {
-			gift.Description = giftURL
+			gift.Description = truncateRunes(gift.Description, 1000) + "\n" + giftURL
 		}
 	}
 	gift.Description = truncateRunes(gift.Description, 2000)

@@ -539,6 +539,11 @@ func TestMapMonicaGift(t *testing.T) {
 	gift, _, _ = MapMonicaGift(monica.Gift{Name: "Trap", URL: "javascript:alert(1)", Contact: &monica.ContactRef{ID: 7}})
 	assert.Equal(t, "javascript:alert(1)", gift.Description)
 
+	// A refused link that fills the description by itself is cut; the comment stays.
+	gift, _, _ = MapMonicaGift(monica.Gift{Name: "Trap", Comment: "Careful", URL: "javascript:" + strings.Repeat("y", 2100), Contact: &monica.ContactRef{ID: 7}})
+	assert.Len(t, gift.Description, 2000)
+	assert.True(t, strings.HasPrefix(gift.Description, "Careful\njavascript:yyy"))
+
 	// Without a name or a contact there is nothing to import.
 	_, _, ok = MapMonicaGift(monica.Gift{Name: "  ", Contact: &monica.ContactRef{ID: 7}})
 	assert.False(t, ok)
