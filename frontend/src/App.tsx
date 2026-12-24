@@ -34,10 +34,6 @@ import EventNoteIcon from '@mui/icons-material/EventNote';
 import NoteIcon from '@mui/icons-material/Note';
 import HubIcon from '@mui/icons-material/Hub';
 import SettingsIcon from '@mui/icons-material/Settings';
-import PeopleIcon from '@mui/icons-material/People';
-import TokenIcon from '@mui/icons-material/Token';
-import BackupIcon from '@mui/icons-material/Backup';
-import ImportExportIcon from '@mui/icons-material/ImportExport';
 import LogoutIcon from '@mui/icons-material/Logout';
 import ExpandLess from '@mui/icons-material/ExpandLess';
 import ExpandMore from '@mui/icons-material/ExpandMore';
@@ -157,15 +153,15 @@ function AppContent({ token, setToken }: { token: string | null; setToken: (toke
 
   const settingsSubItems = useMemo(() => {
     // The line under the last personal area sets the admin pages apart.
-    const items: { text: string; icon: ReactNode; path: string; divider?: boolean }[] = [
-      { text: t('nav.account'), icon: <SettingsIcon />, path: '/settings' },
-      { text: t('nav.contacts'), icon: <ContactsIcon />, path: '/settings/contacts' },
-      { text: t('nav.integrations'), icon: <TokenIcon />, path: '/settings/integrations' },
-      { text: t('nav.importExport'), icon: <ImportExportIcon />, path: '/settings/import-export', divider: userIsAdmin },
+    const items: { text: string; path: string; divider?: boolean }[] = [
+      { text: t('nav.account'), path: '/settings' },
+      { text: t('nav.contacts'), path: '/settings/contacts' },
+      { text: t('nav.integrations'), path: '/settings/integrations' },
+      { text: t('nav.importExport'), path: '/settings/import-export', divider: userIsAdmin },
     ];
     if (userIsAdmin) {
-      items.push({ text: t('nav.users'), icon: <PeopleIcon />, path: '/users' });
-      items.push({ text: t('nav.backups'), icon: <BackupIcon />, path: '/backups' });
+      items.push({ text: t('nav.users'), path: '/users' });
+      items.push({ text: t('nav.backups'), path: '/backups' });
     }
     return items;
   }, [t, userIsAdmin]);
@@ -255,7 +251,7 @@ function AppContent({ token, setToken }: { token: string | null; setToken: (toke
                     onClick={isMobile ? handleDrawerToggle : undefined}
                     selected={item.path === '/settings' ? location.pathname === '/settings' : isActiveRoute(item.path)}
                     sx={{
-                      pl: 4,
+                      pl: 7.5,
                       '&.Mui-selected': {
                         backgroundColor: 'action.selected',
                       },
@@ -264,7 +260,6 @@ function AppContent({ token, setToken }: { token: string | null; setToken: (toke
                       },
                     }}
                   >
-                    <ListItemIcon>{item.icon}</ListItemIcon>
                     <ListItemText primary={item.text} />
                   </ListItemButton>
                 </ListItem>
@@ -290,7 +285,6 @@ function AppContent({ token, setToken }: { token: string | null; setToken: (toke
               divider={item.divider}
               selected={item.path === '/settings' ? location.pathname === '/settings' : isActiveRoute(item.path)}
             >
-              <ListItemIcon>{item.icon}</ListItemIcon>
               <ListItemText primary={item.text} />
             </MenuItem>
           ))}
