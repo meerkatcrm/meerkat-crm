@@ -544,7 +544,9 @@
     "description": "Damit kann ein KI-Assistent wie Claude über das Model Context Protocol deine Kontakte nachschlagen und Notizen, Aktivitäten und Erinnerungen anlegen. Seine Werkzeuge können nichts löschen, das API-Token, das du ihm gibst, hat aber vollen Zugriff auf dein Konto. Gib es nur einem Assistenten, dem du vertraust. Aus, bis du es einschaltest.",
     "enable": "KI-Assistenten dürfen sich verbinden",
     "urlLabel": "Server-URL",
-    "tokenHint": "Trage diese URL in deinem Assistenten als HTTP-MCP-Server ein und gib ihm eines der API-Tokens unten als Bearer-Token. Wird das Token widerrufen, hat der Assistent keinen Zugriff mehr."
+    "tokenHint": "Trage diese URL in deinem Assistenten als HTTP-MCP-Server ein und gib ihm eines der API-Tokens unten als Bearer-Token. Wird das Token widerrufen, hat der Assistent keinen Zugriff mehr.",
+    "fullUrlLabel": "Server-URL, voller Werkzeugsatz",
+    "fullHint": "Der volle Satz hat dieselben Werkzeuge und mehr: Er ändert Notizen, Aktivitäten, Erinnerungen und Geschenke, erledigt Erinnerungen, legt Beziehungen, Lebensereignisse und Jobs an, leert Felder und archiviert Kontakte, wobei wie in der App deren Erinnerungen gelöscht werden. Seine Werkzeugliste ist etwa doppelt so lang. Trage ihn deshalb als zweiten Server ein und schalte ihn im Assistenten nur ein, wenn du ihn brauchst."
   },
   "immich": {
     "title": "Immich",

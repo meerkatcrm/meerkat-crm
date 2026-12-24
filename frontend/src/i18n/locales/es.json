@@ -544,7 +544,9 @@
     "description": "Permite que un asistente de IA como Claude consulte tus contactos y añada notas, actividades y recordatorios mediante el Model Context Protocol. Sus herramientas no pueden eliminar nada, pero el token de API que le das tiene acceso completo a tu cuenta: dáselo solo a un asistente en el que confíes. Desactivado hasta que lo actives.",
     "enable": "Permitir que los asistentes de IA se conecten",
     "urlLabel": "URL del servidor",
-    "tokenHint": "Añade esta URL a tu asistente como servidor MCP HTTP y dale uno de los tokens de API de abajo como token Bearer. Al revocar el token, el asistente pierde el acceso."
+    "tokenHint": "Añade esta URL a tu asistente como servidor MCP HTTP y dale uno de los tokens de API de abajo como token Bearer. Al revocar el token, el asistente pierde el acceso.",
+    "fullUrlLabel": "URL del servidor, conjunto completo de herramientas",
+    "fullHint": "El conjunto completo tiene las mismas herramientas y más: cambia notas, actividades, recordatorios y regalos, marca recordatorios como hechos, añade relaciones, eventos de vida y empleos, vacía campos y archiva contactos, lo que elimina sus recordatorios como en la aplicación. Su lista de herramientas es aproximadamente el doble de larga: añádelo como segundo servidor y actívalo en tu asistente solo cuando lo necesites."
   },
   "immich": {
     "title": "Immich",

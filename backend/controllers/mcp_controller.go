@@ -15,6 +15,7 @@ import (
 	"meerkat/services"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -50,15 +51,21 @@ const (
 	mcpSearchResultsMax = "10"
 	mcpNameLength       = 100 // find_contacts reads no more of a name
 	mcpMaxReminders     = 50  // the most reminders in an answer; upcoming leaves the longest overdue out first
+	mcpMaxGifts         = 50  // the most gifts get_contact shows, latest first
 )
 
 // MCPHandler serves the Model Context Protocol over HTTP: one JSON answer per POST, no
 // sessions. It answers only an API token, and only of a user who turned MCP on in the
 // settings, which nobody has by default.
-func MCPHandler() gin.HandlerFunc {
+//
+// There are two servers. The slim one has the tools for every day. The full one has
+// those and the tools to change what is there (mcp_full_controller.go). They are two
+// URLs, so that the user adds both to an assistant and turns the full one on there
+// when it is needed: its tool list is twice the size.
+func MCPHandler(full bool) gin.HandlerFunc {
 	schemas := mcp.NewSchemaCache() // a server is built per request; the tools' schemas only once
 	handler := mcp.NewStreamableHTTPHandler(func(req *http.Request) *mcp.Server {
-		return newMCPServer(req.Context(), schemas)
+		return newMCPServer(req.Context(), schemas, full)
 	}, &mcp.StreamableHTTPOptions{
 		Stateless: true, JSONResponse: true,
 		// The check guards servers that trust whoever reaches them on localhost against
@@ -92,14 +99,18 @@ func MCPHandler() gin.HandlerFunc {
 
 // newMCPServer returns the server for one request. ctx carries the request's Gin
 // context, so that the tools can call the operations' handlers.
-func newMCPServer(ctx context.Context, schemas *mcp.SchemaCache) *mcp.Server {
+func newMCPServer(ctx context.Context, schemas *mcp.SchemaCache, full bool) *mcp.Server {
+	instructions := mcpInstructions
+	if full {
+		instructions += mcpFullInstructions
+	}
 	server := mcp.NewServer(&mcp.Implementation{Name: "meerkat-crm", Title: "Meerkat CRM", Version: "1"},
-		&mcp.ServerOptions{Instructions: mcpInstructions, SchemaCache: schemas})
-	s := mcpSession{ctx}
+		&mcp.ServerOptions{Instructions: instructions, SchemaCache: schemas})
+	s := mcpSession{ctx, full}
 	mcpTool(server, ctx, "find_contacts", true, s.findContacts,
 		"Find contacts by a name that may be misspelled or misheard. Answers with the best candidates and how well each matches, from 0 to 1.")
 	mcpTool(server, ctx, "get_contact", true, s.getContact,
-		"Show a contact: details, relationships, life events, open reminders and the latest notes and activities.")
+		"Show a contact: details, relationships, life events, gifts, open reminders and the latest notes and activities.")
 	mcpTool(server, ctx, "search", true, s.search,
 		"Full-text search in contacts (employer, address, circle and every other field), notes and activities. For a person's name use find_contacts.")
 	mcpTool(server, ctx, "upcoming", true, s.upcoming,
@@ -107,20 +118,29 @@ func newMCPServer(ctx context.Context, schemas *mcp.SchemaCache) *mcp.Server {
 	mcpTool(server, ctx, "add_note", false, s.addNote, "Add a note about a contact.")
 	mcpTool(server, ctx, "log_activity", false, s.logActivity, "Record something done with one or more contacts, such as a call, a meal or a trip.")
 	mcpTool(server, ctx, "add_reminder", false, s.addReminder, "Set a reminder about a contact.")
+	mcpTool(server, ctx, "add_gift", false, s.addGift, "Add a gift idea for contacts, or a gift given to or received from them.")
 	mcpTool(server, ctx, "create_contact", false, s.createContact,
 		"Add a contact; firstname is required. When someone with a similar name exists, nothing is added and they are listed instead.")
 	mcpTool(server, ctx, "update_contact", false, s.updateContact,
 		"Change the given fields of a contact; the others stay as they are. A field cannot be emptied here.")
+	if full {
+		addFullMCPTools(server, ctx, s)
+	}
 	return server
 }
 
 // mcpTool adds a tool whose answer is compact JSON text. The tools declare no output
 // schema: it would be sent with every conversation and tell the assistant little.
 func mcpTool[In any](server *mcp.Server, ctx context.Context, name string, readOnly bool, run func(In) (any, error), description string) {
+	mcpToolThat(server, ctx, name, readOnly, false, run, description)
+}
+
+// mcpToolThat is mcpTool for a tool that may be destructive: one that removes something.
+func mcpToolThat[In any](server *mcp.Server, ctx context.Context, name string, readOnly, destructive bool, run func(In) (any, error), description string) {
 	no := false
 	mcp.AddTool(server, &mcp.Tool{
 		Name: name, Description: description,
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: readOnly, DestructiveHint: &no, OpenWorldHint: &no},
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: readOnly, DestructiveHint: &destructive, OpenWorldHint: &no},
 	}, func(_ context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, any, error) {
 		var text []byte
 		answer, err := run(in)
@@ -141,8 +161,28 @@ func mcpTool[In any](server *mcp.Server, ctx context.Context, name string, readO
 	})
 }
 
-// mcpSession runs the tools of one request.
-type mcpSession struct{ ctx context.Context }
+// mcpSession runs the tools of one request. On the full server the answers carry the
+// ids its tools take.
+type mcpSession struct {
+	ctx  context.Context
+	full bool
+}
+
+// id is an entry's id on the full server and nothing on the slim one.
+func (s mcpSession) id(id uint) uint {
+	if !s.full {
+		return 0
+	}
+	return id
+}
+
+// withID adds an entry's id to its line in an answer of the full server.
+func (s mcpSession) withID(line string, id uint) string {
+	if !s.full {
+		return line
+	}
+	return line + " (id " + strconv.FormatUint(uint64(id), 10) + ")"
+}
 
 // mcpPerson is a contact in a list.
 type mcpPerson struct {
@@ -177,6 +217,8 @@ type mcpContact struct {
 	CustomFields       map[string]string `json:"custom_fields,omitempty"`
 	Relationships      []string          `json:"relationships,omitempty"`
 	LifeEvents         []string          `json:"life_events,omitempty"`
+	Jobs               []string          `json:"jobs,omitempty"` // the full server only
+	Gifts              []mcpGift         `json:"gifts,omitempty"`
 	Reminders          []mcpReminder     `json:"reminders,omitempty"`
 	Notes              []mcpNote         `json:"notes,omitempty"`
 	Activities         []mcpActivity     `json:"activities,omitempty"`
@@ -199,7 +241,19 @@ func toMCPReminder(m models.Reminder) mcpReminder {
 	return reminder
 }
 
+// mcpGift is a gift of a contact: an idea, or one given to or received from them.
+type mcpGift struct {
+	ID     uint     `json:"id"`
+	Title  string   `json:"title"`
+	Status string   `json:"status"`
+	Date   string   `json:"date,omitempty"`
+	Text   string   `json:"text,omitempty"`
+	URL    string   `json:"url,omitempty"`
+	With   []string `json:"with,omitempty"` // the other contacts the gift is for or from
+}
+
 type mcpNote struct {
+	ID        uint   `json:"id,omitempty"` // the full server only
 	Date      string `json:"date"`
 	Text      string `json:"text"`
 	ContactID *uint  `json:"contact_id,omitempty"`
@@ -207,6 +261,7 @@ type mcpNote struct {
 }
 
 type mcpActivity struct {
+	ID    uint     `json:"id,omitempty"` // the full server only
 	Date  string   `json:"date"`
 	Title string   `json:"title"`
 	Text  string   `json:"text,omitempty"`
@@ -340,7 +395,7 @@ func (s mcpSession) contact(id uint, history int) (*mcpContact, error) {
 		contact.CustomFields[name] = clip(value)
 	}
 	for _, rel := range c.Relationships {
-		contact.Relationships = append(contact.Relationships, rel.Type+": "+rel.Name)
+		contact.Relationships = append(contact.Relationships, s.withID(rel.Type+": "+rel.Name, rel.ID))
 	}
 	// All of them, like the relationships: a contact has a handful.
 	var events []models.LifeEvent
@@ -349,7 +404,27 @@ func (s mcpSession) contact(id uint, history int) (*mcpContact, error) {
 		return nil, apperrors.ErrDatabase("Failed to retrieve life events").WithError(err)
 	}
 	for _, event := range events {
-		contact.LifeEvents = append(contact.LifeEvents, event.Type+": "+event.Date)
+		contact.LifeEvents = append(contact.LifeEvents, s.withID(event.Type+": "+event.Date, event.ID))
+	}
+	if s.full {
+		if contact.Jobs, err = s.jobs(r, c.ID); err != nil {
+			return nil, err
+		}
+	}
+	var gifts []models.Gift
+	if err := r.db.Preload("Contacts", participantNames(r.userID)).
+		Where("gifts.user_id = ? AND gifts.id IN (SELECT gift_id FROM gift_contacts WHERE contact_id = ?)", r.userID, c.ID).
+		Order("gifts.date DESC, gifts.id DESC").Limit(mcpMaxGifts).Find(&gifts).Error; err != nil {
+		return nil, apperrors.ErrDatabase("Failed to retrieve gifts").WithError(err)
+	}
+	for _, g := range gifts {
+		gift := mcpGift{ID: g.ID, Title: g.Title, Status: g.Status, Date: g.Date, Text: clip(g.Description), URL: g.URL}
+		for _, other := range g.Contacts {
+			if other.ID != c.ID {
+				gift.With = append(gift.With, contactName(other))
+			}
+		}
+		contact.Gifts = append(contact.Gifts, gift)
 	}
 	if history == 0 {
 		contact.Notes, contact.Activities = nil, nil
@@ -361,7 +436,7 @@ func (s mcpSession) contact(id uint, history int) (*mcpContact, error) {
 		return nil, apperrors.ErrDatabase("Failed to retrieve notes").WithError(err)
 	}
 	for _, n := range notes {
-		contact.Notes = append(contact.Notes, mcpNote{Date: n.Date.Format(time.DateOnly), Text: clip(n.Content)})
+		contact.Notes = append(contact.Notes, mcpNote{ID: s.id(n.ID), Date: n.Date.Format(time.DateOnly), Text: clip(n.Content)})
 	}
 	var activities []models.Activity
 	if err := r.db.Preload("Contacts", participantNames(r.userID)).
@@ -370,7 +445,7 @@ func (s mcpSession) contact(id uint, history int) (*mcpContact, error) {
 		return nil, apperrors.ErrDatabase("Failed to retrieve activities").WithError(err)
 	}
 	for _, a := range activities {
-		activity := mcpActivity{Date: a.Date.Format(time.DateOnly), Title: a.Title, Text: clip(strings.TrimSpace(a.Description + "\n" + a.Location))}
+		activity := mcpActivity{ID: s.id(a.ID), Date: a.Date.Format(time.DateOnly), Title: a.Title, Text: clip(strings.TrimSpace(a.Description + "\n" + a.Location))}
 		for _, other := range a.Contacts {
 			if other.ID != c.ID {
 				activity.With = append(activity.With, contactName(other))
@@ -411,10 +486,10 @@ func (s mcpSession) search(in mcpSearchInput) (any, error) {
 		contacts = append(contacts, hit)
 	}
 	for _, n := range found.Body.Notes.Items {
-		notes = append(notes, mcpNote{Date: n.Date.Format(time.DateOnly), Text: text(n.Snippet), ContactID: n.ContactID, Contact: n.ContactName})
+		notes = append(notes, mcpNote{ID: s.id(n.ID), Date: n.Date.Format(time.DateOnly), Text: text(n.Snippet), ContactID: n.ContactID, Contact: n.ContactName})
 	}
 	for _, a := range found.Body.Activities.Items {
-		activities = append(activities, mcpActivity{Date: a.Date.Format(time.DateOnly), Title: text(a.Title), Text: text(a.Snippet), With: a.Contacts})
+		activities = append(activities, mcpActivity{ID: s.id(a.ID), Date: a.Date.Format(time.DateOnly), Title: text(a.Title), Text: text(a.Snippet), With: a.Contacts})
 	}
 	answer := map[string]any{"contacts": contacts, "notes": notes, "activities": activities}
 	if b := found.Body; b.Contacts.Total > int64(len(contacts)) || b.Notes.Total > int64(len(notes)) || b.Activities.Total > int64(len(activities)) {
@@ -574,6 +649,30 @@ func (s mcpSession) addReminder(in mcpAddReminderInput) (any, error) {
 	return map[string]any{"reminder_id": saved.Body.Reminder.ID, "due": saved.Body.Reminder.RemindAt.Format(time.DateOnly)}, nil
 }
 
+type mcpAddGiftInput struct {
+	Title       string `json:"title"`
+	ContactIDs  []uint `json:"contact_ids" jsonschema:"Who it is for or from"`
+	Status      string `json:"status,omitempty" jsonschema:"idea (unless given), given or received"`
+	Date        string `json:"date,omitempty" jsonschema:"When, or the occasion of an idea: YYYY, YYYY-MM or YYYY-MM-DD"`
+	Description string `json:"description,omitempty"`
+	URL         string `json:"url,omitempty"`
+}
+
+func (s mcpSession) addGift(in mcpAddGiftInput) (any, error) {
+	body := GiftBody{
+		Title: strings.TrimSpace(in.Title), Description: in.Description, URL: strings.TrimSpace(in.URL),
+		Status: cmp.Or(in.Status, models.GiftIdea), Date: in.Date, ContactIDs: in.ContactIDs,
+	}
+	if err := mcpValidate(&body); err != nil {
+		return nil, err
+	}
+	saved, err := createGift(s.ctx, &giftBodyInput{Body: body})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"gift_id": saved.Body.ID, "status": saved.Body.Status}, nil
+}
+
 // mcpContactFields are the contact fields an assistant may set. The json names are
 // those of models.ContactInput, which update_contact lays them over.
 type mcpContactFields struct {
@@ -655,31 +754,44 @@ func (s mcpSession) updateContact(in mcpUpdateContactInput) (any, error) {
 	if appErr != nil {
 		return nil, appErr
 	}
-	// The update replaces the whole contact, so it starts from the contact as the API
-	// returns it, which is what the web app sends back too. A field added to the
-	// contact later is then carried over without a change here.
-	var body ContactBody
-	current, err := json.Marshal(toContact(contact))
-	if err == nil {
-		err = json.Unmarshal(current, &body.ContactInput)
-	}
-	// The input as it is now, as JSON: a copy would share its slices with what applyTo writes to.
-	var before []byte
-	if err == nil {
-		before, err = json.Marshal(body.ContactInput)
-	}
+	body, before, err := mcpContactBody(contact)
 	if err != nil {
-		return nil, apperrors.ErrInternal("Could not read the contact").WithError(err)
+		return nil, err
 	}
 	if err := in.applyTo(&body); err != nil {
 		return nil, err
 	}
-	// Nothing changed, nothing saved: a save would still tell the webhooks of an update.
-	if after, err := json.Marshal(body.ContactInput); err == nil && bytes.Equal(before, after) {
-		return s.contact(in.ContactID, 0)
+	return s.saveContact(in.ContactID, body, before)
+}
+
+// mcpContactBody is the body that saves contact as it is, and that body as JSON. An
+// update replaces the whole contact, so it starts from the contact as the API returns
+// it, which is what the web app sends back too. A field added to the contact later is
+// then carried over without a change here.
+func mcpContactBody(contact models.Contact) (body ContactBody, before []byte, err error) {
+	current, err := json.Marshal(toContact(contact))
+	if err == nil {
+		err = json.Unmarshal(current, &body.ContactInput)
 	}
-	if _, err := updateContact(s.ctx, &idContactBodyInput{ID: in.ContactID, Body: body}); err != nil {
+	// As JSON: a copy would share its slices with what a tool writes to.
+	if err == nil {
+		before, err = json.Marshal(body.ContactInput)
+	}
+	if err != nil {
+		return body, nil, apperrors.ErrInternal("Could not read the contact").WithError(err)
+	}
+	return body, before, nil
+}
+
+// saveContact saves a contact that a tool changed and shows it. before is its body
+// before the change: nothing changed, nothing saved, because a save would still tell
+// the webhooks of an update.
+func (s mcpSession) saveContact(id uint, body ContactBody, before []byte) (any, error) {
+	if after, err := json.Marshal(body.ContactInput); err == nil && bytes.Equal(before, after) {
+		return s.contact(id, 0)
+	}
+	if _, err := updateContact(s.ctx, &idContactBodyInput{ID: id, Body: body}); err != nil {
 		return nil, err
 	}
-	return s.contact(in.ContactID, 0)
+	return s.contact(id, 0)
 }

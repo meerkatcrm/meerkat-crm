@@ -544,7 +544,9 @@
     "description": "Lets an AI assistant such as Claude look up your contacts and add notes, activities and reminders through the Model Context Protocol. Its tools cannot delete anything, but the API token you give it has full access to your account, so give it only to an assistant you trust. Off until you turn it on.",
     "enable": "Allow AI assistants to connect",
     "urlLabel": "Server URL",
-    "tokenHint": "Add this URL to your assistant as an HTTP MCP server and give it one of the API tokens below as the Bearer token. Revoking the token cuts the assistant off."
+    "tokenHint": "Add this URL to your assistant as an HTTP MCP server and give it one of the API tokens below as the Bearer token. Revoking the token cuts the assistant off.",
+    "fullUrlLabel": "Server URL, full tool set",
+    "fullHint": "The full set has the same tools and more: it changes notes, activities, reminders and gifts, marks reminders as done, adds relationships, life events and jobs, empties fields and archives contacts, which removes their reminders as in the app. Its tool list is about twice as long, so add it as a second server and turn it on in your assistant only when you need it."
   },
   "immich": {
     "title": "Immich",

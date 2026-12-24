@@ -24,25 +24,27 @@ type mcpTest struct {
 	router   *gin.Engine
 	user     models.User
 	apiToken bool
+	path     string // /mcp, or /mcp/full for the full server
 }
 
 func newMCPTest(t *testing.T) *mcpTest {
 	db, router := setupRouter()
-	m := &mcpTest{t: t, db: db, router: router, apiToken: true}
+	m := &mcpTest{t: t, db: db, router: router, apiToken: true, path: "/mcp"}
 	require.NoError(t, db.First(&m.user).Error)
 	require.NoError(t, db.Model(&m.user).Update("mcp_enabled", true).Error)
 	router.Use(func(c *gin.Context) {
 		c.Set("isAPIToken", m.apiToken)
 		c.Set(clock.ContextKey, time.Date(2026, 3, 10, 9, 0, 0, 0, time.UTC))
 	})
-	router.Any("/mcp", MCPHandler())
+	router.Any("/mcp", MCPHandler(false))
+	router.Any("/mcp/full", MCPHandler(true))
 	return m
 }
 
 func (m *mcpTest) post(method string, params any) *httptest.ResponseRecorder {
 	body, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
 	require.NoError(m.t, err)
-	req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(string(body)))
+	req := httptest.NewRequest(http.MethodPost, m.path, strings.NewReader(string(body)))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json, text/event-stream")
 	w := httptest.NewRecorder()
@@ -107,9 +109,9 @@ func TestMCPIsOffUntilTheUserTurnsItOn(t *testing.T) {
 		Result struct{ Tools []struct{ Name string } }
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &listed))
-	assert.Len(t, listed.Result.Tools, 9)
+	assert.Len(t, listed.Result.Tools, 10)
 	// What a client sends with every conversation stays small.
-	assert.Less(t, w.Body.Len(), 6000, "the tool list has grown: %d bytes", w.Body.Len())
+	assert.Less(t, w.Body.Len(), 6700, "the tool list has grown: %d bytes", w.Body.Len())
 
 	// The web app's session is refused even with MCP on.
 	m.apiToken = false
@@ -277,6 +279,41 @@ func TestMCPNotesActivitiesAndReminders(t *testing.T) {
 		answer, failed := m.call(tool, arguments)
 		assert.True(t, failed, "%s: %s", tool, answer)
 	}
+}
+
+func TestMCPGifts(t *testing.T) {
+	m := newMCPTest(t)
+	anna := m.contact(models.Contact{Firstname: "Anna", Lastname: "Meyer"})
+	peter := m.contact(models.Contact{Firstname: "Peter", Lastname: "Schulz"})
+
+	idea := m.ok("add_gift", map[string]any{"title": "  Espresso machine ", "contact_ids": []uint{anna.ID}})
+	assert.Equal(t, "idea", idea["status"], "a gift without a status is an idea")
+	m.ok("add_gift", map[string]any{
+		"title": "Cookbook", "contact_ids": []uint{anna.ID, peter.ID}, "status": "given", "date": "2025-12",
+		"description": "For the new flat", "url": "https://example.com/cookbook",
+	})
+
+	assert.Equal(t, []any{
+		map[string]any{"id": idea["gift_id"].(float64) + 1, "title": "Cookbook", "status": "given", "date": "2025-12",
+			"text": "For the new flat", "url": "https://example.com/cookbook", "with": []any{"Peter Schulz"}},
+		map[string]any{"id": idea["gift_id"], "title": "Espresso machine", "status": "idea"},
+	}, m.ok("get_contact", map[string]any{"contact_id": anna.ID})["gifts"])
+	assert.Len(t, m.ok("get_contact", map[string]any{"contact_id": peter.ID, "history": 0})["gifts"], 1)
+
+	for name, arguments := range map[string]map[string]any{
+		"no title":          {"title": " ", "contact_ids": []uint{anna.ID}},
+		"no contact":        {"title": "x", "contact_ids": []uint{}},
+		"a stranger":        {"title": "x", "contact_ids": []uint{999}},
+		"an unknown status": {"title": "x", "contact_ids": []uint{anna.ID}, "status": "wished"},
+		"a date in words":   {"title": "x", "contact_ids": []uint{anna.ID}, "date": "Christmas"},
+		"a script as link":  {"title": "x", "contact_ids": []uint{anna.ID}, "url": "javascript:alert(1)"},
+	} {
+		answer, failed := m.call("add_gift", arguments)
+		assert.True(t, failed, "%s: %s", name, answer)
+	}
+	var count int64
+	require.NoError(t, m.db.Model(&models.Gift{}).Count(&count).Error)
+	assert.EqualValues(t, 2, count, "a refused gift is not saved")
 }
 
 // The dashboard's list stops at five birthdays beyond two weeks; the tool must not.
