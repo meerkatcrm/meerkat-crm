@@ -84,10 +84,15 @@ func (s mcpSession) jobs(r request, contactID uint) ([]string, error) {
 			}
 		}
 		line := strings.Join(parts, ", ")
-		if e.StartDate != "" || e.EndDate != "" {
+		switch {
+		case e.StartDate != "" && e.EndDate != "":
 			line += ": " + e.StartDate + " to " + e.EndDate
+		case e.StartDate != "":
+			line += ": " + e.StartDate
+		case e.EndDate != "":
+			line += ": until " + e.EndDate
 		}
-		jobs = append(jobs, s.withID(strings.TrimSuffix(line, " to "), e.ID))
+		jobs = append(jobs, s.withID(line, e.ID))
 	}
 	return jobs, nil
 }
@@ -145,10 +150,8 @@ func (s mcpSession) updateActivity(in mcpUpdateActivityInput) (any, error) {
 		return nil, apperrors.ErrInvalidInput("date", "The activity lasts until "+body.EndDate.Format(time.DateOnly)+
 			", which is before this date. Its last day is changed in the web app.")
 	}
-	// Left out, the contacts stay (ActivityBody); nobody is taken off an activity by an empty list.
-	if len(in.ContactIDs) > 0 {
-		body.ContactIDs = in.ContactIDs
-	}
+	// Left out, the contacts stay; an empty list takes them all off (ActivityBody).
+	body.ContactIDs = in.ContactIDs
 	if err := mcpValidate(&body); err != nil {
 		return nil, err
 	}
@@ -228,7 +231,8 @@ func (s mcpSession) updateGift(in mcpUpdateGiftInput) (any, error) {
 	set(&body.Date, in.Date)
 	set(&body.Description, in.Description)
 	set(&body.URL, trimmed(in.URL))
-	if len(in.ContactIDs) > 0 {
+	// Left out, the contacts stay; an empty list is refused, because a gift needs one.
+	if in.ContactIDs != nil {
 		body.ContactIDs = in.ContactIDs
 	}
 	if err := mcpValidate(&body); err != nil {

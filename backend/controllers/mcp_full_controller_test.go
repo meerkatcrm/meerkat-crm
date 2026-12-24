@@ -81,6 +81,10 @@ func TestMCPFullChangesNotesActivitiesRemindersAndGifts(t *testing.T) {
 		first(get()["activities"]), "the location is emptied, the rest and the contacts stay")
 	m.ok("update_activity", map[string]any{"activity_id": activityID, "contact_ids": []uint{anna.ID}})
 	assert.NotContains(t, first(get()["activities"]), "with")
+	// An empty list is not the same as none: it takes everyone off the activity.
+	m.ok("update_activity", map[string]any{"activity_id": activityID, "contact_ids": []uint{}})
+	assert.Empty(t, get()["activities"])
+	m.ok("update_activity", map[string]any{"activity_id": activityID, "contact_ids": []uint{anna.ID}})
 
 	// An activity of several days is not cut to one by moving it past its last day.
 	lastDay := time.Date(2026, 3, 12, 0, 0, 0, 0, time.UTC)
@@ -114,7 +118,7 @@ func TestMCPFullChangesNotesActivitiesRemindersAndGifts(t *testing.T) {
 		"update_activity":   {"activity_id": activityID, "title": ""},
 		"update_reminder":   {"reminder_id": yearly, "recurrence": "daily"},
 		"complete_reminder": {"reminder_id": once},
-		"update_gift":       {"gift_id": giftID, "status": "wished"},
+		"update_gift":       {"gift_id": giftID, "contact_ids": []uint{}},
 	} {
 		answer, failed := m.call(tool, arguments)
 		assert.True(t, failed, "%s: %s", tool, answer)
@@ -153,6 +157,8 @@ func TestMCPFullRelationshipsLifeEventsAndJobs(t *testing.T) {
 	assert.Equal(t, "ACME", get()["organization"], "the current job is the contact's employer")
 	m.ok("save_job", map[string]any{"contact_id": anna.ID, "job_id": job, "end_date": "2025-12", "department": "R&D", "role": "Lead"})
 	assert.Equal(t, []any{"Engineer, Lead, ACME, R&D: 2020 to 2025-12" + id(job)}, get()["jobs"])
+	m.ok("save_job", map[string]any{"contact_id": anna.ID, "job_id": job, "start_date": ""})
+	assert.Equal(t, []any{"Engineer, Lead, ACME, R&D: until 2025-12" + id(job)}, get()["jobs"])
 
 	for name, call := range map[string]struct {
 		tool      string
@@ -164,7 +170,7 @@ func TestMCPFullRelationshipsLifeEventsAndJobs(t *testing.T) {
 		"a relationship to a stranger":      {"save_relationship", map[string]any{"contact_id": anna.ID, "type": "Friend", "related_contact_id": 999}},
 		"a life event on no day":            {"save_life_event", map[string]any{"contact_id": anna.ID, "type": "Wedding", "date": "2021-02-30"}},
 		"a job with nothing in it":          {"save_job", map[string]any{"contact_id": anna.ID, "start_date": "2020"}},
-		"a job that ends before it starts":  {"save_job", map[string]any{"contact_id": anna.ID, "job_id": job, "end_date": "2019"}},
+		"a job that ends before it starts":  {"save_job", map[string]any{"contact_id": anna.ID, "job_id": job, "start_date": "2020", "end_date": "2019"}},
 	} {
 		answer, failed := m.call(call.tool, call.arguments)
 		assert.True(t, failed, "%s: %s", name, answer)
