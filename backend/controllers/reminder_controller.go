@@ -373,8 +373,13 @@ func completeReminder(ctx context.Context, in *completeReminderInput) (*out[Remi
 	action := "skipped"
 	if !in.Skip {
 		action = "completed"
-		// The timeline entry is a record of its own: failing to write it does not
-		// keep the reminder from being done.
+	}
+	// The timeline entry is a record of its own: failing to write it does not
+	// keep the reminder from being done.
+	recordCompletion := func() {
+		if in.Skip {
+			return
+		}
 		completion := models.ReminderCompletion{
 			UserID: r.userID, ReminderID: &reminder.ID, ContactID: *reminder.ContactID,
 			Message: reminder.Message, CompletedAt: now,
@@ -385,6 +390,7 @@ func completeReminder(ctx context.Context, in *completeReminderInput) (*out[Remi
 	}
 
 	if reminder.Recurrence == "once" {
+		recordCompletion()
 		if err := r.db.Delete(&reminder).Error; err != nil {
 			return nil, apperrors.ErrDatabase("Failed to delete 'once' reminder").WithError(err)
 		}
@@ -401,6 +407,8 @@ func completeReminder(ctx context.Context, in *completeReminderInput) (*out[Remi
 	if err := updateLoaded(r.db, &reminder); err != nil {
 		return nil, saveError(err, "Reminder", "Failed to update reminder")
 	}
+	// After the write: a reminder deleted since it was loaded was not completed.
+	recordCompletion()
 	log.Info().
 		Time("next_remind_at", reminder.RemindAt).
 		Uint("reminder_id", reminder.ID).

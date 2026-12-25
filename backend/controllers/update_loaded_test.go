@@ -138,3 +138,31 @@ func TestUpdateReminder_DeletedReminderIsNotFound(t *testing.T) {
 	w = doJSON(t, router, http.MethodPut, fmt.Sprintf("/reminders/%d", reminder.ID), gin.H{"message": "Call again", "remind_at": "2030-05-04T00:00:00Z", "recurrence": "monthly"})
 	assert.Equal(t, http.StatusNotFound, w.Code, w.Body.String())
 }
+
+// Completing a reminder that was deleted meanwhile leaves nothing on the timeline.
+func TestCompleteReminder_DeletedReminderRecordsNoCompletion(t *testing.T) {
+	db := newTestDB(t)
+	user := newTestUser(t, db, "owner", false)
+	router := routerAs(db, user.ID, config.Config{})
+	mountContacts(router)
+	contact := models.Contact{UserID: user.ID, Firstname: "Ada"}
+	require.NoError(t, db.Create(&contact).Error)
+	w := doJSON(t, router, http.MethodPost, fmt.Sprintf("/contacts/%d/reminders", contact.ID), gin.H{"message": "Call", "remind_at": "2030-05-04T00:00:00Z", "recurrence": "monthly"})
+	require.Contains(t, []int{http.StatusOK, http.StatusCreated}, w.Code, w.Body.String())
+	var reminder models.Reminder
+	require.NoError(t, db.First(&reminder).Error)
+
+	const hook = "test:delete_reminder_before_complete"
+	require.NoError(t, db.Callback().Update().Before("gorm:update").Register(hook, func(tx *gorm.DB) {
+		if tx.Statement.Table == "reminders" {
+			tx.Session(&gorm.Session{NewDB: true}).Exec("DELETE FROM reminders WHERE id = ?", reminder.ID)
+		}
+	}))
+	t.Cleanup(func() { _ = db.Callback().Update().Remove(hook) })
+
+	w = doRequest(router, http.MethodPost, fmt.Sprintf("/reminders/%d/complete", reminder.ID), nil, "")
+	assert.Equal(t, http.StatusNotFound, w.Code, w.Body.String())
+	var completions int64
+	require.NoError(t, db.Model(&models.ReminderCompletion{}).Count(&completions).Error)
+	assert.Zero(t, completions)
+}

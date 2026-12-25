@@ -209,3 +209,19 @@ func TestKeepMissingValuesClampsTheJoinedNote(t *testing.T) {
 	assert.Len(t, []rune(dst.Note), models.MaxNoteLength)
 	assert.True(t, strings.HasSuffix(dst.Note, "b"))
 }
+
+func TestKeepMissingValuesJoinsNotesOnlyWhereTheyDiffer(t *testing.T) {
+	for name, tc := range map[string]struct{ dst, src, want string }{
+		"other side has none":    {"Met at the conference", "", "Met at the conference"},
+		"only other side has":    {"", "Likes sailing", "Likes sailing"},
+		"other holds this whole": {"Met at the conference", "Met at the conference. She likes sailing", "Met at the conference. She likes sailing"},
+		"this holds other whole": {"Met at the conference. She likes sailing", "likes sailing", "Met at the conference. She likes sailing"},
+		"different":              {"Met at the conference", "Likes sailing", "Met at the conference\n\nLikes sailing"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dst := models.Contact{Note: tc.dst}
+			keepMissingValues(&dst, &models.Contact{Note: tc.src})
+			assert.Equal(t, tc.want, dst.Note)
+		})
+	}
+}

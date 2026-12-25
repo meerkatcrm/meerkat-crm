@@ -1182,7 +1182,8 @@ func keepMissingValues(dst, src *models.Contact) bool {
 		scalar(&dst.Role, src.Role)
 	}
 	if d, s := strings.TrimSpace(dst.Note), strings.TrimSpace(src.Note); s != "" && !strings.Contains(d, s) {
-		if d == "" {
+		// A note that holds the other one whole is the fuller of the two.
+		if d == "" || strings.Contains(s, d) {
 			dst.Note = src.Note
 		} else {
 			dst.Note = d + "\n\n" + s
