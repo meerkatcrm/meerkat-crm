@@ -11,7 +11,6 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 // RegisterGiftOperations adds the gift operations to a, the authenticated API.
@@ -177,17 +176,18 @@ func updateGift(ctx context.Context, in *idGiftBodyInput) (*out[Gift], error) {
 	applyGiftBody(&gift, &in.Body)
 	// The contacts and the gift change together or not at all.
 	if err := r.db.Transaction(func(tx *gorm.DB) error {
+		// First, so that a gift deleted since it was loaded gets no links.
+		if err := updateLoaded(tx, &gift); err != nil {
+			return err
+		}
 		// A contact in the trash is no choice in the app, so the gift stays theirs:
 		// only the links to the other contacts are replaced.
 		if err := tx.Exec("DELETE FROM gift_contacts WHERE gift_id = ? AND contact_id IN (SELECT id FROM contacts WHERE user_id = ? AND deleted_at IS NULL)", gift.ID, r.userID).Error; err != nil {
 			return err
 		}
-		if err := tx.Model(&gift).Omit("Contacts.*").Association("Contacts").Append(contacts); err != nil {
-			return err
-		}
-		return tx.Omit(clause.Associations).Save(&gift).Error
+		return tx.Model(&gift).Omit("Contacts.*").Association("Contacts").Append(contacts)
 	}); err != nil {
-		return nil, apperrors.ErrDatabase("Failed to save gift").WithError(err)
+		return nil, saveError(err, "Gift", "Failed to save gift")
 	}
 	gift, appErr = loadGift(r, in.ID)
 	if appErr != nil {

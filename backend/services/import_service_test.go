@@ -1,6 +1,7 @@
 package services
 
 import (
+	"bytes"
 	"meerkat/models"
 	"strings"
 	"testing"
@@ -234,4 +235,67 @@ func TestParseCSVFindsTheSeparator(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"Email"}, headers)
 	assert.Equal(t, [][]string{{"margit@example.com"}}, rows)
+}
+
+// Excel on Windows saves "CSV" in Windows-1252 and "Unicode text" in UTF-16.
+func TestParseCSVReadsLegacyEncodings(t *testing.T) {
+	const want = "J\u00fcrgen"
+	utf16le := []byte{0xFF, 0xFE}
+	for _, r := range "First,Last\nJ\u00fcrgen,M\u00fcller\n" {
+		utf16le = append(utf16le, byte(r), byte(r>>8))
+	}
+	utf16be := bytes.Clone(utf16le[2:])
+	for i := 0; i+1 < len(utf16be); i += 2 {
+		utf16be[i], utf16be[i+1] = utf16be[i+1], utf16be[i]
+	}
+	files := map[string][]byte{
+		"utf-16le, no bom": utf16le[2:],
+		"utf-16be, no bom": utf16be,
+		"windows-1252":     []byte("First,Last\nJ\xfcrgen,M\xfcller\n"),
+		"utf-8":            []byte("First,Last\nJ\u00fcrgen,M\u00fcller\n"),
+		"utf-8 bom":        []byte("\ufeffFirst,Last\nJ\u00fcrgen,M\u00fcller\n"),
+		"utf-16le":         utf16le,
+	}
+	for name, data := range files {
+		t.Run(name, func(t *testing.T) {
+			headers, rows, err := ParseCSV(bytes.NewReader(data))
+			require.NoError(t, err)
+			assert.Equal(t, []string{"First", "Last"}, headers)
+			require.Len(t, rows, 1)
+			assert.Equal(t, want, rows[0][0])
+			assert.Equal(t, "M\u00fcller", rows[0][1])
+		})
+	}
+}
+
+// A record that updates a contact (Monica) adds to its lists; it does not replace them.
+func TestKeepUnlistedValuesThenMergeLosesNothing(t *testing.T) {
+	existing := models.Contact{
+		Firstname: "Ada",
+		Emails:    []models.ContactEmail{{Type: "home", Value: "ada@home.example"}},
+		Phones:    []models.ContactPhone{{Type: "cell", Value: "+49 170 111"}, {Type: "work", Value: "+49 30 222"}, {Type: "home", Value: "+49 30 333"}},
+		Addresses: []models.ContactAddress{{Street: "Main St 1", City: "Berlin"}},
+		URLs:      []models.ContactURL{{Value: "https://ada.example"}},
+		Circles:   []string{"Friends"},
+	}
+	incoming := models.Contact{
+		Firstname: "Ada",
+		Emails:    []models.ContactEmail{{Type: "work", Value: "ADA@home.example"}},
+		Phones:    []models.ContactPhone{{Type: "cell", Value: "+4930222"}},
+		Addresses: []models.ContactAddress{{Street: "Side St 2", City: "Hamburg"}},
+		Circles:   []string{"friends", "Work"},
+	}
+
+	KeepUnlistedValues(&existing, &incoming)
+	MergeImportedContact(&existing, &incoming)
+
+	require.Len(t, existing.Emails, 1, "the same address in another case is one address")
+	require.Len(t, existing.Phones, 3)
+	assert.Equal(t, "+4930222", existing.Phones[0].Value, "the record's value comes first")
+	assert.Equal(t, "+49 170 111", existing.Phones[1].Value)
+	assert.Equal(t, "+49 30 333", existing.Phones[2].Value)
+	require.Len(t, existing.Addresses, 2)
+	assert.Equal(t, "Hamburg", existing.Addresses[0].City)
+	assert.Len(t, existing.URLs, 1, "a list the record does not have stays as it is")
+	assert.Equal(t, []string{"friends", "Work"}, existing.Circles)
 }

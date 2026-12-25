@@ -19,6 +19,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -43,6 +44,9 @@ var (
 	ErrContactSyncPrivateAddress = errors.New("CardDAV URL resolves to a private or loopback address")
 	ErrContactSyncTooMany        = errors.New("address book exceeds the per-sync contact limit")
 	ErrContactSyncNoAddressBooks = errors.New("no address books found on the server")
+	// The text is shown to the user as the connection's last sync error.
+	ErrContactSyncMassDeletion = errors.New("the address book no longer lists most of the synced contacts, so nothing was changed. " +
+		"If the address book was emptied or replaced on purpose, remove this connection and add it again")
 
 	// errContactSyncUnsupported triggers fallbacks (e.g. PROPFIND listing when
 	// the server lacks the sync-collection REPORT).
@@ -52,9 +56,12 @@ var (
 const (
 	maxContactResponseBytes = 20 * 1024 * 1024
 	maxContactsPerSync      = 5000
-	multiGetBatchSize       = 50
-	contactRequestTimeout   = 60 * time.Second
-	contactSyncRunTimeout   = 10 * time.Minute
+	// massDeletionMinimum is the number of contacts a listing must leave out
+	// before guardImpliedDeletions looks at their share.
+	massDeletionMinimum   = 5
+	multiGetBatchSize     = 50
+	contactRequestTimeout = 60 * time.Second
+	contactSyncRunTimeout = 10 * time.Minute
 )
 
 // summarizes one sync run of a CardDAV connection.
@@ -625,6 +632,9 @@ func (s *ContactSyncService) syncConnection(ctx context.Context, db *gorm.DB, cf
 	if err := run.fetchNeededCards(); err != nil {
 		return run, err
 	}
+	if err := run.guardImpliedDeletions(); err != nil {
+		return run, err
+	}
 
 	run.reconcileRemoteObjects()
 	run.reconcileRemoteDeletions()
@@ -905,13 +915,13 @@ func (r *contactSyncRun) applyRemoteChange(obj *remoteObject, link *models.CardD
 			return
 		}
 		*contact = *restored
-		r.pullUpdate(obj, link, contact)
+		r.pullUpdate(obj, link, contact, nil)
 	case r.localChanged(contact, link):
 		// Both sides moved since the recorded merge base: a real conflict.
 		r.stats.Conflicts++
 		r.resolveByRevision(obj, link, contact)
 	default:
-		r.pullUpdate(obj, link, contact)
+		r.pullUpdate(obj, link, contact, nil)
 	}
 }
 
@@ -927,7 +937,7 @@ func (r *contactSyncRun) mergeRemoteCreation(obj *remoteObject) {
 	if contact, ok := r.unlinkedByUID[uid]; ok {
 		delete(r.unlinkedByUID, uid)
 		link := r.newLink(contact, obj)
-		r.resolveByRevision(obj, link, contact)
+		r.pairFirstTime(obj, link, contact)
 		return
 	}
 
@@ -946,7 +956,7 @@ func (r *contactSyncRun) mergeRemoteCreation(obj *remoteObject) {
 			return
 		}
 		link := r.newLink(contact, obj)
-		r.resolveByRevision(obj, link, contact)
+		r.pairFirstTime(obj, link, contact)
 		return
 	}
 
@@ -954,7 +964,9 @@ func (r *contactSyncRun) mergeRemoteCreation(obj *remoteObject) {
 }
 
 // matchByIdentity finds an unlinked local contact with the same normalized
-// name and primary email as the card. Ambiguous matches return nil: creating
+// name and primary email as the card. A name alone is no identity: two people
+// share one, and a card without an email is imported as a new contact that the
+// duplicate check can offer for merging. Ambiguous matches return nil: creating
 // a duplicate is recoverable, silently merging the wrong people is not.
 func (r *contactSyncRun) matchByIdentity(card vcard.Card) *models.Contact {
 	imported, _, _, _ := mcarddav.VCardToContact(card, nil)
@@ -978,10 +990,11 @@ func (r *contactSyncRun) matchByIdentity(card vcard.Card) *models.Contact {
 
 func identityKey(firstname, lastname, email string) string {
 	name := strings.ToLower(strings.TrimSpace(firstname + " " + lastname))
-	if name == "" {
+	email = strings.ToLower(strings.TrimSpace(email))
+	if name == "" || email == "" {
 		return ""
 	}
-	return name + "\x1f" + strings.ToLower(strings.TrimSpace(email))
+	return name + "\x1f" + email
 }
 
 func (r *contactSyncRun) newLink(contact *models.Contact, obj *remoteObject) *models.CardDAVContactLink {
@@ -1044,10 +1057,15 @@ func (r *contactSyncRun) pullCreate(obj *remoteObject, link *models.CardDAVConta
 	r.stats.PulledCreated++
 }
 
-// pullUpdate applies a remote card onto an existing local contact.
-func (r *contactSyncRun) pullUpdate(obj *remoteObject, link *models.CardDAVContactLink, contact *models.Contact) {
+// pullUpdate applies a remote card onto an existing local contact and reports
+// whether that was saved. adjust, when given, changes the contact after the
+// card was applied and before it is saved.
+func (r *contactSyncRun) pullUpdate(obj *remoteObject, link *models.CardDAVContactLink, contact *models.Contact, adjust func(*models.Contact)) bool {
 	updated, photoData, mediaType, photoURL := mcarddav.VCardToContact(obj.Card, contact)
 	updated.UserID = r.conn.UserID
+	if adjust != nil {
+		adjust(updated)
+	}
 	swap := r.applyPhoto(updated, photoData, mediaType, photoURL)
 	r.invalidateLocalHash(updated.ID) // the contact just changed
 	updated.RevertStaleEmployment = true
@@ -1068,12 +1086,174 @@ func (r *contactSyncRun) pullUpdate(obj *remoteObject, link *models.CardDAVConta
 	if err != nil {
 		swap.Rollback(r.cfg.ProfilePhotoDir, updated)
 		r.recordItemError(err, "Failed to update contact from remote", map[string]string{"path": obj.Path})
-		return
+		return false
 	}
 	swap.Commit(r.cfg.ProfilePhotoDir)
 	r.contactByID[updated.ID] = updated
 	r.setLocalHash(updated.ID, hash)
 	r.stats.PulledUpdated++
+	return true
+}
+
+// pairFirstTime joins a remote object with a local contact it was never synced
+// with. There is no merge base, so neither side's values can be read as a
+// removal of the other's: the newer side wins where both have a value (as in
+// resolveByRevision), and what only the other side has is kept. The result is
+// pushed when pushing is on, so both sides end up equal.
+func (r *contactSyncRun) pairFirstTime(obj *remoteObject, link *models.CardDAVContactLink, contact *models.Contact) {
+	localWins := false
+	if rev, ok := mcarddav.ParseRevision(obj.Card); ok {
+		localWins = contact.UpdatedAt.After(rev)
+	}
+
+	if localWins && r.pushEnabled() {
+		remote, photoData, mediaType, photoURL := mcarddav.VCardToContact(obj.Card, nil)
+		changed := keepMissingValues(contact, remote)
+		// The push writes the card from the local contact alone. What the card
+		// has that no column holds (its unmapped properties, the details kept in
+		// VCardExtra.Originals) and its picture would be gone from the server.
+		if extra := mergeVCardExtra(contact.VCardExtra, remote.VCardExtra); extra != contact.VCardExtra {
+			contact.VCardExtra, changed = extra, true
+		}
+		swap := mcarddav.NewPhotoSwap(contact)
+		if !hasPhoto(contact) {
+			swap = r.applyPhoto(contact, photoData, mediaType, photoURL)
+			changed = changed || swap.Replaced()
+		}
+		if changed {
+			contact.RevertStaleEmployment = true
+			// Not Save: the run may have taken minutes, and a contact the user
+			// moved to the trash meanwhile must not come back.
+			if err := models.UpdateLoaded(r.db.Scopes(models.OmitImmichLink), contact); err != nil {
+				swap.Rollback(r.cfg.ProfilePhotoDir, contact)
+				r.recordItemError(err, "Failed to merge remote contact into local one", map[string]string{"path": obj.Path})
+				return
+			}
+			swap.Commit(r.cfg.ProfilePhotoDir)
+			r.invalidateLocalHash(contact.ID)
+		}
+		r.pushContact(contact, link, false)
+		return
+	}
+
+	// VCardToContact gives the contact new lists (clearVCardOwnedFields drops the
+	// old ones first), so a plain copy would keep them. They are cloned all the
+	// same: this must not depend on how the lists are replaced over there.
+	local := *contact
+	local.Emails = slices.Clone(contact.Emails)
+	local.Phones = slices.Clone(contact.Phones)
+	local.Addresses = slices.Clone(contact.Addresses)
+	local.URLs = slices.Clone(contact.URLs)
+	local.IMPPs = slices.Clone(contact.IMPPs)
+	local.Circles = slices.Clone(contact.Circles)
+	kept := false
+	if !r.pullUpdate(obj, link, contact, func(updated *models.Contact) { kept = keepMissingValues(updated, &local) }) {
+		return
+	}
+	if kept && r.pushEnabled() {
+		r.pushContact(r.contactByID[contact.ID], link, false)
+	}
+}
+
+// keepMissingValues completes dst with what only src has, in the fields a vCard
+// describes (see clearVCardOwnedFields), and reports whether it added anything.
+// dst's own values stay first, so its primary email, phone and address remain.
+func keepMissingValues(dst, src *models.Contact) bool {
+	added := false
+	scalar := func(d *string, s string) {
+		if strings.TrimSpace(*d) == "" && strings.TrimSpace(s) != "" {
+			*d, added = s, true
+		}
+	}
+	// The parts of a name beyond first and last: a card always has an N, so one
+	// without a middle name would otherwise blank the contact's.
+	scalar(&dst.Prefix, src.Prefix)
+	scalar(&dst.MiddleName, src.MiddleName)
+	scalar(&dst.Suffix, src.Suffix)
+	scalar(&dst.Nickname, src.Nickname)
+	scalar(&dst.Gender, src.Gender)
+	scalar(&dst.Pronouns, src.Pronouns)
+	scalar(&dst.Birthday, src.Birthday)
+	// A job is one value: half of one side's and half of the other's is neither.
+	if dst.Organization == "" && dst.Department == "" && dst.JobTitle == "" && dst.Role == "" {
+		scalar(&dst.Organization, src.Organization)
+		scalar(&dst.Department, src.Department)
+		scalar(&dst.JobTitle, src.JobTitle)
+		scalar(&dst.Role, src.Role)
+	}
+	if d, s := strings.TrimSpace(dst.Note), strings.TrimSpace(src.Note); s != "" && !strings.Contains(d, s) {
+		// A note that holds the other one whole is the fuller of the two.
+		if d == "" || strings.Contains(s, d) {
+			dst.Note = src.Note
+		} else {
+			dst.Note = d + "\n\n" + s
+		}
+		// The limit of the column's validation, as for a note read from a card.
+		if r := []rune(dst.Note); len(r) > models.MaxNoteLength {
+			dst.Note = strings.TrimSpace(string(r[:models.MaxNoteLength]))
+		}
+		added = true
+	}
+
+	lower := func(v string) string { return strings.ToLower(strings.TrimSpace(v)) }
+	emails := unionBy(contactEmails(dst), contactEmails(src), func(e models.ContactEmail) string { return lower(e.Value) })
+	phones := unionBy(contactPhones(dst), contactPhones(src), func(p models.ContactPhone) string { return normalizePhoneForComparison(p.Value) })
+	addresses := unionBy(contactAddresses(dst), contactAddresses(src), func(a models.ContactAddress) string { return lower(models.FormatAddress(a)) })
+	urls := unionBy(dst.URLs, src.URLs, func(u models.ContactURL) string { return strings.TrimSpace(u.Value) })
+	impps := unionBy(dst.IMPPs, src.IMPPs, func(i models.ContactIMPP) string { return lower(i.Type + ":" + i.Value) })
+	if len(emails) > len(contactEmails(dst)) {
+		dst.Emails, added = emails, true
+	}
+	if len(phones) > len(contactPhones(dst)) {
+		dst.Phones, added = phones, true
+	}
+	if len(addresses) > len(contactAddresses(dst)) {
+		dst.Addresses, added = addresses, true
+	}
+	if len(urls) > len(dst.URLs) {
+		dst.URLs, added = urls, true
+	}
+	if len(impps) > len(dst.IMPPs) {
+		dst.IMPPs, added = impps, true
+	}
+	// A card that has categories replaces the contact's circles (VCardToContact).
+	if circles := AddCircles(dst.Circles, src.Circles); len(circles) > len(dst.Circles) {
+		dst.Circles, added = circles, true
+	}
+	return added
+}
+
+// guardImpliedDeletions refuses a run in which a full listing leaves out most
+// of the synced contacts. Such a listing reads as "all of these were deleted",
+// and that is what an address book that was emptied, replaced or answered
+// short looks like too. Deletions a sync token reports one by one are not
+// implied and are not counted.
+func (r *contactSyncRun) guardImpliedDeletions() error {
+	if !r.remote.fullListing || !r.pullEnabled() {
+		return nil
+	}
+	listedUIDs := make(map[string]bool, len(r.remote.objects))
+	for _, obj := range r.remote.objects {
+		listedUIDs[remoteUID(obj)] = true
+	}
+	live, missing := 0, 0
+	for i := range r.links {
+		link := &r.links[i]
+		if contact := r.contactByID[link.ContactID]; contact == nil || contact.DeletedAt.Valid {
+			continue
+		}
+		live++
+		// An object that moved is found again by its UID (reconcileRemoteObjects).
+		if _, present := r.remote.objects[link.RemotePath]; !present && !listedUIDs[link.RemoteUID] {
+			missing++
+		}
+	}
+	if missing >= massDeletionMinimum && missing*2 > live {
+		logger.Warn().Uint("connection_id", r.conn.ID).Int("synced", live).Int("missing", missing).
+			Msg("Contact sync refused: the address book no longer lists most of the synced contacts")
+		return ErrContactSyncMassDeletion
+	}
+	return nil
 }
 
 // resolveByRevision picks a winner for a contact that exists on both sides:
@@ -1082,9 +1262,7 @@ func (r *contactSyncRun) pullUpdate(obj *remoteObject, link *models.CardDAVConta
 // usually the hub other devices write to, and VCardExtra round-tripping means
 // unmapped remote data is never destroyed.
 //
-// This is used both for genuine conflicts and for first-time pairings, which
-// have no merge base to diff against. Only the caller knows which it is, so
-// only the caller counts conflicts.
+// First-time pairings, which have no merge base, go through pairFirstTime.
 func (r *contactSyncRun) resolveByRevision(obj *remoteObject, link *models.CardDAVContactLink, contact *models.Contact) {
 	localWins := false
 	if rev, ok := mcarddav.ParseRevision(obj.Card); ok {
@@ -1095,7 +1273,7 @@ func (r *contactSyncRun) resolveByRevision(obj *remoteObject, link *models.CardD
 		r.pushContact(contact, link, false)
 		return
 	}
-	r.pullUpdate(obj, link, contact)
+	r.pullUpdate(obj, link, contact, nil)
 }
 
 // applyPhoto stores an embedded or URL-referenced photo on the contact,

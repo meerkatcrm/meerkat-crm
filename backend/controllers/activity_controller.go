@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"context"
+	"errors"
 	"meerkat/api"
 	"meerkat/carddav"
 	apperrors "meerkat/errors"
@@ -16,7 +17,6 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 // RegisterActivityOperations adds the activity operations to a, the authenticated API.
@@ -310,17 +310,29 @@ func updateActivity(ctx context.Context, in *idActivityBodyInput) (*out[Activity
 
 	// The participants and the activity change together or not at all.
 	if err := r.db.Transaction(func(tx *gorm.DB) error {
-		if in.Body.ContactIDs != nil {
-			if err := tx.Model(&activity).Association("Contacts").Replace(contacts); err != nil {
-				return err
-			}
+		// First, so that an activity deleted since it was loaded gets no links.
+		if err := updateLoaded(tx, &activity); err != nil {
+			return err
 		}
-		// The association was replaced above; saving it again would re-run every
-		// participant's Contact hooks.
-		return tx.Omit(clause.Associations).Save(&activity).Error
+		if in.Body.ContactIDs == nil {
+			return nil
+		}
+		// A contact in the trash is no choice in the app, so it stays a participant
+		// and is one again when it is restored: only the links to the other
+		// contacts are replaced (as for a gift, see updateGift).
+		if err := tx.Exec("DELETE FROM activity_contacts WHERE activity_id = ? AND contact_id IN (SELECT id FROM contacts WHERE user_id = ? AND deleted_at IS NULL)", activity.ID, r.userID).Error; err != nil {
+			return err
+		}
+		// Append writes a link for every contact the activity holds, so the ones it
+		// was loaded with go first. Omit: the contacts themselves are not saved,
+		// which would run each one's hooks.
+		activity.Contacts = nil
+		return tx.Model(&activity).Omit("Contacts.*").Association("Contacts").Append(contacts)
 	}); err != nil {
-		logger.FromContext(r.c).Error().Err(err).Msg("Error saving activity")
-		return nil, apperrors.ErrDatabase("Failed to save activity").WithError(err)
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			logger.FromContext(r.c).Error().Err(err).Msg("Error saving activity")
+		}
+		return nil, saveError(err, "Activity", "Failed to save activity")
 	}
 
 	// Reload the activity with its contacts, for the response and the webhook.

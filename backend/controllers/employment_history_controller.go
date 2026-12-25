@@ -226,9 +226,9 @@ func updateEmploymentHistory(ctx context.Context, in *employmentHistoryIDBodyInp
 	entry.StartDate = input.StartDate
 	entry.EndDate = input.EndDate
 	entry.Notes = input.Notes
-	err = saveEmploymentHistory(r, entry.ContactID, func(tx *gorm.DB) error { return tx.Save(&entry).Error })
+	err = saveEmploymentHistory(r, entry.ContactID, func(tx *gorm.DB) error { return updateLoaded(tx, &entry) })
 	if err != nil {
-		return nil, apperrors.ErrDatabase("Failed to update employment history entry").WithError(err)
+		return nil, saveError(err, "Employment history entry", "Failed to update employment history entry")
 	}
 
 	go services.TriggerWebhooks(r.db, r.cfg(), r.userID, "employment_history.updated", entry, r.clock())
@@ -278,9 +278,9 @@ func endEmploymentHistory(ctx context.Context, in *endEmploymentHistoryInput) (*
 	if err := validatePeriodDates(entry.StartDate, entry.EndDate, now); err != nil {
 		return nil, err
 	}
-	err = saveEmploymentHistory(r, entry.ContactID, func(tx *gorm.DB) error { return tx.Save(&entry).Error })
+	err = saveEmploymentHistory(r, entry.ContactID, func(tx *gorm.DB) error { return updateLoaded(tx, &entry) })
 	if err != nil {
-		return nil, apperrors.ErrDatabase("Failed to update employment history entry").WithError(err)
+		return nil, saveError(err, "Employment history entry", "Failed to update employment history entry")
 	}
 
 	go services.TriggerWebhooks(r.db, r.cfg(), r.userID, "employment_history.updated", entry, r.clock())

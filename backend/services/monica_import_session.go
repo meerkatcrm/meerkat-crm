@@ -694,6 +694,9 @@ func (m *MonicaImportManager) Confirm(db *gorm.DB, userID uint, req models.Monic
 					log.Warn().Err(err).Uint("contact_id", existing.ID).Msg("Failed to create merge note")
 				}
 				incoming := contactData.Contact
+				// Monica's record is its own view of the person: a phone number
+				// it does not have was not removed there, so the contact keeps it.
+				KeepUnlistedValues(&existing, &incoming)
 				MergeImportedContact(&existing, &incoming)
 				// Custom fields are additive: never overwrite values the user
 				// already maintains in Meerkat.

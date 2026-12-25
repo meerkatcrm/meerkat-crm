@@ -2,12 +2,15 @@ package services
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/png"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -1132,4 +1135,79 @@ func TestBuildContactFromRow_LabelsSayWhatTheRowLabelled(t *testing.T) {
 
 	_, labels = buildContactFromRow(1, headers, []string{"Freiburg", "Home", "Konstanz", "", "", ""}, mappings)
 	assert.Equal(t, []csvAddressSlot{{index: 0, labeled: true}, {index: 1}}, labels.addresses)
+}
+
+// Confirms that arrive together (a double click, a client retrying a slow request)
+// import the file once: all but one are refused.
+func TestImportSession_ConcurrentConfirmImportsOnce(t *testing.T) {
+	db := newImportSessionTestDB(t)
+	log := zerolog.Nop()
+	mgr := NewImportSessionManager()
+	rows := make([][]string, 50)
+	actions := make([]string, len(rows))
+	for i := range rows {
+		rows[i] = []string{fmt.Sprintf("Person%d", i), "Doe", fmt.Sprintf("p%d@example.com", i)}
+		actions[i] = "add"
+	}
+	sessionID := previewedCSVSession(t, mgr, db, rows...)
+
+	const attempts = 4
+	var wg sync.WaitGroup
+	var succeeded atomic.Int32
+	start := make(chan struct{})
+	for i := 0; i < attempts; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			if _, appErr := mgr.Confirm(db, importOwner, confirmRows(sessionID, actions...), &log); appErr == nil {
+				succeeded.Add(1)
+			} else {
+				assert.Contains(t, []int{http.StatusConflict, http.StatusNotFound}, appErr.HTTPStatus)
+			}
+		}()
+	}
+	close(start)
+	wg.Wait()
+
+	assert.EqualValues(t, 1, succeeded.Load())
+	assert.EqualValues(t, len(rows), countContacts(t, db, importOwner))
+}
+
+// A confirm that fails gives the session back, so the user can try again.
+func TestImportSession_FailedConfirmReleasesTheSession(t *testing.T) {
+	db := newImportSessionTestDB(t)
+	log := zerolog.Nop()
+	mgr := NewImportSessionManager()
+	// No preview yet: the confirm is refused after it has claimed the session.
+	sessionID := mgr.CreateCSVSession(importOwner, csvImportHeaders, [][]string{{"Jane", "Doe", "jane@example.com"}})
+
+	for range 2 {
+		_, appErr := mgr.Confirm(db, importOwner, confirmRows(sessionID, "add"), &log)
+		requireStatus(t, appErr, http.StatusBadRequest)
+		_, appErr = mgr.ConfirmVCF(db, importOwner, confirmRows(sessionID, "add"), &config.Config{}, &log)
+		requireStatus(t, appErr, http.StatusBadRequest)
+	}
+
+	// With the preview the same session imports.
+	_, appErr := mgr.PreviewCSV(db, importOwner, models.ImportPreviewRequest{SessionID: sessionID, Mappings: csvImportMappings})
+	require.Nil(t, appErr)
+	_, appErr = mgr.Confirm(db, importOwner, confirmRows(sessionID, "add"), &log)
+	require.Nil(t, appErr)
+	assert.EqualValues(t, 1, countContacts(t, db, importOwner))
+}
+
+// While one confirm holds the session, another is refused.
+func TestImportSession_ClaimIsExclusiveUntilReleased(t *testing.T) {
+	mgr := NewImportSessionManager()
+	sessionID := mgr.CreateCSVSession(importOwner, csvImportHeaders, [][]string{{"Jane", "Doe", "jane@example.com"}})
+
+	_, release, appErr := mgr.claim(sessionID, importOwner)
+	require.Nil(t, appErr)
+	_, _, appErr = mgr.claim(sessionID, importOwner)
+	requireStatus(t, appErr, http.StatusConflict)
+
+	release()
+	_, _, appErr = mgr.claim(sessionID, importOwner)
+	require.Nil(t, appErr)
 }

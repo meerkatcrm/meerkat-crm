@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/csv"
 	"fmt"
+	"golang.org/x/text/encoding/charmap"
+	"golang.org/x/text/encoding/unicode"
 	"io"
 	"meerkat/carddav"
 	"meerkat/middleware"
@@ -12,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/emersion/go-vcard"
 	"github.com/google/uuid"
@@ -33,6 +36,40 @@ type VCFContactData struct {
 	PhotoData      []byte
 	PhotoMediaType string
 	PhotoURL       string // URL to fetch photo from (if not embedded)
+}
+
+// csvAsUTF8 returns the file's text as UTF-8. Spreadsheet programs still save CSV in
+// the system's legacy encoding (Excel's "CSV" on Windows) or as UTF-16 ("Unicode
+// text"); stored as it is, every name with an umlaut or accent would hold bytes
+// that are no text. Text that is not valid UTF-8 is read as Windows-1252, which
+// covers the Western European files this happens with and never fails.
+//
+// UTF-16 is known by its byte order mark or, without one, by the zero byte that
+// every second byte of its first characters is: a header line is plain letters.
+func csvAsUTF8(data []byte) ([]byte, error) {
+	order, isUTF16 := unicode.LittleEndian, bytes.HasPrefix(data, []byte{0xFF, 0xFE}) || bytes.HasPrefix(data, []byte{0xFE, 0xFF})
+	if !isUTF16 && len(data) >= 4 {
+		switch {
+		case data[0] != 0 && data[1] == 0 && data[2] != 0 && data[3] == 0:
+			isUTF16 = true
+		case data[0] == 0 && data[1] != 0 && data[2] == 0 && data[3] != 0:
+			order, isUTF16 = unicode.BigEndian, true
+		}
+	}
+	if isUTF16 {
+		decoded, err := unicode.UTF16(order, unicode.UseBOM).NewDecoder().Bytes(data)
+		if err != nil {
+			return nil, fmt.Errorf("the file looks like UTF-16 text but could not be read as such: %w", err)
+		}
+		return decoded, nil
+	}
+	if utf8.Valid(data) {
+		return data, nil
+	}
+	if decoded, err := charmap.Windows1252.NewDecoder().Bytes(data); err == nil {
+		return decoded, nil
+	}
+	return bytes.ToValidUTF8(data, []byte("\uFFFD")), nil
 }
 
 // csvSeparator returns the sign that separates the columns of a CSV file, and the file
@@ -72,6 +109,10 @@ func ParseCSV(reader io.Reader) (headers []string, rows [][]string, err error) {
 	data, err := io.ReadAll(reader)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to read CSV file: %w", err)
+	}
+	data, err = csvAsUTF8(data)
+	if err != nil {
+		return nil, nil, err
 	}
 	separator, data := csvSeparator(data)
 	csvReader := csv.NewReader(bytes.NewReader(data))
@@ -1092,6 +1133,33 @@ func MergeImportedContact(existing *models.Contact, incoming *models.Contact) {
 	// makes the contact vanish there and come back as a new one.
 	if existing.VCardUID == "" && incoming.VCardUID != "" {
 		existing.VCardUID = incoming.VCardUID
+	}
+}
+
+// KeepUnlistedValues completes the multi-valued fields and the circles of an incoming
+// record with what the contact already has, so that MergeImportedContact, which
+// replaces each list, loses nothing. It is for a source that holds its own view of
+// a person (Monica), where a value missing from the record does not mean that the
+// user removed it. The record's values come first and stay the primary ones.
+func KeepUnlistedValues(existing, incoming *models.Contact) {
+	lower := func(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
+	if len(incoming.Emails) > 0 {
+		incoming.Emails = unionBy(incoming.Emails, contactEmails(existing), func(e models.ContactEmail) string { return lower(e.Value) })
+	}
+	if len(incoming.Phones) > 0 {
+		incoming.Phones = unionBy(incoming.Phones, contactPhones(existing), func(p models.ContactPhone) string { return normalizePhoneForComparison(p.Value) })
+	}
+	if len(incoming.Addresses) > 0 {
+		incoming.Addresses = unionBy(incoming.Addresses, contactAddresses(existing), func(a models.ContactAddress) string { return lower(models.FormatAddress(a)) })
+	}
+	if len(incoming.URLs) > 0 {
+		incoming.URLs = unionBy(incoming.URLs, existing.URLs, func(u models.ContactURL) string { return strings.TrimSpace(u.Value) })
+	}
+	if len(incoming.IMPPs) > 0 {
+		incoming.IMPPs = unionBy(incoming.IMPPs, existing.IMPPs, func(i models.ContactIMPP) string { return lower(i.Type + ":" + i.Value) })
+	}
+	if len(incoming.Circles) > 0 {
+		incoming.Circles = AddCircles(incoming.Circles, existing.Circles)
 	}
 }
 

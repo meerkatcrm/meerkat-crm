@@ -690,3 +690,88 @@ func TestImportEventsMovesAnActivityFromTheWrongDayWithoutASecondOne(t *testing.
 	require.Len(t, activities, 1)
 	assert.Equal(t, "2026-09-25", activities[0].Date.UTC().Format(time.DateOnly))
 }
+
+// A series that is moved comes back with a new key for every occurrence. Each
+// activity moves with its occurrence; none gets a twin. What the feed sets (title,
+// description, location, date) is the feed's again, as after any change to an
+// event; the activity itself stays, and with it the contacts the user added.
+func TestImportEventsMovesTheActivitiesOfARescheduledSeries(t *testing.T) {
+	db := setupCalendarSyncTestDB(t)
+	user := createCalendarTestUser(t, db)
+	sub := newTestSubscription(t, db, calendarTestConfig(), user.ID, "https://example.com/cal.ics", "", "")
+
+	first := time.Date(2026, 9, 7, 10, 0, 0, 0, time.UTC)
+	seriesAt := func(start time.Time, weeks ...int) []calendarEvent {
+		var events []calendarEvent
+		for _, week := range weeks {
+			at := start.AddDate(0, 0, 7*week)
+			events = append(events, calendarEvent{UID: occurrenceUID("standup", at), Title: "Standup", Date: at, at: at})
+		}
+		return events
+	}
+
+	stats, err := importEvents(db, sub, seriesAt(first, 0, 1, 2, 3, 4))
+	require.NoError(t, err)
+	assert.Equal(t, CalendarSyncStats{Created: 5}, stats)
+
+	// The user adds a contact to one of them.
+	var second models.Activity
+	require.NoError(t, db.Where("date = ?", first.AddDate(0, 0, 7)).First(&second).Error)
+	guest := models.Contact{UserID: user.ID, Firstname: "Ada"}
+	require.NoError(t, db.Create(&guest).Error)
+	require.NoError(t, db.Model(&second).Association("Contacts").Append(&guest))
+
+	// Moved by an hour. The first occurrence has left the sync window, a sixth entered it.
+	later := first.Add(time.Hour)
+	stats, err = importEvents(db, sub, seriesAt(later, 1, 2, 3, 4, 5))
+	require.NoError(t, err)
+	assert.Equal(t, CalendarSyncStats{Updated: 4, Created: 1}, stats)
+
+	var activities []models.Activity
+	require.NoError(t, db.Order("date").Find(&activities).Error)
+	require.Len(t, activities, 6)
+	// The one that left the window stays where it was: it is history.
+	assert.Equal(t, first, activities[0].Date.UTC())
+	for i, activity := range activities[1:] {
+		assert.Equal(t, later.AddDate(0, 0, 7*(i+1)), activity.Date.UTC())
+	}
+	assert.Equal(t, second.ID, activities[1].ID, "the same activity, moved")
+	assert.EqualValues(t, 1, db.Model(&activities[1]).Association("Contacts").Count(), "and its contact with it")
+
+	// Nothing left to do, and no key points at two activities.
+	stats, err = importEvents(db, sub, seriesAt(later, 1, 2, 3, 4, 5))
+	require.NoError(t, err)
+	assert.Equal(t, CalendarSyncStats{Skipped: 5}, stats)
+}
+
+// A series that only runs on, with the sync window moving along it, moves nothing.
+func TestImportEventsLeavesPastOccurrencesOfAnUnchangedSeriesAlone(t *testing.T) {
+	db := setupCalendarSyncTestDB(t)
+	user := createCalendarTestUser(t, db)
+	sub := newTestSubscription(t, db, calendarTestConfig(), user.ID, "https://example.com/cal.ics", "", "")
+
+	first := time.Date(2026, 9, 7, 10, 0, 0, 0, time.UTC)
+	window := func(days ...int) []calendarEvent {
+		var events []calendarEvent
+		for _, day := range days {
+			at := first.AddDate(0, 0, day)
+			events = append(events, calendarEvent{UID: occurrenceUID("daily", at), Title: "Walk", Date: at, at: at})
+		}
+		return events
+	}
+	_, err := importEvents(db, sub, window(0, 1, 2))
+	require.NoError(t, err)
+
+	stats, err := importEvents(db, sub, window(1, 2, 3))
+	require.NoError(t, err)
+	assert.Equal(t, CalendarSyncStats{Skipped: 2, Created: 1}, stats)
+
+	// One occurrence in the window: the one that just left it is a day away, not this one.
+	stats, err = importEvents(db, sub, window(4))
+	require.NoError(t, err)
+	assert.Equal(t, CalendarSyncStats{Created: 1}, stats)
+
+	var count int64
+	require.NoError(t, db.Model(&models.Activity{}).Count(&count).Error)
+	assert.EqualValues(t, 5, count)
+}

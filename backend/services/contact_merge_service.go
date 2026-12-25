@@ -446,6 +446,15 @@ func mergeVCardExtra(target, source string) string {
 			return string(b)
 		})
 	}
+	for name, fields := range s.Originals {
+		if t.Originals == nil {
+			t.Originals = map[string][]vcard.Field{}
+		}
+		t.Originals[name] = unionBy(t.Originals[name], fields, func(f vcard.Field) string {
+			b, _ := json.Marshal(f)
+			return string(b)
+		})
+	}
 	merged, err := json.Marshal(t)
 	if err != nil {
 		return target
