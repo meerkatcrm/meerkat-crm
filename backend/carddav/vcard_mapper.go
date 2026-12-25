@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -31,6 +32,13 @@ import (
 // for unmapped vCard properties
 type VCardExtra struct {
 	Properties map[string][]vcard.Field `json:"properties,omitempty"`
+	// Originals holds the card's own EMAIL, TEL, ADR, URL and ORG properties where
+	// they say more than the contact's columns can hold: a second TYPE (WORK and
+	// FAX), PREF, a post office box, a third organizational unit. ContactToVCard
+	// writes such a property back as it came for as long as the contact's value
+	// still is the one read from it, so a two-way sync does not strip the detail
+	// from the address book it came from. See keepOriginals.
+	Originals map[string][]vcard.Field `json:"originals,omitempty"`
 }
 
 // ContactToVCard converts a Contact to a vCard 3.0 card.
@@ -58,6 +66,12 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 	if !contact.UpdatedAt.IsZero() {
 		card.SetValue(vcard.FieldRevision, contact.UpdatedAt.UTC().Format(time.RFC3339))
 	}
+
+	var stored VCardExtra
+	if contact.VCardExtra != "" {
+		_ = json.Unmarshal([]byte(contact.VCardExtra), &stored)
+	}
+	originals := newOriginals(stored.Originals)
 
 	// Apple-style custom labels (X-ABLabel) are emitted in their own property
 	// group (item1, item2, ...). Allocate group names lazily as needed.
@@ -97,7 +111,9 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 			continue
 		}
 		// EMAIL always carries INTERNET (vCard 3.0) regardless of label.
-		addTypedField(card, vcard.FieldEmail, &vcard.Field{Value: e.Value}, e.Type, nextGroup, "INTERNET")
+		field := &vcard.Field{Value: e.Value}
+		addTypedField(card, vcard.FieldEmail, field, e.Type, nextGroup, "INTERNET")
+		originals.restoreParams(vcard.FieldEmail, field, e.Type)
 	}
 
 	// TEL (phone) - emit every entry; fall back to the legacy scalar if the array is empty
@@ -109,7 +125,9 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 		if p.Value == "" {
 			continue
 		}
-		addTypedField(card, vcard.FieldTelephone, &vcard.Field{Value: p.Value}, p.Type, nextGroup)
+		field := &vcard.Field{Value: p.Value}
+		addTypedField(card, vcard.FieldTelephone, field, p.Type, nextGroup)
+		originals.restoreParams(vcard.FieldTelephone, field, p.Type)
 	}
 
 	// ADR (address) - structured: POBox;Extended;Street;Locality;Region;Postal;Country
@@ -123,10 +141,22 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 		}
 		// ADR components: POBox;Extended;Street;Locality;Region;Postal;Country
 		comps := []string{"", "", a.Street, a.City, a.Region, a.Postal, a.Country}
+		// The card this address was read from may have had a post office box and
+		// an extended address, which the street column holds joined or not at all.
+		original := originals.take(vcard.FieldAddress, func(o vcard.Field) bool {
+			return sameType(typeFromField(&o), a.Type) && sameAddress(addressFromField(&o, ""), a)
+		})
+		if original != nil {
+			comps = splitComponents(original.Value)
+		}
 		for i := range comps {
 			comps[i] = escapeComponent(comps[i])
 		}
-		addTypedField(card, vcard.FieldAddress, &vcard.Field{Value: strings.Join(comps, ";")}, a.Type, nextGroup)
+		field := &vcard.Field{Value: strings.Join(comps, ";")}
+		addTypedField(card, vcard.FieldAddress, field, a.Type, nextGroup)
+		if original != nil {
+			field.Params = original.Params
+		}
 	}
 
 	// URL (websites)
@@ -134,7 +164,9 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 		if u.Value == "" {
 			continue
 		}
-		addTypedField(card, vcard.FieldURL, &vcard.Field{Value: u.Value}, u.Type, nextGroup)
+		field := &vcard.Field{Value: u.Value}
+		addTypedField(card, vcard.FieldURL, field, u.Type, nextGroup)
+		originals.restoreParams(vcard.FieldURL, field, u.Type)
 	}
 
 	// IMPP (instant messaging / social handles) - service goes in the X-SERVICE-TYPE param
@@ -206,6 +238,16 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 		if contact.Department != "" {
 			comps = append(comps, escapeComponent(contact.Department))
 		}
+		// Units below the department have no column: they are written back for as
+		// long as the organization and department are still the card's.
+		if original := originals.take(vcard.FieldOrganization, func(o vcard.Field) bool {
+			units := splitComponents(o.Value)
+			return strings.TrimSpace(component(units, 0)) == org && strings.TrimSpace(component(units, 1)) == contact.Department
+		}); original != nil {
+			for _, unit := range splitComponents(original.Value)[2:] {
+				comps = append(comps, escapeComponent(unit))
+			}
+		}
 		card.SetValue(vcard.FieldOrganization, strings.Join(comps, ";"))
 	}
 
@@ -241,18 +283,13 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 	// mapped to a real column: legacy data may still carry it in vcard_extra (until
 	// migration 000021 strips it), and emitting it here as well would duplicate the
 	// value alongside the one written from the column above.
-	if contact.VCardExtra != "" {
-		var extra VCardExtra
-		if err := json.Unmarshal([]byte(contact.VCardExtra), &extra); err == nil {
-			mapped := mappedVCardFields()
-			for name, fields := range extra.Properties {
-				if mapped[name] {
-					continue
-				}
-				for _, field := range fields {
-					card.Add(name, &field)
-				}
-			}
+	mapped := mappedVCardFields()
+	for name, fields := range stored.Properties {
+		if mapped[name] {
+			continue
+		}
+		for _, field := range fields {
+			card.Add(name, &field)
 		}
 	}
 
@@ -378,16 +415,7 @@ func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact,
 	if fields := card[vcard.FieldAddress]; len(fields) > 0 {
 		contact.Addresses = contact.Addresses[:0]
 		for _, f := range fields {
-			// ADR components: POBox;Extended;Street;Locality;Region;Postal;Country
-			comps := splitComponents(f.Value)
-			ca := models.ContactAddress{
-				Type:    typeForField(card, f),
-				Street:  strings.TrimSpace(strings.Join(nonEmpty(component(comps, 2), component(comps, 1)), " ")),
-				City:    component(comps, 3),
-				Region:  component(comps, 4),
-				Postal:  component(comps, 5),
-				Country: component(comps, 6),
-			}
+			ca := addressFromField(f, typeForField(card, f))
 			if !isEmptyAddress(ca) {
 				contact.Addresses = append(contact.Addresses, ca)
 			}
@@ -443,11 +471,9 @@ func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact,
 	}
 
 	// CATEGORIES -> Circles
-	if categories := card.Value(vcard.FieldCategories); categories != "" {
-		contact.Circles = strings.Split(categories, ",")
-		for i, c := range contact.Circles {
-			contact.Circles[i] = strings.TrimSpace(c)
-		}
+	// A card may list them in one property or spread over several.
+	if circles := categoriesOf(card); len(circles) > 0 {
+		contact.Circles = circles
 	}
 
 	// ORG -> Organization (+ Department after the ';' separator)
@@ -485,7 +511,8 @@ func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact,
 	if len(storedAnniversary) > 0 && card.Get(vcard.FieldAnniversary) == nil {
 		extra.Properties[vcard.FieldAnniversary] = storedAnniversary
 	}
-	if len(extra.Properties) > 0 {
+	extra.Originals = keepOriginals(card)
+	if len(extra.Properties) > 0 || len(extra.Originals) > 0 {
 		extraJSON, _ := json.Marshal(extra)
 		contact.VCardExtra = string(extraJSON)
 	}
@@ -947,12 +974,156 @@ func labelFromGroup(card vcard.Card, field *vcard.Field) string {
 	if field.Group == "" {
 		return ""
 	}
-	for _, lf := range card[fieldABLabel] {
-		if strings.EqualFold(lf.Group, field.Group) {
-			return strings.TrimSpace(lf.Value)
+	// A card built here has the property under the name Apple writes; a decoded
+	// one has it in upper case, as go-vcard stores every property name.
+	for _, name := range []string{fieldABLabel, strings.ToUpper(fieldABLabel)} {
+		for _, lf := range card[name] {
+			if strings.EqualFold(lf.Group, field.Group) {
+				return strings.TrimSpace(lf.Value)
+			}
 		}
 	}
 	return ""
+}
+
+// categoriesOf returns the card's categories: the comma-separated values of every
+// CATEGORIES property, without blanks and repeats.
+func categoriesOf(card vcard.Card) []string {
+	var out []string
+	for _, f := range card[vcard.FieldCategories] {
+		for _, c := range strings.Split(f.Value, ",") {
+			c = strings.TrimSpace(c)
+			if c != "" && !slices.Contains(out, c) {
+				out = append(out, c)
+			}
+		}
+	}
+	return out
+}
+
+// addressFromField reads an ADR value: POBox;Extended;Street;Locality;Region;Postal;Country.
+func addressFromField(f *vcard.Field, addressType string) models.ContactAddress {
+	comps := splitComponents(f.Value)
+	return models.ContactAddress{
+		Type:    addressType,
+		Street:  strings.TrimSpace(strings.Join(nonEmpty(component(comps, 2), component(comps, 1)), " ")),
+		City:    component(comps, 3),
+		Region:  component(comps, 4),
+		Postal:  component(comps, 5),
+		Country: component(comps, 6),
+	}
+}
+
+func sameAddress(a, b models.ContactAddress) bool {
+	return a.Street == b.Street && a.City == b.City && a.Region == b.Region && a.Postal == b.Postal && a.Country == b.Country
+}
+
+// sameType reports whether a value whose card says cardType still has that type.
+// A custom label lives in the property's group, not in TYPE, so it matches any.
+func sameType(cardType, contactType string) bool {
+	if isCustomType(contactType) {
+		return true
+	}
+	normal := func(t string) string {
+		if t = strings.ToLower(strings.TrimSpace(t)); t == "mobile" {
+			return "cell"
+		}
+		return t
+	}
+	return normal(cardType) == normal(contactType)
+}
+
+// typeParamTokens returns the field's TYPE values, one per token, in upper case.
+func typeParamTokens(f *vcard.Field) []string {
+	var out []string
+	for _, raw := range f.Params[vcard.ParamType] {
+		for _, t := range strings.Split(raw, ",") {
+			if t = strings.ToUpper(strings.TrimSpace(t)); t != "" {
+				out = append(out, t)
+			}
+		}
+	}
+	return out
+}
+
+// keepOriginals returns the card's properties that ContactToVCard could not write
+// again from the contact's columns alone (see VCardExtra.Originals). Only TYPE and
+// PREF are kept of the parameters: the others describe how the value was encoded.
+func keepOriginals(card vcard.Card) map[string][]vcard.Field {
+	out := map[string][]vcard.Field{}
+	keep := func(name string, f *vcard.Field) {
+		params := vcard.Params{}
+		if tokens := typeParamTokens(f); len(tokens) > 0 {
+			params[vcard.ParamType] = tokens
+		}
+		if pref := f.Params[vcard.ParamPreferred]; len(pref) > 0 {
+			params[vcard.ParamPreferred] = pref
+		}
+		out[name] = append(out[name], vcard.Field{Value: f.Value, Params: params})
+	}
+	for name, base := range map[string][]string{vcard.FieldEmail: {"INTERNET"}, vcard.FieldTelephone: nil, vcard.FieldAddress: nil, vcard.FieldURL: nil} {
+		for _, f := range card[name] {
+			if f.Value == "" {
+				continue
+			}
+			// VOICE is what a number is unless it says otherwise, and INTERNET what
+			// an email address is: with or without them a property says the same.
+			said := func(tokens []string) []string {
+				tokens = slices.DeleteFunc(slices.Clone(tokens), func(t string) bool { return t == "VOICE" || t == "INTERNET" })
+				slices.Sort(tokens)
+				return slices.Compact(tokens)
+			}
+			written := said(append(slices.Clone(base), typeTokens(typeFromField(f))...))
+			more := !slices.Equal(written, said(typeParamTokens(f))) || len(f.Params[vcard.ParamPreferred]) > 0
+			if name == vcard.FieldAddress {
+				comps := splitComponents(f.Value)
+				more = more || strings.TrimSpace(component(comps, 0)) != "" || strings.TrimSpace(component(comps, 1)) != ""
+			}
+			if more {
+				keep(name, f)
+			}
+		}
+	}
+	if org := card.Get(vcard.FieldOrganization); org != nil && len(splitComponents(org.Value)) > 2 {
+		keep(vcard.FieldOrganization, org)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// originals hands out the stored original properties while a card is written, each one once.
+type originals map[string][]vcard.Field
+
+func newOriginals(stored map[string][]vcard.Field) originals {
+	out := make(originals, len(stored))
+	for name, fields := range stored {
+		out[name] = slices.Clone(fields)
+	}
+	return out
+}
+
+// take removes and returns the first original of the property that matches.
+func (o originals) take(name string, matches func(vcard.Field) bool) *vcard.Field {
+	for i, f := range o[name] {
+		if matches(f) {
+			o[name] = slices.Delete(o[name], i, i+1)
+			return &f
+		}
+	}
+	return nil
+}
+
+// restoreParams gives a written EMAIL, TEL or URL the parameters of the card it
+// was read from, if its value and type are still the card's.
+func (o originals) restoreParams(name string, field *vcard.Field, contactType string) {
+	value := field.Value
+	if original := o.take(name, func(f vcard.Field) bool {
+		return f.Value == value && sameType(typeFromField(&f), contactType)
+	}); original != nil {
+		field.Params = original.Params
+	}
 }
 
 // normalizeLabel maps Apple's pseudo-labels (e.g. "_$!<Home>!$_") back to our
@@ -1158,6 +1329,10 @@ func extractUnmappedProperties(card vcard.Card) VCardExtra {
 		Properties: make(map[string][]vcard.Field),
 	}
 
+	// A decoded card has the label property in upper case. Legacy rows that stored it
+	// as an unmapped property keep writing it out (ContactToVCard), so that fixing
+	// the name here does not change their cards.
+	mappedFields[strings.ToUpper(fieldABLabel)] = true
 	for name, fields := range card {
 		if !mappedFields[name] {
 			for _, field := range fields {

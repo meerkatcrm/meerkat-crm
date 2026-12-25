@@ -32,6 +32,7 @@ type importSessionData struct {
 	importType  string           // "csv" or "vcf"
 	vcfContacts []VCFContactData // VCF parsed contacts (nil for CSV imports)
 	csvContacts []models.Contact // CSV contacts built during preview (nil for VCF imports)
+	confirming  bool             // a confirm is writing this session's rows; guarded by the manager's lock
 }
 
 // ImportSessionManager owns the lifecycle of in-progress import sessions: creation,
@@ -126,6 +127,32 @@ func (m *ImportSessionManager) get(sessionID string, userID uint) (*importSessio
 	}
 
 	return sessionData, nil
+}
+
+// claim is get for a confirm: it also marks the session as being written, so that a
+// second confirm of the same session (a double click, a client retrying a slow
+// request) is refused instead of importing every row again. The returned release
+// frees the session for another attempt; after a successful import the session is
+// deleted and release changes nothing.
+func (m *ImportSessionManager) claim(sessionID string, userID uint) (*importSessionData, func(), *apperrors.AppError) {
+	sessionData, err := m.get(sessionID, userID)
+	if err != nil {
+		return nil, nil, err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.sessions[sessionID] != sessionData {
+		return nil, nil, apperrors.ErrNotFound(ImportSessionNotFound)
+	}
+	if sessionData.confirming {
+		return nil, nil, apperrors.ErrConflict("This import is already running")
+	}
+	sessionData.confirming = true
+	return sessionData, func() {
+		m.mu.Lock()
+		sessionData.confirming = false
+		m.mu.Unlock()
+	}, nil
 }
 
 // Delete removes a session, typically after a completed import.
@@ -225,10 +252,11 @@ func rejectInvalidRow(result *models.ImportResult, preview models.ImportRowPrevi
 // Confirm executes a CSV or VCF import using the per-row actions in req, then deletes
 // the session. Photo processing is handled separately by ConfirmVCF.
 func (m *ImportSessionManager) Confirm(db *gorm.DB, userID uint, req models.ImportConfirmRequest, log *zerolog.Logger) (*models.ImportResult, *apperrors.AppError) {
-	sessionData, sessErr := m.get(req.SessionID, userID)
+	sessionData, release, sessErr := m.claim(req.SessionID, userID)
 	if sessErr != nil {
 		return nil, sessErr
 	}
+	defer release()
 
 	if !sessionData.session.PreviewCached {
 		return nil, apperrors.ErrInvalidInput("session", "Please generate a preview first")
@@ -371,10 +399,11 @@ type photoTask struct {
 
 // ConfirmVCF executes a VCF import with photo processing, then deletes the session.
 func (m *ImportSessionManager) ConfirmVCF(db *gorm.DB, userID uint, req models.ImportConfirmRequest, cfg *config.Config, log *zerolog.Logger) (*models.ImportResult, *apperrors.AppError) {
-	sessionData, sessErr := m.get(req.SessionID, userID)
+	sessionData, release, sessErr := m.claim(req.SessionID, userID)
 	if sessErr != nil {
 		return nil, sessErr
 	}
+	defer release()
 
 	if sessionData.importType != "vcf" {
 		return nil, apperrors.ErrInvalidInput("session", "This endpoint is only for VCF imports")

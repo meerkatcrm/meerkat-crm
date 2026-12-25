@@ -189,8 +189,8 @@ func updateRelationship(ctx context.Context, in *relationshipIDBodyInput) (*out[
 	relationship.StartDate = input.StartDate
 	relationship.EndDate = input.EndDate
 	relationship.RelatedContactID = input.RelatedContactID
-	if err := r.db.Save(&relationship).Error; err != nil {
-		return nil, apperrors.ErrDatabase("Failed to update relationship").WithError(err)
+	if err := updateLoaded(r.db, &relationship); err != nil {
+		return nil, saveError(err, "Relationship", "Failed to update relationship")
 	}
 	return respond(toRelationship(relationship)), nil
 }

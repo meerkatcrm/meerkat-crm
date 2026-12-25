@@ -222,8 +222,8 @@ func updateCalendarSubscription(ctx context.Context, in *idCalendarBodyInput) (*
 			return nil, appErr
 		}
 	}
-	if err := r.db.Save(&subscription).Error; err != nil {
-		return nil, apperrors.ErrDatabase("update").WithError(err)
+	if err := updateLoaded(r.db, &subscription); err != nil {
+		return nil, saveError(err, "Calendar subscription", "update")
 	}
 	return respond(toCalendarSubscription(subscription)), nil
 }

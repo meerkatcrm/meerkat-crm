@@ -16,6 +16,7 @@ import (
 	"meerkat/netguard"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -624,6 +625,8 @@ func importEvents(db *gorm.DB, sub *models.CalendarSubscription, events []calend
 		feedUIDs[event.UID] = struct{}{}
 	}
 
+	series := newSeriesIndex(sub.ID, feedUIDs)
+
 	var stats CalendarSyncStats
 	err = db.Transaction(func(tx *gorm.DB) error {
 		for _, event := range events {
@@ -662,6 +665,23 @@ func importEvents(db *gorm.DB, sub *models.CalendarSubscription, events []calend
 				}
 				if adopted {
 					continue
+				}
+			}
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				// An occurrence of a series is keyed by its time, so a series that
+				// was moved comes back with new keys. The occurrence it had near
+				// this one, now gone from the feed, is this one before the move:
+				// its activity is moved with it instead of getting a twin.
+				moved, findErr := series.movedOccurrence(tx, event.UID)
+				if findErr != nil {
+					return findErr
+				}
+				if moved != nil {
+					moved.UID = event.UID
+					if err := tx.Save(moved).Error; err != nil {
+						return err
+					}
+					link, err = *moved, nil
 				}
 			}
 			if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
@@ -740,6 +760,94 @@ func importEvents(db *gorm.DB, sub *models.CalendarSubscription, events []calend
 		return CalendarSyncStats{}, fmt.Errorf("failed to import calendar events: %w", err)
 	}
 	return stats, nil
+}
+
+// splitOccurrenceUID undoes occurrenceUID: the series' UID and the occurrence's time.
+func splitOccurrenceUID(uid string) (base string, at time.Time, ok bool) {
+	i := strings.LastIndex(uid, "#")
+	if i <= 0 {
+		return "", time.Time{}, false
+	}
+	at, err := time.Parse("20060102T150405Z", uid[i+1:])
+	if err != nil {
+		return "", time.Time{}, false
+	}
+	return uid[:i], at, true
+}
+
+// seriesIndex finds, for an occurrence the feed has and the database does not, the
+// link of the occurrence it was before its series was moved (see importEvents).
+type seriesIndex struct {
+	subscriptionID uint
+	// reach is, per series, how far an occurrence may have moved and still be
+	// taken for the same one: half the shortest distance between two occurrences
+	// in the feed, so that it is never nearer to a neighbour's old time.
+	reach map[string]time.Duration
+	// gone holds, per series, the links whose occurrence the feed no longer has.
+	// Loaded on first use; a link is removed once it was handed out.
+	gone   map[string][]models.CalendarEventLink
+	loaded bool
+	inFeed map[string]struct{}
+}
+
+func newSeriesIndex(subscriptionID uint, feedUIDs map[string]struct{}) *seriesIndex {
+	times := map[string][]time.Time{}
+	for uid := range feedUIDs {
+		if base, at, ok := splitOccurrenceUID(uid); ok {
+			times[base] = append(times[base], at)
+		}
+	}
+	reach := make(map[string]time.Duration, len(times))
+	for base, ts := range times {
+		slices.SortFunc(ts, func(a, b time.Time) int { return a.Compare(b) })
+		// A single occurrence says nothing about the rhythm: half a day then.
+		shortest := 24 * time.Hour
+		for i := 1; i < len(ts); i++ {
+			if gap := ts[i].Sub(ts[i-1]); i == 1 || gap < shortest {
+				shortest = gap
+			}
+		}
+		reach[base] = shortest / 2
+	}
+	return &seriesIndex{subscriptionID: subscriptionID, reach: reach, inFeed: feedUIDs}
+}
+
+// movedOccurrence returns the link to adopt for the occurrence uid, or nil.
+func (s *seriesIndex) movedOccurrence(tx *gorm.DB, uid string) (*models.CalendarEventLink, error) {
+	base, at, ok := splitOccurrenceUID(uid)
+	if !ok {
+		return nil, nil
+	}
+	if !s.loaded {
+		var links []models.CalendarEventLink
+		if err := tx.Where("subscription_id = ? AND uid LIKE ?", s.subscriptionID, "%#%").Order("id").Find(&links).Error; err != nil {
+			return nil, err
+		}
+		s.gone = map[string][]models.CalendarEventLink{}
+		for _, link := range links {
+			if _, still := s.inFeed[link.UID]; still {
+				continue
+			}
+			if linkBase, _, ok := splitOccurrenceUID(link.UID); ok {
+				s.gone[linkBase] = append(s.gone[linkBase], link)
+			}
+		}
+		s.loaded = true
+	}
+
+	nearest, distance := -1, s.reach[base]
+	for i, link := range s.gone[base] {
+		_, was, _ := splitOccurrenceUID(link.UID)
+		if d := at.Sub(was).Abs(); d < distance {
+			nearest, distance = i, d
+		}
+	}
+	if nearest < 0 {
+		return nil, nil
+	}
+	link := s.gone[base][nearest]
+	s.gone[base] = slices.Delete(s.gone[base], nearest, nearest+1)
+	return &link, nil
 }
 
 // loadContactsByEmail maps every attendee email appearing in events to the

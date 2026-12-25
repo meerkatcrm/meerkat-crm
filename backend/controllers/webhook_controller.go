@@ -203,8 +203,8 @@ func updateWebhook(ctx context.Context, in *idWebhookBodyInput) (*out[Webhook], 
 	if in.Body.IsActive != nil {
 		wh.IsActive = *in.Body.IsActive
 	}
-	if err := r.db.Save(&wh).Error; err != nil {
-		return nil, apperrors.ErrDatabase("update").WithError(err)
+	if err := updateLoaded(r.db, &wh); err != nil {
+		return nil, saveError(err, "Webhook", "update")
 	}
 	return respond(toWebhook(wh)), nil
 }

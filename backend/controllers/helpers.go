@@ -13,6 +13,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 const (
@@ -165,6 +166,31 @@ func loadOwned[T any](db *gorm.DB, userID uint, id any, resource string) (T, *ap
 		return row, apperrors.ErrDatabase("Failed to retrieve " + strings.ToLower(resource)).WithError(err)
 	}
 	return row, nil
+}
+
+// updateLoaded writes every column of a row that was loaded earlier in the request, as
+// Save does, but only if the row is still there. Save falls back to an insert when
+// its UPDATE matches no row, which brings back a row that was deleted in the
+// meantime (by another request, a CardDAV client, a merge), without the data that
+// was deleted with it. A row that is gone gives gorm.ErrRecordNotFound; saveError
+// turns that into a 404.
+func updateLoaded(tx *gorm.DB, row any) error {
+	result := tx.Model(row).Select("*").Omit(clause.Associations).Updates(row)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
+
+// saveError is the API error for a failed updateLoaded.
+func saveError(err error, resource, message string) *apperrors.AppError {
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return apperrors.ErrNotFound(resource)
+	}
+	return apperrors.ErrDatabase(message).WithError(err)
 }
 
 // unreachable is the error for a server of the user's, such as their calendar or

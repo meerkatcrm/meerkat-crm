@@ -344,6 +344,8 @@ func contactSyncError(err error) *apperrors.AppError {
 		return apperrors.ErrInvalidInput("base_url", "The server's response is too large")
 	case errors.Is(err, services.ErrContactSyncTooMany):
 		return apperrors.ErrInvalidInput("address_book_path", "The address book has too many contacts to sync")
+	case errors.Is(err, services.ErrContactSyncMassDeletion):
+		return apperrors.ErrConflict("The address book no longer lists most of the synced contacts, so nothing was changed")
 	case errors.Is(err, services.ErrContactSyncNoAddressBooks):
 		return apperrors.ErrInvalidInput("base_url", "No address books were found on the server")
 	case errors.Is(err, services.ErrContactSyncInvalidData):

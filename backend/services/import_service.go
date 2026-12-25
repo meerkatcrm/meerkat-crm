@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/csv"
 	"fmt"
+	"golang.org/x/text/encoding/charmap"
+	"golang.org/x/text/encoding/unicode"
 	"io"
 	"meerkat/carddav"
 	"meerkat/middleware"
@@ -12,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/emersion/go-vcard"
 	"github.com/google/uuid"
@@ -40,6 +43,27 @@ type VCFContactData struct {
 // decimal sign (German, French, Italian, Spanish among others) and can write tabs; it
 // names the sign in a first line "sep=;" when asked to. Otherwise it is the candidate
 // that splits the header line, outside quotes, into the most columns.
+// csvAsUTF8 returns the file's text as UTF-8. Spreadsheet programs still save CSV in
+// the system's legacy encoding (Excel's "CSV" on Windows) or as UTF-16 ("Unicode
+// text"); stored as it is, every name with an umlaut or accent would hold bytes
+// that are no text. Text that is not valid UTF-8 is read as Windows-1252, which
+// covers the Western European files this happens with and never fails.
+func csvAsUTF8(data []byte) []byte {
+	if bytes.HasPrefix(data, []byte{0xFF, 0xFE}) || bytes.HasPrefix(data, []byte{0xFE, 0xFF}) {
+		decoder := unicode.UTF16(unicode.LittleEndian, unicode.UseBOM).NewDecoder()
+		if decoded, err := decoder.Bytes(data); err == nil {
+			return decoded
+		}
+	}
+	if utf8.Valid(data) {
+		return data
+	}
+	if decoded, err := charmap.Windows1252.NewDecoder().Bytes(data); err == nil {
+		return decoded
+	}
+	return bytes.ToValidUTF8(data, []byte("\uFFFD"))
+}
+
 func csvSeparator(data []byte) (rune, []byte) {
 	// The reader skips empty lines, so the header is the first line that is not one.
 	data = bytes.TrimLeft(bytes.TrimPrefix(data, []byte("\ufeff")), "\r\n")
@@ -73,7 +97,7 @@ func ParseCSV(reader io.Reader) (headers []string, rows [][]string, err error) {
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to read CSV file: %w", err)
 	}
-	separator, data := csvSeparator(data)
+	separator, data := csvSeparator(csvAsUTF8(data))
 	csvReader := csv.NewReader(bytes.NewReader(data))
 	csvReader.Comma = separator
 	csvReader.FieldsPerRecord = -1 // Allow variable number of fields
@@ -1092,6 +1116,33 @@ func MergeImportedContact(existing *models.Contact, incoming *models.Contact) {
 	// makes the contact vanish there and come back as a new one.
 	if existing.VCardUID == "" && incoming.VCardUID != "" {
 		existing.VCardUID = incoming.VCardUID
+	}
+}
+
+// KeepUnlistedValues completes the multi-valued fields and the circles of an incoming
+// record with what the contact already has, so that MergeImportedContact, which
+// replaces each list, loses nothing. It is for a source that holds its own view of
+// a person (Monica), where a value missing from the record does not mean that the
+// user removed it. The record's values come first and stay the primary ones.
+func KeepUnlistedValues(existing, incoming *models.Contact) {
+	lower := func(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
+	if len(incoming.Emails) > 0 {
+		incoming.Emails = unionBy(incoming.Emails, contactEmails(existing), func(e models.ContactEmail) string { return lower(e.Value) })
+	}
+	if len(incoming.Phones) > 0 {
+		incoming.Phones = unionBy(incoming.Phones, contactPhones(existing), func(p models.ContactPhone) string { return normalizePhoneForComparison(p.Value) })
+	}
+	if len(incoming.Addresses) > 0 {
+		incoming.Addresses = unionBy(incoming.Addresses, contactAddresses(existing), func(a models.ContactAddress) string { return lower(models.FormatAddress(a)) })
+	}
+	if len(incoming.URLs) > 0 {
+		incoming.URLs = unionBy(incoming.URLs, existing.URLs, func(u models.ContactURL) string { return strings.TrimSpace(u.Value) })
+	}
+	if len(incoming.IMPPs) > 0 {
+		incoming.IMPPs = unionBy(incoming.IMPPs, existing.IMPPs, func(i models.ContactIMPP) string { return lower(i.Type + ":" + i.Value) })
+	}
+	if len(incoming.Circles) > 0 {
+		incoming.Circles = AddCircles(incoming.Circles, existing.Circles)
 	}
 }
 

@@ -661,8 +661,8 @@ func updateContact(ctx context.Context, in *idContactBodyInput) (*out[Contact], 
 	// Also covers a partial PUT whose merged values equal the ended job.
 	contact.RevertStaleEmployment = true
 
-	if err := r.db.Scopes(models.OmitImmichLink).Save(&contact).Error; err != nil {
-		return nil, apperrors.ErrDatabase("Failed to update contact").WithError(err)
+	if err := updateLoaded(r.db.Scopes(models.OmitImmichLink), &contact); err != nil {
+		return nil, saveError(err, "Contact", "Failed to update contact")
 	}
 
 	go services.TriggerWebhooks(r.db, r.cfg(), r.userID, "contact.updated", contact, r.clock())

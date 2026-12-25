@@ -393,8 +393,8 @@ func completeReminder(ctx context.Context, in *completeReminderInput) (*out[Remi
 	services.AdvanceReminder(&reminder, now, cfg.GetReminderLocation())
 	reminder.Completed = false
 	reminder.EmailSent = false
-	if err := r.db.Save(&reminder).Error; err != nil {
-		return nil, apperrors.ErrDatabase("Failed to update reminder").WithError(err)
+	if err := updateLoaded(r.db, &reminder); err != nil {
+		return nil, saveError(err, "Reminder", "Failed to update reminder")
 	}
 	log.Info().
 		Time("next_remind_at", reminder.RemindAt).

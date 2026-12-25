@@ -46,8 +46,9 @@ func TestNormalizeLegacyVCF_BareParams(t *testing.T) {
 	if len(got.URLs) != 1 || got.URLs[0].Value != "https://example.com/jane" {
 		t.Errorf("urls = %+v", got.URLs)
 	}
-	if got.VCardExtra != "" {
-		t.Errorf("nothing should land in VCardExtra, got %q", got.VCardExtra)
+	// Only PREF, which has no column, is kept (see VCardExtra.Originals).
+	if want := `{"originals":{"TEL":[{"Value":"+49 170 1234567","Params":{"TYPE":["PREF","CELL"]},"Group":""}]}}`; got.VCardExtra != want {
+		t.Errorf("VCardExtra = %q, want %q", got.VCardExtra, want)
 	}
 }
 

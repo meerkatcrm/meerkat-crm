@@ -1,0 +1,151 @@
+package services
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"testing"
+
+	"meerkat/clock"
+	"meerkat/models"
+
+	"github.com/emersion/go-vcard"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func putRemoteCard(t *testing.T, env *contactSyncEnv, uid string, extra ...string) {
+	t.Helper()
+	lines := append([]string{"BEGIN:VCARD", "VERSION:3.0", "UID:" + uid}, extra...)
+	lines = append(lines, "END:VCARD", "")
+	env.remote.putRaw(t, uid, strings.Join(lines, "\r\n"))
+}
+
+// A name is not an identity: a sparse remote card must not replace the data of
+// a local contact that merely has the same name.
+func TestContactSyncNameAloneDoesNotPair(t *testing.T) {
+	for _, direction := range []string{models.CardDAVDirectionTwoWay, models.CardDAVDirectionPull} {
+		t.Run(direction, func(t *testing.T) {
+			runContactSync(t, direction, func(t *testing.T, env *contactSyncEnv) {
+				local := models.Contact{
+					UserID: env.user.ID, Firstname: "John", Lastname: "Smith",
+					Birthday: "1980-05-17", Note: "Met at the conference",
+					Phones:    []models.ContactPhone{{Type: "cell", Value: "+49 170 1111111"}},
+					Addresses: []models.ContactAddress{{Street: "Main St 1", City: "Berlin"}},
+				}
+				require.NoError(t, env.db.Create(&local).Error)
+				putRemoteCard(t, env, "uid-other-john", "FN:John Smith", "N:Smith;John;;;", "TEL;TYPE=WORK:+49 30 2222222")
+
+				stats := env.sync(t)
+
+				assert.Equal(t, 1, stats.PulledCreated)
+				assert.Equal(t, 0, stats.PulledUpdated)
+				require.Len(t, env.localContacts(t), 2)
+
+				var kept models.Contact
+				require.NoError(t, env.db.First(&kept, local.ID).Error)
+				assert.Equal(t, "1980-05-17", kept.Birthday)
+				assert.Equal(t, "Met at the conference", kept.Note)
+				require.Len(t, kept.Phones, 1)
+				assert.Equal(t, "+49 170 1111111", kept.Phones[0].Value)
+				require.Len(t, kept.Addresses, 1)
+			})
+		})
+	}
+}
+
+// A first pairing has no merge base, so what only the local contact has is kept
+// and, with two-way sync, sent to the server.
+func TestContactSyncFirstPairingKeepsLocalOnlyValues(t *testing.T) {
+	for _, direction := range []string{models.CardDAVDirectionTwoWay, models.CardDAVDirectionPull} {
+		t.Run(direction, func(t *testing.T) {
+			runContactSync(t, direction, func(t *testing.T, env *contactSyncEnv) {
+				local := models.Contact{
+					UserID: env.user.ID, Firstname: "Frank", Lastname: "Match",
+					Birthday: "1975-02-03", Note: "Likes sailing",
+					Emails:    []models.ContactEmail{{Type: "home", Value: "frank@example.com"}},
+					Phones:    []models.ContactPhone{{Type: "cell", Value: "+49 170 1111111"}},
+					Addresses: []models.ContactAddress{{Street: "Main St 1", City: "Berlin"}},
+				}
+				require.NoError(t, env.db.Create(&local).Error)
+				putRemoteCard(t, env, "uid-remote-frank", "FN:Frank Match", "N:Match;Frank;;;",
+					"EMAIL;TYPE=HOME:frank@example.com", "TEL;TYPE=WORK:+49 30 2222222")
+
+				stats := env.sync(t)
+				assert.Equal(t, 0, stats.Conflicts)
+
+				contacts := env.localContacts(t)
+				require.Len(t, contacts, 1)
+				merged := contacts[0]
+				assert.Equal(t, "uid-remote-frank", merged.VCardUID)
+				assert.Equal(t, "1975-02-03", merged.Birthday)
+				assert.Equal(t, "Likes sailing", merged.Note)
+				require.Len(t, merged.Emails, 1)
+				require.Len(t, merged.Phones, 2)
+				// The winning side's value stays the primary one.
+				assert.Equal(t, "+49 30 2222222", merged.Phones[0].Value)
+				assert.Equal(t, "+49 170 1111111", merged.Phones[1].Value)
+				require.Len(t, merged.Addresses, 1)
+
+				card, ok := env.remote.card(t, "uid-remote-frank")
+				require.True(t, ok)
+				if direction == models.CardDAVDirectionTwoWay {
+					assert.Equal(t, 1, stats.PushedUpdated)
+					assert.Len(t, card[vcard.FieldTelephone], 2)
+					assert.Equal(t, "Likes sailing", card.Value(vcard.FieldNote))
+				} else {
+					assert.Len(t, card[vcard.FieldTelephone], 1)
+				}
+
+				// Both sides agree now: nothing left to do.
+				assert.Equal(t, ContactSyncStats{}, env.sync(t))
+			})
+		})
+	}
+}
+
+// A full listing that leaves out most synced contacts is what an emptied or
+// replaced address book looks like. Nothing may go to the trash for it.
+func TestContactSyncRefusesImpliedMassDeletion(t *testing.T) {
+	runContactSync(t, models.CardDAVDirectionTwoWay, func(t *testing.T, env *contactSyncEnv) {
+		const total = 6
+		for i := 0; i < total; i++ {
+			env.remote.putContact(t, fmt.Sprintf("uid-mass-%d", i), "Person", fmt.Sprintf("Nr%d", i), fmt.Sprintf("p%d@example.com", i))
+		}
+		env.sync(t)
+		require.Len(t, env.localContacts(t), total)
+
+		for i := 0; i < total; i++ {
+			env.remote.deleteContact(t, fmt.Sprintf("uid-mass-%d", i))
+		}
+		// A lost sync token makes the server answer with a full listing.
+		env.conn.SyncToken = ""
+
+		_, err := env.service.SyncConnection(context.Background(), env.db, env.cfg, env.conn, clock.Real())
+
+		require.ErrorIs(t, err, ErrContactSyncMassDeletion)
+		assert.Len(t, env.localContacts(t), total)
+		assert.Len(t, env.links(t), total)
+		var conn models.CardDAVConnection
+		require.NoError(t, env.db.First(&conn, env.conn.ID).Error)
+		assert.Equal(t, models.CardDAVSyncStatusError, conn.LastSyncStatus)
+	})
+}
+
+// A few contacts deleted on the server are still deleted here.
+func TestContactSyncImpliedDeletionOfAFewStillApplies(t *testing.T) {
+	runContactSync(t, models.CardDAVDirectionTwoWay, func(t *testing.T, env *contactSyncEnv) {
+		for i := 0; i < 6; i++ {
+			env.remote.putContact(t, fmt.Sprintf("uid-few-%d", i), "Person", fmt.Sprintf("Nr%d", i), fmt.Sprintf("p%d@example.com", i))
+		}
+		env.sync(t)
+		env.remote.deleteContact(t, "uid-few-0")
+		env.remote.deleteContact(t, "uid-few-1")
+		env.conn.SyncToken = ""
+
+		stats := env.sync(t)
+
+		assert.Equal(t, 2, stats.PulledDeleted)
+		assert.Len(t, env.localContacts(t), 4)
+	})
+}
