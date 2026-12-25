@@ -1,7 +1,7 @@
 title: Meerkat CRM
 description: Documentation for Meerkat CRM
-url: https://meerkatcrm.github.io
-baseurl: /meerkat-crm
+url: https://docs.meerkat-crm.com
+baseurl: ""
 
 theme: just-the-docs
 
