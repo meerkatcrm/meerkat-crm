@@ -513,7 +513,12 @@ func extractEvents(cal *ical.Calendar, windowStart, windowEnd time.Time) []calen
 			continue
 		}
 
-		for _, occurrence := range occurrencesBetween(recurrence, windowStart, windowEnd) {
+		occurrences, reached := occurrencesBetween(recurrence, windowStart, windowEnd)
+		if !reached {
+			logger.Warn().Str("uid", uid).Int("steps", maxRecurrenceSteps).
+				Msg("Recurring event repeats too often to reach the sync window from its start, importing none of it")
+		}
+		for _, occurrence := range occurrences {
 			if _, replaced := overridden[uid][occurrenceKey(occurrence)]; replaced {
 				continue
 			}
@@ -530,24 +535,24 @@ func extractEvents(cal *ical.Calendar, windowStart, windowEnd time.Time) []calen
 // for the whole window: a rule that repeats every second has millions of
 // occurrences in it, and building them all took seconds and hundreds of megabytes
 // for one event. The walk itself is bounded too, for such a rule that began long
-// before the window.
-func occurrencesBetween(recurrence *rrule.Set, start, end time.Time) []time.Time {
-	var occurrences []time.Time
+// before the window: reached is false when the walk was given up before it got
+// to the window.
+func occurrencesBetween(recurrence *rrule.Set, start, end time.Time) (occurrences []time.Time, reached bool) {
 	next := recurrence.Iterator()
 	for range maxRecurrenceSteps {
 		occurrence, ok := next()
 		if !ok || occurrence.After(end) {
-			break
+			return occurrences, true
 		}
 		if occurrence.Before(start) {
 			continue
 		}
 		occurrences = append(occurrences, occurrence)
 		if len(occurrences) == maxOccurrencesPerEvent {
-			break
+			return occurrences, true
 		}
 	}
-	return occurrences
+	return occurrences, len(occurrences) > 0
 }
 
 // wallClock is the date and time t has in zone, written as UTC.

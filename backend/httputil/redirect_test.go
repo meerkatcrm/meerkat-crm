@@ -6,6 +6,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/emersion/go-webdav"
 )
 
 func TestKeepCredentialsOnRedirect(t *testing.T) {
@@ -44,6 +46,18 @@ func TestKeepCredentialsOnRedirect(t *testing.T) {
 	}
 	if err := get("/downgrade", true); !errors.Is(err, ErrCredentialRedirect) {
 		t.Errorf("https to http with credentials: got %v, want ErrCredentialRedirect", err)
+	}
+	if len(seen) != 0 {
+		t.Errorf("credentials reached the plain http server: %q", seen)
+	}
+	// The DAV clients sign in through go-webdav's wrapper. It sets the header on
+	// the request before it is sent, so the redirect check sees it there too.
+	req, _ := http.NewRequest(http.MethodGet, secure.URL+"/downgrade", nil)
+	if resp, err := webdav.HTTPClientWithBasicAuth(client, "ada", "secret").Do(req); !errors.Is(err, ErrCredentialRedirect) {
+		if err == nil {
+			resp.Body.Close()
+		}
+		t.Errorf("https to http through the webdav client: got %v, want ErrCredentialRedirect", err)
 	}
 	if len(seen) != 0 {
 		t.Errorf("credentials reached the plain http server: %q", seen)

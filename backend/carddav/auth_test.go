@@ -72,7 +72,7 @@ func forgetLimiterState(t *testing.T, identifiers ...string) {
 	limiter := middleware.GetAccountRateLimiter()
 	forget := func() {
 		for _, id := range identifiers {
-			limiter.RecordSuccessfulLogin(id)
+			limiter.RecordSuccessfulLogin(middleware.AccountKey(id, "192.0.2.1"))
 		}
 	}
 	forget()
