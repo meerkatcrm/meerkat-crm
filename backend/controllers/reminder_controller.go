@@ -271,7 +271,12 @@ func updateReminder(ctx context.Context, in *idReminderBodyInput) (*out[Reminder
 
 	// Updates skips zero values, so the reset of email_sent needs a write of its own.
 	saveErr := r.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Updates(&reminder).Error; err != nil {
+		// A reminder deleted since it was loaded is not there to update.
+		result := tx.Updates(&reminder)
+		if result.Error == nil && result.RowsAffected == 0 {
+			return gorm.ErrRecordNotFound
+		}
+		if err := result.Error; err != nil {
 			return err
 		}
 		if dateChanged {
@@ -280,7 +285,7 @@ func updateReminder(ctx context.Context, in *idReminderBodyInput) (*out[Reminder
 		return nil
 	})
 	if saveErr != nil {
-		return nil, apperrors.ErrDatabase("Failed to update reminder").WithError(saveErr)
+		return nil, saveError(saveErr, "Reminder", "Failed to update reminder")
 	}
 	return respond(ReminderSaved{Message: "Reminder updated successfully", Reminder: toReminder(reminder)}), nil
 }

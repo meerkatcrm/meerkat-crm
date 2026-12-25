@@ -62,14 +62,14 @@ func TestContactSyncFirstPairingKeepsLocalOnlyValues(t *testing.T) {
 			runContactSync(t, direction, func(t *testing.T, env *contactSyncEnv) {
 				local := models.Contact{
 					UserID: env.user.ID, Firstname: "Frank", Lastname: "Match",
-					Birthday: "1975-02-03", Note: "Likes sailing",
+					Birthday: "1975-02-03", Note: "Likes sailing", Circles: []string{"Friends"},
 					Emails:    []models.ContactEmail{{Type: "home", Value: "frank@example.com"}},
 					Phones:    []models.ContactPhone{{Type: "cell", Value: "+49 170 1111111"}},
 					Addresses: []models.ContactAddress{{Street: "Main St 1", City: "Berlin"}},
 				}
 				require.NoError(t, env.db.Create(&local).Error)
 				putRemoteCard(t, env, "uid-remote-frank", "FN:Frank Match", "N:Match;Frank;;;",
-					"EMAIL;TYPE=HOME:frank@example.com", "TEL;TYPE=WORK:+49 30 2222222")
+					"EMAIL;TYPE=HOME:frank@example.com", "TEL;TYPE=WORK:+49 30 2222222", "CATEGORIES:Family")
 
 				stats := env.sync(t)
 				assert.Equal(t, 0, stats.Conflicts)
@@ -86,6 +86,7 @@ func TestContactSyncFirstPairingKeepsLocalOnlyValues(t *testing.T) {
 				assert.Equal(t, "+49 30 2222222", merged.Phones[0].Value)
 				assert.Equal(t, "+49 170 1111111", merged.Phones[1].Value)
 				require.Len(t, merged.Addresses, 1)
+				assert.Equal(t, []string{"Family", "Friends"}, []string(merged.Circles))
 
 				card, ok := env.remote.card(t, "uid-remote-frank")
 				require.True(t, ok)
@@ -93,6 +94,7 @@ func TestContactSyncFirstPairingKeepsLocalOnlyValues(t *testing.T) {
 					assert.Equal(t, 1, stats.PushedUpdated)
 					assert.Len(t, card[vcard.FieldTelephone], 2)
 					assert.Equal(t, "Likes sailing", card.Value(vcard.FieldNote))
+					assert.Equal(t, "Family,Friends", card.Value(vcard.FieldCategories))
 				} else {
 					assert.Len(t, card[vcard.FieldTelephone], 1)
 				}

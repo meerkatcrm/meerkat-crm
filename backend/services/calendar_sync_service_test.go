@@ -692,7 +692,9 @@ func TestImportEventsMovesAnActivityFromTheWrongDayWithoutASecondOne(t *testing.
 }
 
 // A series that is moved comes back with a new key for every occurrence. Each
-// activity moves with its occurrence; none gets a twin.
+// activity moves with its occurrence; none gets a twin. What the feed sets (title,
+// description, location, date) is the feed's again, as after any change to an
+// event; the activity itself stays, and with it the contacts the user added.
 func TestImportEventsMovesTheActivitiesOfARescheduledSeries(t *testing.T) {
 	db := setupCalendarSyncTestDB(t)
 	user := createCalendarTestUser(t, db)
@@ -712,11 +714,12 @@ func TestImportEventsMovesTheActivitiesOfARescheduledSeries(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, CalendarSyncStats{Created: 5}, stats)
 
-	// The user works on one of them; that must survive the move.
+	// The user adds a contact to one of them.
 	var second models.Activity
 	require.NoError(t, db.Where("date = ?", first.AddDate(0, 0, 7)).First(&second).Error)
-	require.NoError(t, db.Model(&second).Update("description", "Talked about the launch").Error)
-	require.NoError(t, db.Model(&models.CalendarEventLink{}).Where("activity_id = ?", second.ID).Update("content_hash", "edited").Error)
+	guest := models.Contact{UserID: user.ID, Firstname: "Ada"}
+	require.NoError(t, db.Create(&guest).Error)
+	require.NoError(t, db.Model(&second).Association("Contacts").Append(&guest))
 
 	// Moved by an hour. The first occurrence has left the sync window, a sixth entered it.
 	later := first.Add(time.Hour)
@@ -733,6 +736,7 @@ func TestImportEventsMovesTheActivitiesOfARescheduledSeries(t *testing.T) {
 		assert.Equal(t, later.AddDate(0, 0, 7*(i+1)), activity.Date.UTC())
 	}
 	assert.Equal(t, second.ID, activities[1].ID, "the same activity, moved")
+	assert.EqualValues(t, 1, db.Model(&activities[1]).Association("Contacts").Count(), "and its contact with it")
 
 	// Nothing left to do, and no key points at two activities.
 	stats, err = importEvents(db, sub, seriesAt(later, 1, 2, 3, 4, 5))

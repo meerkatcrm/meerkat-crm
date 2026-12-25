@@ -111,3 +111,30 @@ func TestUpdateLoaded_DoesNotBringBackADeletedRow(t *testing.T) {
 		assert.NotEqual(t, contact.ETag, stored.ETag)
 	})
 }
+
+// A reminder deleted while its edit was on the way is not there to update.
+func TestUpdateReminder_DeletedReminderIsNotFound(t *testing.T) {
+	db := newTestDB(t)
+	user := newTestUser(t, db, "owner", false)
+	router := routerAs(db, user.ID, config.Config{})
+	mountContacts(router)
+	contact := models.Contact{UserID: user.ID, Firstname: "Ada"}
+	require.NoError(t, db.Create(&contact).Error)
+
+	w := doJSON(t, router, http.MethodPost, fmt.Sprintf("/contacts/%d/reminders", contact.ID), gin.H{"message": "Call", "remind_at": "2030-05-04T00:00:00Z", "recurrence": "monthly"})
+	require.Contains(t, []int{http.StatusOK, http.StatusCreated}, w.Code, w.Body.String())
+	var reminder models.Reminder
+	require.NoError(t, db.First(&reminder).Error)
+
+	// The row goes between the handler's load and its write.
+	const hook = "test:delete_reminder_before_update"
+	require.NoError(t, db.Callback().Update().Before("gorm:update").Register(hook, func(tx *gorm.DB) {
+		if tx.Statement.Table == "reminders" {
+			tx.Session(&gorm.Session{NewDB: true}).Exec("DELETE FROM reminders WHERE id = ?", reminder.ID)
+		}
+	}))
+	t.Cleanup(func() { _ = db.Callback().Update().Remove(hook) })
+
+	w = doJSON(t, router, http.MethodPut, fmt.Sprintf("/reminders/%d", reminder.ID), gin.H{"message": "Call again", "remind_at": "2030-05-04T00:00:00Z", "recurrence": "monthly"})
+	assert.Equal(t, http.StatusNotFound, w.Code, w.Body.String())
+}

@@ -19,6 +19,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -1109,7 +1110,9 @@ func (r *contactSyncRun) pairFirstTime(obj *remoteObject, link *models.CardDAVCo
 		remote, _, _, _ := mcarddav.VCardToContact(obj.Card, nil)
 		if keepMissingValues(contact, remote) {
 			contact.RevertStaleEmployment = true
-			if err := r.db.Scopes(models.OmitImmichLink).Save(contact).Error; err != nil {
+			// Not Save: the run may have taken minutes, and a contact the user
+			// moved to the trash meanwhile must not come back.
+			if err := models.UpdateLoaded(r.db.Scopes(models.OmitImmichLink), contact); err != nil {
 				r.recordItemError(err, "Failed to merge remote contact into local one", map[string]string{"path": obj.Path})
 				return
 			}
@@ -1119,7 +1122,16 @@ func (r *contactSyncRun) pairFirstTime(obj *remoteObject, link *models.CardDAVCo
 		return
 	}
 
-	local := *contact // VCardToContact replaces the lists, so the copy keeps the old ones
+	// VCardToContact gives the contact new lists (clearVCardOwnedFields drops the
+	// old ones first), so a plain copy would keep them. They are cloned all the
+	// same: this must not depend on how the lists are replaced over there.
+	local := *contact
+	local.Emails = slices.Clone(contact.Emails)
+	local.Phones = slices.Clone(contact.Phones)
+	local.Addresses = slices.Clone(contact.Addresses)
+	local.URLs = slices.Clone(contact.URLs)
+	local.IMPPs = slices.Clone(contact.IMPPs)
+	local.Circles = slices.Clone(contact.Circles)
 	kept := false
 	if !r.pullUpdate(obj, link, contact, func(updated *models.Contact) { kept = keepMissingValues(updated, &local) }) {
 		return
@@ -1177,6 +1189,10 @@ func keepMissingValues(dst, src *models.Contact) bool {
 	}
 	if len(impps) > len(dst.IMPPs) {
 		dst.IMPPs, added = impps, true
+	}
+	// A card that has categories replaces the contact's circles (VCardToContact).
+	if circles := AddCircles(dst.Circles, src.Circles); len(circles) > len(dst.Circles) {
+		dst.Circles, added = circles, true
 	}
 	return added
 }

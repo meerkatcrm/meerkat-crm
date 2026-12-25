@@ -5,6 +5,7 @@ import (
 	"errors"
 	"meerkat/config"
 	apperrors "meerkat/errors"
+	"meerkat/models"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -13,7 +14,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 const (
@@ -174,16 +174,7 @@ func loadOwned[T any](db *gorm.DB, userID uint, id any, resource string) (T, *ap
 // meantime (by another request, a CardDAV client, a merge), without the data that
 // was deleted with it. A row that is gone gives gorm.ErrRecordNotFound; saveError
 // turns that into a 404.
-func updateLoaded(tx *gorm.DB, row any) error {
-	result := tx.Model(row).Select("*").Omit(clause.Associations).Updates(row)
-	if result.Error != nil {
-		return result.Error
-	}
-	if result.RowsAffected == 0 {
-		return gorm.ErrRecordNotFound
-	}
-	return nil
-}
+func updateLoaded(tx *gorm.DB, row any) error { return models.UpdateLoaded(tx, row) }
 
 // saveError is the API error for a failed updateLoaded.
 func saveError(err error, resource, message string) *apperrors.AppError {
