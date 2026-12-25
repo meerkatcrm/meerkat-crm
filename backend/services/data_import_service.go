@@ -837,10 +837,10 @@ func (imp *dataImporter) importEmploymentHistory(s *exportSection) error {
 			return err
 		}
 		if imp.matched[contactID] {
-			// A job without a start date and notes is the one a contact's own fields stand
-			// for: the same job, whatever the file knows more about it.
+			// A job without a start date is the same job, whatever the file knows more
+			// about it: the one a contact's own fields stand for has none.
 			if slices.ContainsFunc(same, func(e models.EmploymentHistory) bool {
-				return e.StartDate == in.StartDate || (e.StartDate == "" && e.Notes == "")
+				return e.StartDate == in.StartDate || e.StartDate == ""
 			}) {
 				count.Existing++
 				return nil
@@ -913,7 +913,9 @@ func (imp *dataImporter) importGifts(s *exportSection) error {
 		return err
 	}
 	var links []struct{ GiftID, ContactID uint }
-	if err := imp.tx.Raw("SELECT gift_id, contact_id FROM gift_contacts WHERE gift_id IN (SELECT id FROM gifts WHERE user_id = ?)", imp.userID).
+	// As the export writes them: without the contacts in the trash.
+	if err := imp.tx.Raw(`SELECT gc.gift_id, gc.contact_id FROM gift_contacts gc JOIN contacts c ON c.id = gc.contact_id
+		WHERE c.deleted_at IS NULL AND gc.gift_id IN (SELECT id FROM gifts WHERE user_id = ?)`, imp.userID).
 		Scan(&links).Error; err != nil {
 		return err
 	}

@@ -745,3 +745,22 @@ func TestExportData_LeavesOutJobsAndGiftsOfContactsInTheTrash(t *testing.T) {
 func sameSecondTest(a, b time.Time) bool {
 	return a.Truncate(time.Second).Equal(b.Truncate(time.Second))
 }
+
+func TestImportData_ReimportKeepsAGiftSharedWithAContactInTheTrash(t *testing.T) {
+	db := newTestDB(t)
+	user := newTestUser(t, db, "owner", false)
+	kept := models.Contact{UserID: user.ID, Firstname: "Kept", Lastname: "Keeper", Organization: "Keepers"}
+	gone := models.Contact{UserID: user.ID, Firstname: "Gone"}
+	require.NoError(t, db.Create(&kept).Error)
+	require.NoError(t, db.Create(&gone).Error)
+	require.NoError(t, db.Create(&models.Gift{UserID: user.ID, Title: "Shared kettle", Contacts: []models.Contact{kept, gone}}).Error)
+	require.NoError(t, db.Delete(&gone).Error)
+	// The current job has a note and no start date; the file knows no more about it.
+	require.NoError(t, db.Model(&models.EmploymentHistory{}).Where("contact_id = ?", kept.ID).Update("notes", "Since school").Error)
+
+	result := importCSV(t, db, user.ID, "/import", exportCSV(t, db, user.ID))
+	assert.Equal(t, models.DataImportCount{Existing: 1}, result.Contacts)
+	assert.Equal(t, models.DataImportCount{Existing: 1}, result.Gifts)
+	assert.Equal(t, models.DataImportCount{Existing: 1}, result.EmploymentHistory)
+	assert.Empty(t, result.Warnings)
+}
