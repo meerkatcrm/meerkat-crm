@@ -775,3 +775,24 @@ func TestImportEventsLeavesPastOccurrencesOfAnUnchangedSeriesAlone(t *testing.T)
 	require.NoError(t, db.Model(&models.Activity{}).Count(&count).Error)
 	assert.EqualValues(t, 5, count)
 }
+
+// A rule that repeats every second has millions of occurrences in the window.
+// Only the first ones are built, and quickly.
+func TestExtractEventsBoundsARuleThatRepeatsEverySecond(t *testing.T) {
+	feed := func(start string) *ical.Calendar {
+		cal, err := ical.NewDecoder(strings.NewReader("BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Test//EN\n" +
+			"BEGIN:VEVENT\nUID:flood\nSUMMARY:Flood\nDTSTART:" + start + "\nRRULE:FREQ=SECONDLY\nEND:VEVENT\nEND:VCALENDAR\n")).Decode()
+		require.NoError(t, err)
+		return cal
+	}
+	from, to := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 10, 31, 0, 0, 0, 0, time.UTC)
+
+	begin := time.Now()
+	events := extractEvents(feed("20260901T000000Z"), from, to)
+	assert.Len(t, events, maxOccurrencesPerEvent)
+	assert.Equal(t, from.Add(99*time.Second), events[len(events)-1].Date)
+
+	// Begun long before the window, the rule is given up on instead of walked for minutes.
+	assert.Empty(t, extractEvents(feed("20200101T000000Z"), from, to))
+	assert.Less(t, time.Since(begin), 5*time.Second)
+}

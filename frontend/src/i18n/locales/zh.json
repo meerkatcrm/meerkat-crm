@@ -2,6 +2,7 @@
   "app": {
     "title": "Meerkat CRM",
     "logout": "退出登录",
+    "logoutFailed": "退出登录失败。你仍处于登录状态，请检查网络连接后重试。",
     "loading": "加载中..."
   },
   "nav": {

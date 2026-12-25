@@ -55,20 +55,31 @@ func RegisterUser(cfg *config.Config) gin.HandlerFunc {
 
 		db := context.MustGet("db").(*gorm.DB)
 
-		// Grant admin to the first registered user
-		var userCount int64
-		db.Model(&models.User{}).Count(&userCount)
-
 		user := models.User{
 			Username: strings.ToLower(input.Username),
 			Email:    strings.ToLower(input.Email),
 			Password: hashedPassword,
 			Language: input.Language,
-			IsAdmin:  userCount == 0,
 		}
 
-		if err := db.Create(&user).Error; err != nil {
+		var createErr error
+		txErr := db.Transaction(func(tx *gorm.DB) error {
+			if createErr = tx.Create(&user).Error; createErr != nil {
+				return createErr
+			}
+			// The first user is the admin. Decided after the insert and by id, in
+			// one statement: counting the users first let two registrations that
+			// raced on a new instance both find none and both become admin, and a
+			// count that failed read as none.
+			return tx.Exec(`UPDATE users SET is_admin = 1 WHERE id = ? AND NOT EXISTS
+				(SELECT 1 FROM users other WHERE other.id < ? AND other.deleted_at IS NULL)`, user.ID, user.ID).Error
+		})
+		if createErr != nil {
 			apperrors.AbortWithError(context, apperrors.ErrAlreadyExists("User").WithDetails("email", user.Email))
+			return
+		}
+		if txErr != nil {
+			apperrors.AbortWithError(context, apperrors.ErrDatabase("create user").WithError(txErr))
 			return
 		}
 
@@ -132,7 +143,8 @@ func LoginUser(context *gin.Context, cfg *config.Config) {
 
 	// Check per-account rate limiting before attempting authentication
 	accountLimiter := middleware.GetAccountRateLimiter()
-	if isLocked, remainingSecs := accountLimiter.IsLocked(identifier); isLocked {
+	lockoutKey := middleware.AccountKey(identifier, context.ClientIP())
+	if isLocked, remainingSecs := accountLimiter.IsLocked(lockoutKey); isLocked {
 		apperrors.AbortWithError(context, accountLockedError(remainingSecs))
 		return
 	}
@@ -153,7 +165,7 @@ func LoginUser(context *gin.Context, cfg *config.Config) {
 			models.BurnPasswordCheck(input.Password)
 			// Count and lock as for a real account: an answer that differs would
 			// tell which identifiers have one.
-			if isLocked, lockoutSecs := accountLimiter.RecordFailedAttempt(identifier); isLocked {
+			if isLocked, lockoutSecs := accountLimiter.RecordFailedAttempt(lockoutKey); isLocked {
 				apperrors.AbortWithError(context, accountLockedError(lockoutSecs))
 				return
 			}
@@ -167,7 +179,7 @@ func LoginUser(context *gin.Context, cfg *config.Config) {
 	// Compare the hashed password
 	if err := foundUser.CheckPassword(input.Password); err != nil {
 		// Record failed attempt for password mismatch
-		isLocked, lockoutSecs := accountLimiter.RecordFailedAttempt(identifier)
+		isLocked, lockoutSecs := accountLimiter.RecordFailedAttempt(lockoutKey)
 		if isLocked {
 			apperrors.AbortWithError(context, accountLockedError(lockoutSecs))
 			return
@@ -177,7 +189,7 @@ func LoginUser(context *gin.Context, cfg *config.Config) {
 	}
 
 	// Successful login - clear any failed attempt tracking
-	accountLimiter.RecordSuccessfulLogin(identifier)
+	accountLimiter.RecordSuccessfulLogin(lockoutKey)
 
 	// Create JWT token
 	tokenString, err := services.GenerateToken(foundUser, cfg, middleware.RequestNow(context))
@@ -186,18 +198,7 @@ func LoginUser(context *gin.Context, cfg *config.Config) {
 		return
 	}
 
-	// Set httpOnly cookie with the JWT token
-	maxAge := cfg.JWTExpiryHours * 3600 // Convert hours to seconds
-	context.SetSameSite(http.SameSiteLaxMode)
-	context.SetCookie(
-		"auth_token",     // name
-		tokenString,      // value
-		maxAge,           // maxAge in seconds
-		"/",              // path
-		cfg.CookieDomain, // domain (empty = current domain)
-		cfg.CookieSecure, // secure (true = HTTPS only)
-		true,             // httpOnly (not accessible via JavaScript)
-	)
+	middleware.SetAuthCookie(context, cfg, tokenString, time.Duration(cfg.JWTExpiryHours)*time.Hour)
 
 	// Return user preferences (token is now in httpOnly cookie)
 	context.JSON(http.StatusOK, gin.H{

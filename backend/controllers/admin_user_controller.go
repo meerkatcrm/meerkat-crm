@@ -221,6 +221,10 @@ func updateUser(ctx context.Context, in *adminUserBodyInput) (*out[AdminUser], e
 		}
 		return nil, apperrors.ErrDatabase("update user").WithError(err)
 	}
+	if body.Password != nil && user.ID == r.userID {
+		cfg := r.cfg()
+		middleware.RenewSessionAfterPasswordChange(r.c, &cfg, user)
+	}
 	return respond(toAdminUser(user)), nil
 }
 

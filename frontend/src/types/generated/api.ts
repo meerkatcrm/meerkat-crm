@@ -2143,6 +2143,8 @@ export interface components {
             tokens: components["schemas"]["ApiToken"][];
         };
         AuthConfig: {
+            /** @description Public demo instance: its login link may carry the demo account's password */
+            demo_mode?: boolean;
             /** @description Single sign-on is offered */
             oidc_enabled: boolean;
             /** @description What to call the single sign-on provider; only with oidc_enabled */

@@ -27,10 +27,11 @@ func BasicAuthMiddleware() gin.HandlerFunc {
 
 		// Normalize identifier for consistent rate limiting
 		identifier := strings.ToLower(username)
+		lockoutKey := middleware.AccountKey(identifier, c.ClientIP())
 
 		// Check per-account rate limiting before attempting authentication
 		accountLimiter := middleware.GetAccountRateLimiter()
-		if isLocked, remainingSecs := accountLimiter.IsLocked(identifier); isLocked {
+		if isLocked, remainingSecs := accountLimiter.IsLocked(lockoutKey); isLocked {
 			logger.Warn().
 				Str("identifier", identifier).
 				Str("ip", c.ClientIP()).
@@ -71,7 +72,7 @@ func BasicAuthMiddleware() gin.HandlerFunc {
 
 		if !authenticated {
 			// Counted for unknown accounts too, to prevent enumeration
-			isLocked, remainingSecs := accountLimiter.RecordFailedAttempt(identifier)
+			isLocked, remainingSecs := accountLimiter.RecordFailedAttempt(lockoutKey)
 			logger.Warn().
 				Str("identifier", identifier).
 				Str("ip", c.ClientIP()).
@@ -93,7 +94,7 @@ func BasicAuthMiddleware() gin.HandlerFunc {
 		}
 
 		// Successful login - clear any failed attempt tracking
-		accountLimiter.RecordSuccessfulLogin(identifier)
+		accountLimiter.RecordSuccessfulLogin(lockoutKey)
 
 		// Set user info in context for downstream handlers
 		c.Set("userID", user.ID)

@@ -1211,3 +1211,33 @@ func TestImportSession_ClaimIsExclusiveUntilReleased(t *testing.T) {
 	_, _, appErr = mgr.claim(sessionID, importOwner)
 	require.Nil(t, appErr)
 }
+
+// Uploading again and again does not pile sessions up: a user keeps the newest few.
+func TestImportSession_OldSessionsMakeRoom(t *testing.T) {
+	mgr := NewImportSessionManager()
+	row := [][]string{{"Jane", "Doe", "jane@example.com"}}
+	other := mgr.CreateCSVSession(importOwner+1, csvImportHeaders, row)
+
+	var ids []string
+	for range maxImportSessionsPerUser + 2 {
+		ids = append(ids, mgr.CreateCSVSession(importOwner, csvImportHeaders, row))
+	}
+	for i, id := range ids {
+		_, _, appErr := mgr.claim(id, importOwner)
+		if i < 2 {
+			requireStatus(t, appErr, http.StatusNotFound)
+		} else {
+			require.Nil(t, appErr, "session %d", i)
+		}
+	}
+	_, _, appErr := mgr.claim(other, importOwner+1)
+	require.Nil(t, appErr, "another user's session is not what makes room")
+
+	// On the whole instance too. Sessions being confirmed (all of the above) stay.
+	for user := range uint(maxImportSessions + 5) {
+		mgr.CreateCSVSession(1000+user, csvImportHeaders, row)
+	}
+	mgr.mu.RLock()
+	defer mgr.mu.RUnlock()
+	assert.LessOrEqual(t, len(mgr.sessions), maxImportSessions+maxImportSessionsPerUser)
+}

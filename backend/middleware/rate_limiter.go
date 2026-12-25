@@ -1,6 +1,8 @@
 package middleware
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	apperrors "meerkat/errors"
 	"os"
@@ -44,6 +46,16 @@ func NewAccountRateLimiter(ttl time.Duration) *AccountRateLimiter {
 		accounts: make(map[string]*AccountLockoutEntry),
 		ttl:      ttl,
 	}
+}
+
+// AccountKey is the key failed sign-ins are counted under: the account and the
+// address they come from. Counted per account alone, anyone who knows a username
+// could keep its owner locked out, CardDAV sync included, by failing on purpose.
+// The identifier is hashed because it is whatever the client sent, of any length,
+// and the key is kept in memory for AccountLockoutTTL.
+func AccountKey(identifier, clientIP string) string {
+	sum := sha256.Sum256([]byte(identifier))
+	return hex.EncodeToString(sum[:16]) + "|" + clientIP
 }
 
 // IsLocked checks if an account is currently locked out

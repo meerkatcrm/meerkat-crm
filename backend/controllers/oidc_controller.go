@@ -39,6 +39,7 @@ type AuthConfig struct {
 	OIDCProviderName     string `json:"oidc_provider_name,omitempty" doc:"What to call the single sign-on provider; only with oidc_enabled"`
 	PasswordLoginEnabled bool   `json:"password_login_enabled"`
 	RegistrationEnabled  bool   `json:"registration_enabled" doc:"New accounts can be registered with a password"`
+	DemoMode             bool   `json:"demo_mode,omitempty" doc:"Public demo instance: its login link may carry the demo account's password"`
 }
 
 // OIDCConfig says whether single sign-on is offered.
@@ -60,6 +61,7 @@ func getAuthConfig(ctx context.Context, _ *struct{}) (*out[AuthConfig], error) {
 	return respond(AuthConfig{
 		OIDCEnabled: cfg.OIDC.Enabled, OIDCProviderName: oidcProviderName(cfg),
 		PasswordLoginEnabled: cfg.PasswordLoginEnabled(), RegistrationEnabled: cfg.RegistrationEnabled(),
+		DemoMode: cfg.DemoMode,
 	}), nil
 }
 

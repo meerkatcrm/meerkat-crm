@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { loginUser, isAuthenticated, API_BASE_URL } from './auth';
 import { ApiError } from './api/client';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -29,9 +29,18 @@ const OIDC_ERROR_MAP: Record<string, string> = {
 
 export default function LoginPage({ setToken }: LoginPageProps) {
   const { t } = useTranslation();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [identifier, setIdentifier] = useState(searchParams.get('username') || '');
-  const [password, setPassword] = useState(searchParams.get('password') || '');
+  const [password, setPassword] = useState('');
+  // A password in the link is for the public demo only (its "try it" link), and
+  // never stays in the address bar, from where it reaches history and referrers.
+  const linkedPassword = useRef(searchParams.get('password'));
+  useEffect(() => {
+    if (!searchParams.has('password')) return;
+    const rest = new URLSearchParams(searchParams);
+    rest.delete('password');
+    setSearchParams(rest, { replace: true });
+  }, [searchParams, setSearchParams]);
   const [error, setError] = useState(() => {
     const oidcError = searchParams.get('error');
     return oidcError && OIDC_ERROR_MAP[oidcError] ? t(OIDC_ERROR_MAP[oidcError]) : '';
@@ -40,6 +49,12 @@ export default function LoginPage({ setToken }: LoginPageProps) {
   const [forgotOpen, setForgotOpen] = useState(false);
   const navigate = useNavigate();
   const { data: authConfig } = useAuthConfig();
+  useEffect(() => {
+    if (authConfig.demoMode && linkedPassword.current) {
+      setPassword(linkedPassword.current);
+      linkedPassword.current = null;
+    }
+  }, [authConfig.demoMode]);
 
   // Why the server refused the sign-in. A lock is named with its length: until it
   // ends the correct password is refused too, which "Login failed" does not say.

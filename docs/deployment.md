@@ -27,9 +27,18 @@ server {
         proxy_pass http://localhost:7300;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     }
 }
 ```
+
+Tell Meerkat which address the proxy connects from, with `TRUSTED_PROXIES` (several separated by
+commas, ranges as CIDR). With Docker that is usually the bridge gateway, for example
+`TRUSTED_PROXIES=172.17.0.1`. Meerkat then takes each visitor's address from `X-Forwarded-For`.
+Without it every visitor seems to come from the proxy: rate limits and the lock after failed
+sign-ins are counted per address, so one client that hits a limit blocks everyone else. List only
+your proxies, never a range that clients can connect from, or a client could name any address as
+its own.
 
 ## Kubernetes
 

@@ -7,6 +7,8 @@ export interface AuthConfig {
   oidcProviderName: string;
   passwordLoginEnabled: boolean;
   registrationEnabled: boolean;
+  /** Public demo instance: its login link may carry the demo password. */
+  demoMode: boolean;
 }
 
 // Until the server answers (or if it cannot), behave as a plain password instance:
@@ -16,6 +18,7 @@ export const DEFAULT_AUTH_CONFIG: AuthConfig = {
   oidcProviderName: 'SSO',
   passwordLoginEnabled: true,
   registrationEnabled: true,
+  demoMode: false,
 };
 
 export function parseAuthConfig(data: unknown): AuthConfig {
@@ -28,6 +31,7 @@ export function parseAuthConfig(data: unknown): AuthConfig {
     // Password sign-in is only ever turned off when SSO is there to replace it.
     passwordLoginEnabled: !(oidcEnabled && d.password_login_enabled === false),
     registrationEnabled: d.registration_enabled !== false,
+    demoMode: d.demo_mode === true,
   };
 }
 

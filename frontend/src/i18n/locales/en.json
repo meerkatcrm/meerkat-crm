@@ -2,6 +2,7 @@
   "app": {
     "title": "Meerkat CRM",
     "logout": "Logout",
+    "logoutFailed": "Could not log out. You are still signed in; check your connection and try again.",
     "loading": "Loading..."
   },
   "nav": {

@@ -141,8 +141,10 @@ func AuthMiddleware(cfg *config.Config) gin.HandlerFunc {
 			}
 		}
 
-		// A valid signature says nothing about whether the account still exists
-		if id, ok := c.MustGet("userID").(uint); !ok || !requireExistingUser(c, c.MustGet("db").(*gorm.DB), id) {
+		// A valid signature says nothing about whether the account still exists,
+		// or whether its password is still the one this session signed in with.
+		id, ok := c.MustGet("userID").(uint)
+		if !ok || !requireLiveSession(c, c.MustGet("db").(*gorm.DB), id, token.Claims.(jwt.MapClaims)) {
 			return
 		}
 
@@ -169,6 +171,58 @@ func requireExistingUser(c *gin.Context, db *gorm.DB, userID uint) bool {
 		apperrors.AbortWithError(c, apperrors.ErrInternal("Could not verify user"))
 	}
 	return false
+}
+
+// requireLiveSession aborts the request unless the user exists and has not changed
+// the password since this session signed in. A password is changed or reset to shut
+// out whoever else holds it, or holds a cookie signed in with it: such a session
+// ends now, not when its token runs out days later. A token without auth_time
+// (issued before that claim existed) counts as older than any change.
+func requireLiveSession(c *gin.Context, db *gorm.DB, userID uint, claims jwt.MapClaims) bool {
+	var user models.User
+	err := db.Select("id", "password_changed_at").First(&user, userID).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		apperrors.AbortWithError(c, apperrors.ErrTokenInvalid())
+		return false
+	}
+	if err != nil {
+		logger.Logger.Error().Err(err).Uint("user_id", userID).Msg("Failed to load user for authentication")
+		apperrors.AbortWithError(c, apperrors.ErrInternal("Could not verify user"))
+		return false
+	}
+	authTime, _ := claims["auth_time"].(float64)
+	if user.PasswordChangedAt != nil && user.PasswordChangedAt.Unix() > int64(authTime) {
+		apperrors.AbortWithError(c, apperrors.ErrTokenInvalid())
+		return false
+	}
+	return true
+}
+
+// SetAuthCookie sets the session cookie.
+func SetAuthCookie(c *gin.Context, cfg *config.Config, token string, lifetime time.Duration) {
+	c.SetSameSite(http.SameSiteLaxMode)
+	c.SetCookie("auth_token", token, int(lifetime.Seconds()), "/", cfg.CookieDomain, cfg.CookieSecure, true)
+}
+
+// RenewSessionAfterPasswordChange gives the request's own browser session a new
+// cookie, signed in as of now: the change that ends every other session of the
+// user must not end the one that made it. A request that came without the cookie
+// (an API token) has no session to renew.
+func RenewSessionAfterPasswordChange(c *gin.Context, cfg *config.Config, user models.User) {
+	if cookie, err := c.Cookie("auth_token"); err != nil || cookie == "" {
+		return
+	}
+	now := RequestNow(c)
+	// Not before the change: the session check compares whole seconds.
+	if user.PasswordChangedAt != nil && user.PasswordChangedAt.After(now) {
+		now = *user.PasswordChangedAt
+	}
+	token, exp, err := signToken(user, cfg, now, now)
+	if err != nil {
+		logger.Logger.Warn().Err(err).Uint("user_id", user.ID).Msg("Failed to renew session after password change")
+		return
+	}
+	SetAuthCookie(c, cfg, token, exp.Sub(now))
 }
 
 // refreshCookie re-issues the auth cookie once less than half of its lifetime is left,
@@ -212,8 +266,7 @@ func refreshCookie(c *gin.Context, cfg *config.Config, claims jwt.MapClaims) {
 		logger.Logger.Warn().Err(err).Uint("user_id", id).Msg("Failed to refresh auth token")
 		return
 	}
-	c.SetSameSite(http.SameSiteLaxMode)
-	c.SetCookie("auth_token", tokenString, int(newExp.Sub(now).Seconds()), "/", cfg.CookieDomain, cfg.CookieSecure, true)
+	SetAuthCookie(c, cfg, tokenString, newExp.Sub(now))
 }
 
 // GenerateToken signs a JWT for the user. Lives here (not in services) so the auth middleware can refresh tokens without an import cycle.

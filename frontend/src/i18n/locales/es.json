@@ -2,6 +2,7 @@
   "app": {
     "title": "Meerkat CRM",
     "logout": "Cerrar sesión",
+    "logoutFailed": "No se pudo cerrar la sesión. Sigues conectado; comprueba tu conexión e inténtalo de nuevo.",
     "loading": "Cargando..."
   },
   "nav": {

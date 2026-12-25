@@ -87,11 +87,17 @@ export function isAuthenticated(): boolean {
   return localStorage.getItem(USER_INFO_KEY) !== null;
 }
 
+/**
+ * Signs out on the server, then forgets the cached user. Throws when the server
+ * could not be told: the session cookie is httpOnly, so only the server can end
+ * it, and forgetting the user here alone would look like a sign-out while the
+ * next page load on this machine is signed in again.
+ */
 export async function logoutUser() {
-  try {
-    await apiFetch(`${API_BASE_URL}/logout`, { method: 'POST', skipAuthRedirect: true });
-  } catch {
-    // Ignore errors - clear local state anyway
+  const response = await apiFetch(`${API_BASE_URL}/logout`, { method: 'POST', skipAuthRedirect: true });
+  // 401: there was no session left to end.
+  if (!response.ok && response.status !== 401) {
+    throw new Error(`Logout failed: HTTP ${response.status}`);
   }
   localStorage.removeItem(USER_INFO_KEY);
 }

@@ -9,6 +9,7 @@ import (
 	"io"
 	"meerkat/clock"
 	"meerkat/config"
+	"meerkat/httputil"
 	"meerkat/i18n"
 	"meerkat/logger"
 	"meerkat/metrics"
@@ -25,6 +26,7 @@ import (
 	"github.com/emersion/go-ical"
 	"github.com/emersion/go-webdav"
 	"github.com/emersion/go-webdav/caldav"
+	"github.com/teambition/rrule-go"
 	"gorm.io/gorm"
 )
 
@@ -46,7 +48,10 @@ const (
 	maxCalendarResponseBytes = 20 * 1024 * 1024
 	maxEventsPerSync         = 500
 	maxOccurrencesPerEvent   = 100
-	calendarRequestTimeout   = 60 * time.Second
+	// maxRecurrenceSteps is how many occurrences of one rule are looked at to reach
+	// the sync window: an hourly rule gets there from eleven years back.
+	maxRecurrenceSteps     = 100_000
+	calendarRequestTimeout = 60 * time.Second
 )
 
 // CalendarSyncStats summarizes one sync run of a subscription.
@@ -114,8 +119,9 @@ func NewCalendarSyncService(blockPrivateURLs bool) *CalendarSyncService {
 	}
 	return &CalendarSyncService{
 		client: &http.Client{
-			Timeout:   calendarRequestTimeout,
-			Transport: &calendarRoundTripper{base: transport},
+			Timeout:       calendarRequestTimeout,
+			Transport:     &calendarRoundTripper{base: transport},
+			CheckRedirect: httputil.KeepCredentialsOnRedirect,
 		},
 	}
 }
@@ -507,11 +513,7 @@ func extractEvents(cal *ical.Calendar, windowStart, windowEnd time.Time) []calen
 			continue
 		}
 
-		occurrences := recurrence.Between(windowStart, windowEnd, true)
-		if len(occurrences) > maxOccurrencesPerEvent {
-			occurrences = occurrences[:maxOccurrencesPerEvent]
-		}
-		for _, occurrence := range occurrences {
+		for _, occurrence := range occurrencesBetween(recurrence, windowStart, windowEnd) {
 			if _, replaced := overridden[uid][occurrenceKey(occurrence)]; replaced {
 				continue
 			}
@@ -521,6 +523,31 @@ func extractEvents(cal *ical.Calendar, windowStart, windowEnd time.Time) []calen
 		}
 	}
 	return events
+}
+
+// occurrencesBetween returns the first maxOccurrencesPerEvent occurrences of a
+// recurrence from start to end, both included. It walks the rule instead of asking
+// for the whole window: a rule that repeats every second has millions of
+// occurrences in it, and building them all took seconds and hundreds of megabytes
+// for one event. The walk itself is bounded too, for such a rule that began long
+// before the window.
+func occurrencesBetween(recurrence *rrule.Set, start, end time.Time) []time.Time {
+	var occurrences []time.Time
+	next := recurrence.Iterator()
+	for range maxRecurrenceSteps {
+		occurrence, ok := next()
+		if !ok || occurrence.After(end) {
+			break
+		}
+		if occurrence.Before(start) {
+			continue
+		}
+		occurrences = append(occurrences, occurrence)
+		if len(occurrences) == maxOccurrencesPerEvent {
+			break
+		}
+	}
+	return occurrences
 }
 
 // wallClock is the date and time t has in zone, written as UTC.

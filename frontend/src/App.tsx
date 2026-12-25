@@ -24,7 +24,9 @@ import {
   Collapse,
   Tooltip,
   Menu,
-  MenuItem
+  MenuItem,
+  Snackbar,
+  Alert
 } from '@mui/material';
 import HeaderSearch from './components/HeaderSearch';
 import MenuIcon from '@mui/icons-material/Menu';
@@ -136,8 +138,14 @@ function AppContent({ token, setToken }: { token: string | null; setToken: (toke
     }
   }, [token, location.pathname, location.search, navigate]);
 
+  const [logoutFailed, setLogoutFailed] = useState(false);
   const handleLogout = async () => {
-    await logoutAndRedirect();
+    try {
+      await logoutAndRedirect();
+    } catch {
+      // Still signed in: say so instead of showing the login page.
+      setLogoutFailed(true);
+    }
   };
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- token changes trigger admin status recalculation
@@ -449,6 +457,9 @@ function AppContent({ token, setToken }: { token: string | null; setToken: (toke
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Box>
+      <Snackbar open={logoutFailed} autoHideDuration={8000} onClose={() => setLogoutFailed(false)}>
+        <Alert severity="error" onClose={() => setLogoutFailed(false)}>{t('app.logoutFailed')}</Alert>
+      </Snackbar>
     </>
   );
 }

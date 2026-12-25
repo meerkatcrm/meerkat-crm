@@ -12,6 +12,7 @@ import (
 	mcarddav "meerkat/carddav"
 	"meerkat/clock"
 	"meerkat/config"
+	"meerkat/httputil"
 	"meerkat/logger"
 	"meerkat/metrics"
 	"meerkat/models"
@@ -90,8 +91,9 @@ func NewContactSyncService(blockPrivateURLs bool) *ContactSyncService {
 	}
 	return &ContactSyncService{
 		client: &http.Client{
-			Timeout:   contactRequestTimeout,
-			Transport: &contactRoundTripper{base: transport},
+			Timeout:       contactRequestTimeout,
+			Transport:     &contactRoundTripper{base: transport},
+			CheckRedirect: httputil.KeepCredentialsOnRedirect,
 		},
 	}
 }

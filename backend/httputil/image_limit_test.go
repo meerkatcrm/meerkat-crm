@@ -58,7 +58,7 @@ func TestCheckImageDimensions(t *testing.T) {
 	if err := CheckImageDimensions(bytes.NewReader(pngHeader(8000, 8000))); err != nil {
 		t.Errorf("64 megapixels rejected: %v", err)
 	}
-	if err := CheckImageDimensions(bytes.NewReader([]byte("not an image"))); err != nil {
-		t.Errorf("unreadable header must be left to the decoder, got %v", err)
+	if err := CheckImageDimensions(bytes.NewReader([]byte("not an image"))); err != ErrImageUnreadable {
+		t.Errorf("unreadable header: got %v, want ErrImageUnreadable", err)
 	}
 }

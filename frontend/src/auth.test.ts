@@ -139,10 +139,21 @@ describe('logout', () => {
     expect(isAuthenticated()).toBe(false);
   });
 
-  test('clears the cached user even when the server is unreachable', async () => {
+  test('stays signed in when the server could not be told', async () => {
     cache(cached);
     fetchMock.mockRejectedValueOnce(new Error('offline'));
-    await expect(logoutUser()).resolves.toBeUndefined();
+    await expect(logoutUser()).rejects.toThrow();
+    expect(isAuthenticated()).toBe(true);
+
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) });
+    await expect(logoutUser()).rejects.toThrow();
+    expect(isAuthenticated()).toBe(true);
+  });
+
+  test('a session that is already gone counts as signed out', async () => {
+    cache(cached);
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 401, json: async () => ({}) });
+    await logoutUser();
     expect(isAuthenticated()).toBe(false);
   });
 

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"meerkat/httputil"
 	"meerkat/netguard"
 	"net"
 	"net/http"
@@ -89,8 +90,9 @@ func NewClient(baseURL, token string, blockPrivate bool) (*Client, error) {
 		baseURL: u,
 		token:   token,
 		http: &http.Client{
-			Timeout:   requestTimeout,
-			Transport: transport,
+			Timeout:       requestTimeout,
+			Transport:     transport,
+			CheckRedirect: httputil.KeepCredentialsOnRedirect,
 		},
 		limiter: newLimiter(),
 	}, nil
