@@ -1107,15 +1107,29 @@ func (r *contactSyncRun) pairFirstTime(obj *remoteObject, link *models.CardDAVCo
 	}
 
 	if localWins && r.pushEnabled() {
-		remote, _, _, _ := mcarddav.VCardToContact(obj.Card, nil)
-		if keepMissingValues(contact, remote) {
+		remote, photoData, mediaType, photoURL := mcarddav.VCardToContact(obj.Card, nil)
+		changed := keepMissingValues(contact, remote)
+		// The push writes the card from the local contact alone. What the card
+		// has that no column holds (its unmapped properties, the details kept in
+		// VCardExtra.Originals) and its picture would be gone from the server.
+		if extra := mergeVCardExtra(contact.VCardExtra, remote.VCardExtra); extra != contact.VCardExtra {
+			contact.VCardExtra, changed = extra, true
+		}
+		swap := mcarddav.NewPhotoSwap(contact)
+		if !hasPhoto(contact) {
+			swap = r.applyPhoto(contact, photoData, mediaType, photoURL)
+			changed = changed || swap.Replaced()
+		}
+		if changed {
 			contact.RevertStaleEmployment = true
 			// Not Save: the run may have taken minutes, and a contact the user
 			// moved to the trash meanwhile must not come back.
 			if err := models.UpdateLoaded(r.db.Scopes(models.OmitImmichLink), contact); err != nil {
+				swap.Rollback(r.cfg.ProfilePhotoDir, contact)
 				r.recordItemError(err, "Failed to merge remote contact into local one", map[string]string{"path": obj.Path})
 				return
 			}
+			swap.Commit(r.cfg.ProfilePhotoDir)
 			r.invalidateLocalHash(contact.ID)
 		}
 		r.pushContact(contact, link, false)

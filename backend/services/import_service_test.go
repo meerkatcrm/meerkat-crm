@@ -244,11 +244,17 @@ func TestParseCSVReadsLegacyEncodings(t *testing.T) {
 	for _, r := range "First,Last\nJ\u00fcrgen,M\u00fcller\n" {
 		utf16le = append(utf16le, byte(r), byte(r>>8))
 	}
+	utf16be := bytes.Clone(utf16le[2:])
+	for i := 0; i+1 < len(utf16be); i += 2 {
+		utf16be[i], utf16be[i+1] = utf16be[i+1], utf16be[i]
+	}
 	files := map[string][]byte{
-		"windows-1252": []byte("First,Last\nJ\xfcrgen,M\xfcller\n"),
-		"utf-8":        []byte("First,Last\nJ\u00fcrgen,M\u00fcller\n"),
-		"utf-8 bom":    []byte("\ufeffFirst,Last\nJ\u00fcrgen,M\u00fcller\n"),
-		"utf-16le":     utf16le,
+		"utf-16le, no bom": utf16le[2:],
+		"utf-16be, no bom": utf16be,
+		"windows-1252":     []byte("First,Last\nJ\xfcrgen,M\xfcller\n"),
+		"utf-8":            []byte("First,Last\nJ\u00fcrgen,M\u00fcller\n"),
+		"utf-8 bom":        []byte("\ufeffFirst,Last\nJ\u00fcrgen,M\u00fcller\n"),
+		"utf-16le":         utf16le,
 	}
 	for name, data := range files {
 		t.Run(name, func(t *testing.T) {

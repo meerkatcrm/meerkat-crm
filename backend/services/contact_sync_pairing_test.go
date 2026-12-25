@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"meerkat/clock"
 	"meerkat/models"
@@ -149,5 +150,45 @@ func TestContactSyncImpliedDeletionOfAFewStillApplies(t *testing.T) {
 
 		assert.Equal(t, 2, stats.PulledDeleted)
 		assert.Len(t, env.localContacts(t), 4)
+	})
+}
+
+// When the local side is the newer one, its card is pushed. What only the server's
+// card has must be in that card too, the parts no column holds included.
+func TestContactSyncFirstPairingLocalWinsKeepsRemoteOnlyValues(t *testing.T) {
+	runContactSync(t, models.CardDAVDirectionTwoWay, func(t *testing.T, env *contactSyncEnv) {
+		local := models.Contact{
+			UserID: env.user.ID, Firstname: "Frank", Lastname: "Match", Circles: []string{"Friends"},
+			Emails: []models.ContactEmail{{Type: "home", Value: "frank@example.com"}},
+			Phones: []models.ContactPhone{{Type: "cell", Value: "+49 170 1111111"}},
+		}
+		require.NoError(t, env.db.Create(&local).Error)
+		putRemoteCard(t, env, "uid-remote-frank", "FN:Frank Match", "N:Match;Frank;;;",
+			"EMAIL;TYPE=HOME:frank@example.com", "TEL;TYPE=WORK,FAX:+49 30 2222222",
+			"X-CUSTOM-FIELD:kept", "CATEGORIES:Family")
+		env.remote.setRemoteRevision(t, "uid-remote-frank", time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC))
+
+		stats := env.sync(t)
+		assert.Equal(t, 1, stats.PushedUpdated)
+
+		contacts := env.localContacts(t)
+		require.Len(t, contacts, 1)
+		require.Len(t, contacts[0].Phones, 2)
+		assert.Equal(t, "+49 170 1111111", contacts[0].Phones[0].Value, "the newer side's value stays first")
+		assert.Equal(t, []string{"Friends", "Family"}, []string(contacts[0].Circles))
+
+		card, ok := env.remote.card(t, "uid-remote-frank")
+		require.True(t, ok)
+		assert.Equal(t, "kept", card.Value("X-CUSTOM-FIELD"))
+		require.Len(t, card[vcard.FieldTelephone], 2)
+		var faxTypes []string
+		for _, tel := range card[vcard.FieldTelephone] {
+			if tel.Value == "+49 30 2222222" {
+				faxTypes = tel.Params[vcard.ParamType]
+			}
+		}
+		assert.ElementsMatch(t, []string{"WORK", "FAX"}, faxTypes)
+
+		assert.Equal(t, ContactSyncStats{}, env.sync(t))
 	})
 }

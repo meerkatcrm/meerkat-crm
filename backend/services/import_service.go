@@ -48,20 +48,33 @@ type VCFContactData struct {
 // text"); stored as it is, every name with an umlaut or accent would hold bytes
 // that are no text. Text that is not valid UTF-8 is read as Windows-1252, which
 // covers the Western European files this happens with and never fails.
-func csvAsUTF8(data []byte) []byte {
-	if bytes.HasPrefix(data, []byte{0xFF, 0xFE}) || bytes.HasPrefix(data, []byte{0xFE, 0xFF}) {
-		decoder := unicode.UTF16(unicode.LittleEndian, unicode.UseBOM).NewDecoder()
-		if decoded, err := decoder.Bytes(data); err == nil {
-			return decoded
+//
+// UTF-16 is known by its byte order mark or, without one, by the zero byte that
+// every second byte of its first characters is: a header line is plain letters.
+func csvAsUTF8(data []byte) ([]byte, error) {
+	order, isUTF16 := unicode.LittleEndian, bytes.HasPrefix(data, []byte{0xFF, 0xFE}) || bytes.HasPrefix(data, []byte{0xFE, 0xFF})
+	if !isUTF16 && len(data) >= 4 {
+		switch {
+		case data[0] != 0 && data[1] == 0 && data[2] != 0 && data[3] == 0:
+			isUTF16 = true
+		case data[0] == 0 && data[1] != 0 && data[2] == 0 && data[3] != 0:
+			order, isUTF16 = unicode.BigEndian, true
 		}
 	}
+	if isUTF16 {
+		decoded, err := unicode.UTF16(order, unicode.UseBOM).NewDecoder().Bytes(data)
+		if err != nil {
+			return nil, fmt.Errorf("the file looks like UTF-16 text but could not be read as such: %w", err)
+		}
+		return decoded, nil
+	}
 	if utf8.Valid(data) {
-		return data
+		return data, nil
 	}
 	if decoded, err := charmap.Windows1252.NewDecoder().Bytes(data); err == nil {
-		return decoded
+		return decoded, nil
 	}
-	return bytes.ToValidUTF8(data, []byte("\uFFFD"))
+	return bytes.ToValidUTF8(data, []byte("\uFFFD")), nil
 }
 
 func csvSeparator(data []byte) (rune, []byte) {
@@ -97,7 +110,11 @@ func ParseCSV(reader io.Reader) (headers []string, rows [][]string, err error) {
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to read CSV file: %w", err)
 	}
-	separator, data := csvSeparator(csvAsUTF8(data))
+	data, err = csvAsUTF8(data)
+	if err != nil {
+		return nil, nil, err
+	}
+	separator, data := csvSeparator(data)
 	csvReader := csv.NewReader(bytes.NewReader(data))
 	csvReader.Comma = separator
 	csvReader.FieldsPerRecord = -1 // Allow variable number of fields
