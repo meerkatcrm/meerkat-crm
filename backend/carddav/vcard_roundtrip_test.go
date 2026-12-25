@@ -33,6 +33,7 @@ func TestVCardRoundTripKeepsWhatHasNoColumn(t *testing.T) {
 	card := decodeCard(t,
 		"UID:u1", "FN:Ann Lee", "N:Lee;Ann;;;",
 		"item1.EMAIL;TYPE=INTERNET:club@example.com", "item1.X-ABLabel:Club",
+		"item9.X-ABRELATEDNAMES:Jane", "item9.X-ABLabel:Friend",
 		"TEL;TYPE=WORK,FAX:+1 555 1", "TEL;TYPE=CELL,PREF:+1 555 2",
 		"ADR;TYPE=HOME:PO Box 7;Apt 4;Main St 1;Berlin;BE;10115;Germany",
 		"ORG:Acme;Research;Lab 3",
@@ -43,13 +44,15 @@ func TestVCardRoundTripKeepsWhatHasNoColumn(t *testing.T) {
 	// A custom label is read from a decoded card, whose property names are upper case.
 	require.Len(t, contact.Emails, 1)
 	assert.Equal(t, "Club", contact.Emails[0].Type)
-	assert.NotContains(t, strings.ToUpper(contact.VCardExtra), `"X-ABLABEL"`)
+	assert.NotContains(t, contact.VCardExtra, "Club", "the label of a property with a column is its type")
 	assert.Equal(t, "work", contact.Phones[0].Type)
 	assert.Equal(t, "Main St 1 Apt 4", contact.Addresses[0].Street)
 
 	out := encodeCard(t, ContactToVCard(contact, ""))
 	assert.Contains(t, out, "item1.EMAIL;TYPE=INTERNET:club@example.com")
 	assert.Contains(t, out, "item1.X-ABLabel:Club")
+	assert.Contains(t, out, "item9.X-ABRELATEDNAMES:Jane")
+	assert.Contains(t, strings.ToUpper(out), "ITEM9.X-ABLABEL:FRIEND")
 	assert.Contains(t, out, "TEL;TYPE=WORK;TYPE=FAX:+1 555 1")
 	assert.Contains(t, out, "TEL;TYPE=CELL;TYPE=PREF:+1 555 2")
 	assert.Contains(t, out, "ADR;TYPE=HOME:PO Box 7;Apt 4;Main St 1;Berlin;BE;10115;Germany")

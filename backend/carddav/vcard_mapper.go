@@ -1332,12 +1332,28 @@ func extractUnmappedProperties(card vcard.Card) VCardExtra {
 	// A decoded card has the label property in upper case. Legacy rows that stored it
 	// as an unmapped property keep writing it out (ContactToVCard), so that fixing
 	// the name here does not change their cards.
-	mappedFields[strings.ToUpper(fieldABLabel)] = true
+	label := strings.ToUpper(fieldABLabel)
+	mappedFields[label] = true
 	for name, fields := range card {
 		if !mappedFields[name] {
 			for _, field := range fields {
 				extra.Properties[name] = append(extra.Properties[name], *field)
 			}
+		}
+	}
+
+	// A label names the property of its group. Where that is one with a column
+	// (item1.EMAIL), the label became its type; where it is one kept above
+	// (item1.X-ABRELATEDNAMES), the label is kept with it.
+	typed := map[string]bool{}
+	for _, name := range []string{vcard.FieldEmail, vcard.FieldTelephone, vcard.FieldAddress, vcard.FieldURL} {
+		for _, field := range card[name] {
+			typed[field.Group] = true
+		}
+	}
+	for _, field := range card[label] {
+		if !typed[field.Group] {
+			extra.Properties[label] = append(extra.Properties[label], *field)
 		}
 	}
 

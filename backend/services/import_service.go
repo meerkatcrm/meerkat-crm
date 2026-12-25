@@ -38,11 +38,6 @@ type VCFContactData struct {
 	PhotoURL       string // URL to fetch photo from (if not embedded)
 }
 
-// csvSeparator returns the sign that separates the columns of a CSV file, and the file
-// without what precedes its header line. Excel writes semicolons where the comma is the
-// decimal sign (German, French, Italian, Spanish among others) and can write tabs; it
-// names the sign in a first line "sep=;" when asked to. Otherwise it is the candidate
-// that splits the header line, outside quotes, into the most columns.
 // csvAsUTF8 returns the file's text as UTF-8. Spreadsheet programs still save CSV in
 // the system's legacy encoding (Excel's "CSV" on Windows) or as UTF-16 ("Unicode
 // text"); stored as it is, every name with an umlaut or accent would hold bytes
@@ -77,6 +72,11 @@ func csvAsUTF8(data []byte) ([]byte, error) {
 	return bytes.ToValidUTF8(data, []byte("\uFFFD")), nil
 }
 
+// csvSeparator returns the sign that separates the columns of a CSV file, and the file
+// without what precedes its header line. Excel writes semicolons where the comma is the
+// decimal sign (German, French, Italian, Spanish among others) and can write tabs; it
+// names the sign in a first line "sep=;" when asked to. Otherwise it is the candidate
+// that splits the header line, outside quotes, into the most columns.
 func csvSeparator(data []byte) (rune, []byte) {
 	// The reader skips empty lines, so the header is the first line that is not one.
 	data = bytes.TrimLeft(bytes.TrimPrefix(data, []byte("\ufeff")), "\r\n")

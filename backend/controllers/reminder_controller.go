@@ -390,10 +390,15 @@ func completeReminder(ctx context.Context, in *completeReminderInput) (*out[Remi
 	}
 
 	if reminder.Recurrence == "once" {
-		recordCompletion()
-		if err := r.db.Delete(&reminder).Error; err != nil {
-			return nil, apperrors.ErrDatabase("Failed to delete 'once' reminder").WithError(err)
+		result := r.db.Delete(&reminder)
+		if result.Error != nil {
+			return nil, apperrors.ErrDatabase("Failed to delete 'once' reminder").WithError(result.Error)
 		}
+		// Gone already: deleted, or completed by another request, since it was loaded.
+		if result.RowsAffected == 0 {
+			return nil, apperrors.ErrNotFound("Reminder")
+		}
+		recordCompletion()
 		log.Info().Uint("reminder_id", reminder.ID).Str("action", action).Msg("Deleted 'once' reminder")
 		return respond(ReminderCompleted{Message: "Reminder " + action + " and deleted"}), nil
 	}
