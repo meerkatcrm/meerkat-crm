@@ -69,32 +69,38 @@ func TestCheckImageDimensions(t *testing.T) {
 }
 
 // Real HEIC files pass the size check: stills, grayscale and a sequence. The
-// samples are the decoder library's own. What the check refuses as unreadable, the
-// decoder does not read either, so refusing it loses no upload that worked.
+// samples are the decoder library's own. Under the brand "mif1", which the library
+// does not register, the check refuses only what the decoder does not read either
+// (which of the two depends on how the library is built), so it loses no upload
+// that works.
 func TestCheckImageDimensionsReadsHEIC(t *testing.T) {
 	out, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/gen2brain/heic").Output()
 	if err != nil {
 		t.Skipf("cannot locate the heic module: %v", err)
 	}
 	dir := filepath.Join(strings.TrimSpace(string(out)), "testdata")
-	for _, name := range []string{"test8.heic", "gray.heic", "anim.heic"} {
-		data, err := os.ReadFile(filepath.Join(dir, name))
-		if err != nil {
-			t.Skipf("no sample %s: %v", name, err)
-		}
-		if err := CheckImageDimensions(bytes.NewReader(data)); err != nil {
-			t.Errorf("%s: %v", name, err)
-		}
-		// The same file under a brand the library does not register.
-		mif1 := bytes.Clone(data)
-		copy(mif1[8:12], "mif1")
-		if CheckImageDimensions(bytes.NewReader(mif1)) == nil {
-			continue
-		}
-		// The sequence is the case the check exists for: the decoder would take
-		// it and decode every frame, of a size nothing has looked at.
-		if _, err := heic.Decode(bytes.NewReader(mif1)); err == nil && name != "anim.heic" {
-			t.Errorf("%s with brand mif1 is refused by the check but decodes", name)
+	// The library decodes with a system libheif where there is one and with its
+	// built-in decoder otherwise (the release image); the two differ on mif1.
+	for _, wasm := range []bool{false, true} {
+		heic.ForceWasmMode = wasm
+		for _, name := range []string{"test8.heic", "gray.heic", "anim.heic"} {
+			data, err := os.ReadFile(filepath.Join(dir, name))
+			if err != nil {
+				t.Skipf("no sample %s: %v", name, err)
+			}
+			if err := CheckImageDimensions(bytes.NewReader(data)); err != nil {
+				t.Errorf("%s: %v", name, err)
+			}
+			// The same file under a brand the library does not register.
+			mif1 := bytes.Clone(data)
+			copy(mif1[8:12], "mif1")
+			if CheckImageDimensions(bytes.NewReader(mif1)) == nil {
+				continue
+			}
+			if _, err := heic.Decode(bytes.NewReader(mif1)); err == nil {
+				t.Errorf("%s with brand mif1 is refused by the check but decodes", name)
+			}
 		}
 	}
+	heic.ForceWasmMode = false
 }

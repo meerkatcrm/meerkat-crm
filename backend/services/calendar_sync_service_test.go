@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"github.com/emersion/go-ical"
+	"github.com/teambition/rrule-go"
 	"io"
 	"meerkat/clock"
 	"meerkat/config"
@@ -795,4 +796,30 @@ func TestExtractEventsBoundsARuleThatRepeatsEverySecond(t *testing.T) {
 	// Begun long before the window, the rule is given up on instead of walked for minutes.
 	assert.Empty(t, extractEvents(feed("20200101T000000Z"), from, to))
 	assert.Less(t, time.Since(begin), 5*time.Second)
+}
+
+// Many such events share one allowance for the feed, instead of each walking to
+// its own limit.
+func TestExtractEventsBoundsTheWalkOfAWholeFeed(t *testing.T) {
+	var feed strings.Builder
+	feed.WriteString("BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Test//EN\n")
+	for i := range 200 {
+		fmt.Fprintf(&feed, "BEGIN:VEVENT\nUID:flood-%d\nSUMMARY:Flood\nDTSTART:20200101T000000Z\nRRULE:FREQ=SECONDLY\nEND:VEVENT\n", i)
+	}
+	feed.WriteString("END:VCALENDAR\n")
+	cal, err := ical.NewDecoder(strings.NewReader(feed.String())).Decode()
+	require.NoError(t, err)
+
+	steps := maxRecurrenceStepsPerFeed
+	set := func() *rrule.Set {
+		s, err := cal.Events()[0].RecurrenceSet(time.UTC)
+		require.NoError(t, err)
+		return s
+	}
+	from, to := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 10, 31, 0, 0, 0, 0, time.UTC)
+	for range 200 {
+		occurrencesBetween(set(), from, to, &steps)
+	}
+	assert.Zero(t, steps, "200 events may not walk 200 times the limit of one")
+	assert.Empty(t, extractEvents(cal, from, to))
 }

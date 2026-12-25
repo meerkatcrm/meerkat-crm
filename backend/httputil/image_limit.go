@@ -1,6 +1,7 @@
 package httputil
 
 import (
+	"bytes"
 	"errors"
 	"image"
 	"io"
@@ -12,7 +13,7 @@ import (
 	_ "image/jpeg"
 	_ "image/png"
 
-	_ "github.com/gen2brain/heic"
+	"github.com/gen2brain/heic"
 	_ "golang.org/x/image/webp"
 )
 
@@ -32,8 +33,20 @@ var (
 // more than MaxImagePixels, and one whose header it cannot read: a decoder can
 // accept more than its header reader does (a HEIC image sequence, of which every
 // frame is then decoded), so an unknown size is not a small one.
+//
+// A HEIF file is read by its own header reader when the registry does not know
+// its brand: the decoder registers "heic" and its variants but not "mif1", which
+// some cameras and converters write for an ordinary still, and which the decoder
+// itself reads on the builds that ship (it does not with a system libheif).
 func CheckImageDimensions(r io.Reader) error {
-	cfg, _, err := image.DecodeConfig(r)
+	data, err := io.ReadAll(r)
+	if err != nil {
+		return ErrImageUnreadable
+	}
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil && len(data) >= 12 && string(data[4:8]) == "ftyp" {
+		cfg, err = heic.DecodeConfig(bytes.NewReader(data))
+	}
 	if err != nil {
 		return ErrImageUnreadable
 	}

@@ -50,8 +50,10 @@ const (
 	maxOccurrencesPerEvent   = 100
 	// maxRecurrenceSteps is how many occurrences of one rule are looked at to reach
 	// the sync window: an hourly rule gets there from eleven years back.
-	maxRecurrenceSteps     = 100_000
-	calendarRequestTimeout = 60 * time.Second
+	maxRecurrenceSteps = 100_000
+	// maxRecurrenceStepsPerFeed is the same for all events of one calendar together.
+	maxRecurrenceStepsPerFeed = 1_000_000
+	calendarRequestTimeout    = 60 * time.Second
 )
 
 // CalendarSyncStats summarizes one sync run of a subscription.
@@ -417,6 +419,7 @@ func isCalendarSentinel(err error) bool {
 // Events that cannot be interpreted (missing/broken DTSTART) are skipped
 // instead of failing the whole sync; an empty calendar simply yields no events.
 func extractEvents(cal *ical.Calendar, windowStart, windowEnd time.Time) []calendarEvent {
+	recurrenceSteps := maxRecurrenceStepsPerFeed
 	// Collect overridden occurrences per UID first, so the master expansion
 	// below skips them (also for cancelled overrides, which delete a single
 	// occurrence).
@@ -513,7 +516,7 @@ func extractEvents(cal *ical.Calendar, windowStart, windowEnd time.Time) []calen
 			continue
 		}
 
-		occurrences, reached := occurrencesBetween(recurrence, windowStart, windowEnd)
+		occurrences, reached := occurrencesBetween(recurrence, windowStart, windowEnd, &recurrenceSteps)
 		if !reached {
 			logger.Warn().Str("uid", uid).Int("steps", maxRecurrenceSteps).
 				Msg("Recurring event repeats too often to reach the sync window from its start, importing none of it")
@@ -537,9 +540,14 @@ func extractEvents(cal *ical.Calendar, windowStart, windowEnd time.Time) []calen
 // for one event. The walk itself is bounded too, for such a rule that began long
 // before the window: reached is false when the walk was given up before it got
 // to the window.
-func occurrencesBetween(recurrence *rrule.Set, start, end time.Time) (occurrences []time.Time, reached bool) {
+//
+// steps is what is left of the walk allowed for the whole calendar: a feed can
+// hold thousands of such events, and each one walked to its own limit would keep a
+// processor busy for minutes.
+func occurrencesBetween(recurrence *rrule.Set, start, end time.Time, steps *int) (occurrences []time.Time, reached bool) {
 	next := recurrence.Iterator()
-	for range maxRecurrenceSteps {
+	for range min(maxRecurrenceSteps, *steps) {
+		*steps--
 		occurrence, ok := next()
 		if !ok || occurrence.After(end) {
 			return occurrences, true
