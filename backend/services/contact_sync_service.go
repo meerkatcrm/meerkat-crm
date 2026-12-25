@@ -1165,7 +1165,14 @@ func keepMissingValues(dst, src *models.Contact) bool {
 			*d, added = s, true
 		}
 	}
+	// The parts of a name beyond first and last: a card always has an N, so one
+	// without a middle name would otherwise blank the contact's.
+	scalar(&dst.Prefix, src.Prefix)
+	scalar(&dst.MiddleName, src.MiddleName)
+	scalar(&dst.Suffix, src.Suffix)
 	scalar(&dst.Nickname, src.Nickname)
+	scalar(&dst.Gender, src.Gender)
+	scalar(&dst.Pronouns, src.Pronouns)
 	scalar(&dst.Birthday, src.Birthday)
 	// A job is one value: half of one side's and half of the other's is neither.
 	if dst.Organization == "" && dst.Department == "" && dst.JobTitle == "" && dst.Role == "" {
@@ -1179,6 +1186,10 @@ func keepMissingValues(dst, src *models.Contact) bool {
 			dst.Note = src.Note
 		} else {
 			dst.Note = d + "\n\n" + s
+		}
+		// The limit of the column's validation, as for a note read from a card.
+		if r := []rune(dst.Note); len(r) > models.MaxNoteLength {
+			dst.Note = strings.TrimSpace(string(r[:models.MaxNoteLength]))
 		}
 		added = true
 	}

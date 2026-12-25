@@ -781,7 +781,9 @@ type seriesIndex struct {
 	subscriptionID uint
 	// reach is, per series, how far an occurrence may have moved and still be
 	// taken for the same one: half the shortest distance between two occurrences
-	// in the feed, so that it is never nearer to a neighbour's old time.
+	// in the feed, so that it is never nearer to a neighbour's old time. A series
+	// moved further than that (a weekly one from Monday to Friday) is not
+	// recognized: its occurrences are imported as new activities next to the old.
 	reach map[string]time.Duration
 	// gone holds, per series, the links whose occurrence the feed no longer has.
 	// Loaded on first use; a link is removed once it was handed out.
