@@ -596,6 +596,7 @@
     "contacts": "Contacts",
     "notes": "Notes",
     "activities": "Activities",
+    "gifts": "Gifts",
     "searching": "Searching…",
     "noResults": "No results for “{{query}}”",
     "showAll": "Show all results for “{{query}}”",
@@ -730,7 +731,7 @@
     },
     "export": {
       "title": "Export Data",
-      "description": "Download all your data as a CSV file. This includes contacts, activities, notes, reminders, and relationships. Photos are not included.",
+      "description": "Download all your data as a CSV file. This includes contacts, relationships, activities, notes, life events, employment history, gifts and reminders. Photos are not included.",
       "downloadButton": "Download CSV",
       "exporting": "Exporting...",
       "success": "Your data has been exported successfully.",
@@ -762,6 +763,8 @@
         "activities": "Activities",
         "notes": "Notes",
         "life_events": "Life events",
+        "employment_history": "Employment history",
+        "gifts": "Gifts",
         "reminders": "Reminders"
       },
       "existingHint": "\"Already there\" means a matching contact or entry exists in your account; it is left unchanged. Profile photos and images are not part of the export.",
@@ -1062,6 +1065,9 @@
         "employment_history.created": "Employment History Created",
         "employment_history.updated": "Employment History Updated",
         "employment_history.deleted": "Employment History Deleted",
+        "gift.created": "Gift Created",
+        "gift.updated": "Gift Updated",
+        "gift.deleted": "Gift Deleted",
         "reminder.triggered": "Reminder Triggered",
         "birthday.occurred": "Birthday"
       },

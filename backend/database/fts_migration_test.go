@@ -92,7 +92,7 @@ func TestSearchIndexTriggersSurviveAllMigrations(t *testing.T) {
 	if err := newMigrator(t, db).Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
 		t.Fatal(err)
 	}
-	for _, table := range []string{"contacts", "notes", "activities"} {
+	for _, table := range []string{"contacts", "notes", "activities", "gifts"} {
 		for _, suffix := range []string{"ai", "au", "ad"} {
 			name := table + "_fts_" + suffix
 			var n int
@@ -153,4 +153,44 @@ func TestMigration49_IndexesEveryTextFieldOfAContact(t *testing.T) {
 	var n int
 	require.NoError(t, db.QueryRow("SELECT count(*) FROM sqlite_master WHERE name = 'contacts_search'").Scan(&n))
 	assert.Zero(t, n)
+}
+
+func TestMigration59_IndexesGifts(t *testing.T) {
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "test.db"))
+	require.NoError(t, err)
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	m := newMigrator(t, db)
+	require.NoError(t, m.Migrate(58))
+	exec := func(q string) {
+		t.Helper()
+		_, err := db.Exec(q)
+		require.NoError(t, err, q)
+	}
+	exec("INSERT INTO users (id, username, email, password) VALUES (1, 'u', 'u@example.com', 'x')")
+	exec("INSERT INTO gifts (id, user_id, title, description) VALUES (1, 1, 'Théière', 'From the Zürich shop')")
+
+	// Up: existing rows are indexed
+	require.NoError(t, m.Migrate(59))
+	for _, match := range []string{"theiere", "zur*"} {
+		assert.Equal(t, 1, ftsCount(t, db, "gifts_fts", match), match)
+	}
+
+	// Triggers: insert, update (only indexed columns matter), delete
+	exec("INSERT INTO gifts (id, user_id, title) VALUES (2, 1, 'Socks')")
+	assert.Equal(t, 1, ftsCount(t, db, "gifts_fts", "socks"))
+	exec("UPDATE gifts SET title = 'Scarf' WHERE id = 2")
+	assert.Equal(t, 0, ftsCount(t, db, "gifts_fts", "socks"))
+	exec("UPDATE gifts SET status = 'given' WHERE id = 2")
+	assert.Equal(t, 1, ftsCount(t, db, "gifts_fts", "scarf"), "an unrelated update keeps the row indexed")
+	exec("DELETE FROM gifts WHERE id = 2")
+	assert.Equal(t, 0, ftsCount(t, db, "gifts_fts", "scarf"))
+
+	// Down: table and triggers go, the data stays
+	require.NoError(t, m.Migrate(58))
+	var n int
+	require.NoError(t, db.QueryRow("SELECT count(*) FROM sqlite_master WHERE name LIKE 'gifts\\_fts%' ESCAPE '\\'").Scan(&n))
+	assert.Zero(t, n, "search objects left after down")
+	require.NoError(t, db.QueryRow("SELECT count(*) FROM gifts").Scan(&n))
+	assert.Equal(t, 1, n)
 }

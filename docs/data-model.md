@@ -27,7 +27,7 @@ Activities appear on each linked contact's detail page in the **Timeline** tab, 
 
 The global **Activities** page lists every activity across all contacts and offers searching and a date range filter; an activity over several days is found by any of its days.
 
-The **search box in the header** looks through contacts (every text of a contact: names, e-mail addresses, phone numbers, organization and job, addresses, websites, messenger handles, circles, the text fields, the note and your custom fields), the notes of all contacts and the journal, and activities (title, description, location) at once. It suggests the best matches while you type, with the matching text marked and, for a contact, the field it was found in; Enter opens a page with all results, group by group. A contact opens its page, a note the contact it belongs to, and a journal note or an activity its list, filtered by what you typed. Contacts in the trash and their notes are not found.
+The **search box in the header** looks through contacts (every text of a contact: names, e-mail addresses, phone numbers, organization and job, addresses, websites, messenger handles, circles, the text fields, the note and your custom fields), the notes of all contacts and the journal, activities (title, description, location) and gifts (title, notes) at once. It suggests the best matches while you type, with the matching text marked and, for a contact, the field it was found in; Enter opens a page with all results, group by group. A contact opens its page, a note the contact it belongs to, a journal note or an activity its list, filtered by what you typed, and a gift the first of its contacts. Contacts in the trash, their notes and the gifts that are for no one else are not found.
 
 The search box of the contact list and the contact pickers look at names, e-mail addresses and phone numbers only.
 
@@ -63,7 +63,7 @@ Each contact has a **Gifts** tab on its detail page. A gift is one of three thin
 
 A gift can belong to several contacts, like an activity: a present for a couple shows on both of their pages, and each names the other. It needs at least one contact. **Mark as given** turns an idea into a given gift, dated the day it was planned for if that day has come, otherwise today.
 
-Merging contacts moves the source's gifts to the target. A contact in the trash keeps its gifts and gets them back on restore; deleting it for good also deletes the gifts that were for no one else. Gifts are not part of the data export.
+Merging contacts moves the source's gifts to the target. A contact in the trash keeps its gifts and gets them back on restore; deleting it for good also deletes the gifts that were for no one else. Gifts are part of the data export, are found by the search box in the header, and send `gift.created`, `gift.updated` and `gift.deleted` webhooks.
 
 If you do not use gifts, switch the tab off under **Settings → Contacts → Contact Fields → Tabs**.
 

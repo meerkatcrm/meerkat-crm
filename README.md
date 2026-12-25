@@ -39,7 +39,7 @@ You can find the detailed documentation here: [docs.meerkat-crm.com](https://doc
     - notes assigned to individual contacts
     - activities with one or multiple contacts
     - general notes (for e.g. journaling)
-    - search across contacts, notes and activities from one search field
+    - search across contacts, notes, activities and gifts from one search field
 - Reminders
     - Keep in touch through reminders and get e-mail notifications (via SMTP or resend)
     - See upcoming birthdays

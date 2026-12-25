@@ -323,12 +323,14 @@ func TestGlobalSearchLeavesOutOtherUsersAndTheTrash(t *testing.T) {
 		{UserID: u.ID, Date: time.Now(), ContactID: &trashed.ID, Content: "tea in the trash"},
 	}).Error)
 	require.NoError(t, db.Create(&models.Activity{UserID: other.ID, Date: time.Now(), Title: "Tea party"}).Error)
+	require.NoError(t, db.Create(&models.Gift{UserID: other.ID, Title: "Tea set", Contacts: []models.Contact{theirs}}).Error)
+	require.NoError(t, db.Create(&models.Gift{UserID: u.ID, Title: "Tea cosy 茶", Contacts: []models.Contact{trashed}}).Error)
 	require.NoError(t, db.Delete(&trashed).Error)
 
 	// The index, and the substring search that digits and unspaced scripts use
 	for _, term := range []string{"tea", "茶"} {
 		out := getJSON(t, r, "/search", url.Values{"q": {term}})
-		for _, group := range []string{"contacts", "notes", "activities"} {
+		for _, group := range []string{"contacts", "notes", "activities", "gifts"} {
 			assert.EqualValues(t, 0, out[group].(map[string]any)["total"], term+" "+group)
 			assert.Empty(t, searchItems(out, group), term+" "+group)
 		}
@@ -381,4 +383,40 @@ func TestGlobalSearchFindsAContactByAnyOfItsText(t *testing.T) {
 	for _, term := range []string{"wolfe", "zurich", "山田"} {
 		assert.Empty(t, contactField(getJSON(t, r, "/contacts", url.Values{"search": {term}}), "firstname"), term)
 	}
+}
+
+func TestGlobalSearchFindsGifts(t *testing.T) {
+	db, r, u := searchRouter(t)
+	zoe := models.Contact{UserID: u.ID, Firstname: "Zoë", Lastname: "Müller"}
+	ben := models.Contact{UserID: u.ID, Firstname: "Ben"}
+	require.NoError(t, db.Create(&zoe).Error)
+	require.NoError(t, db.Create(&ben).Error)
+	require.NoError(t, db.Create(&[]models.Gift{
+		{UserID: u.ID, Title: "Théière", Status: models.GiftGiven, Date: "2025-12", Contacts: []models.Contact{zoe, ben}},
+		{UserID: u.ID, Title: "Voucher", Description: "For the theiere shop 茶器", Status: models.GiftIdea, Contacts: []models.Contact{ben}},
+		{UserID: u.ID, Title: "Socks", Status: models.GiftReceived, Contacts: []models.Contact{zoe}},
+	}).Error)
+
+	out := getJSON(t, r, "/search", url.Values{"q": {"theiere"}})
+	gifts := searchItems(out, "gifts")
+	require.Len(t, gifts, 2)
+	assert.EqualValues(t, 2, out["gifts"].(map[string]any)["total"])
+	assert.Equal(t, "[Théière]", markedText(gifts[0]["title"]), "the dated gift comes first")
+	assert.Equal(t, []any{"given", "2025-12"}, []any{gifts[0]["status"], gifts[0]["date"]})
+	assert.Len(t, gifts[0]["contacts"], 2)
+	assert.Equal(t, "Voucher", markedText(gifts[1]["title"]))
+	assert.Equal(t, "For the [theiere] shop 茶器", markedText(gifts[1]["snippet"]))
+	assert.Equal(t, []any{map[string]any{"id": float64(ben.ID), "name": "Ben"}}, gifts[1]["contacts"])
+
+	// The substring search, and one group alone
+	out = getJSON(t, r, "/search", url.Values{"q": {"茶器"}, "type": {"gifts"}})
+	require.Len(t, searchItems(out, "gifts"), 1)
+	assert.NotContains(t, out, "contacts")
+
+	// With one of its contacts in the trash the gift is still found, without that contact
+	require.NoError(t, db.Delete(&zoe).Error)
+	gifts = searchItems(getJSON(t, r, "/search", url.Values{"q": {"théi"}}), "gifts")
+	require.Len(t, gifts, 2)
+	assert.Equal(t, []any{map[string]any{"id": float64(ben.ID), "name": "Ben"}}, gifts[0]["contacts"])
+	assert.Empty(t, searchItems(getJSON(t, r, "/search", url.Values{"q": {"socks"}}), "gifts"), "a gift of a contact in the trash alone")
 }

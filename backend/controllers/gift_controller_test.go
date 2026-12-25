@@ -7,8 +7,10 @@ import (
 	"meerkat/services"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )
@@ -177,4 +179,46 @@ func TestGiftsTabCanBeHidden(t *testing.T) {
 	w := doJSON(t, router, http.MethodPatch, "/users/hidden-contact-tabs", map[string]any{"tabs": []string{"gifts"}})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	require.JSONEq(t, `{"hidden_contact_tabs":["gifts"]}`, w.Body.String())
+}
+
+func TestGiftChangesAreSentToWebhooks(t *testing.T) {
+	db, router, user := giftRouter(t)
+	anna := newTestContact(t, db, user.ID, "Anna")
+	hook := models.Webhook{
+		UserID: user.ID, Name: "Gifts", URL: "http://127.0.0.1:1/hook", Secret: "s", IsActive: true,
+		Events: []string{"gift.created", "gift.updated", "gift.deleted"},
+	}
+	require.NoError(t, db.Create(&hook).Error)
+	// The newest delivery of the hook, once there are n of them
+	sent := func(n int) models.WebhookDelivery {
+		t.Helper()
+		var deliveries []models.WebhookDelivery
+		require.Eventually(t, func() bool {
+			return db.Where("webhook_id = ?", hook.ID).Order("id").Find(&deliveries).Error == nil && len(deliveries) == n
+		}, 5*time.Second, 10*time.Millisecond)
+		return deliveries[n-1]
+	}
+
+	body := map[string]any{"title": "Board game", "status": "idea", "contact_ids": []uint{anna.ID}}
+	w := doJSON(t, router, http.MethodPost, "/gifts", body)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var gift Gift
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &gift))
+	created := sent(1)
+	assert.Equal(t, "gift.created", created.EventType)
+	assert.Contains(t, created.Payload, `"title":"Board game"`)
+	assert.Contains(t, created.Payload, `"firstname":"Anna"`)
+
+	body["status"] = "given"
+	w = doJSON(t, router, http.MethodPut, fmt.Sprintf("/gifts/%d", gift.ID), body)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	updated := sent(2)
+	assert.Equal(t, "gift.updated", updated.EventType)
+	assert.Contains(t, updated.Payload, `"status":"given"`)
+
+	w = doRequest(router, http.MethodDelete, fmt.Sprintf("/gifts/%d", gift.ID), nil, "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	deleted := sent(3)
+	assert.Equal(t, "gift.deleted", deleted.EventType)
+	assert.Contains(t, deleted.Payload, fmt.Sprintf(`"data":{"id":%d}`, gift.ID))
 }

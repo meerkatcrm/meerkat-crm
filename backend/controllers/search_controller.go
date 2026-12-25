@@ -19,17 +19,17 @@ import (
 func RegisterSearchOperations(a huma.API) {
 	api.Register(a, huma.Operation{
 		OperationID: "search", Method: http.MethodGet, Path: "/search",
-		Summary: "Search contacts, notes and activities at once", Tags: []string{"search"},
-		Description: "Without type the answer has the three groups, each with its total and one page of results. " +
+		Summary: "Search contacts, notes, activities and gifts at once", Tags: []string{"search"},
+		Description: "Without type the answer has the four groups, each with its total and one page of results. " +
 			"With type only that group is answered. Contacts are found by any of their text (names, e-mail addresses, phone numbers, organization, addresses, websites, messenger handles, circles, custom fields and so on), best match first; " +
-			"notes and activities by their text, newest first. Contacts in the trash and their notes are never found. " +
+			"notes, activities and gifts by their text, newest first. Contacts in the trash, their notes and the gifts that are for no one else are never found. " +
 			"The matched text comes as segments, never as HTML.",
 	}, search)
 }
 
 type searchInput struct {
 	Q    string `query:"q" required:"true" doc:"What to search for; the first 200 characters count. Each word matches the start of a word; case and accents are ignored. Digits-only text, and scripts written without spaces (Chinese, Japanese, Korean, Thai, Lao, Khmer, Myanmar, Tibetan), match anywhere"`
-	Type string `query:"type" enum:"contacts,notes,activities," doc:"Only this group"`
+	Type string `query:"type" enum:"contacts,notes,activities,gifts," doc:"Only this group"`
 	// Strings, so a value that does not parse falls back to its default instead of failing.
 	Page  string `query:"page" doc:"Page number, from 1 (default 1)"`
 	Limit string `query:"limit" doc:"Results per group, 1 to 100 (default 25)"`
@@ -61,6 +61,21 @@ type SearchActivity struct {
 	Contacts []string        `json:"contacts" doc:"The names of the contacts that took part"`
 }
 
+type SearchGift struct {
+	ID       uint                `json:"id"`
+	Title    []SearchSegment     `json:"title"`
+	Status   string              `json:"status" enum:"idea,given,received"`
+	Date     string              `json:"date" doc:"YYYY, YYYY-MM or YYYY-MM-DD; empty when not known"`
+	Snippet  []SearchSegment     `json:"snippet" doc:"The description around the first match"`
+	Contacts []SearchGiftContact `json:"contacts" nullable:"false" doc:"The contacts the gift is for or from, those in the trash left out"`
+}
+
+// SearchGiftContact is a contact of a found gift: a gift is opened on a contact's page.
+type SearchGiftContact struct {
+	ID   uint   `json:"id"`
+	Name string `json:"name"`
+}
+
 type SearchGroup[T any] struct {
 	Total int64 `json:"total"`
 	Items []T   `json:"items"`
@@ -71,6 +86,7 @@ type SearchResults struct {
 	Contacts   *SearchGroup[SearchContact]  `json:"contacts,omitempty"`
 	Notes      *SearchGroup[SearchNote]     `json:"notes,omitempty"`
 	Activities *SearchGroup[SearchActivity] `json:"activities,omitempty"`
+	Gifts      *SearchGroup[SearchGift]     `json:"gifts,omitempty"`
 }
 
 // searcher is one search: who asks, for what, and which page of each group.
@@ -102,6 +118,9 @@ func search(ctx context.Context, in *searchInput) (*out[SearchResults], error) {
 	}
 	if err == nil && want("activities") {
 		res.Activities, err = s.activities()
+	}
+	if err == nil && want("gifts") {
+		res.Gifts, err = s.gifts()
 	}
 	if err != nil {
 		return nil, apperrors.ErrDatabase("Search failed").WithError(err)
@@ -202,6 +221,39 @@ func (s searcher) activities() (*SearchGroup[SearchActivity], error) {
 				hit.Snippet = segs
 				break
 			}
+		}
+		group.Items[i] = hit
+	}
+	return group, nil
+}
+
+// Gifts are found by their own text, like activities. A gift is only reached through a
+// contact, so one whose contacts are all in the trash is not found.
+func (s searcher) gifts() (*SearchGroup[SearchGift], error) {
+	query := s.db.Model(&models.Gift{}).Where(
+		"gifts.user_id = ? AND gifts.id IN (SELECT gc.gift_id FROM gift_contacts gc JOIN contacts c ON c.id = gc.contact_id WHERE c.user_id = ? AND c.deleted_at IS NULL)",
+		s.userID, s.userID)
+	if s.match != "" {
+		query = query.Where("gifts.id IN (SELECT rowid FROM gifts_fts WHERE gifts_fts MATCH ?)", s.match)
+	} else {
+		query = query.Where(likeAny("LOWER(gifts.title)", "LOWER(gifts.description)"), searchArg(strings.ToLower(s.term)))
+	}
+	total, page, err := s.counted(query)
+	if err != nil {
+		return nil, err
+	}
+	var gifts []models.Gift
+	if err := page.Preload("Contacts", participantNames(s.userID)).Order("gifts.date DESC, gifts.id DESC").Find(&gifts).Error; err != nil {
+		return nil, err
+	}
+	group := &SearchGroup[SearchGift]{Total: total, Items: make([]SearchGift, len(gifts))}
+	for i, g := range gifts {
+		hit := SearchGift{ID: g.ID, Title: s.mark(g.Title), Status: g.Status, Date: g.Date, Contacts: make([]SearchGiftContact, len(g.Contacts))}
+		for j, c := range g.Contacts {
+			hit.Contacts[j] = SearchGiftContact{ID: c.ID, Name: contactName(c)}
+		}
+		if segs := s.excerpt(g.Description); hasMatch(segs) {
+			hit.Snippet = segs
 		}
 		group.Items[i] = hit
 	}

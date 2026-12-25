@@ -136,6 +136,8 @@ A gift has a `title`, a `status` (`idea`, `given` or `received`), at least one c
 
 `PUT /gifts/:id` replaces the contacts, except that a contact in the trash keeps its link: it can be neither chosen nor removed until it is restored.
 
+Webhook events: `gift.created`, `gift.updated` (both with the gift as the API returns it) and `gift.deleted` (with its `id`). Gifts deleted along with a contact that is deleted for good send no event.
+
 ### Life Events
 
 | Method | Path | Description |
@@ -205,7 +207,7 @@ Creating a contact with these fields, `PUT /contacts/:id`, importing, or a CardD
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/search?q=` | Search contacts, notes and activities at once. The answer has a group per kind (`contacts`, `notes`, `activities`), each with its `total` and one page of `items`; `type` answers one group only, `page` and `limit` (default 25, at most 100) page through it. `q` matches as `search` on `/contacts` does. Contacts match by any of their text (names, e-mail addresses, phone numbers, organization, job title, department, role, middle name, addresses, websites, messenger handles, circles, the text fields, the note, custom field values), best match first and archived ones last; `detail` is the text that matched when the name did not, `detail_field` the field it is from and `detail_name` the name of a custom field; notes (of every contact, and unassigned) and activities match by their text, newest first. Contacts in the trash and their notes are not found. Matched text comes as segments (`{"text": "Zoë", "match": true}`), never as HTML: `name` and `detail` of a contact, `snippet` of a note, `title` and `snippet` of an activity |
+| `GET` | `/search?q=` | Search contacts, notes, activities and gifts at once. The answer has a group per kind (`contacts`, `notes`, `activities`, `gifts`), each with its `total` and one page of `items`; `type` answers one group only, `page` and `limit` (default 25, at most 100) page through it. `q` matches as `search` on `/contacts` does. Contacts match by any of their text (names, e-mail addresses, phone numbers, organization, job title, department, role, middle name, addresses, websites, messenger handles, circles, the text fields, the note, custom field values), best match first and archived ones last; `detail` is the text that matched when the name did not, `detail_field` the field it is from and `detail_name` the name of a custom field; notes (of every contact, and unassigned) and activities match by their text, newest first. Contacts in the trash and their notes are not found. Matched text comes as segments (`{"text": "Zoë", "match": true}`), never as HTML: `name` and `detail` of a contact, `snippet` of a note, `title` and `snippet` of an activity or a gift. Gifts match by title and description, newest first, and come with their `status`, `date` and `contacts` (`id` and `name`); a gift whose contacts are all in the trash is not found |
 
 ### Activities
 
@@ -244,13 +246,13 @@ Creating a contact with these fields, `PUT /contacts/:id`, importing, or a CardD
 | `POST` | `/contacts/import/vcf/confirm` | Execute the VCF import. Same result as `/contacts/import/confirm`, including `skipped_rows` |
 | `POST` | `/import` | Import a file from `GET /export` into the current account (multipart field `file`). Add `?dry_run=true` to get the result without saving anything |
 
-`POST /import` returns, for `contacts`, `relationships`, `activities`, `notes` and `reminders`, how many records were `created`, how many were `existing` (already in the account and left unchanged) and how many were `skipped`. It also returns `custom_fields_added`, `warnings` (at most 50) and `more_warnings` (how many more there were). Contacts are matched to existing ones by email, name or phone, as in the CSV import; importing the same file twice adds nothing. A file that is not a data export, or a `dry_run` value other than `true`, `false`, `1`, `0`, `t` or `f` (as written or in capitals), is rejected with `400`.
+`POST /import` returns, for `contacts`, `relationships`, `activities`, `notes`, `life_events`, `employment_history`, `gifts` and `reminders`, how many records were `created`, how many were `existing` (already in the account and left unchanged) and how many were `skipped`. It also returns `custom_fields_added`, `warnings` (at most 50) and `more_warnings` (how many more there were). Contacts are matched to existing ones by email, name or phone, as in the CSV import; importing the same file twice adds nothing. A file that is not a data export, or a `dry_run` value other than `true`, `false`, `1`, `0`, `t` or `f` (as written or in capitals), is rejected with `400`.
 
 ### Export
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/export` | Download all data as CSV, in sections (`=== CONTACTS ===`, `=== RELATIONSHIPS ===`, `=== ACTIVITIES ===`, `=== NOTES ===`, `=== REMINDERS ===`) that `POST /import` reads back |
+| `GET` | `/export` | Download all data as CSV, in sections (`=== CONTACTS ===`, `=== RELATIONSHIPS ===`, `=== ACTIVITIES ===`, `=== NOTES ===`, `=== LIFE EVENTS ===`, `=== EMPLOYMENT HISTORY ===`, `=== GIFTS ===`, `=== REMINDERS ===`) that `POST /import` reads back |
 | `GET` | `/export/vcf` | Download all contacts as VCF (includes photos) |
 | `GET` | `/contacts/:id/vcf` | Download one contact as VCF, named after the contact |
 

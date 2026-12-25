@@ -596,6 +596,7 @@
     "contacts": "Contatti",
     "notes": "Note",
     "activities": "Attività",
+    "gifts": "Regali",
     "searching": "Ricerca in corso…",
     "noResults": "Nessun risultato per “{{query}}”",
     "showAll": "Mostra tutti i risultati per “{{query}}”",
@@ -730,7 +731,7 @@
     },
     "export": {
       "title": "Esporta Dati",
-      "description": "Scarica tutti i tuoi dati come file CSV. Include contatti, attività, note, promemoria e rapporti. Le foto non sono incluse.",
+      "description": "Scarica tutti i tuoi dati come file CSV. Include contatti, rapporti, attività, note, eventi della vita, storico lavorativo, regali e promemoria. Le foto non sono incluse.",
       "downloadButton": "Scarica CSV",
       "exporting": "Esportazione in corso...",
       "success": "I tuoi dati sono stati esportati con successo.",
@@ -762,6 +763,8 @@
         "activities": "Attività",
         "notes": "Note",
         "life_events": "Eventi della vita",
+        "employment_history": "Storico lavorativo",
+        "gifts": "Regali",
         "reminders": "Promemoria"
       },
       "existingHint": "\"Già presenti\" significa che nel tuo account esiste un contatto o una voce corrispondente; resta invariato. Foto profilo e immagini non fanno parte dell'esportazione.",
@@ -1062,6 +1065,9 @@
         "employment_history.created": "Storico lavorativo creato",
         "employment_history.updated": "Storico lavorativo aggiornato",
         "employment_history.deleted": "Storico lavorativo eliminato",
+        "gift.created": "Regalo creato",
+        "gift.updated": "Regalo aggiornato",
+        "gift.deleted": "Regalo eliminato",
         "reminder.triggered": "Promemoria attivato",
         "birthday.occurred": "Compleanno"
       },

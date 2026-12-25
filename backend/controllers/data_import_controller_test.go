@@ -37,6 +37,13 @@ func seedExportSource(t *testing.T, db *gorm.DB, userID uint) {
 	}
 	require.NoError(t, db.Create(&alice).Error)
 	require.NoError(t, db.Create(&models.LifeEvent{UserID: userID, ContactID: alice.ID, Type: "Anniversary", Date: "--06-01", Note: "By the lake"}).Error)
+	// Saving Alice made her current job from her fields; it gets what only the history
+	// holds, and a job she left.
+	require.NoError(t, db.Model(&models.EmploymentHistory{}).Where("contact_id = ?", alice.ID).
+		Updates(map[string]any{"start_date": "2021-03", "notes": "Platform team"}).Error)
+	require.NoError(t, db.Create(&models.EmploymentHistory{
+		UserID: userID, ContactID: alice.ID, Organization: "Initech", JobTitle: "Intern", StartDate: "2018", EndDate: "2021-02",
+	}).Error)
 	// Two contacts with the same name: activities must still link the right one.
 	bob1 := models.Contact{UserID: userID, Firstname: "Bob", Lastname: "Smith", Emails: []models.ContactEmail{{Value: "bob1@example.com"}}}
 	bob2 := models.Contact{UserID: userID, Firstname: "Bob", Lastname: "Smith", Emails: []models.ContactEmail{{Value: "bob2@example.com"}}}
@@ -45,6 +52,13 @@ func seedExportSource(t *testing.T, db *gorm.DB, userID uint) {
 
 	require.NoError(t, db.Create(&models.Relationship{UserID: userID, ContactID: alice.ID, Name: "Charlie", Type: "Child", StartDate: "2001"}).Error)
 	require.NoError(t, db.Create(&models.Relationship{UserID: userID, ContactID: alice.ID, Name: "Bob Smith", Type: "Friend", RelatedContactID: &bob2.ID}).Error)
+
+	// The same idea for two people is two gifts.
+	require.NoError(t, db.Create(&models.Gift{
+		UserID: userID, Title: "Book", Description: "The one about, well, \"bees\"", URL: "https://shop.example/book",
+		Status: models.GiftGiven, Date: "2024-12", Contacts: []models.Contact{alice, bob2},
+	}).Error)
+	require.NoError(t, db.Create(&models.Gift{UserID: userID, Title: "Book", Status: models.GiftGiven, Date: "2024-12", Contacts: []models.Contact{bob1}}).Error)
 
 	require.NoError(t, db.Create(&models.Activity{
 		UserID: userID, Title: "Coffee", Location: "Cafe",
@@ -91,6 +105,11 @@ func TestImportData_RoundTripIntoAnotherUser(t *testing.T) {
 	source := newTestUser(t, db, "source", false)
 	target := newTestUser(t, db, "target", false)
 	seedExportSource(t, db, source.ID)
+	// Last changed long ago, to see that the import keeps that.
+	lastChanged := time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC)
+	for _, table := range []string{"gifts", "activities"} {
+		require.NoError(t, db.Exec("UPDATE "+table+" SET updated_at = ? WHERE user_id = ?", lastChanged, source.ID).Error)
+	}
 	file := exportCSV(t, db, source.ID)
 
 	// A dry run reports the import and saves nothing.
@@ -101,6 +120,8 @@ func TestImportData_RoundTripIntoAnotherUser(t *testing.T) {
 	assert.Equal(t, models.DataImportCount{Created: 1}, preview.Activities)
 	assert.Equal(t, models.DataImportCount{Created: 2}, preview.Notes)
 	assert.Equal(t, models.DataImportCount{Created: 1}, preview.Reminders)
+	assert.Equal(t, models.DataImportCount{Created: 2}, preview.EmploymentHistory)
+	assert.Equal(t, models.DataImportCount{Created: 2}, preview.Gifts)
 	assert.Equal(t, []string{"Pet name"}, preview.CustomFieldsAdded)
 	assert.Empty(t, preview.Warnings)
 	var count int64
@@ -114,6 +135,8 @@ func TestImportData_RoundTripIntoAnotherUser(t *testing.T) {
 	assert.False(t, result.DryRun)
 	assert.Equal(t, preview.Contacts, result.Contacts)
 	assert.Equal(t, preview.Activities, result.Activities)
+	assert.Equal(t, preview.EmploymentHistory, result.EmploymentHistory)
+	assert.Equal(t, preview.Gifts, result.Gifts)
 
 	require.NoError(t, db.First(&reloaded, target.ID).Error)
 	assert.Equal(t, []string{"Pet name"}, reloaded.CustomFieldNames)
@@ -146,6 +169,32 @@ func TestImportData_RoundTripIntoAnotherUser(t *testing.T) {
 	var bob2 models.Contact
 	require.NoError(t, db.Where("user_id = ? AND email = ?", target.ID, "bob2@example.com").First(&bob2).Error)
 
+	var jobs []models.EmploymentHistory
+	require.NoError(t, db.Where("user_id = ?", target.ID).Order("end_date").Find(&jobs).Error)
+	require.Len(t, jobs, 2, "the current job is not there twice")
+	assert.Equal(t, []string{"Acme", "Engineer", "2021-03", "", "Platform team"},
+		[]string{jobs[0].Organization, jobs[0].JobTitle, jobs[0].StartDate, jobs[0].EndDate, jobs[0].Notes})
+	assert.Equal(t, []string{"Initech", "Intern", "2018", "2021-02"},
+		[]string{jobs[1].Organization, jobs[1].JobTitle, jobs[1].StartDate, jobs[1].EndDate})
+	assert.Equal(t, []uint{alice.ID, alice.ID}, []uint{jobs[0].ContactID, jobs[1].ContactID})
+
+	var gifts []models.Gift
+	require.NoError(t, db.Where("user_id = ?", target.ID).Preload("Contacts").Order("description DESC").Find(&gifts).Error)
+	require.Len(t, gifts, 2)
+	assert.Equal(t, []string{"Book", "The one about, well, \"bees\"", "https://shop.example/book", "given", "2024-12"},
+		[]string{gifts[0].Title, gifts[0].Description, gifts[0].URL, gifts[0].Status, gifts[0].Date})
+	giftContacts := []uint{}
+	for _, c := range gifts[0].Contacts {
+		giftContacts = append(giftContacts, c.ID)
+		assert.NotEmpty(t, c.Firstname, "linking must not overwrite the contact")
+	}
+	assert.ElementsMatch(t, []uint{alice.ID, bob2.ID}, giftContacts)
+	var sourceGift models.Gift
+	require.NoError(t, db.Where("user_id = ? AND description <> ''", source.ID).First(&sourceGift).Error)
+	assert.True(t, sameSecondTest(sourceGift.UpdatedAt, gifts[0].UpdatedAt), "linking the contacts must not stamp the gift as changed")
+	require.Len(t, gifts[1].Contacts, 1)
+	assert.Equal(t, "bob1@example.com", gifts[1].Contacts[0].Email)
+
 	var rels []models.Relationship
 	require.NoError(t, db.Where("user_id = ?", target.ID).Order("name").Find(&rels).Error)
 	require.Len(t, rels, 2)
@@ -166,6 +215,9 @@ func TestImportData_RoundTripIntoAnotherUser(t *testing.T) {
 		assert.NotEmpty(t, c.Firstname, "linking must not overwrite the contact")
 	}
 	assert.ElementsMatch(t, []uint{alice.ID, bob2.ID}, linked)
+	var sourceActivity models.Activity
+	require.NoError(t, db.Where("user_id = ?", source.ID).First(&sourceActivity).Error)
+	assert.True(t, sameSecondTest(sourceActivity.UpdatedAt, activity.UpdatedAt), "linking the contacts must not stamp the activity as changed")
 
 	var notes []models.Note
 	require.NoError(t, db.Where("user_id = ?", target.ID).Order("date").Find(&notes).Error)
@@ -202,6 +254,8 @@ func TestImportData_ReimportAddsNothing(t *testing.T) {
 	assert.Equal(t, models.DataImportCount{Existing: 1}, result.Activities)
 	assert.Equal(t, models.DataImportCount{Existing: 2}, result.Notes)
 	assert.Equal(t, models.DataImportCount{Existing: 1}, result.Reminders)
+	assert.Equal(t, models.DataImportCount{Existing: 2}, result.EmploymentHistory)
+	assert.Equal(t, models.DataImportCount{Existing: 2}, result.Gifts)
 	assert.Empty(t, result.CustomFieldsAdded)
 
 	var contacts int64
@@ -609,4 +663,104 @@ func TestImportData_ReminderKeepsTheDayItAimsFor(t *testing.T) {
 	assert.Equal(t, 10, odd.AnchorDay, "an anchor that does not fit the date gives way to the date")
 	require.Len(t, result.Warnings, 1)
 	assert.Contains(t, result.Warnings[0], `Reminder "Odd" (row 2): Anchor Day 31 does not fit its date, day 10 was used`)
+}
+
+func TestImportData_JobsAndGiftsOfAnExistingContact(t *testing.T) {
+	db := newTestDB(t)
+	user := newTestUser(t, db, "owner", false)
+	// Acme is her job here too, known only from her own fields.
+	alice := models.Contact{UserID: user.ID, Firstname: "Alice", Lastname: "Johnson", Organization: "Acme", JobTitle: "Engineer"}
+	require.NoError(t, db.Create(&alice).Error)
+
+	file := []byte(strings.Join([]string{
+		"=== CONTACTS ===",
+		"ID,Firstname,Lastname,Organization,Job Title",
+		"7,Alice,Johnson,Globex,Director",
+		"=== EMPLOYMENT HISTORY ===",
+		"ID,Contact ID,Contact Name,Organization,Department,Job Title,Role,Start Date,End Date,Notes,Created At,Updated At",
+		"1,7,Alice Johnson,Acme,,Engineer,,2021-03,,Platform team,,",
+		"2,7,Alice Johnson,Globex,,Director,,2025-01,,,,",
+		"3,7,Alice Johnson,Initech,,Intern,,2018,2021-02,,,",
+		"4,7,Alice Johnson,,,,,2018,,,,",
+		"5,7,Alice Johnson,Hooli,,,,soon,,,,",
+		"6,99,Nobody,Hooli,,,,,,,,",
+		"=== GIFTS ===",
+		"ID,Title,Description,URL,Status,Date,Contact Names,Contact IDs,Created At,Updated At",
+		"1,Scarf,,,idea,,Alice Johnson; Nobody,7; 99,,",
+		"2,Lost,,,idea,,Nobody,99,,",
+		"3,Odd,,javascript:alert(1),idea,,Alice Johnson,7,,",
+		"4,Odd,,,borrowed,,Alice Johnson,7,,",
+	}, "\n") + "\n")
+
+	result := importCSV(t, db, user.ID, "/import", file)
+	assert.Equal(t, models.DataImportCount{Existing: 1}, result.Contacts)
+	assert.Equal(t, models.DataImportCount{Created: 2, Existing: 1, Skipped: 3}, result.EmploymentHistory)
+	assert.Equal(t, models.DataImportCount{Created: 1, Skipped: 3}, result.Gifts)
+	assert.Len(t, result.Warnings, 7, "%v", result.Warnings)
+
+	var jobs []models.EmploymentHistory
+	require.NoError(t, db.Where("contact_id = ?", alice.ID).Order("id").Find(&jobs).Error)
+	require.Len(t, jobs, 3)
+	assert.Equal(t, []string{"Acme", ""}, []string{jobs[0].Organization, jobs[0].StartDate}, "the job she already has is left as it is")
+	require.NoError(t, db.First(&alice, alice.ID).Error)
+	assert.Equal(t, []string{"Globex", "Director"}, []string{alice.Organization, alice.JobTitle}, "the contact shows its latest current job")
+
+	var gifts []models.Gift
+	require.NoError(t, db.Where("user_id = ?", user.ID).Preload("Contacts").Find(&gifts).Error)
+	require.Len(t, gifts, 1)
+	assert.Equal(t, "Scarf", gifts[0].Title)
+	require.Len(t, gifts[0].Contacts, 1)
+
+	again := importCSV(t, db, user.ID, "/import", file)
+	assert.Equal(t, models.DataImportCount{Existing: 3, Skipped: 3}, again.EmploymentHistory)
+	assert.Equal(t, models.DataImportCount{Existing: 1, Skipped: 3}, again.Gifts)
+}
+
+func TestExportData_LeavesOutJobsAndGiftsOfContactsInTheTrash(t *testing.T) {
+	db := newTestDB(t)
+	user := newTestUser(t, db, "owner", false)
+	other := newTestUser(t, db, "other", false)
+	kept := models.Contact{UserID: user.ID, Firstname: "Kept", Organization: "Keepers"}
+	gone := models.Contact{UserID: user.ID, Firstname: "Gone", Organization: "Goners"}
+	theirs := models.Contact{UserID: other.ID, Firstname: "Theirs", Organization: "Strangers"}
+	for _, c := range []*models.Contact{&kept, &gone, &theirs} {
+		require.NoError(t, db.Create(c).Error)
+	}
+	require.NoError(t, db.Create(&models.Gift{UserID: user.ID, Title: "Shared kettle", Contacts: []models.Contact{kept, gone}}).Error)
+	require.NoError(t, db.Create(&models.Gift{UserID: user.ID, Title: "Lonely vase", Contacts: []models.Contact{gone}}).Error)
+	require.NoError(t, db.Create(&models.Gift{UserID: other.ID, Title: "Foreign socks", Contacts: []models.Contact{theirs}}).Error)
+	require.NoError(t, db.Delete(&gone).Error)
+
+	parsed, err := services.ParseDataExport(bytes.NewReader(exportCSV(t, db, user.ID)))
+	require.NoError(t, err)
+	_, jobs := parsed.Section("EMPLOYMENT HISTORY")
+	require.Len(t, jobs, 1)
+	assert.Equal(t, "Keepers", jobs[0][3])
+	_, gifts := parsed.Section("GIFTS")
+	require.Len(t, gifts, 1)
+	assert.Equal(t, []string{"Shared kettle", "Kept "}, []string{gifts[0][1], gifts[0][6]})
+}
+
+// sameSecondTest compares two timestamps at the export's precision.
+func sameSecondTest(a, b time.Time) bool {
+	return a.Truncate(time.Second).Equal(b.Truncate(time.Second))
+}
+
+func TestImportData_ReimportKeepsAGiftSharedWithAContactInTheTrash(t *testing.T) {
+	db := newTestDB(t)
+	user := newTestUser(t, db, "owner", false)
+	kept := models.Contact{UserID: user.ID, Firstname: "Kept", Lastname: "Keeper", Organization: "Keepers"}
+	gone := models.Contact{UserID: user.ID, Firstname: "Gone"}
+	require.NoError(t, db.Create(&kept).Error)
+	require.NoError(t, db.Create(&gone).Error)
+	require.NoError(t, db.Create(&models.Gift{UserID: user.ID, Title: "Shared kettle", Contacts: []models.Contact{kept, gone}}).Error)
+	require.NoError(t, db.Delete(&gone).Error)
+	// The current job has a note and no start date; the file knows no more about it.
+	require.NoError(t, db.Model(&models.EmploymentHistory{}).Where("contact_id = ?", kept.ID).Update("notes", "Since school").Error)
+
+	result := importCSV(t, db, user.ID, "/import", exportCSV(t, db, user.ID))
+	assert.Equal(t, models.DataImportCount{Existing: 1}, result.Contacts)
+	assert.Equal(t, models.DataImportCount{Existing: 1}, result.Gifts)
+	assert.Equal(t, models.DataImportCount{Existing: 1}, result.EmploymentHistory)
+	assert.Empty(t, result.Warnings)
 }

@@ -11,7 +11,8 @@ type Schemas = components['schemas'];
 export type SearchHit =
   | { group: 'contacts'; item: Schemas['SearchContact'] }
   | { group: 'notes'; item: Schemas['SearchNote'] }
-  | { group: 'activities'; item: Schemas['SearchActivity'] };
+  | { group: 'activities'; item: Schemas['SearchActivity'] }
+  | { group: 'gifts'; item: Schemas['SearchGift'] };
 
 export function hitsOf(results: SearchResults, group: SearchGroupName, max?: number): SearchHit[] {
   const items: SearchHit['item'][] = results[group]?.items ?? [];
@@ -21,7 +22,7 @@ export function hitsOf(results: SearchResults, group: SearchGroupName, max?: num
 export const searchPath = (term: string, group?: SearchGroupName, page = 1) =>
   `/search?${new URLSearchParams({ q: term, ...(group && { tab: group }), ...(page > 1 && { page: String(page) }) }).toString()}`;
 
-/** Where a result opens: the contact, or the list its note or activity is in, filtered by the term. */
+/** Where a result opens: the contact (for a gift, the first of its contacts), or the list its note or activity is in, filtered by the term. */
 export function hitPath(hit: SearchHit, term: string): string {
   const filtered = `?search=${encodeURIComponent(term)}`;
   switch (hit.group) {
@@ -31,6 +32,8 @@ export function hitPath(hit: SearchHit, term: string): string {
       return hit.item.contact_id ? `/contacts/${hit.item.contact_id}` : `/notes${filtered}`;
     case 'activities':
       return `/activities${filtered}`;
+    case 'gifts':
+      return `/contacts/${hit.item.contacts[0]?.id}`;
   }
 }
 
@@ -85,6 +88,15 @@ export function SearchHitText({ hit }: { hit: SearchHit }) {
       secondary = [
         formatDateRange(hit.item.date, hit.item.end_date),
         (hit.item.contacts ?? []).join(', '),
+        hit.item.snippet?.length ? <Marked segments={hit.item.snippet} /> : null,
+      ];
+      break;
+    case 'gifts':
+      primary = hit.item.title;
+      secondary = [
+        t(`gifts.statuses.${hit.item.status}`),
+        hit.item.date ? formatDate(hit.item.date) : null,
+        hit.item.contacts.map((c) => c.name).join(', '),
         hit.item.snippet?.length ? <Marked segments={hit.item.snippet} /> : null,
       ];
       break;
