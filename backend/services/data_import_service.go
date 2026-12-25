@@ -725,6 +725,12 @@ func (imp *dataImporter) importActivities(s *exportSection) error {
 			if err := imp.tx.Model(&activity).Omit("Contacts.*").Association("Contacts").Append(contacts); err != nil {
 				return fmt.Errorf("link activity contacts: %w", err)
 			}
+			// Linking the contacts stamps the activity as changed now.
+			if t, ok := parseExportTime(row.get("Updated At")); ok {
+				if err := imp.tx.Model(&activity).UpdateColumn("updated_at", t).Error; err != nil {
+					return fmt.Errorf("link activity contacts: %w", err)
+				}
+			}
 		}
 		count.Created++
 		return nil
@@ -974,6 +980,12 @@ func (imp *dataImporter) importGifts(s *exportSection) error {
 		}
 		if err := imp.tx.Model(&gift).Omit("Contacts.*").Association("Contacts").Append(contacts); err != nil {
 			return fmt.Errorf("link gift contacts: %w", err)
+		}
+		// Linking the contacts stamps the gift as changed now.
+		if t, ok := parseExportTime(row.get("Updated At")); ok {
+			if err := imp.tx.Model(&gift).UpdateColumn("updated_at", t).Error; err != nil {
+				return fmt.Errorf("link gift contacts: %w", err)
+			}
 		}
 		count.Created++
 		return nil

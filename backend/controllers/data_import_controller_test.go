@@ -105,6 +105,11 @@ func TestImportData_RoundTripIntoAnotherUser(t *testing.T) {
 	source := newTestUser(t, db, "source", false)
 	target := newTestUser(t, db, "target", false)
 	seedExportSource(t, db, source.ID)
+	// Last changed long ago, to see that the import keeps that.
+	lastChanged := time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC)
+	for _, table := range []string{"gifts", "activities"} {
+		require.NoError(t, db.Exec("UPDATE "+table+" SET updated_at = ? WHERE user_id = ?", lastChanged, source.ID).Error)
+	}
 	file := exportCSV(t, db, source.ID)
 
 	// A dry run reports the import and saves nothing.
@@ -184,6 +189,9 @@ func TestImportData_RoundTripIntoAnotherUser(t *testing.T) {
 		assert.NotEmpty(t, c.Firstname, "linking must not overwrite the contact")
 	}
 	assert.ElementsMatch(t, []uint{alice.ID, bob2.ID}, giftContacts)
+	var sourceGift models.Gift
+	require.NoError(t, db.Where("user_id = ? AND description <> ''", source.ID).First(&sourceGift).Error)
+	assert.True(t, sameSecondTest(sourceGift.UpdatedAt, gifts[0].UpdatedAt), "linking the contacts must not stamp the gift as changed")
 	require.Len(t, gifts[1].Contacts, 1)
 	assert.Equal(t, "bob1@example.com", gifts[1].Contacts[0].Email)
 
@@ -207,6 +215,9 @@ func TestImportData_RoundTripIntoAnotherUser(t *testing.T) {
 		assert.NotEmpty(t, c.Firstname, "linking must not overwrite the contact")
 	}
 	assert.ElementsMatch(t, []uint{alice.ID, bob2.ID}, linked)
+	var sourceActivity models.Activity
+	require.NoError(t, db.Where("user_id = ?", source.ID).First(&sourceActivity).Error)
+	assert.True(t, sameSecondTest(sourceActivity.UpdatedAt, activity.UpdatedAt), "linking the contacts must not stamp the activity as changed")
 
 	var notes []models.Note
 	require.NoError(t, db.Where("user_id = ?", target.ID).Order("date").Find(&notes).Error)
@@ -728,4 +739,9 @@ func TestExportData_LeavesOutJobsAndGiftsOfContactsInTheTrash(t *testing.T) {
 	_, gifts := parsed.Section("GIFTS")
 	require.Len(t, gifts, 1)
 	assert.Equal(t, []string{"Shared kettle", "Kept "}, []string{gifts[0][1], gifts[0][6]})
+}
+
+// sameSecondTest compares two timestamps at the export's precision.
+func sameSecondTest(a, b time.Time) bool {
+	return a.Truncate(time.Second).Equal(b.Truncate(time.Second))
 }
