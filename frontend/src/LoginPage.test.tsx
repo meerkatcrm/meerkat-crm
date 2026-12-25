@@ -169,3 +169,20 @@ test('the register form asks for the password twice and sends nothing while the 
   const [, init] = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/register'))!;
   expect(JSON.parse(init.body)).toEqual({ email: 'anna@example.com', password: 'Correct-horse-1!', username: 'anna' });
 });
+
+const renderLoginAt = (url: string) =>
+  render(<MemoryRouter initialEntries={[url]}><LoginPage /></MemoryRouter>);
+
+test('a password in the link is ignored outside the demo', async () => {
+  serveAuthConfig({ oidc_enabled: false, password_login_enabled: true, registration_enabled: true });
+  renderLoginAt('/login?username=ada&password=secret');
+  await authConfigFetched();
+  expect(screen.getByLabelText(/Username or Email/)).toHaveValue('ada');
+  expect(screen.getByLabelText(/Password/)).toHaveValue('');
+});
+
+test('the demo fills in the password of its link', async () => {
+  serveAuthConfig({ oidc_enabled: false, password_login_enabled: true, registration_enabled: true, demo_mode: true });
+  renderLoginAt('/login?username=demo&password=secret');
+  await vi.waitFor(() => expect(screen.getByLabelText(/Password/)).toHaveValue('secret'));
+});

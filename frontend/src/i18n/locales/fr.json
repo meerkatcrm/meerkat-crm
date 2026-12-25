@@ -2,6 +2,7 @@
   "app": {
     "title": "Meerkat CRM",
     "logout": "Déconnexion",
+    "logoutFailed": "La déconnexion a échoué. Vous êtes toujours connecté ; vérifiez votre connexion et réessayez.",
     "loading": "Chargement..."
   },
   "nav": {

@@ -237,6 +237,10 @@ func getDeviceAuthRequest(ctx context.Context, in *struct {
 }
 
 func approveDeviceAuth(ctx context.Context, in *struct{ Body DeviceAuthUserCodeBody }) (*out[MessageBody], error) {
+	// Approving hands out a new API token: not something a token may do for itself.
+	if r, err := requestOf(ctx); err == nil && r.c.GetBool("isAPIToken") {
+		return nil, apperrors.ErrForbidden("A sign-in is approved in the web app, not with an API token")
+	}
 	return decideDeviceAuth(ctx, in.Body.UserCode, models.DeviceAuthApproved, "Sign-in approved")
 }
 

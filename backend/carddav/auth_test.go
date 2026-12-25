@@ -72,7 +72,7 @@ func forgetLimiterState(t *testing.T, identifiers ...string) {
 	limiter := middleware.GetAccountRateLimiter()
 	forget := func() {
 		for _, id := range identifiers {
-			limiter.RecordSuccessfulLogin(id)
+			limiter.RecordSuccessfulLogin(middleware.AccountKey(id, "192.0.2.1"))
 		}
 	}
 	forget()
@@ -139,7 +139,7 @@ func TestBasicAuth_WrongPasswordIsRefusedAndCounted(t *testing.T) {
 	rec := f.request("wrong_pw", "not the password")
 
 	assertChallenged(t, f, rec)
-	assert.Equal(t, 1, middleware.GetAccountRateLimiter().GetFailedAttempts("wrong_pw"))
+	assert.Equal(t, 1, middleware.GetAccountRateLimiter().GetFailedAttempts(middleware.AccountKey("wrong_pw", "192.0.2.1")))
 }
 
 func TestBasicAuth_EmptyPasswordIsRefused(t *testing.T) {
@@ -156,12 +156,12 @@ func TestBasicAuth_SuccessClearsFailedAttempts(t *testing.T) {
 
 	f.request("recovers", "typo")
 	f.request("recovers", "typo")
-	require.Equal(t, 2, limiter.GetFailedAttempts("recovers"))
+	require.Equal(t, 2, limiter.GetFailedAttempts(middleware.AccountKey("recovers", "192.0.2.1")))
 
 	rec := f.request("recovers", authTestPassword)
 
 	assert.Equal(t, http.StatusNoContent, rec.Code)
-	assert.Zero(t, limiter.GetFailedAttempts("recovers"))
+	assert.Zero(t, limiter.GetFailedAttempts(middleware.AccountKey("recovers", "192.0.2.1")))
 }
 
 func TestBasicAuth_UnknownUserIsRefusedAndCounted(t *testing.T) {
@@ -172,7 +172,7 @@ func TestBasicAuth_UnknownUserIsRefusedAndCounted(t *testing.T) {
 
 	assertChallenged(t, f, rec)
 	// Counted like a real account, so lockout behaviour does not reveal which accounts exist.
-	assert.Equal(t, 1, middleware.GetAccountRateLimiter().GetFailedAttempts("nobody_here"))
+	assert.Equal(t, 1, middleware.GetAccountRateLimiter().GetFailedAttempts(middleware.AccountKey("nobody_here", "192.0.2.1")))
 }
 
 func TestBasicAuth_DeletedUserIsRefused(t *testing.T) {
@@ -243,14 +243,14 @@ func TestBasicAuth_APITokenAsPassword(t *testing.T) {
 
 	t.Run("another user's token", func(t *testing.T) {
 		assertChallenged(t, f, f.request("token_other", token))
-		assert.Equal(t, 1, limiter.GetFailedAttempts("token_other"))
+		assert.Equal(t, 1, limiter.GetFailedAttempts(middleware.AccountKey("token_other", "192.0.2.1")))
 		// The account password still works.
 		assert.Equal(t, http.StatusNoContent, f.request("token_other", authTestPassword).Code)
 	})
 
 	t.Run("unknown token", func(t *testing.T) {
 		assertChallenged(t, f, f.request("token_owner", middleware.APITokenPrefix+"guess"))
-		assert.Equal(t, 1, limiter.GetFailedAttempts("token_owner"))
+		assert.Equal(t, 1, limiter.GetFailedAttempts(middleware.AccountKey("token_owner", "192.0.2.1")))
 	})
 
 	t.Run("revoked token", func(t *testing.T) {

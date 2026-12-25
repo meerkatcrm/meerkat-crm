@@ -9,6 +9,7 @@ import (
 	"io"
 	"meerkat/clock"
 	"meerkat/config"
+	"meerkat/httputil"
 	"meerkat/i18n"
 	"meerkat/logger"
 	"meerkat/metrics"
@@ -25,6 +26,7 @@ import (
 	"github.com/emersion/go-ical"
 	"github.com/emersion/go-webdav"
 	"github.com/emersion/go-webdav/caldav"
+	"github.com/teambition/rrule-go"
 	"gorm.io/gorm"
 )
 
@@ -46,7 +48,12 @@ const (
 	maxCalendarResponseBytes = 20 * 1024 * 1024
 	maxEventsPerSync         = 500
 	maxOccurrencesPerEvent   = 100
-	calendarRequestTimeout   = 60 * time.Second
+	// maxRecurrenceSteps is how many occurrences of one rule are looked at to reach
+	// the sync window: an hourly rule gets there from eleven years back.
+	maxRecurrenceSteps = 100_000
+	// maxRecurrenceStepsPerFeed is the same for all events of one calendar together.
+	maxRecurrenceStepsPerFeed = 1_000_000
+	calendarRequestTimeout    = 60 * time.Second
 )
 
 // CalendarSyncStats summarizes one sync run of a subscription.
@@ -114,8 +121,9 @@ func NewCalendarSyncService(blockPrivateURLs bool) *CalendarSyncService {
 	}
 	return &CalendarSyncService{
 		client: &http.Client{
-			Timeout:   calendarRequestTimeout,
-			Transport: &calendarRoundTripper{base: transport},
+			Timeout:       calendarRequestTimeout,
+			Transport:     &calendarRoundTripper{base: transport},
+			CheckRedirect: httputil.KeepCredentialsOnRedirect,
 		},
 	}
 }
@@ -411,6 +419,7 @@ func isCalendarSentinel(err error) bool {
 // Events that cannot be interpreted (missing/broken DTSTART) are skipped
 // instead of failing the whole sync; an empty calendar simply yields no events.
 func extractEvents(cal *ical.Calendar, windowStart, windowEnd time.Time) []calendarEvent {
+	recurrenceSteps, feedAllowanceSpent := maxRecurrenceStepsPerFeed, false
 	// Collect overridden occurrences per UID first, so the master expansion
 	// below skips them (also for cancelled overrides, which delete a single
 	// occurrence).
@@ -507,9 +516,17 @@ func extractEvents(cal *ical.Calendar, windowStart, windowEnd time.Time) []calen
 			continue
 		}
 
-		occurrences := recurrence.Between(windowStart, windowEnd, true)
-		if len(occurrences) > maxOccurrencesPerEvent {
-			occurrences = occurrences[:maxOccurrencesPerEvent]
+		occurrences, complete := occurrencesBetween(recurrence, windowStart, windowEnd, &recurrenceSteps)
+		switch {
+		case complete:
+		case recurrenceSteps > 0:
+			logger.Warn().Str("uid", uid).Int("steps", maxRecurrenceSteps).Int("imported", len(occurrences)).
+				Msg("Recurring event repeats too often to walk from its start through the sync window, its occurrences are missing or incomplete")
+		case !feedAllowanceSpent:
+			// Said once: every recurring event after this one gets no walk at all.
+			feedAllowanceSpent = true
+			logger.Warn().Str("uid", uid).Int("steps", maxRecurrenceStepsPerFeed).
+				Msg("The calendar's recurring events used up the walk allowed for one feed, the occurrences of this and of later recurring events are missing or incomplete")
 		}
 		for _, occurrence := range occurrences {
 			if _, replaced := overridden[uid][occurrenceKey(occurrence)]; replaced {
@@ -521,6 +538,36 @@ func extractEvents(cal *ical.Calendar, windowStart, windowEnd time.Time) []calen
 		}
 	}
 	return events
+}
+
+// occurrencesBetween returns the first maxOccurrencesPerEvent occurrences of a
+// recurrence from start to end, both included. It walks the rule instead of asking
+// for the whole window: a rule that repeats every second has millions of
+// occurrences in it, and building them all took seconds and hundreds of megabytes
+// for one event. The walk itself is bounded too, for such a rule that began long
+// before the window: complete is false when the walk was given up before the rule
+// ended, left the window or filled the limit of occurrences.
+//
+// steps is what is left of the walk allowed for the whole calendar: a feed can
+// hold thousands of such events, and each one walked to its own limit would keep a
+// processor busy for minutes.
+func occurrencesBetween(recurrence *rrule.Set, start, end time.Time, steps *int) (occurrences []time.Time, complete bool) {
+	next := recurrence.Iterator()
+	for range min(maxRecurrenceSteps, *steps) {
+		*steps--
+		occurrence, ok := next()
+		if !ok || occurrence.After(end) {
+			return occurrences, true
+		}
+		if occurrence.Before(start) {
+			continue
+		}
+		occurrences = append(occurrences, occurrence)
+		if len(occurrences) == maxOccurrencesPerEvent {
+			return occurrences, true
+		}
+	}
+	return occurrences, false
 }
 
 // wallClock is the date and time t has in zone, written as UTC.

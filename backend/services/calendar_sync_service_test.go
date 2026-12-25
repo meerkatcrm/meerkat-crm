@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"github.com/emersion/go-ical"
+	"github.com/teambition/rrule-go"
 	"io"
 	"meerkat/clock"
 	"meerkat/config"
@@ -774,4 +775,51 @@ func TestImportEventsLeavesPastOccurrencesOfAnUnchangedSeriesAlone(t *testing.T)
 	var count int64
 	require.NoError(t, db.Model(&models.Activity{}).Count(&count).Error)
 	assert.EqualValues(t, 5, count)
+}
+
+// A rule that repeats every second has millions of occurrences in the window.
+// Only the first ones are built, and quickly.
+func TestExtractEventsBoundsARuleThatRepeatsEverySecond(t *testing.T) {
+	feed := func(start string) *ical.Calendar {
+		cal, err := ical.NewDecoder(strings.NewReader("BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Test//EN\n" +
+			"BEGIN:VEVENT\nUID:flood\nSUMMARY:Flood\nDTSTART:" + start + "\nRRULE:FREQ=SECONDLY\nEND:VEVENT\nEND:VCALENDAR\n")).Decode()
+		require.NoError(t, err)
+		return cal
+	}
+	from, to := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 10, 31, 0, 0, 0, 0, time.UTC)
+
+	begin := time.Now()
+	events := extractEvents(feed("20260901T000000Z"), from, to)
+	assert.Len(t, events, maxOccurrencesPerEvent)
+	assert.Equal(t, from.Add(99*time.Second), events[len(events)-1].Date)
+
+	// Begun long before the window, the rule is given up on instead of walked for minutes.
+	assert.Empty(t, extractEvents(feed("20200101T000000Z"), from, to))
+	assert.Less(t, time.Since(begin), 5*time.Second)
+}
+
+// Many such events share one allowance for the feed, instead of each walking to
+// its own limit.
+func TestExtractEventsBoundsTheWalkOfAWholeFeed(t *testing.T) {
+	var feed strings.Builder
+	feed.WriteString("BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Test//EN\n")
+	for i := range 200 {
+		fmt.Fprintf(&feed, "BEGIN:VEVENT\nUID:flood-%d\nSUMMARY:Flood\nDTSTART:20200101T000000Z\nRRULE:FREQ=SECONDLY\nEND:VEVENT\n", i)
+	}
+	feed.WriteString("END:VCALENDAR\n")
+	cal, err := ical.NewDecoder(strings.NewReader(feed.String())).Decode()
+	require.NoError(t, err)
+
+	steps := maxRecurrenceStepsPerFeed
+	set := func() *rrule.Set {
+		s, err := cal.Events()[0].RecurrenceSet(time.UTC)
+		require.NoError(t, err)
+		return s
+	}
+	from, to := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 10, 31, 0, 0, 0, 0, time.UTC)
+	for range 200 {
+		occurrencesBetween(set(), from, to, &steps)
+	}
+	assert.Zero(t, steps, "200 events may not walk 200 times the limit of one")
+	assert.Empty(t, extractEvents(cal, from, to))
 }

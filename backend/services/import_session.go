@@ -24,6 +24,14 @@ import (
 // sessionExpiry is how long an in-progress import wizard session is kept server-side.
 const sessionExpiry = 15 * time.Minute
 
+// A session holds the parsed upload (up to the upload limit, and more once parsed)
+// in memory until it expires. One import wizard needs one; these bound what repeated
+// uploads can pile up, per user and on the instance.
+const (
+	maxImportSessionsPerUser = 3
+	maxImportSessions        = 50
+)
+
 // importSessionData holds the server-side state for an in-progress import wizard.
 // Sessions are kept in memory only (not persisted) and are lost on restart.
 type importSessionData struct {
@@ -162,12 +170,45 @@ func (m *ImportSessionManager) Delete(sessionID string) {
 	m.mu.Unlock()
 }
 
+// makeRoom drops sessions so that one more for userID stays within the limits: the
+// user's oldest first, then the oldest of anyone. A session whose confirm is
+// writing is never dropped. The caller holds the lock.
+func (m *ImportSessionManager) makeRoom(userID uint) {
+	dropOldest := func(mine bool) bool {
+		var oldest *importSessionData
+		for _, data := range m.sessions {
+			if data.confirming || (mine && data.session.UserID != userID) {
+				continue
+			}
+			if oldest == nil || data.session.CreatedAt.Before(oldest.session.CreatedAt) {
+				oldest = data
+			}
+		}
+		if oldest == nil {
+			return false
+		}
+		delete(m.sessions, oldest.session.ID)
+		return true
+	}
+	own := 0
+	for _, data := range m.sessions {
+		if data.session.UserID == userID {
+			own++
+		}
+	}
+	for ; own >= maxImportSessionsPerUser && dropOldest(true); own-- {
+	}
+	for len(m.sessions) >= maxImportSessions && dropOldest(false) {
+	}
+}
+
 // CreateCSVSession stores a freshly parsed CSV upload and returns its session ID.
 func (m *ImportSessionManager) CreateCSVSession(userID uint, headers []string, rows [][]string) string {
 	sessionID := generateSessionID()
 	now := m.now()
 
 	m.mu.Lock()
+	m.makeRoom(userID)
 	m.sessions[sessionID] = &importSessionData{
 		session: models.ImportSession{
 			ID:        sessionID,
@@ -192,6 +233,7 @@ func (m *ImportSessionManager) CreateVCFSession(userID uint, vcfContacts []VCFCo
 	now := m.now()
 
 	m.mu.Lock()
+	m.makeRoom(userID)
 	m.sessions[sessionID] = &importSessionData{
 		session: models.ImportSession{
 			ID:            sessionID,

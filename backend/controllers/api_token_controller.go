@@ -90,6 +90,10 @@ func createApiToken(ctx context.Context, in *struct{ Body ApiTokenBody }) (*out[
 	if err != nil {
 		return nil, err
 	}
+	// A leaked token that could make more would outlive its own revocation.
+	if r.c.GetBool("isAPIToken") {
+		return nil, apperrors.ErrForbidden("API tokens are created in the web app, not with an API token")
+	}
 	created, appErr := newAPIToken(r.db, r.userID, in.Body.Name)
 	if appErr != nil {
 		return nil, appErr

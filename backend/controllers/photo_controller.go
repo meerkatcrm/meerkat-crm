@@ -262,6 +262,7 @@ func serveLegacyThumbnail(c *gin.Context, legacy string) {
 var errInvalidPhoto = errors.New("invalid photo")
 
 func processAndSavePhoto(file *multipart.FileHeader, uploadDir string) (string, string, error) {
+	defer httputil.AcquireImageDecode()()
 	img, err := decodeUploadedImage(file)
 	if err != nil {
 		return "", "", err

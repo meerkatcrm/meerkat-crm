@@ -433,6 +433,10 @@
       "AuthConfig": {
         "additionalProperties": false,
         "properties": {
+          "demo_mode": {
+            "description": "Public demo instance: its login link may carry the demo account's password",
+            "type": "boolean"
+          },
           "oidc_enabled": {
             "description": "Single sign-on is offered",
             "type": "boolean"

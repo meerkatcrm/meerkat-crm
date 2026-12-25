@@ -2,6 +2,7 @@
   "app": {
     "title": "Meerkat CRM",
     "logout": "Abmelden",
+    "logoutFailed": "Abmelden fehlgeschlagen. Du bist weiterhin angemeldet; prüfe deine Verbindung und versuche es erneut.",
     "loading": "Laden..."
   },
   "nav": {

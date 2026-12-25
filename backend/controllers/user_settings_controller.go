@@ -5,6 +5,7 @@ import (
 	"errors"
 	"meerkat/api"
 	apperrors "meerkat/errors"
+	"meerkat/middleware"
 	"meerkat/models"
 	"meerkat/services"
 	"net/http"
@@ -623,5 +624,7 @@ func changePassword(ctx context.Context, in *struct{ Body ChangePasswordBody }) 
 	if err := r.db.Save(&user).Error; err != nil {
 		return nil, apperrors.ErrDatabase("update user").WithError(err)
 	}
+	cfg := r.cfg()
+	middleware.RenewSessionAfterPasswordChange(r.c, &cfg, user)
 	return respond(MessageBody{Message: "Password updated successfully"}), nil
 }

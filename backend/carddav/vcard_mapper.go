@@ -614,6 +614,7 @@ func SaveContactPhoto(photoData []byte, mediaType string, photoDir string) (stri
 		return "", "", nil
 	}
 
+	defer httputil.AcquireImageDecode()()
 	img, err := decodePhoto(photoData, mediaType)
 	if err != nil {
 		return "", "", err
@@ -726,6 +727,7 @@ func decodePhoto(photoData []byte, mediaType string) (image.Image, error) {
 
 // ReencodePhoto decodes a photo and encodes it again as JPEG, so no byte of the input is passed on.
 func ReencodePhoto(photoData []byte, mediaType string) ([]byte, error) {
+	defer httputil.AcquireImageDecode()()
 	img, err := decodePhoto(photoData, mediaType)
 	if err != nil {
 		return nil, err

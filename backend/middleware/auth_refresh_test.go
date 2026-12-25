@@ -91,12 +91,21 @@ func TestAuthCookieSlidingRefresh(t *testing.T) {
 	assert.Equal(t, 200, w.Code)
 	assert.Empty(t, w.Header().Get("Set-Cookie"))
 
-	// password changed after sign-in: no refresh, the cookie keeps working until it expires
+	// password changed after sign-in: the session is over, by cookie and by header
 	changed := time.Now().Add(-time.Minute)
 	assert.NoError(t, db.Model(&user).Update("password_changed_at", changed).Error)
-	w = call(tokenWithExp(2*time.Hour), true)
-	assert.Equal(t, 200, w.Code)
-	assert.Empty(t, w.Header().Get("Set-Cookie"))
+	for _, fromCookie := range []bool{true, false} {
+		w = call(tokenWithExp(2*time.Hour), fromCookie)
+		assert.Equal(t, 401, w.Code)
+		assert.Empty(t, w.Header().Get("Set-Cookie"))
+	}
+	// and so is one that never said when it signed in
+	assert.Equal(t, 401, call(legacy, true).Code)
+
+	// a session signed in since the change goes on
+	fresh, _, err := signToken(user, cfg, time.Now(), time.Now())
+	assert.NoError(t, err)
+	assert.Equal(t, 200, call(fresh, true).Code)
 
 	// signed in again after that password change: refreshed as usual
 	w = call(tokenAt(2*time.Hour, time.Second), true)
@@ -147,4 +156,31 @@ func TestAuthJWTDatabaseErrorDoesNotLogOut(t *testing.T) {
 	router.ServeHTTP(w, req)
 
 	assert.Equal(t, http.StatusInternalServerError, w.Code)
+}
+
+// The session that changes the password gets a cookie that is still good afterwards.
+func TestRenewSessionAfterPasswordChange(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	cfg := &config.Config{JWTSecretKey: "test-secret-key-32-chars-minimum!", JWTExpiryHours: 10, JWTMaxSessionHours: 30}
+	changed := time.Now()
+	user := models.User{Username: "u", PasswordChangedAt: &changed}
+	user.ID = 7
+
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request = httptest.NewRequest("POST", "/p", nil)
+	RenewSessionAfterPasswordChange(c, cfg, user)
+	assert.Empty(t, w.Result().Cookies(), "no browser session, nothing to renew")
+
+	w = httptest.NewRecorder()
+	c, _ = gin.CreateTestContext(w)
+	c.Request = httptest.NewRequest("POST", "/p", nil)
+	c.Request.AddCookie(&http.Cookie{Name: "auth_token", Value: "old"})
+	RenewSessionAfterPasswordChange(c, cfg, user)
+	cookies := w.Result().Cookies()
+	assert.Len(t, cookies, 1)
+	claims := jwt.MapClaims{}
+	_, err := jwt.ParseWithClaims(cookies[0].Value, claims, func(*jwt.Token) (any, error) { return []byte(cfg.JWTSecretKey), nil })
+	assert.NoError(t, err)
+	assert.GreaterOrEqual(t, int64(claims["auth_time"].(float64)), changed.Unix())
 }
