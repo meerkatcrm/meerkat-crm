@@ -112,3 +112,27 @@ test('a failed search can be tried again', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Try Again' }));
   expect(await screen.findByRole('heading', { name: 'Notes (40)' })).toBeTruthy();
 });
+
+test('a gift shows its kind, date and contacts, and opens its first contact', async () => {
+  api.search.mockResolvedValue({
+    gifts: {
+      total: 1,
+      items: [
+        {
+          id: 6,
+          title: [{ text: 'Tea', match: true }, { text: 'pot', match: false }],
+          status: 'idea',
+          date: '',
+          snippet: [{ text: 'from the ', match: false }, { text: 'tea', match: true }, { text: ' shop', match: false }],
+          contacts: [{ id: 4, name: 'Zoë Müller' }],
+        },
+      ],
+    },
+  });
+  renderPage('/search?q=tea&tab=gifts');
+
+  expect(await screen.findByRole('heading', { name: 'Gifts (1)' })).toBeTruthy();
+  expect(api.search).toHaveBeenCalledWith('tea', { type: 'gifts', limit: 25, page: 1 });
+  expect(href('pot')).toBe('/contacts/4');
+  expect(screen.getByText('pot', { exact: false }).closest('li')?.textContent).toContain('Idea · Zoë Müller · from the tea shop');
+});

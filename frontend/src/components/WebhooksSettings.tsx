@@ -65,6 +65,9 @@ const SUPPORTED_EVENTS = [
   'employment_history.created',
   'employment_history.updated',
   'employment_history.deleted',
+  'gift.created',
+  'gift.updated',
+  'gift.deleted',
 ];
 
 interface WebhookFormState {

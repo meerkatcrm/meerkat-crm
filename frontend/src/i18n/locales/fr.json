@@ -596,6 +596,7 @@
     "contacts": "Contacts",
     "notes": "Notes",
     "activities": "Activités",
+    "gifts": "Cadeaux",
     "searching": "Recherche en cours…",
     "noResults": "Aucun résultat pour « {{query}} »",
     "showAll": "Afficher tous les résultats pour « {{query}} »",
@@ -730,7 +731,7 @@
     },
     "export": {
       "title": "Exporter les données",
-      "description": "Téléchargez toutes vos données au format CSV. Cela inclut les contacts, activités, notes, rappels et relations. Les photos ne sont pas incluses.",
+      "description": "Téléchargez toutes vos données au format CSV. Cela inclut les contacts, relations, activités, notes, événements de vie, parcours professionnels, cadeaux et rappels. Les photos ne sont pas incluses.",
       "downloadButton": "Télécharger le CSV",
       "exporting": "Exportation en cours...",
       "success": "Vos données ont été exportées avec succès.",
@@ -762,6 +763,8 @@
         "activities": "Activités",
         "notes": "Notes",
         "life_events": "Événements de vie",
+        "employment_history": "Parcours professionnel",
+        "gifts": "Cadeaux",
         "reminders": "Rappels"
       },
       "existingHint": "« Déjà présents » signifie qu'un contact ou une entrée correspondante existe dans votre compte ; il reste inchangé. Les photos de profil et les images ne font pas partie de l'export.",
@@ -1062,6 +1065,9 @@
         "employment_history.created": "Parcours professionnel créé",
         "employment_history.updated": "Parcours professionnel mis à jour",
         "employment_history.deleted": "Parcours professionnel supprimé",
+        "gift.created": "Cadeau créé",
+        "gift.updated": "Cadeau mis à jour",
+        "gift.deleted": "Cadeau supprimé",
         "reminder.triggered": "Rappel déclenché",
         "birthday.occurred": "Anniversaire"
       },

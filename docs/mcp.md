@@ -32,7 +32,7 @@ To cut an assistant off, revoke its token or turn the switch off.
 |---|---|
 | `find_contacts` | Finds contacts by a name that may be misspelled or misheard |
 | `get_contact` | Shows a contact with relationships, life events, gifts, open reminders and the latest notes and activities |
-| `search` | Full-text search in contacts, notes and activities |
+| `search` | Full-text search in contacts, notes, activities and gifts |
 | `upcoming` | Lists overdue and upcoming reminders, and upcoming birthdays |
 | `add_note` | Adds a note about a contact |
 | `log_activity` | Records an activity with one or more contacts |

@@ -1197,7 +1197,7 @@ export interface paths {
         };
         /**
          * Download all of the account's data as one CSV file
-         * @description The file holds one section each for contacts, relationships, activities, notes, life events and reminders (`=== CONTACTS ===` and so on). `POST /import` reads it back.
+         * @description The file holds one section each for contacts, relationships, activities, notes, life events, employment history, gifts and reminders (`=== CONTACTS ===` and so on). `POST /import` reads it back.
          */
         get: operations["export-data"];
         put?: never;
@@ -1614,8 +1614,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Search contacts, notes and activities at once
-         * @description Without type the answer has the three groups, each with its total and one page of results. With type only that group is answered. Contacts are found by any of their text (names, e-mail addresses, phone numbers, organization, addresses, websites, messenger handles, circles, custom fields and so on), best match first; notes and activities by their text, newest first. Contacts in the trash and their notes are never found. The matched text comes as segments, never as HTML.
+         * Search contacts, notes, activities and gifts at once
+         * @description Without type the answer has the four groups, each with its total and one page of results. With type only that group is answered. Contacts are found by any of their text (names, e-mail addresses, phone numbers, organization, addresses, websites, messenger handles, circles, custom fields and so on), best match first; notes, activities and gifts by their text, newest first. Contacts in the trash, their notes and the gifts that are for no one else are never found. The matched text comes as segments, never as HTML.
          */
         get: operations["search"];
         put?: never;
@@ -2632,6 +2632,8 @@ export interface components {
             contacts: components["schemas"]["DataImportCount"];
             custom_fields_added: string[];
             dry_run: boolean;
+            employment_history: components["schemas"]["DataImportCount"];
+            gifts: components["schemas"]["DataImportCount"];
             life_events: components["schemas"]["DataImportCount"];
             /** Format: int64 */
             more_warnings: number;
@@ -3490,6 +3492,24 @@ export interface components {
             /** @description The name with the match marked */
             name: components["schemas"]["SearchSegment"][] | null;
         };
+        SearchGift: {
+            /** @description The contacts the gift is for or from, those in the trash left out */
+            contacts: components["schemas"]["SearchGiftContact"][];
+            /** @description YYYY, YYYY-MM or YYYY-MM-DD; empty when not known */
+            date: string;
+            /** Format: int64 */
+            id: number;
+            /** @description The description around the first match */
+            snippet: components["schemas"]["SearchSegment"][] | null;
+            /** @enum {string} */
+            status: "idea" | "given" | "received";
+            title: components["schemas"]["SearchSegment"][] | null;
+        };
+        SearchGiftContact: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
         SearchGroupSearchActivity: {
             items: components["schemas"]["SearchActivity"][] | null;
             /** Format: int64 */
@@ -3497,6 +3517,11 @@ export interface components {
         };
         SearchGroupSearchContact: {
             items: components["schemas"]["SearchContact"][] | null;
+            /** Format: int64 */
+            total: number;
+        };
+        SearchGroupSearchGift: {
+            items: components["schemas"]["SearchGift"][] | null;
             /** Format: int64 */
             total: number;
         };
@@ -3522,6 +3547,7 @@ export interface components {
         SearchResults: {
             activities?: components["schemas"]["SearchGroupSearchActivity"];
             contacts?: components["schemas"]["SearchGroupSearchContact"];
+            gifts?: components["schemas"]["SearchGroupSearchGift"];
             notes?: components["schemas"]["SearchGroupSearchNote"];
         };
         SearchSegment: {
@@ -3598,7 +3624,7 @@ export interface components {
         };
         WebhookBody: {
             /** @description The events to send */
-            events: ("contact.created" | "contact.updated" | "contact.deleted" | "contact.restored" | "note.created" | "note.updated" | "note.deleted" | "activity.created" | "activity.updated" | "activity.deleted" | "reminder.triggered" | "birthday.occurred" | "employment_history.created" | "employment_history.updated" | "employment_history.deleted")[];
+            events: ("contact.created" | "contact.updated" | "contact.deleted" | "contact.restored" | "note.created" | "note.updated" | "note.deleted" | "activity.created" | "activity.updated" | "activity.deleted" | "reminder.triggered" | "birthday.occurred" | "employment_history.created" | "employment_history.updated" | "employment_history.deleted" | "gift.created" | "gift.updated" | "gift.deleted")[];
             /** @description Left out, a new webhook is active and an existing one stays as it is */
             is_active?: boolean | null;
             name: string;
@@ -7701,7 +7727,7 @@ export interface operations {
                 /** @description What to search for; the first 200 characters count. Each word matches the start of a word; case and accents are ignored. Digits-only text, and scripts written without spaces (Chinese, Japanese, Korean, Thai, Lao, Khmer, Myanmar, Tibetan), match anywhere */
                 q: string;
                 /** @description Only this group */
-                type?: "contacts" | "notes" | "activities" | "";
+                type?: "contacts" | "notes" | "activities" | "gifts" | "";
                 /** @description Page number, from 1 (default 1) */
                 page?: string;
                 /** @description Results per group, 1 to 100 (default 25) */

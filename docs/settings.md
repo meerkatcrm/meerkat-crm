@@ -59,7 +59,7 @@ When Immich answers slowly, connecting, the list of people and linking a person 
 
 ## Export and Import Data
 
-**Export Data** (Settings › Import & export) downloads everything in your account as one CSV file: contacts, relationships, activities, notes, life events and reminders, including custom fields. **Export Contacts as VCF** downloads your contacts as vCards, with profile photos, for use in other contact apps.
+**Export Data** (Settings › Import & export) downloads everything in your account as one CSV file: contacts, relationships, activities, notes, life events, employment history, gifts and reminders, including custom fields. **Export Contacts as VCF** downloads your contacts as vCards, with profile photos, for use in other contact apps.
 
 **Import Data** reads a CSV file made with Export Data back into the account you are signed in to. Use it to restore a backup, to move your data to another account, or to move it to another Meerkat instance.
 
@@ -69,8 +69,8 @@ When Immich answers slowly, connecting, the list of people and linking a person 
 
 What the import does:
 
-- **Nothing is added twice.** A contact that matches one you already have (same email address, same first and last name, or same phone number) is not created again, and your existing contact is left unchanged. A relationship, activity, note or reminder is only added if your account doesn't already have the same one, so importing the same file again adds nothing.
-- **Links are kept.** Relationships, activities, notes and reminders are attached to the right contacts, including contacts that share a name. Notes without a contact (journal entries) stay without a contact.
+- **Nothing is added twice.** A contact that matches one you already have (same email address, same first and last name, or same phone number) is not created again, and your existing contact is left unchanged. A relationship, activity, note, job, gift or reminder is only added if your account doesn't already have the same one, so importing the same file again adds nothing. A job added to a contact you already have as its current job also updates that contact's organization, department, job title and role, as adding it in the app does.
+- **Links are kept.** Relationships, activities, notes, jobs, gifts and reminders are attached to the right contacts, including contacts that share a name. Notes without a contact (journal entries) stay without a contact.
 - **Custom fields** in the file that your account doesn't have yet are added to your custom fields.
 - **Reminders whose email was already sent** are not emailed again.
 - **Problems are listed, not fatal.** A value that isn't valid, for example a malformed email address, is left out of that contact. A record that can't be imported at all is skipped. Each case is listed as a warning, with its row number in the file.
@@ -79,4 +79,6 @@ What does not come back exactly:
 
 - Addresses are exported as a single line, so an imported address ends up entirely in the street field.
 - A single email address, phone number, address, website or messaging handle that contains `; ` is split into two entries, because the export uses `; ` to separate entries. The same goes for a circle name that contains `;`.
-- Profile photos, note and activity images, employment history, gifts and the completion history of reminders are not part of the export, so they cannot be restored. Use the VCF export to move profile photos.
+- Profile photos, note and activity images and the completion history of reminders are not part of the export, so they cannot be restored. Use the VCF export to move profile photos.
+- Contacts in the trash are not exported, and neither are their jobs or the gifts that are for no one else.
+- A file exported before employment history and gifts were part of the export holds only each contact's current job, and no gifts.

@@ -5,11 +5,13 @@ import (
 	"meerkat/api"
 	apperrors "meerkat/errors"
 	"meerkat/models"
+	"meerkat/services"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
 
@@ -145,7 +147,9 @@ func createGift(ctx context.Context, in *giftBodyInput) (*out[Gift], error) {
 	}); err != nil {
 		return nil, apperrors.ErrDatabase("Failed to save gift").WithError(err)
 	}
-	return respond(toGift(gift)), nil
+	saved := toGift(gift)
+	go services.TriggerWebhooks(r.db, r.cfg(), r.userID, "gift.created", saved, r.clock())
+	return respond(saved), nil
 }
 
 func getGift(ctx context.Context, in *idInput) (*out[Gift], error) {
@@ -193,7 +197,9 @@ func updateGift(ctx context.Context, in *idGiftBodyInput) (*out[Gift], error) {
 	if appErr != nil {
 		return nil, appErr
 	}
-	return respond(toGift(gift)), nil
+	saved := toGift(gift)
+	go services.TriggerWebhooks(r.db, r.cfg(), r.userID, "gift.updated", saved, r.clock())
+	return respond(saved), nil
 }
 
 func deleteGift(ctx context.Context, in *idInput) (*out[MessageBody], error) {
@@ -214,5 +220,6 @@ func deleteGift(ctx context.Context, in *idInput) (*out[MessageBody], error) {
 	}); err != nil {
 		return nil, apperrors.ErrDatabase("Failed to delete gift").WithError(err)
 	}
+	go services.TriggerWebhooks(r.db, r.cfg(), r.userID, "gift.deleted", gin.H{"id": gift.ID}, r.clock())
 	return respond(MessageBody{Message: "Gift deleted"}), nil
 }

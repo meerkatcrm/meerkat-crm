@@ -596,6 +596,7 @@
     "contacts": "Contactos",
     "notes": "Notas",
     "activities": "Actividades",
+    "gifts": "Regalos",
     "searching": "Buscando…",
     "noResults": "Sin resultados para «{{query}}»",
     "showAll": "Mostrar todos los resultados de «{{query}}»",
@@ -730,7 +731,7 @@
     },
     "export": {
       "title": "Exportar Datos",
-      "description": "Descarga todos tus datos como archivo CSV. Incluye contactos, actividades, notas, recordatorios y relaciones. Las fotos no están incluidas.",
+      "description": "Descarga todos tus datos como archivo CSV. Incluye contactos, relaciones, actividades, notas, eventos de vida, historial laboral, regalos y recordatorios. Las fotos no están incluidas.",
       "downloadButton": "Descargar CSV",
       "exporting": "Exportando...",
       "success": "Tus datos han sido exportados exitosamente.",
@@ -762,6 +763,8 @@
         "activities": "Actividades",
         "notes": "Notas",
         "life_events": "Eventos de vida",
+        "employment_history": "Historial laboral",
+        "gifts": "Regalos",
         "reminders": "Recordatorios"
       },
       "existingHint": "\"Ya existentes\" significa que hay un contacto o entrada coincidente en tu cuenta; se deja sin cambios. Las fotos de perfil y las imágenes no forman parte de la exportación.",
@@ -1062,6 +1065,9 @@
         "employment_history.created": "Historial laboral creado",
         "employment_history.updated": "Historial laboral actualizado",
         "employment_history.deleted": "Historial laboral eliminado",
+        "gift.created": "Regalo creado",
+        "gift.updated": "Regalo actualizado",
+        "gift.deleted": "Regalo eliminado",
         "reminder.triggered": "Recordatorio Activado",
         "birthday.occurred": "Cumpleaños"
       },

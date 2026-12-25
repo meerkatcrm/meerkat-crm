@@ -57,7 +57,7 @@ type WebhookBody struct {
 	api.AcceptUnknownFields
 	Name     string   `json:"name" validate:"required,min=1,max=200" maxLength:"200"`
 	URL      string   `json:"url" validate:"required,http_url" doc:"Where the events are sent, an http or https address"`
-	Events   []string `json:"events" nullable:"false" minItems:"1" validate:"required,min=1" enum:"contact.created,contact.updated,contact.deleted,contact.restored,note.created,note.updated,note.deleted,activity.created,activity.updated,activity.deleted,reminder.triggered,birthday.occurred,employment_history.created,employment_history.updated,employment_history.deleted" doc:"The events to send"`
+	Events   []string `json:"events" nullable:"false" minItems:"1" validate:"required,min=1" enum:"contact.created,contact.updated,contact.deleted,contact.restored,note.created,note.updated,note.deleted,activity.created,activity.updated,activity.deleted,reminder.triggered,birthday.occurred,employment_history.created,employment_history.updated,employment_history.deleted,gift.created,gift.updated,gift.deleted" doc:"The events to send"`
 	IsActive *bool    `json:"is_active,omitempty" nullable:"true" doc:"Left out, a new webhook is active and an existing one stays as it is"`
 }
 

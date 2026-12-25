@@ -25,6 +25,8 @@ function result(overrides: Partial<DataImportResult> = {}): DataImportResult {
     activities: { created: 3, existing: 0, skipped: 0 },
     notes: none,
     life_events: none,
+    employment_history: none,
+    gifts: none,
     reminders: none,
     custom_fields_added: [],
     warnings: [],
@@ -57,7 +59,7 @@ beforeEach(async () => {
 afterEach(cleanup);
 
 test('checks the file first, then imports it on confirmation', async () => {
-  mocked.importDataExport.mockResolvedValueOnce(result({ custom_fields_added: ['Pet name'] }));
+  mocked.importDataExport.mockResolvedValueOnce(result({ custom_fields_added: ['Pet name'], gifts: { created: 4, existing: 0, skipped: 0 } }));
   renderDialog();
 
   const file = choose('meerkat-export.csv');
@@ -66,6 +68,8 @@ test('checks the file first, then imports it on confirmation', async () => {
   await screen.findByText('This is what the import will do:');
   const contactsRow = screen.getByRole('row', { name: /Contacts/ });
   expect(within(contactsRow).getAllByRole('cell').map((c) => c.textContent)).toEqual(['2', '1', '0']);
+  expect(within(screen.getByRole('row', { name: /Gifts/ })).getAllByRole('cell').map((c) => c.textContent)).toEqual(['4', '0', '0']);
+  expect(screen.getByRole('row', { name: /Employment history/ })).toBeInTheDocument();
   expect(screen.getByText('New custom fields: Pet name')).toBeInTheDocument();
 
   mocked.importDataExport.mockResolvedValueOnce(result({ dry_run: false }));

@@ -34,6 +34,8 @@ const (
 	sectionActivities    = "ACTIVITIES"
 	sectionNotes         = "NOTES"
 	sectionLifeEvents    = "LIFE EVENTS"
+	sectionEmployment    = "EMPLOYMENT HISTORY"
+	sectionGifts         = "GIFTS"
 	sectionReminders     = "REMINDERS"
 )
 
@@ -167,6 +169,8 @@ type DataImportResult struct {
 	Activities        models.DataImportCount `json:"activities"`
 	Notes             models.DataImportCount `json:"notes"`
 	LifeEvents        models.DataImportCount `json:"life_events"`
+	EmploymentHistory models.DataImportCount `json:"employment_history"`
+	Gifts             models.DataImportCount `json:"gifts"`
 	Reminders         models.DataImportCount `json:"reminders"`
 	CustomFieldsAdded []string               `json:"custom_fields_added" nullable:"false"`
 	Warnings          []string               `json:"warnings" nullable:"false"`
@@ -195,6 +199,10 @@ type dataImporter struct {
 	// matched holds the contacts that already existed: only they can already have the
 	// relationships, notes and reminders being imported.
 	matched map[uint]bool
+	// bareJob holds the contacts created by this import whose current job is still the
+	// entry that saving the contact made from its Organization, Department, Job Title and
+	// Role: the EMPLOYMENT HISTORY row of that job fills it in instead of adding a second.
+	bareJob map[uint]bool
 	// contactsByName maps "Firstname Lastname" as the export writes it to contact IDs,
 	// for activities exported before the "Contact IDs" column existed.
 	contactsByName map[string][]uint
@@ -221,6 +229,7 @@ func ImportDataExport(db *gorm.DB, userID uint, parsed *ParsedDataExport, dryRun
 			result:         result,
 			contactIDs:     map[string]uint{},
 			matched:        map[uint]bool{},
+			bareJob:        map[uint]bool{},
 			contactsByName: map[string][]uint{},
 		}
 		_, hasLifeEvents := parsed.sections[sectionLifeEvents]
@@ -234,6 +243,8 @@ func ImportDataExport(db *gorm.DB, userID uint, parsed *ParsedDataExport, dryRun
 			{sectionActivities, imp.importActivities},
 			{sectionNotes, imp.importNotes},
 			{sectionLifeEvents, imp.importLifeEvents},
+			{sectionEmployment, imp.importEmploymentHistory},
+			{sectionGifts, imp.importGifts},
 			{sectionReminders, imp.importReminders},
 		}
 		for _, step := range steps {
@@ -504,6 +515,7 @@ func (imp *dataImporter) importContacts(s *exportSection) error {
 			}
 			id = contact.ID
 			count.Created++
+			imp.bareJob[id] = contact.Organization != "" || contact.Department != "" || contact.JobTitle != "" || contact.Role != ""
 			if len(dropped) > 0 {
 				imp.result.warn("Contact %q (row %d): invalid values were left out (%s)", contactLabel(row), n, strings.Join(dropped, ", "))
 			}
@@ -771,6 +783,201 @@ func (imp *dataImporter) addLifeEvent(contactID uint, in models.LifeEventInput, 
 	}
 	count.Created++
 	return nil
+}
+
+// importEmploymentHistory adds the jobs of the contacts. Files from before this section
+// have only a contact's current job, in its own columns.
+func (imp *dataImporter) importEmploymentHistory(s *exportSection) error {
+	// The contacts that already existed and got a current job: their Organization,
+	// Department, Job Title and Role follow it, as after adding the job in the app.
+	var changed []uint
+	err := s.each(func(n int, row exportRow) error {
+		count := &imp.result.EmploymentHistory
+		text := func(column string) string { return strings.TrimSpace(row.get(column)) }
+		in := models.EmploymentHistoryInput{
+			Organization: text("Organization"), Department: text("Department"),
+			JobTitle: text("Job Title"), Role: text("Role"),
+			StartDate: text("Start Date"), EndDate: text("End Date"), Notes: row.get("Notes"),
+		}
+		label := strings.Join(slices.DeleteFunc([]string{in.JobTitle, in.Organization, in.Department, in.Role}, func(v string) bool { return v == "" }), ", ")
+		contactID, ok := imp.contactFor(row.get("Contact ID"))
+		if !ok {
+			count.Skipped++
+			imp.result.warn("Job %q (row %d) was skipped: its contact is not in the import", label, n)
+			return nil
+		}
+		if label == "" {
+			count.Skipped++
+			imp.result.warn("Job (row %d) was skipped: it has no organization, department, job title or role", n)
+			return nil
+		}
+		if problems := middleware.ValidateStruct(&in); len(problems) > 0 {
+			count.Skipped++
+			imp.result.warn("Job %q (row %d) was skipped: %s", label, n, problems[0].Message)
+			return nil
+		}
+		entry := models.EmploymentHistory{
+			UserID: imp.userID, ContactID: contactID,
+			Organization: in.Organization, Department: in.Department, JobTitle: in.JobTitle, Role: in.Role,
+			StartDate: in.StartDate, EndDate: in.EndDate, Notes: in.Notes,
+		}
+		created, hasCreated := parseExportTime(row.get("Created At"))
+		updated, hasUpdated := parseExportTime(row.get("Updated At"))
+
+		var same []models.EmploymentHistory
+		if err := imp.tx.Where("user_id = ? AND contact_id = ? AND organization = ? AND department = ? AND job_title = ? AND role = ? AND end_date = ?",
+			imp.userID, contactID, in.Organization, in.Department, in.JobTitle, in.Role, in.EndDate).
+			Order("id").Find(&same).Error; err != nil {
+			return err
+		}
+		if imp.matched[contactID] {
+			// A job without a start date and notes is the one a contact's own fields stand
+			// for: the same job, whatever the file knows more about it.
+			if slices.ContainsFunc(same, func(e models.EmploymentHistory) bool {
+				return e.StartDate == in.StartDate || (e.StartDate == "" && e.Notes == "")
+			}) {
+				count.Existing++
+				return nil
+			}
+		} else if in.EndDate == "" && imp.bareJob[contactID] && len(same) > 0 {
+			imp.bareJob[contactID] = false
+			values := map[string]any{"start_date": in.StartDate, "notes": in.Notes}
+			if hasCreated {
+				values["created_at"] = created
+			}
+			if hasUpdated {
+				values["updated_at"] = updated
+			}
+			if err := imp.tx.Model(&same[0]).UpdateColumns(values).Error; err != nil {
+				return fmt.Errorf("update employment history: %w", err)
+			}
+			count.Created++
+			return nil
+		}
+
+		if hasCreated {
+			entry.CreatedAt = created
+		}
+		if hasUpdated {
+			entry.UpdatedAt = updated
+		}
+		if err := imp.tx.Omit("Contact").Create(&entry).Error; err != nil {
+			return fmt.Errorf("create employment history: %w", err)
+		}
+		count.Created++
+		if imp.matched[contactID] && in.EndDate == "" && !slices.Contains(changed, contactID) {
+			changed = append(changed, contactID)
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	for _, contactID := range changed {
+		if err := RecomputeContactEmploymentScalars(imp.tx, imp.userID, contactID); err != nil {
+			return fmt.Errorf("update the current job of a contact: %w", err)
+		}
+	}
+	return nil
+}
+
+// giftRow is what a GIFTS row must hold, as controllers.GiftBody asks of a gift.
+type giftRow struct {
+	Title       string `validate:"required,min=1,max=200"`
+	Description string `validate:"max=2000"`
+	URL         string `validate:"max=2000,safeurl"`
+	Status      string `validate:"required,oneof=idea given received"`
+	Date        string `validate:"omitempty,partialdate"`
+}
+
+// exportGiftKey tells whether two gifts are the same one: two contacts can each have a gift
+// with the same title, so the contacts count.
+func exportGiftKey(title, status, date string, contactIDs []uint) string {
+	ids := slices.Clone(contactIDs)
+	slices.Sort(ids)
+	return fmt.Sprintf("%q %s %s %v", title, status, date, ids)
+}
+
+func (imp *dataImporter) importGifts(s *exportSection) error {
+	if len(s.rows) == 0 {
+		return nil
+	}
+	var gifts []models.Gift
+	if err := imp.tx.Where("user_id = ?", imp.userID).Select("id", "title", "status", "date").Find(&gifts).Error; err != nil {
+		return err
+	}
+	var links []struct{ GiftID, ContactID uint }
+	if err := imp.tx.Raw("SELECT gift_id, contact_id FROM gift_contacts WHERE gift_id IN (SELECT id FROM gifts WHERE user_id = ?)", imp.userID).
+		Scan(&links).Error; err != nil {
+		return err
+	}
+	contactsOf := map[uint][]uint{}
+	for _, link := range links {
+		contactsOf[link.GiftID] = append(contactsOf[link.GiftID], link.ContactID)
+	}
+	existing := make(map[string]bool, len(gifts))
+	for _, g := range gifts {
+		existing[exportGiftKey(g.Title, g.Status, g.Date, contactsOf[g.ID])] = true
+	}
+
+	return s.each(func(n int, row exportRow) error {
+		count := &imp.result.Gifts
+		in := giftRow{
+			Title: strings.TrimSpace(row.get("Title")), Description: row.get("Description"),
+			URL: strings.TrimSpace(row.get("URL")), Status: strings.TrimSpace(row.get("Status")),
+			Date: strings.TrimSpace(row.get("Date")),
+		}
+		if problems := middleware.ValidateStruct(&in); len(problems) > 0 {
+			count.Skipped++
+			imp.result.warn("Gift %q (row %d) was skipped: %s", in.Title, n, problems[0].Message)
+			return nil
+		}
+		var contactIDs []uint
+		missing := 0
+		for _, fileID := range strings.Split(row.get("Contact IDs"), ";") {
+			if strings.TrimSpace(fileID) == "" {
+				continue
+			}
+			if id, ok := imp.contactFor(fileID); !ok {
+				missing++
+			} else if !slices.Contains(contactIDs, id) {
+				contactIDs = append(contactIDs, id)
+			}
+		}
+		// A gift is only reached through a contact, so one without any would be lost.
+		if len(contactIDs) == 0 {
+			count.Skipped++
+			imp.result.warn("Gift %q (row %d) was skipped: none of its contacts are in the import", in.Title, n)
+			return nil
+		}
+		if existing[exportGiftKey(in.Title, in.Status, in.Date, contactIDs)] {
+			count.Existing++
+			return nil
+		}
+		if missing > 0 {
+			imp.result.warn("Gift %q (row %d): %d of its contacts are not in the import and were not linked", in.Title, n, missing)
+		}
+
+		gift := models.Gift{UserID: imp.userID, Title: in.Title, Description: in.Description, URL: in.URL, Status: in.Status, Date: in.Date}
+		if t, ok := parseExportTime(row.get("Created At")); ok {
+			gift.CreatedAt = t
+		}
+		if t, ok := parseExportTime(row.get("Updated At")); ok {
+			gift.UpdatedAt = t
+		}
+		if err := imp.tx.Create(&gift).Error; err != nil {
+			return fmt.Errorf("create gift: %w", err)
+		}
+		contacts := make([]models.Contact, len(contactIDs))
+		for i, id := range contactIDs {
+			contacts[i].ID = id
+		}
+		if err := imp.tx.Model(&gift).Omit("Contacts.*").Association("Contacts").Append(contacts); err != nil {
+			return fmt.Errorf("link gift contacts: %w", err)
+		}
+		count.Created++
+		return nil
+	})
 }
 
 func (imp *dataImporter) importNotes(s *exportSection) error {

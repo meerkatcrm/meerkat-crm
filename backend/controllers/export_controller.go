@@ -32,7 +32,7 @@ func RegisterDataExportOperations(a huma.API) {
 	api.Register(a, huma.Operation{
 		OperationID: "export-data", Method: http.MethodGet, Path: "/export",
 		Summary: "Download all of the account's data as one CSV file", Tags: tags,
-		Description: "The file holds one section each for contacts, relationships, activities, notes, life events and reminders " +
+		Description: "The file holds one section each for contacts, relationships, activities, notes, life events, employment history, gifts and reminders " +
 			"(`=== CONTACTS ===` and so on). `POST /import` reads it back.",
 		Responses: map[string]*huma.Response{"200": {
 			Description: "The CSV file, as an attachment",
@@ -113,6 +113,23 @@ func exportData(ctx context.Context, _ *struct{}) (*huma.StreamResponse, error) 
 	if err := db.Where("user_id = ?", userID).Order("contact_id ASC, date ASC, id ASC").Find(&lifeEvents).Error; err != nil {
 		log.Error().Err(err).Msg("Failed to fetch life events for export")
 		return nil, apperrors.ErrInternal("Failed to fetch life events")
+	}
+
+	// Jobs and gifts of a contact in the trash are left out with it.
+	var jobs []models.EmploymentHistory
+	if err := db.Where("user_id = ? AND contact_id IN (SELECT id FROM contacts WHERE user_id = ? AND deleted_at IS NULL)", userID, userID).
+		Order("contact_id ASC, id ASC").Find(&jobs).Error; err != nil {
+		log.Error().Err(err).Msg("Failed to fetch employment history for export")
+		return nil, apperrors.ErrInternal("Failed to fetch employment history")
+	}
+
+	var gifts []models.Gift
+	if err := db.Where("user_id = ?", userID).
+		Preload("Contacts", "contacts.user_id = ?", userID).
+		Order("date DESC, id DESC").
+		Find(&gifts).Error; err != nil {
+		log.Error().Err(err).Msg("Failed to fetch gifts for export")
+		return nil, apperrors.ErrInternal("Failed to fetch gifts")
 	}
 
 	// Generate combined CSV content
@@ -333,6 +350,63 @@ func exportData(ctx context.Context, _ *struct{}) (*huma.StreamResponse, error) 
 	}
 	writer.Flush()
 
+	// Write employment history section
+	buf.WriteString("\n=== EMPLOYMENT HISTORY ===\n")
+	if err := writer.Write([]string{
+		"ID", "Contact ID", "Contact Name", "Organization", "Department", "Job Title", "Role",
+		"Start Date", "End Date", "Notes", "Created At", "Updated At",
+	}); err != nil {
+		log.Error().Err(err).Msg("Failed to write employment history headers")
+		return nil, apperrors.ErrInternal("Failed to generate export")
+	}
+	for _, job := range jobs {
+		record := []string{
+			fmt.Sprintf("%d", job.ID), fmt.Sprintf("%d", job.ContactID), contactNames[job.ContactID],
+			job.Organization, job.Department, job.JobTitle, job.Role,
+			job.StartDate, job.EndDate, job.Notes,
+			job.CreatedAt.Format(time.RFC3339), job.UpdatedAt.Format(time.RFC3339),
+		}
+		if err := writer.Write(record); err != nil {
+			log.Error().Err(err).Msg("Failed to write employment history record")
+			return nil, apperrors.ErrInternal("Failed to generate export")
+		}
+	}
+	writer.Flush()
+
+	// Write gifts section
+	buf.WriteString("\n=== GIFTS ===\n")
+	if err := writer.Write([]string{
+		"ID", "Title", "Description", "URL", "Status", "Date", "Contact Names", "Contact IDs", "Created At", "Updated At",
+	}); err != nil {
+		log.Error().Err(err).Msg("Failed to write gift headers")
+		return nil, apperrors.ErrInternal("Failed to generate export")
+	}
+	exportedGifts := 0
+	for _, gift := range gifts {
+		// A gift is only reached through a contact: one whose contacts are all in the
+		// trash is left out with them.
+		if len(gift.Contacts) == 0 {
+			continue
+		}
+		names := make([]string, len(gift.Contacts))
+		ids := make([]string, len(gift.Contacts))
+		for i, contact := range gift.Contacts {
+			names[i] = fmt.Sprintf("%s %s", contact.Firstname, contact.Lastname)
+			ids[i] = strconv.FormatUint(uint64(contact.ID), 10)
+		}
+		record := []string{
+			fmt.Sprintf("%d", gift.ID), gift.Title, gift.Description, gift.URL, gift.Status, gift.Date,
+			strings.Join(names, "; "), strings.Join(ids, "; "),
+			gift.CreatedAt.Format(time.RFC3339), gift.UpdatedAt.Format(time.RFC3339),
+		}
+		if err := writer.Write(record); err != nil {
+			log.Error().Err(err).Msg("Failed to write gift record")
+			return nil, apperrors.ErrInternal("Failed to generate export")
+		}
+		exportedGifts++
+	}
+	writer.Flush()
+
 	// Write reminders section
 	buf.WriteString("\n=== REMINDERS ===\n")
 
@@ -409,6 +483,8 @@ func exportData(ctx context.Context, _ *struct{}) (*huma.StreamResponse, error) 
 		Int("activities", len(activities)).
 		Int("notes", len(notes)).
 		Int("reminders", len(reminders)).
+		Int("employment_history", len(jobs)).
+		Int("gifts", exportedGifts).
 		Msg("Data export completed successfully")
 	filename := fmt.Sprintf("meerkat-export-%s.csv", middleware.RequestNow(r.c).Format("2006-01-02"))
 	return fileDownload(r, "text/csv; charset=utf-8", "attachment; filename="+filename, buf.Bytes()), nil

@@ -112,7 +112,7 @@ func newMCPServer(ctx context.Context, schemas *mcp.SchemaCache, full bool) *mcp
 	mcpTool(server, ctx, "get_contact", true, s.getContact,
 		"Show a contact: details, relationships, life events, gifts, open reminders and the latest notes and activities.")
 	mcpTool(server, ctx, "search", true, s.search,
-		"Full-text search in contacts (employer, address, circle and every other field), notes and activities. For a person's name use find_contacts.")
+		"Full-text search in contacts (employer, address, circle and every other field), notes, activities and gifts. For a person's name use find_contacts.")
 	mcpTool(server, ctx, "upcoming", true, s.upcoming,
 		"List the reminders that are overdue or due in the next days, and the birthdays in that time.")
 	mcpTool(server, ctx, "add_note", false, s.addNote, "Add a note about a contact.")
@@ -482,7 +482,7 @@ func (s mcpSession) search(in mcpSearchInput) (any, error) {
 		Name    string `json:"name"`
 		FoundIn string `json:"found_in,omitempty"`
 	}
-	contacts, notes, activities := []contactHit{}, []mcpNote{}, []mcpActivity{}
+	contacts, notes, activities, gifts := []contactHit{}, []mcpNote{}, []mcpActivity{}, []mcpGift{}
 	for _, c := range found.Body.Contacts.Items {
 		hit := contactHit{ID: c.ID, Name: text(c.Name)}
 		if c.DetailField != "" {
@@ -496,8 +496,15 @@ func (s mcpSession) search(in mcpSearchInput) (any, error) {
 	for _, a := range found.Body.Activities.Items {
 		activities = append(activities, mcpActivity{ID: s.id(a.ID), Date: a.Date.Format(time.DateOnly), Title: text(a.Title), Text: text(a.Snippet), With: a.Contacts})
 	}
-	answer := map[string]any{"contacts": contacts, "notes": notes, "activities": activities}
-	if b := found.Body; b.Contacts.Total > int64(len(contacts)) || b.Notes.Total > int64(len(notes)) || b.Activities.Total > int64(len(activities)) {
+	for _, g := range found.Body.Gifts.Items {
+		gift := mcpGift{ID: s.id(g.ID), Title: text(g.Title), Status: g.Status, Date: g.Date, Text: text(g.Snippet)}
+		for _, c := range g.Contacts {
+			gift.With = append(gift.With, c.Name)
+		}
+		gifts = append(gifts, gift)
+	}
+	answer := map[string]any{"contacts": contacts, "notes": notes, "activities": activities, "gifts": gifts}
+	if b := found.Body; b.Contacts.Total > int64(len(contacts)) || b.Notes.Total > int64(len(notes)) || b.Activities.Total > int64(len(activities)) || b.Gifts.Total > int64(len(gifts)) {
 		answer["more_results"] = true // there is no second page: the assistant narrows the query
 	}
 	return answer, nil

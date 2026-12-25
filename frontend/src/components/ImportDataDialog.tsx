@@ -20,7 +20,7 @@ import UploadFileIcon from '@mui/icons-material/UploadFile';
 import AppDialog from './AppDialog';
 import { importDataExport, type DataImportResult } from '../api/import';
 
-const KINDS = ['contacts', 'relationships', 'activities', 'notes', 'life_events', 'reminders'] as const;
+const KINDS = ['contacts', 'relationships', 'activities', 'notes', 'life_events', 'employment_history', 'gifts', 'reminders'] as const;
 const MAX_SIZE = 10 * 1024 * 1024;
 
 interface ImportDataDialogProps {

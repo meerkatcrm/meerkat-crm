@@ -11,14 +11,14 @@ import { hitPath, hitsOf, SearchHit, SearchHitText, searchPath } from './SearchH
 
 const DEBOUNCE_MS = 300;
 // Per group; the page of all results has the rest.
-const LIMITS: Record<SearchGroupName, number> = { contacts: 5, notes: 3, activities: 3 };
+const LIMITS: Record<SearchGroupName, number> = { contacts: 5, notes: 3, activities: 3, gifts: 3 };
 
 // A result, the link to the page of all results, or the line that says nothing was found
 type Option = SearchHit | { group: 'all' | 'none' };
 
 const iconButtonSx = { color: 'rgba(255, 255, 255, 0.7)', p: 0.5 };
 
-/** The search box of the app bar: a quick jump to a contact, note or activity. */
+/** The search box of the app bar: a quick jump to a contact, note, activity or gift. */
 export default function HeaderSearch() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -56,7 +56,7 @@ export default function HeaderSearch() {
       loading={loading}
       loadingText={t('search.searching')}
       filterOptions={(all) => all}
-      // Wider than the box, and tall enough for the three groups
+      // Wider than the box, and tall enough for the groups
       slotProps={{
         popper: { placement: 'bottom-end', sx: { minWidth: { xs: 280, sm: 360 } } },
         listbox: { sx: { maxHeight: '75vh' } },

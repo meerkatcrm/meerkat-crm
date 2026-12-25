@@ -596,6 +596,7 @@
     "contacts": "Kontakte",
     "notes": "Notizen",
     "activities": "Aktivitäten",
+    "gifts": "Geschenke",
     "searching": "Suche läuft…",
     "noResults": "Keine Ergebnisse für „{{query}}“",
     "showAll": "Alle Ergebnisse für „{{query}}“ anzeigen",
@@ -730,7 +731,7 @@
     },
     "export": {
       "title": "Daten exportieren",
-      "description": "Laden Sie alle Ihre Daten als CSV-Datei herunter. Dies umfasst Kontakte, Aktivitäten, Notizen, Erinnerungen und Beziehungen. Fotos sind nicht enthalten.",
+      "description": "Laden Sie alle Ihre Daten als CSV-Datei herunter. Dies umfasst Kontakte, Beziehungen, Aktivitäten, Notizen, Lebensereignisse, Berufsverlauf, Geschenke und Erinnerungen. Fotos sind nicht enthalten.",
       "downloadButton": "CSV herunterladen",
       "exporting": "Exportiere...",
       "success": "Ihre Daten wurden erfolgreich exportiert.",
@@ -762,6 +763,8 @@
         "activities": "Aktivitäten",
         "notes": "Notizen",
         "life_events": "Lebensereignisse",
+        "employment_history": "Berufsverlauf",
+        "gifts": "Geschenke",
         "reminders": "Erinnerungen"
       },
       "existingHint": "\"Bereits vorhanden\" heißt, dass ein passender Kontakt oder Eintrag in Ihrem Konto existiert; er bleibt unverändert. Profilfotos und Bilder sind nicht Teil des Exports.",
@@ -1062,6 +1065,9 @@
         "employment_history.created": "Berufsverlauf erstellt",
         "employment_history.updated": "Berufsverlauf aktualisiert",
         "employment_history.deleted": "Berufsverlauf gelöscht",
+        "gift.created": "Geschenk erstellt",
+        "gift.updated": "Geschenk aktualisiert",
+        "gift.deleted": "Geschenk gelöscht",
         "reminder.triggered": "Erinnerung ausgelöst",
         "birthday.occurred": "Geburtstag"
       },

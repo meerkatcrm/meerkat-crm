@@ -5,9 +5,9 @@ import type { components } from '../types/generated/api';
 type Schemas = components['schemas'];
 export type SearchResults = Schemas['SearchResults'];
 export type SearchSegment = Schemas['SearchSegment'];
-export type SearchGroupName = 'contacts' | 'notes' | 'activities';
+export type SearchGroupName = 'contacts' | 'notes' | 'activities' | 'gifts';
 
-export const SEARCH_GROUPS: SearchGroupName[] = ['contacts', 'notes', 'activities'];
+export const SEARCH_GROUPS: SearchGroupName[] = ['contacts', 'notes', 'activities', 'gifts'];
 
 export interface SearchParams {
   /** Only this group; without it every group answers with its first `limit` results. */

@@ -1,0 +1,4 @@
+DROP TRIGGER IF EXISTS gifts_fts_ad;
+DROP TRIGGER IF EXISTS gifts_fts_au;
+DROP TRIGGER IF EXISTS gifts_fts_ai;
+DROP TABLE IF EXISTS gifts_fts;
