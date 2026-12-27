@@ -155,7 +155,7 @@ func TestFilePath(t *testing.T) {
 		assert.True(t, ok, dsn)
 		assert.Equal(t, want, file, dsn)
 	}
-	for _, dsn := range []string{":memory:", "file::memory:?cache=shared", "file:test?mode=memory&cache=shared", ""} {
+	for _, dsn := range []string{":memory:", "file::memory:?cache=shared", "file:test?mode=memory&cache=shared", "file://dbserver/app/meerkat.db", ""} {
 		_, ok := FilePath(dsn)
 		assert.False(t, ok, dsn)
 	}

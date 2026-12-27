@@ -89,7 +89,7 @@ func fileExists(path string) bool {
 }
 
 // FilePath returns the file a DSN names, as a path or as a file: URI, or false
-// for a database in memory.
+// for a database in memory or on another host.
 func FilePath(dbPath string) (string, bool) {
 	file, query, _ := strings.Cut(dbPath, "?")
 	if strings.Contains(file, ":memory:") || strings.Contains(query, "mode=memory") {
@@ -99,7 +99,10 @@ func FilePath(dbPath string) (string, bool) {
 		file = rest
 		// file://host/path: only an empty host or localhost is a local file
 		if after, ok := strings.CutPrefix(file, "//"); ok {
-			_, path, _ := strings.Cut(after, "/")
+			host, path, _ := strings.Cut(after, "/")
+			if host != "" && host != "localhost" {
+				return "", false
+			}
 			file = "/" + path
 		}
 		if unescaped, err := url.PathUnescape(file); err == nil {
