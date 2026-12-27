@@ -58,6 +58,10 @@ func copyBeforeMigration(db *sql.DB, dbPath string, now time.Time) (string, erro
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
+	// Also when it was there already: the copy is written before its own mode is set
+	if err := os.Chmod(dir, 0o700); err != nil {
+		return "", err
+	}
 	name := strings.TrimSuffix(filepath.Base(file), filepath.Ext(file))
 	// A restart within the same second must not touch the copy of the start before
 	stem := filepath.Join(dir, fmt.Sprintf("%s-schema%d-%s", name, version, now.UTC().Format("20060102-150405")))

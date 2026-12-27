@@ -267,9 +267,6 @@ func main() {
 	// Add request ID middleware for tracing
 	r.Use(middleware.RequestIDMiddleware())
 
-	// A file upload may take longer than the timeouts of the server below
-	r.Use(middleware.UploadDeadlineMiddleware(time.Duration(min(cfg.ReadTimeout, cfg.WriteTimeout)) * time.Second))
-
 	// Take the time once per request; handlers read it with middleware.RequestNow
 	controllers.SetImportClock(clk)
 	r.Use(middleware.ClockMiddleware(clk))

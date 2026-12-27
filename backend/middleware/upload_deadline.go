@@ -22,9 +22,8 @@ const UploadTimeout = 5 * time.Minute
 // so an answer after a slow upload would otherwise fail. The body size limit still
 // applies, and the next request on the connection gets the server's timeouts again.
 //
-// It runs before authentication, because the body is read before the handler: a
-// client that is not signed in can hold a connection for UploadTimeout too. That is
-// accepted: the time is bounded, and so is the size of the body.
+// Register it after the sign-in check, so that a client that is not signed in keeps
+// the server's timeouts: the body is not read before the handler runs.
 func UploadDeadlineMiddleware(serverTimeout time.Duration) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if UploadTimeout > serverTimeout && isUpload(c.Request) {
