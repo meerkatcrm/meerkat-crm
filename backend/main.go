@@ -59,9 +59,18 @@ func main() {
 	logger.Info().Msg("Validating configuration...")
 	cfg.ValidateOrPanic()
 	if weak := cfg.WeakJWTSecret(); weak != "" {
+		// Without ENCRYPTION_KEY the stored passwords are encrypted with a key derived from
+		// this secret: changing it first, or both at once, makes them unreadable.
+		order := "Do not change ENCRYPTION_KEY."
+		if cfg.EncryptionKeyBytes() == nil {
+			order = "Before you change it, set ENCRYPTION_KEY\n" +
+				"    and start Meerkat once with the old JWT_SECRET_KEY. If you change both together or\n" +
+				"    JWT_SECRET_KEY first, the stored CardDAV and calendar passwords and Immich API keys\n" +
+				"    can no longer be read."
+		}
 		log.Printf("⚠️  %s\n"+
 			"    Make a new value with: openssl rand -base64 32\n"+
-			"    Changing JWT_SECRET_KEY signs everyone out. Do not change ENCRYPTION_KEY.", weak)
+			"    Changing JWT_SECRET_KEY signs everyone out. %s", weak, order)
 	}
 
 	clk, fakeClock, err := clock.FromEnv(cfg.FakeNow)
