@@ -32,7 +32,7 @@ const (
 // file. A new database, and one that is up to date, is not copied. It returns the
 // path of the copy, or "" when it made none.
 func copyBeforeMigration(db *sql.DB, dbPath string, now time.Time) (string, error) {
-	file, ok := databaseFile(dbPath)
+	file, ok := FilePath(dbPath)
 	if !ok {
 		return "", nil
 	}
@@ -84,9 +84,9 @@ func fileExists(path string) bool {
 	return err == nil
 }
 
-// databaseFile returns the file a DSN names, as a path or as a file: URI, or false
+// FilePath returns the file a DSN names, as a path or as a file: URI, or false
 // for a database in memory.
-func databaseFile(dbPath string) (string, bool) {
+func FilePath(dbPath string) (string, bool) {
 	file, query, _ := strings.Cut(dbPath, "?")
 	if strings.Contains(file, ":memory:") || strings.Contains(query, "mode=memory") {
 		return "", false

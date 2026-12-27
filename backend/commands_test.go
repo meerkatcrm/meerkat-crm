@@ -6,7 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"meerkat/database"
+
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestRunCommand_ExitStatus(t *testing.T) {
@@ -32,4 +35,19 @@ func TestRunCommand_ExitStatus(t *testing.T) {
 			assert.Equal(t, !tc.stdout, errOut.Len() > 0, "stderr")
 		})
 	}
+}
+
+func TestRunCommand_FindsADatabaseNamedAsAFileURI(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "meerkat.db")
+	db, err := database.InitDB(path, time.Now())
+	require.NoError(t, err)
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	require.NoError(t, sqlDB.Close())
+
+	t.Setenv("SQLITE_DB_PATH", "file:"+path+"?mode=rw")
+	var out, errOut bytes.Buffer
+	// The database is found and opened: the answer is about the account, not the file
+	assert.Equal(t, 1, runCommand([]string{"reset-password", "nobody"}, time.Now(), &out, &errOut))
+	assert.Contains(t, errOut.String(), "No account has")
 }

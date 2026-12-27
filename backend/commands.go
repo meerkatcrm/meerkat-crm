@@ -35,9 +35,14 @@ func runCommand(args []string, now time.Time, out, errOut io.Writer) int {
 func resetPassword(identifier string, now time.Time, out, errOut io.Writer) int {
 	cfg := config.LoadConfig()
 	dbPath := cfg.DBPath
+	file, ok := database.FilePath(dbPath)
+	if !ok {
+		_, _ = fmt.Fprintf(errOut, "SQLITE_DB_PATH (%s) does not name a database file.\n", dbPath)
+		return 1
+	}
 	// Opening a path that does not exist would create an empty database there
-	if _, err := os.Stat(dbPath); err != nil {
-		_, _ = fmt.Fprintf(errOut, "No database at %s (SQLITE_DB_PATH): %v\n", dbPath, err)
+	if _, err := os.Stat(file); err != nil {
+		_, _ = fmt.Fprintf(errOut, "No database at %s (SQLITE_DB_PATH): %v\n", file, err)
 		return 1
 	}
 	db, err := database.OpenDB(dbPath)

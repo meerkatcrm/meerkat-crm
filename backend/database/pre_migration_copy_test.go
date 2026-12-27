@@ -142,7 +142,7 @@ func TestCopyBeforeMigration_FailsWhenTheSchemaVersionCannotBeRead(t *testing.T)
 	assert.Error(t, err, "an error other than a missing table must stop the start, not skip the copy")
 }
 
-func TestDatabaseFile(t *testing.T) {
+func TestFilePath(t *testing.T) {
 	for dsn, want := range map[string]string{
 		"data/meerkat.db":                 "data/meerkat.db",
 		"data/meerkat.db?_pragma=x":       "data/meerkat.db",
@@ -151,12 +151,12 @@ func TestDatabaseFile(t *testing.T) {
 		"file:///app/data/my%20crm.db":    "/app/data/my crm.db",
 		"file://localhost/app/meerkat.db": "/app/meerkat.db",
 	} {
-		file, ok := databaseFile(dsn)
+		file, ok := FilePath(dsn)
 		assert.True(t, ok, dsn)
 		assert.Equal(t, want, file, dsn)
 	}
 	for _, dsn := range []string{":memory:", "file::memory:?cache=shared", "file:test?mode=memory&cache=shared", ""} {
-		_, ok := databaseFile(dsn)
+		_, ok := FilePath(dsn)
 		assert.False(t, ok, dsn)
 	}
 }
