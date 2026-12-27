@@ -16,7 +16,7 @@ heading_anchors: true
 
 aux_links:
   "GitHub": "https://github.com/meerkatcrm/meerkat-crm"
-  "Demo": "https://meerkat-crm-demo.fly.dev/login?username=demo&password=test_12345"
+  "Demo": "https://demo.meerkat-crm.com/login?username=demo&password=test_12345"
 
 footer_content: "Meerkat CRM - Self-hosted personal contact management"
 
