@@ -63,6 +63,10 @@ func copyBeforeMigration(db *sql.DB, dbPath string, now time.Time) (string, erro
 		return "", err
 	}
 	name := strings.TrimSuffix(filepath.Base(file), filepath.Ext(file))
+	// Dirty: migration `version` failed and nothing of it was applied (RunMigrations)
+	if dirty && version > 0 {
+		version--
+	}
 	// A restart within the same second must not touch the copy of the start before
 	stem := filepath.Join(dir, fmt.Sprintf("%s-schema%d-%s", name, version, now.UTC().Format("20060102-150405")))
 	dest := stem + ".db"

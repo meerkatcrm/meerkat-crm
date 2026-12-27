@@ -43,15 +43,19 @@ func ResetPasswordOf(db *gorm.DB, identifier string, now time.Time) (username, p
 		return "", "", err
 	}
 	// Columns by name: Save would write the whole row back over a change made meanwhile
-	err = db.Model(&models.User{}).Where("id = ?", user.ID).Updates(map[string]any{
+	updated := db.Model(&models.User{}).Where("id = ?", user.ID).Updates(map[string]any{
 		"password":                    hash,
 		"password_changed_at":         now,
 		"password_reset_token_hash":   nil,
 		"password_reset_expires_at":   nil,
 		"password_reset_requested_at": nil,
-	}).Error
-	if err != nil {
-		return "", "", err
+	})
+	if updated.Error != nil {
+		return "", "", updated.Error
+	}
+	// The account was deleted meanwhile: do not print a password that nobody has
+	if updated.RowsAffected == 0 {
+		return "", "", ErrNoSuchUser
 	}
 	return user.Username, password, nil
 }

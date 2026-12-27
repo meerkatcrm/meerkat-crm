@@ -34,7 +34,7 @@ func InitDB(dbPath string, now time.Time) (*gorm.DB, error) {
 	// Not started without the copy: the migration cannot be undone, and a disk too
 	// full for the copy is too full for the migration.
 	if copied, err := copyBeforeMigration(sqlDB, dbPath, now); err != nil {
-		return nil, fmt.Errorf("failed to save a copy of the database before migrating it (is there free space next to it, and can Meerkat write there?): %w%s", err, storageHint(err))
+		return nil, fmt.Errorf("failed to save a copy of the database before migrating it (is another Meerkat still running on it, is there free space next to it, and can Meerkat write there?): %w%s", err, storageHint(err))
 	} else if copied != "" {
 		logger.Info().Str("copy", copied).Msg("Saved a copy of the database before migrating it. To go back to the release before: stop Meerkat, " +
 			"put this file in place of the database, delete the -wal and -shm files next to it, and start the old release")

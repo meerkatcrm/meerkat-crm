@@ -160,3 +160,19 @@ func TestFilePath(t *testing.T) {
 		assert.False(t, ok, dsn)
 	}
 }
+
+func TestCopyBeforeMigration_NamesADirtyDatabaseByTheSchemaItHolds(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "meerkat.db")
+	db, err := sql.Open("sqlite", migrationDSN(path))
+	require.NoError(t, err)
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	require.NoError(t, newMigrator(t, db).Migrate(33))
+	// Migration 34 failed: nothing of it was applied
+	_, err = db.Exec(`UPDATE schema_migrations SET version = 34, dirty = 1`)
+	require.NoError(t, err)
+
+	copied, err := copyBeforeMigration(db, path, testEpoch)
+	require.NoError(t, err)
+	assert.Contains(t, filepath.Base(copied), "meerkat-schema33-")
+}
