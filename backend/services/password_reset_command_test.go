@@ -13,7 +13,7 @@ import (
 )
 
 func TestResetPasswordOf(t *testing.T) {
-	db, err := database.InitDB(filepath.Join(t.TempDir(), "test.db"))
+	db, err := database.InitDB(filepath.Join(t.TempDir(), "test.db"), time.Now())
 	require.NoError(t, err)
 	oldHash, err := HashPassword("the-old-password-123")
 	require.NoError(t, err)

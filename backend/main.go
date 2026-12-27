@@ -34,7 +34,7 @@ import (
 func main() {
 	// A maintenance command instead of the server (see commands.go)
 	if len(os.Args) > 1 {
-		os.Exit(runCommand(os.Args[1:], os.Stdout, os.Stderr))
+		os.Exit(runCommand(os.Args[1:], time.Now(), os.Stdout, os.Stderr))
 	}
 
 	// Initialize logger first
@@ -87,7 +87,7 @@ func main() {
 	}
 
 	logger.Info().Msg("Loading database and running migrations...")
-	db, err := database.InitDB(cfg.DBPath)
+	db, err := database.InitDB(cfg.DBPath, clk.Now())
 	if err != nil {
 		logger.Fatal().Err(err).Msg("Failed to initialize database")
 	}

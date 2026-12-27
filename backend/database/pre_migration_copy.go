@@ -37,8 +37,13 @@ func copyBeforeMigration(db *sql.DB, dbPath string, now time.Time) (string, erro
 	}
 	var version uint
 	var dirty bool
-	if err := db.QueryRow("SELECT version, dirty FROM schema_migrations LIMIT 1").Scan(&version, &dirty); err != nil {
-		return "", nil // no table or no row: nothing was ever migrated, so there is nothing to lose
+	err := db.QueryRow("SELECT version, dirty FROM schema_migrations LIMIT 1").Scan(&version, &dirty)
+	switch {
+	case errors.Is(err, sql.ErrNoRows), err != nil && strings.Contains(err.Error(), "no such table"):
+		return "", nil // nothing was ever migrated, so there is nothing to lose
+	case err != nil:
+		// A locked database or a read error says nothing about what is pending
+		return "", fmt.Errorf("cannot read the schema version: %w", err)
 	}
 	latest, err := latestMigration()
 	if err != nil {
@@ -53,9 +58,14 @@ func copyBeforeMigration(db *sql.DB, dbPath string, now time.Time) (string, erro
 		return "", err
 	}
 	name := strings.TrimSuffix(filepath.Base(file), filepath.Ext(file))
-	dest := filepath.Join(dir, fmt.Sprintf("%s-schema%d-%s.db", name, version, now.UTC().Format("20060102-150405")))
+	// A restart within the same second must not touch the copy of the start before
+	stem := filepath.Join(dir, fmt.Sprintf("%s-schema%d-%s", name, version, now.UTC().Format("20060102-150405")))
+	dest := stem + ".db"
+	for n := 2; fileExists(dest); n++ {
+		dest = fmt.Sprintf("%s-%d.db", stem, n)
+	}
 	if _, err := db.Exec("VACUUM INTO ?", dest); err != nil {
-		_ = os.Remove(dest)
+		_ = os.Remove(dest) // the unfinished file of this attempt
 		return "", err
 	}
 	// It holds every user's data: readable by the owner only, like the backups
@@ -64,6 +74,11 @@ func copyBeforeMigration(db *sql.DB, dbPath string, now time.Time) (string, erro
 	}
 	prunePreMigrationCopies(dir, name)
 	return dest, nil
+}
+
+func fileExists(path string) bool {
+	_, err := os.Lstat(path)
+	return err == nil
 }
 
 // databaseFile returns the file a DSN names, or false for a database that is not a
@@ -82,7 +97,7 @@ func latestMigration() (uint, error) {
 	if err != nil {
 		return 0, err
 	}
-	defer source.Close()
+	defer func() { _ = source.Close() }()
 	version, err := source.First()
 	if err != nil {
 		return 0, err

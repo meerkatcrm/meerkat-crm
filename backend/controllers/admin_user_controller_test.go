@@ -80,7 +80,7 @@ func countRows(t *testing.T, db *gorm.DB, query string, args ...any) int64 {
 // Runs against the real migrations so that a new table with a user_id column fails
 // here until deleteUser handles it and seedUserData covers it.
 func TestDeleteUser_RemovesEverythingTheUserOwns(t *testing.T) {
-	db, err := database.InitDB(filepath.Join(t.TempDir(), "test.db"))
+	db, err := database.InitDB(filepath.Join(t.TempDir(), "test.db"), time.Now())
 	require.NoError(t, err)
 
 	admin := models.User{Username: "admin", Email: "admin@example.com", Password: "x", IsAdmin: true}

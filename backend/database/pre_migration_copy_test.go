@@ -37,7 +37,7 @@ func TestInitDB_CopiesTheDatabaseBeforeMigratingIt(t *testing.T) {
 	require.NoError(t, err)
 	require.NotZero(t, wal.Size(), "the row must still be in the -wal file for this test to mean anything")
 
-	db, err := InitDB(path)
+	db, err := InitDB(path, time.Now())
 	require.NoError(t, err)
 	require.NoError(t, old.Close())
 	sqlDB, err := db.DB()
@@ -62,7 +62,7 @@ func TestInitDB_CopiesTheDatabaseBeforeMigratingIt(t *testing.T) {
 	assert.Equal(t, "alice", name, "what was only in the -wal file is in the copy")
 
 	// Up to date now: another start copies nothing
-	again, err := InitDB(path)
+	again, err := InitDB(path, time.Now())
 	require.NoError(t, err)
 	againDB, err := again.DB()
 	require.NoError(t, err)
@@ -72,7 +72,7 @@ func TestInitDB_CopiesTheDatabaseBeforeMigratingIt(t *testing.T) {
 
 func TestInitDB_DoesNotCopyANewDatabase(t *testing.T) {
 	dir := t.TempDir()
-	db, err := InitDB(filepath.Join(dir, "meerkat.db"))
+	db, err := InitDB(filepath.Join(dir, "meerkat.db"), time.Now())
 	require.NoError(t, err)
 	sqlDB, err := db.DB()
 	require.NoError(t, err)
@@ -101,4 +101,32 @@ func TestPrunePreMigrationCopies_KeepsTheNewest(t *testing.T) {
 		names = append(names, e.Name())
 	}
 	assert.ElementsMatch(t, []string{"meerkat-schema10-a.db", "meerkat-schema20-b.db", "meerkat-schema30-c.db", "other.db"}, names)
+}
+
+func TestCopyBeforeMigration_ASecondCopyInTheSameSecondKeepsTheFirst(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "meerkat.db")
+	db, err := sql.Open("sqlite", migrationDSN(path))
+	require.NoError(t, err)
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	require.NoError(t, newMigrator(t, db).Migrate(33))
+
+	first, err := copyBeforeMigration(db, path, testEpoch)
+	require.NoError(t, err)
+	second, err := copyBeforeMigration(db, path, testEpoch)
+	require.NoError(t, err)
+	assert.NotEqual(t, first, second)
+	assert.FileExists(t, first)
+	assert.FileExists(t, second)
+}
+
+func TestCopyBeforeMigration_FailsWhenTheSchemaVersionCannotBeRead(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "meerkat.db")
+	db, err := sql.Open("sqlite", migrationDSN(path))
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+
+	_, err = copyBeforeMigration(db, path, testEpoch)
+	assert.Error(t, err, "an error other than a missing table must stop the start, not skip the copy")
 }

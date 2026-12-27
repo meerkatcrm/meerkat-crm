@@ -85,7 +85,7 @@ type isolationEnv struct {
 func newIsolationEnv(t *testing.T) *isolationEnv {
 	t.Helper()
 	gin.SetMode(gin.ReleaseMode)
-	db, err := database.InitDB(filepath.Join(t.TempDir(), "isolation.db"))
+	db, err := database.InitDB(filepath.Join(t.TempDir(), "isolation.db"), time.Now())
 	require.NoError(t, err)
 	db = db.Session(&gorm.Session{Logger: gormlogger.Default.LogMode(gormlogger.Silent)})
 	sqlDB, err := db.DB()

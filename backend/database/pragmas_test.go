@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestDSNs(t *testing.T) {
@@ -23,7 +24,7 @@ func TestDSNs(t *testing.T) {
 }
 
 func TestInitDBSetsPragmasOnEveryConnection(t *testing.T) {
-	db, err := InitDB(filepath.Join(t.TempDir(), "test.db"))
+	db, err := InitDB(filepath.Join(t.TempDir(), "test.db"), time.Now())
 	if err != nil {
 		t.Fatalf("InitDB: %v", err)
 	}
@@ -144,7 +145,7 @@ func TestStorageHint(t *testing.T) {
 }
 
 func TestInitDBHintsAtStorageWhenTheDatabaseCannotBeOpened(t *testing.T) {
-	_, err := InitDB(filepath.Join(t.TempDir(), "missing-dir", "meerkat.db"))
+	_, err := InitDB(filepath.Join(t.TempDir(), "missing-dir", "meerkat.db"), time.Now())
 	if err == nil || !strings.Contains(err.Error(), "SQLITE_DB_PATH") {
 		t.Fatalf("got %v, want an error that mentions SQLITE_DB_PATH", err)
 	}

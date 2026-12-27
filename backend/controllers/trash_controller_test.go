@@ -35,7 +35,7 @@ type trashFixture struct {
 // on a database with foreign keys enforced, as in production.
 func setupTrashFixture(t *testing.T) trashFixture {
 	t.Helper()
-	db, err := database.InitDB(filepath.Join(t.TempDir(), "trash.db"))
+	db, err := database.InitDB(filepath.Join(t.TempDir(), "trash.db"), time.Now())
 	require.NoError(t, err)
 	sqlDB, err := db.DB()
 	require.NoError(t, err)
