@@ -131,8 +131,18 @@ func latestMigration() (uint, error) {
 // prunePreMigrationCopies keeps the newest copies. The timestamp in the name sorts
 // them within one schema version only, so they are ordered by modification time.
 func prunePreMigrationCopies(dir, name string) {
-	paths, err := filepath.Glob(filepath.Join(dir, name+"-schema*.db"))
-	if err != nil || len(paths) <= preMigrationCopiesKept {
+	// Not a glob: the name of the database file may hold [, * or ?
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	var paths []string
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), name+"-schema") && strings.HasSuffix(entry.Name(), ".db") {
+			paths = append(paths, filepath.Join(dir, entry.Name()))
+		}
+	}
+	if len(paths) <= preMigrationCopiesKept {
 		return
 	}
 	modified := func(path string) time.Time {

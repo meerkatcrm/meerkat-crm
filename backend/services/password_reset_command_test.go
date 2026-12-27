@@ -20,6 +20,7 @@ func TestResetPasswordOf(t *testing.T) {
 	token := "pending"
 	alice := models.User{Username: "alice", Email: "alice@example.test", Password: oldHash, PasswordResetTokenHash: &token}
 	require.NoError(t, db.Create(&alice).Error)
+	// Without an email: the empty identifier below must not find this account
 	require.NoError(t, db.Create(&models.User{Username: "sso", Password: ""}).Error)
 	now := time.Now()
 

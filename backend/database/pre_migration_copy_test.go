@@ -94,6 +94,17 @@ func TestPrunePreMigrationCopies_KeepsTheNewest(t *testing.T) {
 		require.NoError(t, os.Chtimes(filepath.Join(dir, name), at, at))
 	}
 	prunePreMigrationCopies(dir, "meerkat")
+	// A name that would be a glob pattern is taken as it is
+	for i, name := range []string{"my[1]-schema1-a.db", "my[1]-schema2-b.db", "my[1]-schema3-c.db", "my[1]-schema4-d.db"} {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), nil, 0o600))
+		at := testEpoch.Add(time.Duration(i) * time.Minute)
+		require.NoError(t, os.Chtimes(filepath.Join(dir, name), at, at))
+	}
+	prunePreMigrationCopies(dir, "my[1]")
+	assert.NoFileExists(t, filepath.Join(dir, "my[1]-schema1-a.db"))
+	for _, name := range []string{"my[1]-schema2-b.db", "my[1]-schema3-c.db", "my[1]-schema4-d.db"} {
+		require.NoError(t, os.Remove(filepath.Join(dir, name)))
+	}
 	left, err := os.ReadDir(dir)
 	require.NoError(t, err)
 	var names []string
