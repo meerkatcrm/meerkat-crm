@@ -97,4 +97,4 @@
 - Push the tag to GitHub: `git push origin v1.5.3`
 - This triggers a GitHub Actions workflow that automatically builds and publishes Docker images to GHCR, and creates a draft GitHub release
 - Write the release notes in the draft, above the Docker Images section, and publish it
-- Users can then deploy the new version by setting `IMAGE_TAG=v1.5.3` (or by just using `:latest`) in their `.env` and running `docker compose up -d`
+- Users can then deploy the new version by setting `IMAGE_TAG=1.5.3`, without the leading `v` (or by just using `:latest`) in their `.env` and running `docker compose up -d`
