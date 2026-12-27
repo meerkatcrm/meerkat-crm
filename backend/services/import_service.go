@@ -486,7 +486,7 @@ func ValidateImportedContact(contact *models.Contact) []string {
 	}
 
 	for _, p := range contact.Phones {
-		if p.Value != "" && !IsValidPhone(p.Value) {
+		if p.Value != "" && !middleware.IsValidPhone(p.Value) {
 			errors = append(errors, "Invalid phone format")
 			break
 		}
@@ -555,19 +555,6 @@ func NormalizeBirthday(input string) string {
 	return input
 }
 
-// IsValidPhone validates phone number format
-func IsValidPhone(phone string) bool {
-	// Count digits, not the optional plus sign or formatting characters.
-	// Three- and four-digit service numbers are valid contacts too.
-	digits := 0
-	for _, r := range phone {
-		if r >= '0' && r <= '9' {
-			digits++
-		}
-	}
-	return digits >= 3 && digits <= 20
-}
-
 // NormalizeGender maps the spellings of the built-in genders to their stored key and
 // keeps any other value as the user's own wording, cut to the field's limit.
 func NormalizeGender(input string) string {
@@ -584,17 +571,6 @@ func NormalizeGender(input string) string {
 	default:
 		return models.ShortText(input)
 	}
-}
-
-// normalizePhoneForComparison removes all non-digit characters from a phone number for comparison
-func normalizePhoneForComparison(phone string) string {
-	var normalized strings.Builder
-	for _, r := range phone {
-		if r >= '0' && r <= '9' {
-			normalized.WriteRune(r)
-		}
-	}
-	return normalized.String()
 }
 
 // DetectDuplicate checks for existing contacts matching the given fields

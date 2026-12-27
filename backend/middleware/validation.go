@@ -142,23 +142,23 @@ func removeControlChars(s string) string {
 // Accepts: +1234567890, (123) 456-7890, 123-456-7890, etc.
 func validatePhone(fl validator.FieldLevel) bool {
 	phone := fl.Field().String()
-	if phone == "" {
-		return true // Allow empty (use 'required' tag if needed)
-	}
+	// Allow empty (use 'required' tag if needed)
+	return phone == "" || IsValidPhone(phone)
+}
 
-	// Count digits, not the optional plus sign or formatting characters.
-	// Three- and four-digit service numbers are valid contacts too.
+// IsValidPhone reports whether phone has between 3 and 20 digits. It is the one
+// rule for contact editing and for import, so that a number accepted by one is
+// accepted by the other. Only digits count, not the plus sign or formatting
+// characters, and a digit of any script counts ("١٢٣" as much as "123").
+// Three- and four-digit service numbers are valid contacts too.
+func IsValidPhone(phone string) bool {
 	digits := 0
 	for _, r := range phone {
 		if unicode.IsDigit(r) {
 			digits++
 		}
 	}
-	if digits < 3 || digits > 20 {
-		return false
-	}
-
-	return true
+	return digits >= 3 && digits <= 20
 }
 
 // rejects values whose URL scheme can execute scripts when the value is rendered as link

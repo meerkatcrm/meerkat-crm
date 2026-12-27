@@ -145,6 +145,16 @@ func TestValidateStruct_Phone(t *testing.T) {
 			isValid: false,
 		},
 		{
+			name:    "valid - digits of another script count",
+			phone:   "١٢٣",
+			isValid: true,
+		},
+		{
+			name:    "invalid - too few digits of another script",
+			phone:   "١٢",
+			isValid: false,
+		},
+		{
 			name:    "invalid - too long (21+ digits)",
 			phone:   "123456789012345678901", // 21 digits
 			isValid: false,
