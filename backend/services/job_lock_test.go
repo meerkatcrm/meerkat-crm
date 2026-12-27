@@ -25,7 +25,7 @@ const contentionRounds = 10
 // test database is limited to one connection, so it can never produce a lock error.
 func setupFileDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	db, err := database.InitDB(filepath.Join(t.TempDir(), "test.db"))
+	db, err := database.InitDB(filepath.Join(t.TempDir(), "test.db"), time.Now())
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		if sqlDB, err := db.DB(); err == nil {

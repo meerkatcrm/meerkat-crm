@@ -61,13 +61,40 @@ func EmptyTrash(db *gorm.DB, userID uint, photoDir string) (int, error) {
 	return purgeEach(ids, func(id uint) error { return purgeTrashed(db, userID, id, photoDir, nil) })
 }
 
+// TrashEpoch is when this database got the trash (migration 60); the zero time when
+// it is not recorded.
+func TrashEpoch(db *gorm.DB) (time.Time, error) {
+	var rows []struct{ StartedAt time.Time }
+	if err := db.Raw("SELECT started_at FROM trash_epoch WHERE id = 1").Scan(&rows).Error; err != nil {
+		return time.Time{}, err
+	}
+	if len(rows) == 0 {
+		return time.Time{}, nil
+	}
+	return rows[0].StartedAt, nil
+}
+
+// InTrashSince is the time the retention of a deleted contact counts from: its
+// deletion, or the epoch for a contact deleted before the trash existed, so that an
+// upgrade does not purge it before its owner has seen it there.
+func InTrashSince(deletedAt, epoch time.Time) time.Time {
+	if deletedAt.Before(epoch) {
+		return epoch
+	}
+	return deletedAt
+}
+
 // PurgeExpiredTrash deletes for good, for every user, the contacts that have been in
-// the trash for more than retentionDays. A retention below one day purges nothing.
+// the trash for more than retentionDays (see InTrashSince). A retention below one day purges nothing.
 func PurgeExpiredTrash(db *gorm.DB, retentionDays int, photoDir string, now time.Time) (int, error) {
 	if retentionDays < 1 {
 		return 0, nil
 	}
 	cutoff := now.AddDate(0, 0, -retentionDays)
+	epoch, err := TrashEpoch(db)
+	if err != nil {
+		return 0, err
+	}
 	var trashed []models.Contact
 	if err := db.Unscoped().Select("id", "user_id", "deleted_at").
 		Where("deleted_at IS NOT NULL").Find(&trashed).Error; err != nil {
@@ -78,7 +105,7 @@ func PurgeExpiredTrash(db *gorm.DB, retentionDays int, photoDir string, now time
 	for _, c := range trashed {
 		// Compared in Go: SQLite holds timestamps as text, which only sorts
 		// correctly when every value has the same UTC offset.
-		if c.DeletedAt.Time.Before(cutoff) {
+		if InTrashSince(c.DeletedAt.Time, epoch).Before(cutoff) {
 			owner[c.ID] = c.UserID
 			ids = append(ids, c.ID)
 		}

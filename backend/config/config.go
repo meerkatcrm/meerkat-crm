@@ -532,22 +532,28 @@ func (c *Config) GetReminderLocation() *time.Location {
 	return loc
 }
 
-// ValidateOrPanic validates the configuration and panics with detailed error message if invalid
-func (c *Config) ValidateOrPanic() {
+// ValidateOrExit validates the configuration. An invalid one is listed and ends the
+// process with status 1: an error in a setting is the admin's to fix, and a stack
+// trace would bury the lines that say which.
+func (c *Config) ValidateOrExit() {
 	errors := c.Validate()
-	if len(errors) > 0 {
-		log.Println("❌ Configuration validation failed:")
-		log.Println("")
-		for _, err := range errors {
-			log.Printf("  • %s\n", err.Error())
-		}
-		log.Println("")
-		log.Println("Please fix the configuration errors above and restart the server.")
-		log.Println("Refer to backend/.env.example for configuration examples.")
-		panic("Configuration validation failed")
+	if len(errors) == 0 {
+		log.Println("✓ Configuration validated successfully")
+		return
 	}
-	log.Println("✓ Configuration validated successfully")
+	log.Println("❌ Meerkat did not start: the configuration is invalid.")
+	log.Println("")
+	for _, err := range errors {
+		log.Printf("  • %s\n", err.Error())
+	}
+	log.Println("")
+	log.Println("Fix the settings above in your .env file (or in the environment of the container) and start Meerkat again.")
+	log.Println("Every setting is described in .env.example and at https://docs.meerkat-crm.com/getting-started")
+	exit(1)
 }
+
+// exit is replaced in tests
+var exit = os.Exit
 
 // PasswordLoginEnabled reports whether username/password sign-in (and the password
 // reset that serves it) is allowed. DISABLE_PASSWORD_LOGIN only takes effect while

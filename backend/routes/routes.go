@@ -10,6 +10,7 @@ import (
 	"meerkat/middleware"
 	"meerkat/models"
 	"meerkat/services"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/gin-gonic/gin"
@@ -70,6 +71,9 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 		protected := v1.Group("/")
 		protected.Use(middleware.APIRateLimitMiddleware())
 		protected.Use(middleware.AuthMiddleware(cfg))
+		// After the sign-in check: only a signed-in request gets more time for an upload
+		uploadDeadline := middleware.UploadDeadlineMiddleware(time.Duration(min(cfg.ReadTimeout, cfg.WriteTimeout)) * time.Second)
+		protected.Use(uploadDeadline)
 		{
 
 			// Contacts with their pictures, relationships and employment history, and the
@@ -88,7 +92,7 @@ func RegisterRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, oidcPro
 			// administrators' ones get the same checks as the admin routes below, on a
 			// group of its own so that their paths in the spec start at /admin.
 			adminOps := v1.Group("/")
-			adminOps.Use(middleware.APIRateLimitMiddleware(), middleware.AuthMiddleware(cfg), middleware.AdminMiddleware())
+			adminOps.Use(middleware.APIRateLimitMiddleware(), middleware.AuthMiddleware(cfg), middleware.AdminMiddleware(), uploadDeadline)
 			RegisterOperations(api.MountPublic(router, open, spec), api.MountPublic(router, public, spec), api.Mount(router, protected, spec), api.MountAdmin(router, adminOps, spec))
 		}
 

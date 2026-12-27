@@ -19,7 +19,7 @@ import (
 // keys. These run the delete paths against the real migrated schema with
 // foreign_keys=ON, as in production, so a delete that a foreign key refuses fails here.
 func TestDeletePathsWithForeignKeysEnforced(t *testing.T) {
-	db, err := database.InitDB(filepath.Join(t.TempDir(), "fk.db"))
+	db, err := database.InitDB(filepath.Join(t.TempDir(), "fk.db"), time.Now())
 	require.NoError(t, err)
 	sqlDB, err := db.DB()
 	require.NoError(t, err)

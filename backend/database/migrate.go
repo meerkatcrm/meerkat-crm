@@ -4,27 +4,41 @@ import (
 	"database/sql"
 	"embed"
 	"fmt"
+	"log"
 	"meerkat/logger"
+	"os"
 	"strings"
+	"time"
 
 	"github.com/glebarez/sqlite"
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/golang-migrate/migrate/v4/database"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 	"gorm.io/gorm"
+	gormlogger "gorm.io/gorm/logger"
 )
 
 //go:embed migrations/*.sql
 var migrationsFS embed.FS
 
-// InitDB initializes the database connection and runs migrations
-func InitDB(dbPath string) (*gorm.DB, error) {
+// InitDB initializes the database connection and runs migrations. now names the copy
+// that is made before a migration.
+func InitDB(dbPath string, now time.Time) (*gorm.DB, error) {
 	// Open database connection for migrations
 	sqlDB, err := sql.Open("sqlite", migrationDSN(dbPath))
 	if err != nil {
 		return nil, fmt.Errorf("failed to open database: %w", err)
 	}
 	defer sqlDB.Close()
+
+	// Not started without the copy: the migration cannot be undone, and a disk too
+	// full for the copy is too full for the migration.
+	if copied, err := copyBeforeMigration(sqlDB, dbPath, now); err != nil {
+		return nil, fmt.Errorf("failed to save a copy of the database before migrating it (is another Meerkat still running on it, is there free space next to it, and can Meerkat write there?): %w%s", err, storageHint(err))
+	} else if copied != "" {
+		logger.Info().Str("copy", copied).Msg("Saved a copy of the database before migrating it. To go back to the release before: stop Meerkat, " +
+			"put this file in place of the database, delete the -wal and -shm files next to it, and start the old release")
+	}
 
 	// Run migrations
 	if err := RunMigrations(sqlDB); err != nil {
@@ -34,12 +48,28 @@ func InitDB(dbPath string) (*gorm.DB, error) {
 	warnForeignKeyViolations(sqlDB, dbPath)
 
 	// Open GORM connection
-	db, err := gorm.Open(sqlite.Open(appDSN(dbPath)), &gorm.Config{})
+	return OpenDB(dbPath)
+}
+
+// OpenDB opens the application's connection to a database that is already migrated.
+func OpenDB(dbPath string) (*gorm.DB, error) {
+	db, err := gorm.Open(sqlite.Open(appDSN(dbPath)), &gorm.Config{Logger: gormLogger()})
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect with GORM: %w", err)
 	}
-
 	return db, nil
+}
+
+// gormLogger is GORM's default logger, except that a lookup that finds no row is not
+// logged: the code asks on purpose whether a row exists (a job that never ran, a
+// user that is not there), and the red "record not found" lines read as failures.
+func gormLogger() gormlogger.Interface {
+	return gormlogger.New(log.New(os.Stdout, "\r\n", log.LstdFlags), gormlogger.Config{
+		SlowThreshold:             200 * time.Millisecond,
+		LogLevel:                  gormlogger.Warn,
+		IgnoreRecordNotFoundError: true,
+		Colorful:                  true,
+	})
 }
 
 // Connection settings, applied by the driver to every pooled connection.

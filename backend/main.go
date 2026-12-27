@@ -32,6 +32,11 @@ import (
 )
 
 func main() {
+	// A maintenance command instead of the server (see commands.go)
+	if len(os.Args) > 1 {
+		os.Exit(runCommand(os.Args[1:], time.Now(), os.Stdout, os.Stderr))
+	}
+
 	// Initialize logger first
 	logLevel := os.Getenv("LOG_LEVEL")
 	if logLevel == "" {
@@ -57,7 +62,7 @@ func main() {
 	cfg := config.LoadConfig()
 
 	logger.Info().Msg("Validating configuration...")
-	cfg.ValidateOrPanic()
+	cfg.ValidateOrExit()
 	if weak := cfg.WeakJWTSecret(); weak != "" {
 		// Without ENCRYPTION_KEY the stored passwords are encrypted with a key derived from
 		// this secret: changing it first, or both at once, makes them unreadable.
@@ -82,7 +87,7 @@ func main() {
 	}
 
 	logger.Info().Msg("Loading database and running migrations...")
-	db, err := database.InitDB(cfg.DBPath)
+	db, err := database.InitDB(cfg.DBPath, time.Now()) // the wall clock: it names a real file
 	if err != nil {
 		logger.Fatal().Err(err).Msg("Failed to initialize database")
 	}

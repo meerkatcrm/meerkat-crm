@@ -85,7 +85,7 @@ type isolationEnv struct {
 func newIsolationEnv(t *testing.T) *isolationEnv {
 	t.Helper()
 	gin.SetMode(gin.ReleaseMode)
-	db, err := database.InitDB(filepath.Join(t.TempDir(), "isolation.db"))
+	db, err := database.InitDB(filepath.Join(t.TempDir(), "isolation.db"), time.Now())
 	require.NoError(t, err)
 	db = db.Session(&gorm.Session{Logger: gormlogger.Default.LogMode(gormlogger.Silent)})
 	sqlDB, err := db.DB()
@@ -202,6 +202,12 @@ func (e *isolationEnv) tables(t *testing.T) []string {
 		}
 	}
 	return out
+}
+
+// instanceWide lists the tables whose rows belong to the instance and not to a user, and
+// that no request reads or writes for one: there is nothing of B's in them to protect.
+var instanceWide = map[string]bool{
+	"trash_epoch": true, // one row: when this database got the trash (migration 60)
 }
 
 // pointer is a column that holds the id of a row in another table.
@@ -561,6 +567,9 @@ func TestInvariants_EveryUserTableIsSeededForTheWalk(t *testing.T) {
 	// table the walk would not protect.
 	conds := e.snapshotConds(t)
 	for _, table := range e.tables(t) {
+		if instanceWide[table] {
+			continue
+		}
 		var total int64
 		require.NoError(t, e.db.Table(table).Count(&total).Error)
 		if table == "users" {

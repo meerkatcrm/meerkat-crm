@@ -285,6 +285,49 @@ docker compose up -d
 
 Database migrations run automatically on startup.
 
+### Going back to the release before
+
+A release cannot open a database that a newer one has migrated, so before Meerkat migrates
+the database it saves a copy of it as one file in the `pre-upgrade` directory of your data
+directory, named after the schema it had (`meerkat-schema33-20261227-101500.db`). The copy
+holds everything, also what was still in the `-wal` file. The three newest copies are kept.
+If there is no room for the copy, Meerkat does not start and says so.
+
+To go back:
+
+1. Stop Meerkat (`docker compose down`).
+2. Put the copy in place of `meerkat.db`, and delete `meerkat.db-wal` and `meerkat.db-shm`
+   next to it.
+3. Set `IMAGE_TAG` to the release you had, and start it.
+
+What was entered after the upgrade is not in the copy. The copy holds the database only;
+photos are not changed by an upgrade.
+
+### Contacts deleted before the trash existed
+
+Deleted contacts stay in the trash for `TRASH_RETENTION_DAYS` (30 by default). A contact that
+was deleted before your instance had a trash is kept for that long from the upgrade, not from
+the day it was deleted, so you can still restore it after upgrading.
+
+## Forgotten password
+
+Without email (Resend or SMTP) nobody receives a reset link. An administrator can set another
+user's password under **Settings → Users**. For the administrator's own, or when nobody can
+sign in, give the account a new random password from the command line:
+
+```sh
+docker exec meerkat /app/meerkat reset-password <user name or email>
+```
+
+It prints the new password. Sign in with it and change it under Settings. It works while
+Meerkat runs, and ends the sessions that were signed in before.
+
+## Slow uploads
+
+Requests must arrive and be answered within `HTTP_READ_TIMEOUT` and `HTTP_WRITE_TIMEOUT`
+(15 seconds each by default). A file upload (photos, images of notes and activities, imports)
+gets five minutes instead, so that a photo from a phone on a slow connection arrives.
+
 ## Backups
 
 With `BACKUP_ENABLED=true` Meerkat backs itself up every day at 02:30 (`BACKUP_TIME`, in

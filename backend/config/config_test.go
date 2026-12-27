@@ -1,6 +1,7 @@
 package config
 
 import (
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -54,4 +55,14 @@ func TestPasswordLoginAndRegistrationEnabled(t *testing.T) {
 			assert.Equal(t, tt.wantRegister, c.RegistrationEnabled())
 		})
 	}
+}
+
+func TestValidateOrExit_ExitsWithoutPanicOnAnInvalidConfig(t *testing.T) {
+	code := -1
+	exit = func(c int) { code = c }
+	defer func() { exit = os.Exit }()
+
+	cfg := &Config{} // no JWT secret, no paths
+	assert.NotPanics(t, cfg.ValidateOrExit)
+	assert.Equal(t, 1, code)
 }

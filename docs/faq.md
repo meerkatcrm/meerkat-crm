@@ -24,3 +24,14 @@ Only set `COOKIE_DOMAIN` if you serve the frontend and the API from *different s
 
 **Answer**: The OIDC provider has to either set the property email_verified=true or you have to set the OIDC_TRUST_EMAIL=true environment variable.
 
+### I forgot my password and Meerkat sends no email.
+
+Run `docker exec meerkat /app/meerkat reset-password <user name or email>`: it prints a new random password for that account. See [Forgotten password](deployment.md#forgotten-password).
+
+### Meerkat does not start after I changed my `.env` file.
+
+Look at the log (`docker logs meerkat`): Meerkat lists every setting that is invalid and what it expects, then stops. Fix those settings and start it again.
+
+### I upgraded and want to go back to the release I had.
+
+Meerkat saved a copy of the database before it migrated it. See [Going back to the release before](deployment.md#going-back-to-the-release-before).
