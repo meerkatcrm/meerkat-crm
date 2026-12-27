@@ -40,6 +40,12 @@ func TestResetPasswordOf(t *testing.T) {
 		assert.Equal(t, "alice@example.test", got.Email, "nothing else changes")
 	}
 
+	// A user name wins over the same text as the email of an older account
+	require.NoError(t, db.Create(&models.User{Username: "alice@example.test", Email: "other@example.test", Password: oldHash}).Error)
+	username, _, err := ResetPasswordOf(db, "alice@example.test", now)
+	require.NoError(t, err)
+	assert.Equal(t, "alice@example.test", username)
+
 	_, _, err = ResetPasswordOf(db, "nobody", now)
 	assert.ErrorIs(t, err, ErrNoSuchUser)
 	// An account without an email is not found by an empty one

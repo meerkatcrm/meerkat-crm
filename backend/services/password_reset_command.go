@@ -25,10 +25,15 @@ func ResetPasswordOf(db *gorm.DB, identifier string, now time.Time) (username, p
 		return "", "", ErrNoSuchUser
 	}
 	var user models.User
-	if err := db.Where("username = ? OR (email <> '' AND email = ?)", identifier, identifier).First(&user).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return "", "", ErrNoSuchUser
-		}
+	// The user name first: it may be spelled like the email of another account
+	err = db.Where("username = ?", identifier).First(&user).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		err = db.Where("email <> '' AND email = ?", identifier).First(&user).Error
+	}
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return "", "", ErrNoSuchUser
+	}
+	if err != nil {
 		return "", "", err
 	}
 
