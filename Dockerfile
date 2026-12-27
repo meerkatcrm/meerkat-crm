@@ -22,8 +22,22 @@ RUN go mod download
 # Copy backend source code
 COPY backend/ .
 
-# Build the application (glebarez/sqlite is pure Go (no CGO, i.e. without QEMU)
-RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -o meerkat .
+# Build the application (glebarez/sqlite is pure Go: no CGO, i.e. without QEMU).
+#
+# -tags nodynamic: gen2brain/heic would otherwise link purego to dlopen a system
+# libheif, which makes the binary dynamically linked even with CGO disabled. A
+# cross-compiled one (the arm64 image is built on amd64) then asks for the glibc
+# loader, which Alpine does not have, and the container dies with
+# "su-exec: /app/meerkat: No such file or directory". With the tag, HEIC is
+# decoded by the embedded WASM build alone and the binary is static.
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -tags nodynamic -o meerkat .
+
+# Fail the build if the binary names an ELF interpreter, i.e. is not static.
+# The image is only ever run for the build host's platform in CI, so nothing
+# else would notice a binary that cannot start on the other one.
+RUN if strings meerkat | grep -qE '/ld-(linux|musl)-[a-z0-9_-]+\.so'; then \
+        echo "meerkat is dynamically linked; it must be a static binary" >&2; exit 1; \
+    fi
 
 # =============================================================================
 # Stage 2: Build the React frontend (same-origin API, served by the Go binary)
