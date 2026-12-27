@@ -16,7 +16,7 @@ You can find the detailed documentation here: [docs.meerkat-crm.com](https://doc
 
 
 > [!TIP]
->**[Click here to try the Demo!](https://meerkat-crm-demo.fly.dev/login?username=demo&password=test_12345)** (user: demo, password: test_12345)
+>**[Click here to try the Demo!](https://demo.meerkat-crm.com/login?username=demo&password=test_12345)** (user: demo, password: test_12345)
 >
 > Demo instance will be started on demand, expect some seconds delay. Demo data is reset periodically. Photo upload is disabled.
 
