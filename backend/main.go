@@ -87,7 +87,7 @@ func main() {
 	}
 
 	logger.Info().Msg("Loading database and running migrations...")
-	db, err := database.InitDB(cfg.DBPath, clk.Now())
+	db, err := database.InitDB(cfg.DBPath, time.Now()) // the wall clock: it names a real file
 	if err != nil {
 		logger.Fatal().Err(err).Msg("Failed to initialize database")
 	}

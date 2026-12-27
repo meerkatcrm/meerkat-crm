@@ -176,3 +176,23 @@ func TestCopyBeforeMigration_NamesADirtyDatabaseByTheSchemaItHolds(t *testing.T)
 	require.NoError(t, err)
 	assert.Contains(t, filepath.Base(copied), "meerkat-schema33-")
 }
+
+func TestCopyBeforeMigration_ReplacesAnUnfinishedCopyAndLeavesNoneBehind(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "meerkat.db")
+	db, err := sql.Open("sqlite", migrationDSN(path))
+	require.NoError(t, err)
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	require.NoError(t, newMigrator(t, db).Migrate(33))
+
+	// What a start that was killed while copying in the same second left behind
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, PreMigrationDir), 0o700))
+	stale := filepath.Join(dir, PreMigrationDir, "meerkat-schema33-"+testEpoch.Format("20060102-150405")+".db.tmp")
+	require.NoError(t, os.WriteFile(stale, []byte("cut off"), 0o600))
+
+	copied, err := copyBeforeMigration(db, path, testEpoch)
+	require.NoError(t, err)
+	assert.Equal(t, []string{copied}, preMigrationCopies(t, dir))
+	assert.NoFileExists(t, stale)
+}

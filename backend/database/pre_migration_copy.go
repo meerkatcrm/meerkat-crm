@@ -73,14 +73,22 @@ func copyBeforeMigration(db *sql.DB, dbPath string, now time.Time) (string, erro
 	for n := 2; fileExists(dest); n++ {
 		dest = fmt.Sprintf("%s-%d.db", stem, n)
 	}
-	if _, err := db.Exec("VACUUM INTO ?", dest); err != nil {
-		_ = os.Remove(dest) // the unfinished file of this attempt
+	// Written under another name first: a copy that was cut off, by a crash or a kill,
+	// must never look like one to go back to (prune only counts *.db).
+	unfinished := dest + ".tmp"
+	_ = os.Remove(unfinished) // VACUUM INTO does not overwrite
+	if _, err := db.Exec("VACUUM INTO ?", unfinished); err != nil {
+		_ = os.Remove(unfinished)
 		return "", err
 	}
 	// It holds every user's data: readable by the owner only, like the backups
 	// (the directory is closed to others from the start).
-	if err := os.Chmod(dest, 0o600); err != nil {
-		_ = os.Remove(dest)
+	if err := os.Chmod(unfinished, 0o600); err != nil {
+		_ = os.Remove(unfinished)
+		return "", err
+	}
+	if err := os.Rename(unfinished, dest); err != nil {
+		_ = os.Remove(unfinished)
 		return "", err
 	}
 	prunePreMigrationCopies(dir, name)
