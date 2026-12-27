@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"meerkat/logger"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -69,7 +70,9 @@ func copyBeforeMigration(db *sql.DB, dbPath string, now time.Time) (string, erro
 		return "", err
 	}
 	// It holds every user's data: readable by the owner only, like the backups
+	// (the directory is closed to others from the start).
 	if err := os.Chmod(dest, 0o600); err != nil {
+		_ = os.Remove(dest)
 		return "", err
 	}
 	prunePreMigrationCopies(dir, name)
@@ -81,14 +84,25 @@ func fileExists(path string) bool {
 	return err == nil
 }
 
-// databaseFile returns the file a DSN names, or false for a database that is not a
-// plain file (in memory, or a file: URI).
+// databaseFile returns the file a DSN names, as a path or as a file: URI, or false
+// for a database in memory.
 func databaseFile(dbPath string) (string, bool) {
-	file, _, _ := strings.Cut(dbPath, "?")
-	if file == "" || strings.HasPrefix(file, "file:") || strings.Contains(file, ":memory:") {
+	file, query, _ := strings.Cut(dbPath, "?")
+	if strings.Contains(file, ":memory:") || strings.Contains(query, "mode=memory") {
 		return "", false
 	}
-	return file, true
+	if rest, isURI := strings.CutPrefix(file, "file:"); isURI {
+		file = rest
+		// file://host/path: only an empty host or localhost is a local file
+		if after, ok := strings.CutPrefix(file, "//"); ok {
+			_, path, _ := strings.Cut(after, "/")
+			file = "/" + path
+		}
+		if unescaped, err := url.PathUnescape(file); err == nil {
+			file = unescaped
+		}
+	}
+	return file, file != ""
 }
 
 // latestMigration is the highest version among the embedded migrations.

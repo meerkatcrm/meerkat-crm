@@ -32,7 +32,7 @@ func UploadDeadlineMiddleware(serverTimeout time.Duration) gin.HandlerFunc {
 			rc := http.NewResponseController(c.Writer)
 			if err := rc.SetReadDeadline(deadline); err != nil {
 				logger.FromContext(c).Warn().Err(err).Msg("Cannot extend the read timeout: a slow upload may be cut off")
-			} else if err := rc.SetWriteDeadline(deadline); err != nil {
+			} else if err := rc.SetWriteDeadline(deadline.Add(serverTimeout)); err != nil { // time to answer an upload that used all of its own
 				logger.FromContext(c).Warn().Err(err).Msg("Cannot extend the write timeout: a slow upload may be cut off")
 			}
 		}
