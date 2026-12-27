@@ -1,0 +1,104 @@
+package database
+
+import (
+	"database/sql"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+var testEpoch = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+
+func preMigrationCopies(t *testing.T, dir string) []string {
+	t.Helper()
+	copies, err := filepath.Glob(filepath.Join(dir, PreMigrationDir, "*.db"))
+	require.NoError(t, err)
+	return copies
+}
+
+func TestInitDB_CopiesTheDatabaseBeforeMigratingIt(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "meerkat.db")
+
+	// A database of an older release, in WAL mode, with a row that is only in the -wal file
+	old, err := sql.Open("sqlite", migrationDSN(path))
+	require.NoError(t, err)
+	old.SetMaxOpenConns(1)
+	require.NoError(t, newMigrator(t, old).Migrate(33))
+	_, err = old.Exec(`PRAGMA wal_autocheckpoint = 0`)
+	require.NoError(t, err)
+	_, err = old.Exec(`INSERT INTO users (id, username, password, email) VALUES (1, 'alice', 'x', 'alice@example.test')`)
+	require.NoError(t, err)
+	wal, err := os.Stat(path + "-wal")
+	require.NoError(t, err)
+	require.NotZero(t, wal.Size(), "the row must still be in the -wal file for this test to mean anything")
+
+	db, err := InitDB(path)
+	require.NoError(t, err)
+	require.NoError(t, old.Close())
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	defer sqlDB.Close()
+
+	copies := preMigrationCopies(t, dir)
+	require.Len(t, copies, 1)
+	assert.Contains(t, filepath.Base(copies[0]), "meerkat-schema33-")
+	info, err := os.Stat(copies[0])
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+
+	saved, err := sql.Open("sqlite", copies[0])
+	require.NoError(t, err)
+	defer saved.Close()
+	var version int
+	require.NoError(t, saved.QueryRow(`SELECT version FROM schema_migrations`).Scan(&version))
+	assert.Equal(t, 33, version, "the copy is the database as the old release left it")
+	var name string
+	require.NoError(t, saved.QueryRow(`SELECT username FROM users WHERE id = 1`).Scan(&name))
+	assert.Equal(t, "alice", name, "what was only in the -wal file is in the copy")
+
+	// Up to date now: another start copies nothing
+	again, err := InitDB(path)
+	require.NoError(t, err)
+	againDB, err := again.DB()
+	require.NoError(t, err)
+	defer againDB.Close()
+	assert.Len(t, preMigrationCopies(t, dir), 1)
+}
+
+func TestInitDB_DoesNotCopyANewDatabase(t *testing.T) {
+	dir := t.TempDir()
+	db, err := InitDB(filepath.Join(dir, "meerkat.db"))
+	require.NoError(t, err)
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	defer sqlDB.Close()
+	assert.Empty(t, preMigrationCopies(t, dir))
+	_, err = os.Stat(filepath.Join(dir, PreMigrationDir))
+	assert.True(t, os.IsNotExist(err))
+}
+
+func TestPrunePreMigrationCopies_KeepsTheNewest(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"meerkat-schema10-a.db", "meerkat-schema20-b.db", "meerkat-schema30-c.db", "meerkat-schema40-d.db", "other.db"} {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o600))
+	}
+	// Oldest first, a minute apart
+	stamps := []string{"meerkat-schema40-d.db", "meerkat-schema10-a.db", "meerkat-schema20-b.db", "meerkat-schema30-c.db"}
+	for i, name := range stamps {
+		at := testEpoch.Add(time.Duration(i) * time.Minute)
+		require.NoError(t, os.Chtimes(filepath.Join(dir, name), at, at))
+	}
+	prunePreMigrationCopies(dir, "meerkat")
+	left, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	var names []string
+	for _, e := range left {
+		names = append(names, e.Name())
+	}
+	assert.ElementsMatch(t, []string{"meerkat-schema10-a.db", "meerkat-schema20-b.db", "meerkat-schema30-c.db", "other.db"}, names)
+}

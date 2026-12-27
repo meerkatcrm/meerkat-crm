@@ -256,8 +256,17 @@ func TestPurgeExpiredTrash(t *testing.T) {
 	require.NoError(t, f.db.Unscoped().Model(&models.Contact{}).Where("id = ?", f.contact.ID).
 		UpdateColumn("deleted_at", now.AddDate(0, 0, -31)).Error)
 
+	// Deleted before this database had a trash: the retention counts from then.
+	n, err := services.PurgeExpiredTrash(f.db, 30, f.dir, now)
+	require.NoError(t, err)
+	assert.Zero(t, n, "a contact deleted before the trash existed is kept for the retention")
+	purgeAt := f.trash(t, f.router).Contacts[1].PurgeAt
+	require.NotNil(t, purgeAt)
+	assert.WithinDuration(t, now.AddDate(0, 0, 30), *purgeAt, time.Minute, "the trash names the day it is really purged")
+	require.NoError(t, f.db.Exec("UPDATE trash_epoch SET started_at = ?", now.AddDate(0, 0, -60)).Error)
+
 	// No retention: nothing is purged, however old.
-	n, err := services.PurgeExpiredTrash(f.db, 0, f.dir, now)
+	n, err = services.PurgeExpiredTrash(f.db, 0, f.dir, now)
 	require.NoError(t, err)
 	assert.Zero(t, n)
 

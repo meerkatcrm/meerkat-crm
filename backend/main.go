@@ -32,6 +32,11 @@ import (
 )
 
 func main() {
+	// A maintenance command instead of the server (see commands.go)
+	if len(os.Args) > 1 {
+		os.Exit(runCommand(os.Args[1:], os.Stdout, os.Stderr))
+	}
+
 	// Initialize logger first
 	logLevel := os.Getenv("LOG_LEVEL")
 	if logLevel == "" {
@@ -57,7 +62,7 @@ func main() {
 	cfg := config.LoadConfig()
 
 	logger.Info().Msg("Validating configuration...")
-	cfg.ValidateOrPanic()
+	cfg.ValidateOrExit()
 	if weak := cfg.WeakJWTSecret(); weak != "" {
 		log.Printf("⚠️  %s\n"+
 			"    Make a new value with: openssl rand -base64 32\n"+
@@ -252,6 +257,9 @@ func main() {
 
 	// Add request ID middleware for tracing
 	r.Use(middleware.RequestIDMiddleware())
+
+	// A file upload may take longer than the timeouts of the server below
+	r.Use(middleware.UploadDeadlineMiddleware(time.Duration(min(cfg.ReadTimeout, cfg.WriteTimeout)) * time.Second))
 
 	// Take the time once per request; handlers read it with middleware.RequestNow
 	controllers.SetImportClock(clk)

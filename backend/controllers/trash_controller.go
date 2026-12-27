@@ -63,11 +63,15 @@ func listTrash(ctx context.Context, _ *struct{}) (*out[Trash], error) {
 	if err != nil {
 		return nil, apperrors.ErrDatabase("Failed to load the trash").WithError(err)
 	}
+	epoch, err := services.TrashEpoch(r.db)
+	if err != nil {
+		return nil, apperrors.ErrDatabase("Failed to load the trash").WithError(err)
+	}
 	trash := Trash{Contacts: make([]TrashedContact, len(rows)), RetentionDays: r.cfg().TrashRetentionDays}
 	for i, c := range rows {
 		trash.Contacts[i] = TrashedContact{ID: c.ID, Firstname: c.Firstname, Lastname: c.Lastname, Nickname: c.Nickname, DeletedAt: c.DeletedAt.Time}
 		if trash.RetentionDays > 0 {
-			purgeAt := c.DeletedAt.Time.AddDate(0, 0, trash.RetentionDays)
+			purgeAt := services.InTrashSince(c.DeletedAt.Time, epoch).AddDate(0, 0, trash.RetentionDays)
 			trash.Contacts[i].PurgeAt = &purgeAt
 		}
 	}

@@ -1,0 +1,122 @@
+package database
+
+import (
+	"database/sql"
+	"errors"
+	"fmt"
+	"io/fs"
+	"meerkat/logger"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/golang-migrate/migrate/v4/source/iofs"
+)
+
+const (
+	// PreMigrationDir is the directory, next to the database file, of the copies
+	// made before a migration.
+	PreMigrationDir = "pre-upgrade"
+	// Copies of the database alone are small; three upgrades back is enough to go
+	// back to the release before a bad one.
+	preMigrationCopiesKept = 3
+)
+
+// copyBeforeMigration saves the database as one file before a migration changes it,
+// so an upgrade that goes wrong, or is not wanted, can be undone: the release before
+// cannot open a migrated database, and a migration is not reversed by starting it.
+// VACUUM INTO writes everything that is committed, also what is still in the -wal
+// file. A new database, and one that is up to date, is not copied. It returns the
+// path of the copy, or "" when it made none.
+func copyBeforeMigration(db *sql.DB, dbPath string, now time.Time) (string, error) {
+	file, ok := databaseFile(dbPath)
+	if !ok {
+		return "", nil
+	}
+	var version uint
+	var dirty bool
+	if err := db.QueryRow("SELECT version, dirty FROM schema_migrations LIMIT 1").Scan(&version, &dirty); err != nil {
+		return "", nil // no table or no row: nothing was ever migrated, so there is nothing to lose
+	}
+	latest, err := latestMigration()
+	if err != nil {
+		return "", err
+	}
+	if version >= latest && !dirty {
+		return "", nil
+	}
+
+	dir := filepath.Join(filepath.Dir(file), PreMigrationDir)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	name := strings.TrimSuffix(filepath.Base(file), filepath.Ext(file))
+	dest := filepath.Join(dir, fmt.Sprintf("%s-schema%d-%s.db", name, version, now.UTC().Format("20060102-150405")))
+	if _, err := db.Exec("VACUUM INTO ?", dest); err != nil {
+		_ = os.Remove(dest)
+		return "", err
+	}
+	// It holds every user's data: readable by the owner only, like the backups
+	if err := os.Chmod(dest, 0o600); err != nil {
+		return "", err
+	}
+	prunePreMigrationCopies(dir, name)
+	return dest, nil
+}
+
+// databaseFile returns the file a DSN names, or false for a database that is not a
+// plain file (in memory, or a file: URI).
+func databaseFile(dbPath string) (string, bool) {
+	file, _, _ := strings.Cut(dbPath, "?")
+	if file == "" || strings.HasPrefix(file, "file:") || strings.Contains(file, ":memory:") {
+		return "", false
+	}
+	return file, true
+}
+
+// latestMigration is the highest version among the embedded migrations.
+func latestMigration() (uint, error) {
+	source, err := iofs.New(migrationsFS, "migrations")
+	if err != nil {
+		return 0, err
+	}
+	defer source.Close()
+	version, err := source.First()
+	if err != nil {
+		return 0, err
+	}
+	for {
+		next, err := source.Next(version)
+		if errors.Is(err, fs.ErrNotExist) {
+			return version, nil
+		}
+		if err != nil {
+			return 0, err
+		}
+		version = next
+	}
+}
+
+// prunePreMigrationCopies keeps the newest copies. The timestamp in the name sorts
+// them within one schema version only, so they are ordered by modification time.
+func prunePreMigrationCopies(dir, name string) {
+	paths, err := filepath.Glob(filepath.Join(dir, name+"-schema*.db"))
+	if err != nil || len(paths) <= preMigrationCopiesKept {
+		return
+	}
+	modified := func(path string) time.Time {
+		info, err := os.Stat(path)
+		if err != nil {
+			return time.Time{}
+		}
+		return info.ModTime()
+	}
+	sort.Slice(paths, func(i, j int) bool { return modified(paths[i]).After(modified(paths[j])) })
+	for _, old := range paths[preMigrationCopiesKept:] {
+		if err := os.Remove(old); err != nil {
+			logger.Warn().Err(err).Str("file", old).Msg("Could not delete an old copy of the database from before an upgrade")
+		}
+	}
+}
