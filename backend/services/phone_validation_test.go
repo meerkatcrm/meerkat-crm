@@ -28,3 +28,19 @@ func TestImportedPhoneNumbers(t *testing.T) {
 		}
 	}
 }
+
+func TestPhoneComparisonReadsDigitsOfAnyScript(t *testing.T) {
+	for _, tt := range []struct{ value, want string }{
+		{"+49 (170) 123-456", "49170123456"},
+		{"١٢٣٤٥", "12345"},           // Arabic-Indic
+		{"۰۹۱۲۳", "09123"},           // Persian
+		{"०१२३४५६७८९", "0123456789"}, // Devanagari
+		{"１２３", "123"},               // fullwidth
+		{"𝟎𝟗𝟘𝟡", "0909"},             // mathematical: runs of ten without a gap between them
+		{"abc", ""},
+	} {
+		if got := normalizePhoneForComparison(tt.value); got != tt.want {
+			t.Errorf("normalizePhoneForComparison(%q) = %q, want %q", tt.value, got, tt.want)
+		}
+	}
+}

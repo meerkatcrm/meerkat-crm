@@ -573,17 +573,6 @@ func NormalizeGender(input string) string {
 	}
 }
 
-// normalizePhoneForComparison removes all non-digit characters from a phone number for comparison
-func normalizePhoneForComparison(phone string) string {
-	var normalized strings.Builder
-	for _, r := range phone {
-		if r >= '0' && r <= '9' {
-			normalized.WriteRune(r)
-		}
-	}
-	return normalized.String()
-}
-
 // DetectDuplicate checks for existing contacts matching the given fields
 func DetectDuplicate(db *gorm.DB, userID uint, firstname, lastname, email, phone string) *models.DuplicateMatch {
 	var existing models.Contact
