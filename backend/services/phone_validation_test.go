@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestImportedShortServiceNumbers(t *testing.T) {
+func TestImportedPhoneNumbers(t *testing.T) {
 	for _, tt := range []struct {
 		value string
 		valid bool
@@ -14,6 +14,9 @@ func TestImportedShortServiceNumbers(t *testing.T) {
 		{"1234", true},
 		{"12", false},
 		{"+12", false},
+		// Same rule as contact editing: a digit of any script counts.
+		{"١٢٣", true},
+		{"١٢", false},
 	} {
 		contact := &models.Contact{
 			Firstname: "Test",
