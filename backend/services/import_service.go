@@ -557,16 +557,15 @@ func NormalizeBirthday(input string) string {
 
 // IsValidPhone validates phone number format
 func IsValidPhone(phone string) bool {
-	// Remove common formatting characters
-	cleaned := strings.Map(func(r rune) rune {
-		if r >= '0' && r <= '9' || r == '+' {
-			return r
+	// Count digits, not the optional plus sign or formatting characters.
+	// Three- and four-digit service numbers are valid contacts too.
+	digits := 0
+	for _, r := range phone {
+		if r >= '0' && r <= '9' {
+			digits++
 		}
-		return -1
-	}, phone)
-
-	// Must have between 5 and 20 digits
-	return len(cleaned) >= 5 && len(cleaned) <= 20
+	}
+	return digits >= 3 && digits <= 20
 }
 
 // NormalizeGender maps the spellings of the built-in genders to their stored key and

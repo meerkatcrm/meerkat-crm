@@ -12,6 +12,34 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestMultipleCategoriesStaySeparateWhenEncoded(t *testing.T) {
+	contact := &models.Contact{Firstname: "Test", Circles: []string{"Family", "Friends"}}
+	card := ContactToVCard(contact, "")
+	var encoded bytes.Buffer
+	if err := vcard.NewEncoder(&encoded).Encode(card); err != nil {
+		t.Fatal(err)
+	}
+	assert.Contains(t, encoded.String(), "CATEGORIES:Family\r\n")
+	assert.Contains(t, encoded.String(), "CATEGORIES:Friends\r\n")
+	assert.NotContains(t, encoded.String(), `CATEGORIES:Family\,Friends`)
+
+	decoded, err := vcard.NewDecoder(&encoded).Decode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _, _, _ := VCardToContact(decoded, nil)
+	assert.Equal(t, []string{"Family", "Friends"}, got.Circles)
+}
+
+func TestCommaSeparatedCategoriesFromOtherClients(t *testing.T) {
+	card := make(vcard.Card)
+	card.SetValue(vcard.FieldFormattedName, "Test")
+	card.SetValue(vcard.FieldName, ";Test;;;")
+	card.SetValue(vcard.FieldCategories, "Family,Friends")
+	got, _, _, _ := VCardToContact(card, nil)
+	assert.Equal(t, []string{"Family", "Friends"}, got.Circles)
+}
+
 // TestVCardRoundTrip verifies that the multi-valued and structured vCard fields
 // survive a Contact -> vCard -> Contact round trip without data loss.
 func TestVCardRoundTrip(t *testing.T) {

@@ -98,7 +98,11 @@ func TestContactSyncFirstPairingKeepsLocalOnlyValues(t *testing.T) {
 					assert.Equal(t, 1, stats.PushedUpdated)
 					assert.Len(t, card[vcard.FieldTelephone], 2)
 					assert.Equal(t, "Likes sailing", card.Value(vcard.FieldNote))
-					assert.Equal(t, "Family,Friends", card.Value(vcard.FieldCategories))
+					require.Len(t, card[vcard.FieldCategories], 2)
+					assert.ElementsMatch(t, []string{"Family", "Friends"}, []string{
+						card[vcard.FieldCategories][0].Value,
+						card[vcard.FieldCategories][1].Value,
+					})
 				} else {
 					assert.Len(t, card[vcard.FieldTelephone], 1)
 				}

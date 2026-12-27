@@ -125,8 +125,23 @@ func TestValidateStruct_Phone(t *testing.T) {
 			isValid: true,
 		},
 		{
-			name:    "invalid - too short",
+			name:    "valid three-digit service number",
+			phone:   "123",
+			isValid: true,
+		},
+		{
+			name:    "valid four-digit service number",
 			phone:   "1234",
+			isValid: true,
+		},
+		{
+			name:    "invalid - too short",
+			phone:   "12",
+			isValid: false,
+		},
+		{
+			name:    "invalid - plus does not make two digits long enough",
+			phone:   "+12",
 			isValid: false,
 		},
 		{

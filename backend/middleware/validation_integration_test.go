@@ -163,7 +163,7 @@ func TestValidateJSONMiddleware_InvalidPhone(t *testing.T) {
 	payload := map[string]string{
 		"email":    "test@example.com",
 		"username": "testuser",
-		"phone":    "123", // Too short
+		"phone":    "12", // Too short
 		"password": "StrongP@ssw0rd123!",
 	}
 	body, _ := json.Marshal(payload)
@@ -290,7 +290,7 @@ func TestValidateJSONMiddleware_MultipleErrors(t *testing.T) {
 	})
 
 	payload := map[string]string{
-		"email":    "invalid-email",
+		"email": "invalid-email",
 		// username omitted to trigger required validation
 		"phone":    "12", // Too short
 		"password": "weak",

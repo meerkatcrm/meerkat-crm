@@ -222,9 +222,13 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 		card.SetValue(vcard.FieldNote, contact.Note)
 	}
 
-	// CATEGORIES (circles)
-	if len(contact.Circles) > 0 {
-		card.SetValue(vcard.FieldCategories, strings.Join(contact.Circles, ","))
+	// The go-vcard encoder escapes commas in a field value. Emitting a
+	// comma-joined list as one field therefore turns several categories into
+	// one literal category. One property per category keeps the list intact.
+	for _, circle := range contact.Circles {
+		if circle = strings.TrimSpace(circle); circle != "" {
+			card.AddValue(vcard.FieldCategories, circle)
+		}
 	}
 
 	// ORG (organization;department). Prefer the dedicated field; fall back to the
