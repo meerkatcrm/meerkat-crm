@@ -103,7 +103,10 @@ func (b *Backend) keepSyncState(ctx context.Context, cards map[string]string, na
 		return "", err
 	}
 	db := b.getDB(ctx)
-	kept := models.CardDAVSyncState{UserID: userID, Token: name, State: string(state), UsedAt: time.Now()}
+	// The real clock: used_at only orders the states for pruning, and a state stamped
+	// by a fake clock would be pruned first, or never, once that clock changes.
+	usedAt := time.Now() //nolint:forbidigo // orders rows for pruning, see above
+	kept := models.CardDAVSyncState{UserID: userID, Token: name, State: string(state), UsedAt: usedAt}
 	err = db.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "user_id"}, {Name: "token"}},
 		DoUpdates: clause.AssignmentColumns([]string{"used_at"}),

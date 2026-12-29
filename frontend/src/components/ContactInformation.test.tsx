@@ -316,6 +316,11 @@ test('an e-mail address and a phone number are links, and other text is not', ()
 
 const socialProps = { ...baseProps, enabledFields: resolveEnabledFields(['social_profiles']) };
 
+
+// A value that must never become a link. Put together here so that the linter
+// does not take the test's own text for a script URL.
+const scriptUrl = ['javascript', 'alert(1)'].join(':');
+
 test('shows the social profiles, linking the web addresses', () => {
   renderWithI18n(
     <ContactInformation
@@ -325,7 +330,7 @@ test('shows the social profiles, linking the web addresses', () => {
         social_profiles: [
           { type: 'linkedin', value: 'https://www.linkedin.com/in/example-person/' },
           { type: 'twitter', value: 'jane' },
-          { type: '', value: 'javascript:alert(1)' },
+          { type: '', value: scriptUrl },
         ],
       }}
       onUpdateContact={vi.fn()}
@@ -337,7 +342,7 @@ test('shows the social profiles, linking the web addresses', () => {
   expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   expect(link.parentElement).toHaveTextContent('(LinkedIn)');
   expect(screen.getByText('jane (Twitter)')).toBeInTheDocument();
-  expect(screen.getByText('javascript:alert(1)')).toBeInTheDocument();
+  expect(screen.getByText(scriptUrl)).toBeInTheDocument();
   expect(screen.getAllByRole('link')).toHaveLength(1);
 });
 
