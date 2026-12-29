@@ -179,6 +179,9 @@ func (b *Backend) syncChanges(ctx context.Context, token string) ([]syncChange, 
 type syncCollectionReport struct {
 	XMLName   xml.Name `xml:"DAV: sync-collection"`
 	SyncToken string   `xml:"DAV: sync-token"`
+	Prop      struct {
+		Asked []struct{ XMLName xml.Name } `xml:",any"`
+	} `xml:"DAV: prop"`
 }
 
 // serveSyncCollection answers a REPORT on the address book if it is a sync
@@ -205,6 +208,20 @@ func (h *Handler) serveSyncCollection(w http.ResponseWriter, r *http.Request, us
 		return true
 	}
 
+	// The report gives the ETag: the cards are fetched with a multiget, as Apple
+	// Contacts does. Any other property the client asked for is answered as not
+	// found (RFC 6578, section 3.5), so that it knows to fetch it.
+	var notGiven strings.Builder
+	for _, prop := range report.Prop.Asked {
+		if prop.XMLName != (xml.Name{Space: "DAV:", Local: "getetag"}) {
+			notGiven.WriteString(`<` + xmlText(prop.XMLName.Local) + ` xmlns="` + xmlText(prop.XMLName.Space) + `"/>`)
+		}
+	}
+	unanswered := ""
+	if notGiven.Len() > 0 {
+		unanswered = `<propstat><prop>` + notGiven.String() + `</prop><status>HTTP/1.1 404 Not Found</status></propstat>`
+	}
+
 	var out strings.Builder
 	out.WriteString(`<multistatus xmlns="DAV:">`)
 	for _, change := range changes {
@@ -217,6 +234,9 @@ func (h *Handler) serveSyncCollection(w http.ResponseWriter, r *http.Request, us
 			out.WriteString(`<propstat><prop><getetag/></prop><status>HTTP/1.1 404 Not Found</status></propstat>`)
 		default:
 			out.WriteString(`<propstat><prop><getetag>` + xmlText(`"`+change.ETag+`"`) + `</getetag></prop><status>HTTP/1.1 200 OK</status></propstat>`)
+		}
+		if !change.Gone {
+			out.WriteString(unanswered)
 		}
 		out.WriteString(`</response>`)
 	}

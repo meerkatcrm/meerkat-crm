@@ -107,12 +107,15 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 
 	// Apple-style custom labels (X-ABLabel) are emitted in their own property
 	// group (item1, item2, ...). Allocate group names lazily as needed, passing
-	// over those of the properties restored from VCardExtra below: a label in
-	// one of their groups would name their property too.
+	// over those of the properties restored from VCardExtra below, the unmapped
+	// ones and the repeated ones: a label in one of their groups would name
+	// their property too.
 	usedGroups := map[string]bool{}
-	for _, fields := range stored.Properties {
-		for _, f := range fields {
-			usedGroups[strings.ToLower(f.Group)] = true
+	for _, kept := range []map[string][]vcard.Field{stored.Properties, stored.Further} {
+		for _, fields := range kept {
+			for _, f := range fields {
+				usedGroups[strings.ToLower(f.Group)] = true
+			}
 		}
 	}
 	groupCounter := 0

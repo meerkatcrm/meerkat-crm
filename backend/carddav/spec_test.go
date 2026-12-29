@@ -366,3 +366,16 @@ func TestARepeatedPropertyKeepsItsGroup(t *testing.T) {
 	assert.Contains(t, out.String(), "item2.TITLE;LANGUAGE=fr:Mathématicienne\r\n")
 	assert.Contains(t, out.String(), "item2.X-ABLABEL:French\r\n")
 }
+
+// A repeated property in a group of its own, without a label: a new label must
+// not take that group, or it would name the repeated property too.
+func TestANewLabelDoesNotTakeTheGroupOfARepeatedProperty(t *testing.T) {
+	contact := contactOfCard(t, "NICKNAME:Ada", "item1.NICKNAME:The Enchantress")
+	contact.Phones = []models.ContactPhone{{Type: "Switchboard", Value: "+44 20 0000"}}
+	var out bytes.Buffer
+	require.NoError(t, EncodeCard(&out, ContactToVCard(contact, "")))
+	assert.Contains(t, out.String(), "item1.NICKNAME:The Enchantress\r\n")
+	assert.Contains(t, out.String(), "item2.TEL:+44 20 0000\r\n")
+	assert.Contains(t, out.String(), "item2.X-ABLabel:Switchboard\r\n")
+	assert.NotContains(t, strings.ToUpper(out.String()), "ITEM1.X-ABLABEL")
+}

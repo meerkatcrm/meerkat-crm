@@ -131,3 +131,15 @@ func TestOtherReportsAreNotTakenForASyncReport(t *testing.T) {
 	require.Equal(t, http.StatusMultiStatus, w.Code)
 	assert.Contains(t, w.Body.String(), "FN:Ona One")
 }
+
+// RFC 6578, section 3.5: a property the report does not give is answered as not
+// found, so that the client fetches the cards itself.
+func TestASyncReportSaysWhatItDoesNotGive(t *testing.T) {
+	s := newServer(t)
+	require.Equal(t, http.StatusCreated, s.put("one", vcardBody("one", "Ona", "One")).Code)
+	w := s.report(`<sync-collection xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:carddav"><sync-token/><sync-level>1</sync-level>` +
+		`<prop><getetag/><C:address-data/></prop></sync-collection>`)
+	require.Equal(t, http.StatusMultiStatus, w.Code)
+	assert.Contains(t, w.Body.String(), `</getetag></prop><status>HTTP/1.1 200 OK</status></propstat>`+
+		`<propstat><prop><address-data xmlns="urn:ietf:params:xml:ns:carddav"/></prop><status>HTTP/1.1 404 Not Found</status></propstat>`)
+}
