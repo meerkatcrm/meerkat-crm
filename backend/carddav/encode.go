@@ -32,8 +32,11 @@ func EncodeCard(w io.Writer, card vcard.Card) error {
 // Its decoder takes the quotes off again.
 //
 // A double quote cannot be written in a parameter value at all and becomes an
-// apostrophe; a control character becomes a space. A value that is quoted already
-// is left alone, so a card can pass through here more than once.
+// apostrophe; a control character becomes a space. A comma becomes a semicolon:
+// the encoder writes it as "\,", which a quoted value has no escape for (go-vcard's
+// own decoder then drops the property) and which splits a bare value in two.
+// A value that is quoted already is left alone, so a card can pass through here
+// more than once.
 //
 // Every card that leaves the server passes through here before go-vcard or
 // go-webdav encodes it. The parameters of a stored original are shared with the
@@ -74,6 +77,8 @@ func quoteParamValue(value string) string {
 		switch {
 		case r == '"':
 			return '\''
+		case r == ',':
+			return ';'
 		case r < ' ' && r != '\t', r == 0x7f:
 			return ' '
 		}

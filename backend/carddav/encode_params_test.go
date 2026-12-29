@@ -19,6 +19,8 @@ func TestQuoteParamValue(t *testing.T) {
 		{`say "hi"`, "say 'hi'"},
 		{`a:"b"`, `"a:'b'"`},
 		{"a\r\nb", "a  b"},
+		{"a,b", `"a;b"`},
+		{"a,b:c", `"a;b:c"`},
 		{`"a:b"`, `"a:b"`}, // quoted already
 		{"", ""},
 	} {
@@ -46,17 +48,18 @@ func TestQuoteParamsLeavesSharedParamsAlone(t *testing.T) {
 	}
 }
 
-// A type with a colon or a semicolon in it comes back whole from every reader.
+// A type with a colon, a semicolon or a comma in it comes back as one value, with
+// its property.
 func TestContactToVCardParamsSurviveEncoding(t *testing.T) {
 	contact := &models.Contact{
 		Firstname:      "Mira",
-		SocialProfiles: []models.ContactSocialProfile{{Type: "my:net;work", Value: "https://example.com/mira"}},
+		SocialProfiles: []models.ContactSocialProfile{{Type: "my:net;work,x", Value: "https://example.com/mira"}},
 	}
 	var buf bytes.Buffer
 	if err := EncodeCard(&buf, ContactToVCard(contact, "")); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(buf.String(), `TYPE="MY:NET;WORK"`) {
+	if !strings.Contains(buf.String(), `TYPE="MY:NET;WORK;X"`) {
 		t.Errorf("the type is not quoted:\n%s", buf.String())
 	}
 
@@ -68,7 +71,7 @@ func TestContactToVCardParamsSurviveEncoding(t *testing.T) {
 	if field == nil {
 		t.Fatalf("no %s in the decoded card", fieldXSocialProfile)
 	}
-	if got := field.Params.Get(vcard.ParamType); got != "MY:NET;WORK" {
+	if got := field.Params.Get(vcard.ParamType); got != "MY:NET;WORK;X" {
 		t.Errorf("TYPE read back as %q", got)
 	}
 	if field.Value != "https://example.com/mira" {
