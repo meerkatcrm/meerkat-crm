@@ -42,6 +42,8 @@ func (b *Backend) groupToAddressObject(ctx context.Context, group *models.CardDA
 	if err != nil {
 		return nil, fmt.Errorf("stored group card %d: %w", group.ID, err)
 	}
+	// go-webdav encodes the card, and the decoder took the quotes off
+	QuoteParams(card)
 	return &carddav.AddressObject{
 		Path:    "/carddav/addressbooks/" + b.getUsername(ctx) + "/contacts/" + group.Name + ".vcf",
 		ModTime: group.UpdatedAt,
