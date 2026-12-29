@@ -293,11 +293,12 @@ directory, named after the schema it had (`meerkat-schema33-20261227-101500.db`)
 holds everything, also what was still in the `-wal` file. If there is no room for the copy,
 Meerkat does not start and says so.
 
-One copy is kept per schema, for the three newest schemas: an upgrade that fails and is tried
-again on every restart replaces its own copy, never the one from before the upgrade. A copy
-holds your data as it was, also contacts and accounts you have deleted since, so it is
-deleted once it is 30 days old and Meerkat has started without an error. Move a copy
-elsewhere if you want to keep it longer.
+One copy is kept per schema. An upgrade that fails and is tried again on every restart
+replaces its own copy, and while it fails no copy of another schema is deleted, so the one
+from before the upgrade stays. Once Meerkat has started without an error, the copies of the
+three newest schemas are kept, and a copy that is 30 days old is deleted: it holds your data
+as it was, also contacts and accounts you have deleted since. Move a copy elsewhere if you
+want to keep it longer.
 
 To go back:
 

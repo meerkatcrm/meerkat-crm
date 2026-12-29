@@ -93,14 +93,14 @@ func TestPrunePreMigrationCopies_KeepsTheNewest(t *testing.T) {
 		at := testEpoch.Add(time.Duration(i) * time.Minute)
 		require.NoError(t, os.Chtimes(filepath.Join(dir, name), at, at))
 	}
-	prunePreMigrationCopies(dir, "meerkat")
+	prunePreMigrationCopies(dir, "meerkat", preMigrationSchemasKept)
 	// A name that would be a glob pattern is taken as it is
 	for i, name := range []string{"my[1]-schema1-a.db", "my[1]-schema2-b.db", "my[1]-schema3-c.db", "my[1]-schema4-d.db"} {
 		require.NoError(t, os.WriteFile(filepath.Join(dir, name), nil, 0o600))
 		at := testEpoch.Add(time.Duration(i) * time.Minute)
 		require.NoError(t, os.Chtimes(filepath.Join(dir, name), at, at))
 	}
-	prunePreMigrationCopies(dir, "my[1]")
+	prunePreMigrationCopies(dir, "my[1]", preMigrationSchemasKept)
 	assert.NoFileExists(t, filepath.Join(dir, "my[1]-schema1-a.db"))
 	for _, name := range []string{"my[1]-schema2-b.db", "my[1]-schema3-c.db", "my[1]-schema4-d.db"} {
 		require.NoError(t, os.Remove(filepath.Join(dir, name)))
@@ -287,13 +287,57 @@ func TestCopyBeforeMigration_ReplacesAnUnfinishedCopyAndLeavesNoneBehind(t *test
 	db.SetMaxOpenConns(1)
 	require.NoError(t, newMigrator(t, db).Migrate(33))
 
-	// What a start that was killed while copying in the same second left behind
+	// What starts that were killed while copying left behind, in the same second and before
 	require.NoError(t, os.MkdirAll(filepath.Join(dir, PreMigrationDir), 0o700))
 	stale := filepath.Join(dir, PreMigrationDir, "meerkat-schema33-"+testEpoch.Format("20060102-150405")+".db.tmp")
 	require.NoError(t, os.WriteFile(stale, []byte("cut off"), 0o600))
+	earlier := filepath.Join(dir, PreMigrationDir, "meerkat-schema33-20251231-235900.db.tmp")
+	require.NoError(t, os.WriteFile(earlier, []byte("cut off"), 0o600))
 
 	copied, err := copyBeforeMigration(db, path, testEpoch)
 	require.NoError(t, err)
 	assert.Equal(t, []string{copied}, preMigrationCopies(t, dir))
 	assert.NoFileExists(t, stale)
+	assert.NoFileExists(t, earlier)
+}
+
+// Retries that get one migration further each time leave a copy per schema: none of
+// them may push out the copy from before the upgrade while the upgrade still fails.
+func TestCopyBeforeMigration_RetriesFailingAtDifferentMigrationsKeepEveryCopy(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "meerkat.db")
+	db, err := sql.Open("sqlite", migrationDSN(path))
+	require.NoError(t, err)
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	require.NoError(t, newMigrator(t, db).Migrate(33))
+
+	before, err := copyBeforeMigration(db, path, testEpoch)
+	require.NoError(t, err)
+	for failed := 35; failed <= 39; failed++ {
+		_, err = db.Exec(`UPDATE schema_migrations SET version = ?, dirty = 1`, failed)
+		require.NoError(t, err)
+		_, err = copyBeforeMigration(db, path, testEpoch.Add(time.Duration(failed)*time.Minute))
+		require.NoError(t, err)
+	}
+	assert.FileExists(t, before)
+	assert.Len(t, preMigrationCopies(t, dir), 6)
+
+	// The upgrade worked in the end: down to the newest schemas
+	assert.Zero(t, expirePreMigrationCopies(path, testEpoch))
+	assert.Len(t, preMigrationCopies(t, dir), preMigrationSchemasKept)
+}
+
+func TestPrunePreMigrationCopies_OfTwoWrittenAtTheSameInstantKeepsTheLaterName(t *testing.T) {
+	dir := t.TempDir()
+	names := []string{"meerkat-schema33-20260101-000000.db", "meerkat-schema33-20260101-000000-2.db",
+		"meerkat-schema33-20260101-000000-9.db", "meerkat-schema33-20260101-000000-10.db", "meerkat-schema33-20251231-235959-11.db"}
+	for _, name := range names {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), nil, 0o600))
+		require.NoError(t, os.Chtimes(filepath.Join(dir, name), testEpoch, testEpoch))
+	}
+	prunePreMigrationCopies(dir, "meerkat", 0)
+	left, err := filepath.Glob(filepath.Join(dir, "*.db"))
+	require.NoError(t, err)
+	assert.Equal(t, []string{filepath.Join(dir, "meerkat-schema33-20260101-000000-10.db")}, left)
 }
