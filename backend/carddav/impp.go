@@ -153,7 +153,7 @@ func furtherOf(card vcard.Card) map[string][]vcard.Field {
 	for _, name := range repeatedFields {
 		for i, f := range card[name] {
 			if i > 0 && f.Value != "" {
-				out[name] = append(out[name], vcard.Field{Value: f.Value, Params: f.Params})
+				out[name] = append(out[name], vcard.Field{Value: f.Value, Params: f.Params, Group: f.Group})
 			}
 		}
 	}

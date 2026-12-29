@@ -25,6 +25,7 @@ func TestMigration61And62_MoveVCardSocialProfilesIntoColumnAndSearch(t *testing.
 	exec(`INSERT INTO contacts (id, user_id, firstname, urls, vcard_extra) VALUES
 		(1, 1, 'Nextcloud', '[{"type":"","value":"https://example.org/"}]', '{"properties":{"X-SOCIALPROFILE":[{"Value":"https://www.linkedin.com/in/example-person/","Params":{"TYPE":["LINKEDIN"]},"Group":""},{"Value":"https://github.com/example-person","Params":{"TYPE":["GITHUB"]},"Group":""}],"TZ":[{"Value":"Europe/Berlin","Params":null,"Group":""}]}}'),
 		(2, 1, 'Apple', '[]', '{"properties":{"X-SOCIALPROFILE":[{"Value":"","Params":{"TYPE":["twitter"],"X-USER":["ada"]},"Group":""},{"Value":"","Params":{"TYPE":["facebook"]},"Group":""}],"SOCIALPROFILE":[{"Value":"https://example.social/@ada","Params":{"SERVICE-TYPE":["Mastodon"]},"Group":""}]}}'),
+		(20, 1, 'Preferred', '[]', '{"properties":{"X-SOCIALPROFILE":[{"Value":"https://example.social/@ada","Params":{"TYPE":["pref","mastodon"]},"Group":""},{"Value":"https://example.net/ada","Params":{"TYPE":["home"]},"Group":""}]}}'),
 		(3, 1, 'Plain', '[]', '{"properties":{"TZ":[{"Value":"Europe/Berlin","Params":null,"Group":""}]}}'),
 		(4, 1, 'Broken', '[]', 'not json'),
 		(5, 1, 'Empty', '[]', NULL)`)
@@ -40,6 +41,8 @@ func TestMigration61And62_MoveVCardSocialProfilesIntoColumnAndSearch(t *testing.
 	assert.JSONEq(t, `{"properties":{"TZ":[{"Value":"Europe/Berlin","Params":null,"Group":""}]}}`, column(1, "vcard_extra"), "the other properties stay")
 	assert.JSONEq(t, `[{"type":"twitter","value":"ada"},{"type":"mastodon","value":"https://example.social/@ada"}]`, column(2, "social_profiles"))
 	assert.JSONEq(t, `{"properties":{}}`, column(2, "vcard_extra"))
+	assert.JSONEq(t, `[{"type":"mastodon","value":"https://example.social/@ada"},{"type":"","value":"https://example.net/ada"}]`, column(20, "social_profiles"),
+		"PREF and HOME name no service")
 	for _, id := range []int{3, 4, 5} {
 		assert.Equal(t, "[]", column(id, "social_profiles"), "contact %d", id)
 	}

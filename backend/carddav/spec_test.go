@@ -8,6 +8,7 @@ import (
 
 	"meerkat/models"
 
+	"github.com/emersion/go-vcard"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -324,4 +325,44 @@ func TestApplesTypesAndLabelsGoBackAsTheyCame(t *testing.T) {
 	lines = served(t, contact)
 	assert.Contains(t, lines, "item1.TEL:+44 20 7946 0003")
 	assert.Contains(t, lines, "item1.X-ABLabel:Switchboard")
+}
+
+// A contact without a name is served with an FN made from its nickname, its
+// organization or "Unknown". A client that sends the card back has not named it.
+func TestTheFallbackFormattedNameDoesNotBecomeAName(t *testing.T) {
+	for _, contact := range []*models.Contact{
+		{Nickname: "Ada the Countess"},
+		{Organization: "Analytical Engines Ltd"},
+		{},
+	} {
+		served := ContactToVCard(contact, "")
+		fn := served.Value(vcard.FieldFormattedName)
+		served.SetValue(vcard.FieldTelephone, "+44 20 0000") // the client's edit
+		back, _, _, _ := VCardToContact(served, contact)
+		assert.Equal(t, cardNames{}, namesOfContact(back), fn)
+		assert.Equal(t, "+44 20 0000", back.Phones[0].Value)
+		assert.Equal(t, fn, ContactToVCard(back, "").Value(vcard.FieldFormattedName))
+	}
+
+	// A name the client gives is taken, in N or in a new FN.
+	nameless := &models.Contact{Nickname: "Ada the Countess"}
+	card := ContactToVCard(nameless, "")
+	card.SetValue(vcard.FieldName, "Lovelace;Ada;;;")
+	named, _, _, _ := VCardToContact(card, nameless)
+	assert.Equal(t, cardNames{first: "Ada", last: "Lovelace"}, namesOfContact(named))
+
+	nameless = &models.Contact{Nickname: "Ada the Countess"}
+	card = ContactToVCard(nameless, "")
+	card.SetValue(vcard.FieldFormattedName, "Ada Lovelace")
+	named, _, _, _ = VCardToContact(card, nameless)
+	assert.Equal(t, cardNames{first: "Ada", last: "Lovelace"}, namesOfContact(named))
+}
+
+// A repeated property keeps its group, and with it the label that names it.
+func TestARepeatedPropertyKeepsItsGroup(t *testing.T) {
+	contact := contactOfCard(t, "TITLE:Mathematician", "item2.TITLE;LANGUAGE=fr:Mathématicienne", "item2.X-ABLabel:French")
+	var out bytes.Buffer
+	require.NoError(t, EncodeCard(&out, ContactToVCard(contact, "")))
+	assert.Contains(t, out.String(), "item2.TITLE;LANGUAGE=fr:Mathématicienne\r\n")
+	assert.Contains(t, out.String(), "item2.X-ABLABEL:French\r\n")
 }

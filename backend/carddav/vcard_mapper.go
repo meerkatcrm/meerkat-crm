@@ -374,11 +374,15 @@ func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact,
 	contact := existing
 	var storedAnniversary []vcard.Field
 	var href string
+	var servedFN string // the FN that stood in for the name of a contact without one
 	if contact == nil {
 		contact = &models.Contact{}
 	} else {
 		stored := storedExtra(contact)
 		storedAnniversary, href = stored.Properties[vcard.FieldAnniversary], stored.Href
+		if namesOfContact(contact) == (cardNames{}) {
+			_, servedFN = writtenNames(contact)
+		}
 		clearVCardOwnedFields(contact)
 	}
 	// A new contact's anniversary also becomes a life event, created with it.
@@ -392,8 +396,12 @@ func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact,
 	}
 
 	// N (structured name), else FN and what else can name the card. A card that
-	// names nothing leaves an existing contact its name.
-	if names := namesOf(card); names != (cardNames{}) {
+	// names nothing leaves an existing contact its name. So does a card that comes
+	// back with the FN Meerkat itself wrote for a contact without a name (its
+	// nickname, its organization, "Unknown"): that is no name the client gave.
+	nameless := servedFN != "" && strings.TrimSpace(card.Value(vcard.FieldFormattedName)) == servedFN &&
+		namesOf(vcard.Card{vcard.FieldName: card[vcard.FieldName]}) == (cardNames{})
+	if names := namesOf(card); names != (cardNames{}) && !nameless {
 		contact.Firstname, contact.Lastname, contact.MiddleName = names.first, names.last, names.middle
 		contact.Prefix, contact.Suffix = names.prefix, names.suffix
 	}
