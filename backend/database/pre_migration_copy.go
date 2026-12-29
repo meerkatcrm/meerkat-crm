@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,9 +21,11 @@ const (
 	// PreMigrationDir is the directory, next to the database file, of the copies
 	// made before a migration.
 	PreMigrationDir = "pre-upgrade"
-	// Copies of the database alone are small; three upgrades back is enough to go
-	// back to the release before a bad one.
-	preMigrationCopiesKept = 3
+	// Copies of the database alone are small; three schema versions back is enough to
+	// go back to the release before a bad one.
+	preMigrationSchemasKept = 3
+	// After this long a copy is deleted (expirePreMigrationCopies).
+	preMigrationCopyMaxAge = 30 * 24 * time.Hour
 )
 
 // copyBeforeMigration saves the database as one file before a migration changes it,
@@ -67,7 +70,8 @@ func copyBeforeMigration(db *sql.DB, dbPath string, now time.Time) (string, erro
 	if dirty && version > 0 {
 		version--
 	}
-	// A restart within the same second must not touch the copy of the start before
+	// A restart within the same second must not write into the copy of the start
+	// before: that one stays until this one is complete (prune)
 	stem := filepath.Join(dir, fmt.Sprintf("%s-schema%d-%s", name, version, now.UTC().Format("20060102-150405")))
 	dest := stem + ".db"
 	for n := 2; fileExists(dest); n++ {
@@ -147,34 +151,94 @@ func latestMigration() (uint, error) {
 	}
 }
 
-// prunePreMigrationCopies keeps the newest copies. The timestamp in the name sorts
-// them within one schema version only, so they are ordered by modification time.
-func prunePreMigrationCopies(dir, name string) {
+// preMigrationCopy is one finished copy in the pre-upgrade directory.
+type preMigrationCopy struct {
+	path     string
+	schema   uint64 // the schema version in its name
+	modified time.Time
+}
+
+// listPreMigrationCopies returns the finished copies of the database called name,
+// newest first. The timestamp in the name sorts them within one schema version only,
+// so they are ordered by modification time.
+func listPreMigrationCopies(dir, name string) []preMigrationCopy {
 	// Not a glob: the name of the database file may hold [, * or ?
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return
+		return nil
 	}
-	var paths []string
+	var copies []preMigrationCopy
 	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), name+"-schema") && strings.HasSuffix(entry.Name(), ".db") {
-			paths = append(paths, filepath.Join(dir, entry.Name()))
+		rest, ours := strings.CutPrefix(entry.Name(), name+"-schema")
+		if !ours || !strings.HasSuffix(rest, ".db") {
+			continue
 		}
-	}
-	if len(paths) <= preMigrationCopiesKept {
-		return
-	}
-	modified := func(path string) time.Time {
-		info, err := os.Stat(path)
+		digits, _, _ := strings.Cut(rest, "-")
+		schema, err := strconv.ParseUint(digits, 10, 64)
 		if err != nil {
-			return time.Time{}
+			continue // not a name copyBeforeMigration gives
 		}
-		return info.ModTime()
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+		copies = append(copies, preMigrationCopy{filepath.Join(dir, entry.Name()), schema, info.ModTime()})
 	}
-	sort.Slice(paths, func(i, j int) bool { return modified(paths[i]).After(modified(paths[j])) })
-	for _, old := range paths[preMigrationCopiesKept:] {
-		if err := os.Remove(old); err != nil {
-			logger.Warn().Err(err).Str("file", old).Msg("Could not delete an old copy of the database from before an upgrade")
+	sort.Slice(copies, func(i, j int) bool { return copies[i].modified.After(copies[j].modified) })
+	return copies
+}
+
+// prunePreMigrationCopies keeps the newest copy of each schema version, for the
+// newest schema versions. One per version: an upgrade that fails halfway is copied
+// again on every restart, at the schema the failed run left, and a container that
+// restarts by itself would otherwise push out the copy from before the upgrade, the
+// only one the old release can open.
+func prunePreMigrationCopies(dir, name string) {
+	kept := map[uint64]bool{}
+	for _, c := range listPreMigrationCopies(dir, name) {
+		if !kept[c.schema] && len(kept) < preMigrationSchemasKept {
+			kept[c.schema] = true
+			continue
+		}
+		removePreMigrationCopy(c.path)
+	}
+}
+
+// expirePreMigrationCopies deletes the copies older than preMigrationCopyMaxAge, and
+// what a start that was killed while copying left behind. A copy holds every user's
+// data as it was, also what was deleted since, so it must not outlive its use: going
+// back to a copy that old would lose everything entered since. Only called once the
+// database is migrated: while an upgrade fails, every copy stays. It returns how
+// many copies it deleted.
+func expirePreMigrationCopies(dbPath string, now time.Time) int {
+	file, ok := FilePath(dbPath)
+	if !ok {
+		return 0
+	}
+	dir := filepath.Join(filepath.Dir(file), PreMigrationDir)
+	name := strings.TrimSuffix(filepath.Base(file), filepath.Ext(file))
+	expired := 0
+	for _, c := range listPreMigrationCopies(dir, name) {
+		if now.Sub(c.modified) > preMigrationCopyMaxAge && removePreMigrationCopy(c.path) {
+			expired++
 		}
 	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return expired
+	}
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), name+"-schema") && strings.HasSuffix(entry.Name(), ".db.tmp") {
+			removePreMigrationCopy(filepath.Join(dir, entry.Name()))
+		}
+	}
+	return expired
+}
+
+func removePreMigrationCopy(path string) bool {
+	if err := os.Remove(path); err != nil {
+		logger.Warn().Err(err).Str("file", path).Msg("Could not delete an old copy of the database from before an upgrade")
+		return false
+	}
+	return true
 }

@@ -290,8 +290,14 @@ Database migrations run automatically on startup.
 A release cannot open a database that a newer one has migrated, so before Meerkat migrates
 the database it saves a copy of it as one file in the `pre-upgrade` directory of your data
 directory, named after the schema it had (`meerkat-schema33-20261227-101500.db`). The copy
-holds everything, also what was still in the `-wal` file. The three newest copies are kept.
-If there is no room for the copy, Meerkat does not start and says so.
+holds everything, also what was still in the `-wal` file. If there is no room for the copy,
+Meerkat does not start and says so.
+
+One copy is kept per schema, for the three newest schemas: an upgrade that fails and is tried
+again on every restart replaces its own copy, never the one from before the upgrade. A copy
+holds your data as it was, also contacts and accounts you have deleted since, so it is
+deleted once it is 30 days old and Meerkat has started without an error. Move a copy
+elsewhere if you want to keep it longer.
 
 To go back:
 
