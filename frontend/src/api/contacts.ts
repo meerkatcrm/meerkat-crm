@@ -10,7 +10,7 @@ export type ContactValue = Required<Schemas['ContactEmail']>;
 export type ContactAddress = Required<Schemas['ContactAddress']>;
 
 type Identity = 'ID' | 'firstname' | 'lastname';
-type ValueLists = 'emails' | 'phones' | 'urls' | 'impps' | 'addresses';
+type ValueLists = 'emails' | 'phones' | 'urls' | 'impps' | 'social_profiles' | 'addresses';
 type Associations = 'relationships' | 'activities' | 'notes' | 'reminders' | 'employment_histories';
 
 // A contact as the app holds it. Most are loaded with ?fields= or sit half-filled in
@@ -21,6 +21,7 @@ export type Contact = Pick<ApiContact, Identity> &
     phones?: ContactValue[];
     urls?: ContactValue[];
     impps?: ContactValue[];
+    social_profiles?: ContactValue[];
     addresses?: ContactAddress[];
   };
 

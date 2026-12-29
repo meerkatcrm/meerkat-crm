@@ -32,13 +32,48 @@ import (
 // for unmapped vCard properties
 type VCardExtra struct {
 	Properties map[string][]vcard.Field `json:"properties,omitempty"`
-	// Originals holds the card's own EMAIL, TEL, ADR, URL and ORG properties where
+	// Originals holds the card's own N, FN, EMAIL, TEL, ADR, URL, IMPP, BDAY, ORG and social profile properties where
 	// they say more than the contact's columns can hold: a second TYPE (WORK and
 	// FAX), PREF, a post office box, a third organizational unit. ContactToVCard
 	// writes such a property back as it came for as long as the contact's value
 	// still is the one read from it, so a two-way sync does not strip the detail
 	// from the address book it came from. See keepOriginals.
 	Originals map[string][]vcard.Field `json:"originals,omitempty"`
+	// Further holds every ORG, TITLE, ROLE and NICKNAME of the card after its first,
+	// which is the one in the contact's column. They are written back behind it.
+	Further map[string][]vcard.Field `json:"further,omitempty"`
+	// Href is the name of the resource a CardDAV client stored the card under,
+	// where that is not the card's UID. See Backend.PutAddressObject.
+	Href string `json:"href,omitempty"`
+}
+
+// storedExtra reads the contact's VCardExtra.
+func storedExtra(contact *models.Contact) VCardExtra {
+	var stored VCardExtra
+	if contact != nil && contact.VCardExtra != "" {
+		_ = json.Unmarshal([]byte(contact.VCardExtra), &stored)
+	}
+	return stored
+}
+
+// setHref records the name a CardDAV client stored the contact's card under.
+func setHref(contact *models.Contact, href string) {
+	stored := storedExtra(contact)
+	stored.Href = href
+	extraJSON, _ := json.Marshal(stored)
+	contact.VCardExtra = string(extraJSON)
+}
+
+// ResourceName is the last part of the contact's CardDAV path, without ".vcf":
+// the name a client gave it, else its vCard UID, else its ID.
+func ResourceName(contact *models.Contact) string {
+	if href := storedExtra(contact).Href; href != "" {
+		return href
+	}
+	if contact.VCardUID != "" {
+		return contact.VCardUID
+	}
+	return fmt.Sprintf("%d", contact.ID)
 }
 
 // ContactToVCard converts a Contact to a vCard 3.0 card.
@@ -67,38 +102,46 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 		card.SetValue(vcard.FieldRevision, contact.UpdatedAt.UTC().Format(time.RFC3339))
 	}
 
-	var stored VCardExtra
-	if contact.VCardExtra != "" {
-		_ = json.Unmarshal([]byte(contact.VCardExtra), &stored)
-	}
+	stored := storedExtra(contact)
 	originals := newOriginals(stored.Originals)
 
 	// Apple-style custom labels (X-ABLabel) are emitted in their own property
-	// group (item1, item2, ...). Allocate group names lazily as needed.
+	// group (item1, item2, ...). Allocate group names lazily as needed, passing
+	// over those of the properties restored from VCardExtra below, the unmapped
+	// ones and the repeated ones: a label in one of their groups would name
+	// their property too.
+	usedGroups := map[string]bool{}
+	for _, kept := range []map[string][]vcard.Field{stored.Properties, stored.Further} {
+		for _, fields := range kept {
+			for _, f := range fields {
+				usedGroups[strings.ToLower(f.Group)] = true
+			}
+		}
+	}
 	groupCounter := 0
 	nextGroup := func() string {
-		groupCounter++
-		return fmt.Sprintf("item%d", groupCounter)
+		for {
+			groupCounter++
+			if group := fmt.Sprintf("item%d", groupCounter); !usedGroups[group] {
+				return group
+			}
+		}
+	}
+	// further writes the card's other instances of a property behind the column's.
+	further := func(name string) {
+		for _, f := range stored.Further[name] {
+			card.Add(name, &f)
+		}
 	}
 
-	// FN (formatted name) - required
-	fn := strings.TrimSpace(contact.Firstname + " " + contact.Lastname)
-	if fn == "" {
-		fn = contact.Nickname
-	}
-	if fn == "" {
-		fn = "Unknown"
-	}
-	card.SetValue(vcard.FieldFormattedName, fn)
-
-	// N (structured name): FamilyName;GivenName;AdditionalName;HonorificPrefix;HonorificSuffix
-	card.SetValue(vcard.FieldName, strings.Join([]string{
-		contact.Lastname, contact.Firstname, contact.MiddleName, contact.Prefix, contact.Suffix,
-	}, ";"))
+	// FN (formatted name, required) and N (structured name):
+	// FamilyName;GivenName;AdditionalName;HonorificPrefix;HonorificSuffix
+	addNames(card, contact, stored, originals)
 
 	// NICKNAME
 	if contact.Nickname != "" {
 		card.SetValue(vcard.FieldNickname, contact.Nickname)
+		further(vcard.FieldNickname)
 	}
 
 	// EMAIL - emit every entry; fall back to the legacy scalar if the array is empty
@@ -111,9 +154,7 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 			continue
 		}
 		// EMAIL always carries INTERNET (vCard 3.0) regardless of label.
-		field := &vcard.Field{Value: e.Value}
-		addTypedField(card, vcard.FieldEmail, field, e.Type, nextGroup, "INTERNET")
-		originals.restoreParams(vcard.FieldEmail, field, e.Type)
+		addValueField(card, vcard.FieldEmail, e.Value, e.Type, nextGroup, originals, "INTERNET")
 	}
 
 	// TEL (phone) - emit every entry; fall back to the legacy scalar if the array is empty
@@ -125,9 +166,7 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 		if p.Value == "" {
 			continue
 		}
-		field := &vcard.Field{Value: p.Value}
-		addTypedField(card, vcard.FieldTelephone, field, p.Type, nextGroup)
-		originals.restoreParams(vcard.FieldTelephone, field, p.Type)
+		addValueField(card, vcard.FieldTelephone, p.Value, p.Type, nextGroup, originals)
 	}
 
 	// ADR (address) - structured: POBox;Extended;Street;Locality;Region;Postal;Country
@@ -153,10 +192,7 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 			comps[i] = escapeComponent(comps[i])
 		}
 		field := &vcard.Field{Value: strings.Join(comps, ";")}
-		addTypedField(card, vcard.FieldAddress, field, a.Type, nextGroup)
-		if original != nil {
-			field.Params = original.Params
-		}
+		addWithOriginal(card, vcard.FieldAddress, field, a.Type, nextGroup, original)
 	}
 
 	// URL (websites)
@@ -164,22 +200,14 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 		if u.Value == "" {
 			continue
 		}
-		field := &vcard.Field{Value: u.Value}
-		addTypedField(card, vcard.FieldURL, field, u.Type, nextGroup)
-		originals.restoreParams(vcard.FieldURL, field, u.Type)
+		addValueField(card, vcard.FieldURL, u.Value, u.Type, nextGroup, originals)
 	}
 
-	// IMPP (instant messaging / social handles) - service goes in the X-SERVICE-TYPE param
-	for _, im := range contact.IMPPs {
-		if im.Value == "" {
-			continue
-		}
-		params := vcard.Params{}
-		if im.Type != "" {
-			params["X-SERVICE-TYPE"] = []string{im.Type}
-		}
-		card.Add(vcard.FieldIMPP, &vcard.Field{Value: im.Value, Params: params})
-	}
+	// IMPP (instant messaging handles): a URI, with the service in X-SERVICE-TYPE
+	addIMPPs(card, contact.IMPPs, originals)
+
+	// X-SOCIALPROFILE (social network profiles)
+	addSocialProfiles(card, contact.SocialProfiles, originals)
 
 	// BDAY. vCard 3.0 has no yearless date, and iOS misreads the 4.0 form
 	// "--MM-DD" in a 3.0 card as a date in year 2 and writes that back. A yearless
@@ -189,6 +217,12 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 	// year" (see normalizeBirthday).
 	// A stored date on a day that does not exist is left out: clients refuse or misread it.
 	switch md, yearless := strings.CutPrefix(contact.Birthday, "--"); {
+	case contact.Birthday == "":
+		// A birthday the card gave as a year, or a year and month, has no column.
+		// It goes back as it came until the contact gets a birthday of its own.
+		if original := originals.take(vcard.FieldBirthday, func(vcard.Field) bool { return true }); original != nil {
+			card.Set(vcard.FieldBirthday, original)
+		}
 	case !models.IsBirthday(contact.Birthday):
 	case yearless:
 		card.Set(vcard.FieldBirthday, &vcard.Field{
@@ -253,14 +287,17 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 			}
 		}
 		card.SetValue(vcard.FieldOrganization, strings.Join(comps, ";"))
+		further(vcard.FieldOrganization)
 	}
 
 	// TITLE / ROLE
 	if contact.JobTitle != "" {
 		card.SetValue(vcard.FieldTitle, contact.JobTitle)
+		further(vcard.FieldTitle)
 	}
 	if contact.Role != "" {
 		card.SetValue(vcard.FieldRole, contact.Role)
+		further(vcard.FieldRole)
 	}
 
 	// PHOTO - read from disk, fall back to thumbnail
@@ -339,12 +376,15 @@ func ParseRevision(card vcard.Card) (time.Time, bool) {
 func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact, []byte, string, string) {
 	contact := existing
 	var storedAnniversary []vcard.Field
+	var href string
+	var servedFN string // the FN that stood in for the name of a contact without one
 	if contact == nil {
 		contact = &models.Contact{}
 	} else {
-		var stored VCardExtra
-		if json.Unmarshal([]byte(contact.VCardExtra), &stored) == nil {
-			storedAnniversary = stored.Properties[vcard.FieldAnniversary]
+		stored := storedExtra(contact)
+		storedAnniversary, href = stored.Properties[vcard.FieldAnniversary], stored.Href
+		if namesOfContact(contact) == (cardNames{}) {
+			_, servedFN = writtenNames(contact)
 		}
 		clearVCardOwnedFields(contact)
 	}
@@ -358,20 +398,15 @@ func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact,
 		contact.VCardUID = uid
 	}
 
-	// N (structured name) - prefer over FN
-	if name := card.Name(); name != nil {
-		contact.Firstname = name.GivenName
-		contact.Lastname = name.FamilyName
-		contact.MiddleName = name.AdditionalName
-		contact.Prefix = name.HonorificPrefix
-		contact.Suffix = name.HonorificSuffix
-	} else if fn := card.Value(vcard.FieldFormattedName); fn != "" {
-		// Fall back to FN - try to split
-		parts := strings.SplitN(fn, " ", 2)
-		contact.Firstname = parts[0]
-		if len(parts) > 1 {
-			contact.Lastname = parts[1]
-		}
+	// N (structured name), else FN and what else can name the card. A card that
+	// names nothing leaves an existing contact its name. So does a card that comes
+	// back with the FN Meerkat itself wrote for a contact without a name (its
+	// nickname, its organization, "Unknown"): that is no name the client gave.
+	nameless := servedFN != "" && strings.TrimSpace(card.Value(vcard.FieldFormattedName)) == servedFN &&
+		namesOf(vcard.Card{vcard.FieldName: card[vcard.FieldName]}) == (cardNames{})
+	if names := namesOf(card); names != (cardNames{}) && !nameless {
+		contact.Firstname, contact.Lastname, contact.MiddleName = names.first, names.last, names.middle
+		contact.Prefix, contact.Suffix = names.prefix, names.suffix
 	}
 
 	// NICKNAME
@@ -400,12 +435,12 @@ func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact,
 	if fields := card[vcard.FieldTelephone]; len(fields) > 0 {
 		contact.Phones = contact.Phones[:0]
 		for _, f := range fields {
-			if f.Value == "" {
+			if phoneValue(f) == "" {
 				continue
 			}
 			contact.Phones = append(contact.Phones, models.ContactPhone{
 				Type:  typeForField(card, f),
-				Value: f.Value,
+				Value: phoneValue(f),
 			})
 		}
 		if len(contact.Phones) > 0 {
@@ -443,22 +478,19 @@ func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact,
 		}
 	}
 
-	// IMPP - import every entry; service comes from X-SERVICE-TYPE or TYPE
+	// IMPP - import every entry; see imppOf for the service and the handle
 	if fields := card[vcard.FieldIMPP]; len(fields) > 0 {
 		contact.IMPPs = contact.IMPPs[:0]
 		for _, f := range fields {
-			if f.Value == "" {
-				continue
+			if im := imppOf(f); im.Value != "" {
+				contact.IMPPs = append(contact.IMPPs, im)
 			}
-			service := f.Params.Get("X-SERVICE-TYPE")
-			if service == "" {
-				service = typeFromField(f)
-			}
-			contact.IMPPs = append(contact.IMPPs, models.ContactIMPP{
-				Type:  service,
-				Value: f.Value,
-			})
 		}
+	}
+
+	// X-SOCIALPROFILE / SOCIALPROFILE
+	if profiles := socialProfilesOf(card); len(profiles) > 0 {
+		contact.SocialProfiles = profiles
 	}
 
 	// BDAY
@@ -516,7 +548,9 @@ func VCardToContact(card vcard.Card, existing *models.Contact) (*models.Contact,
 		extra.Properties[vcard.FieldAnniversary] = storedAnniversary
 	}
 	extra.Originals = keepOriginals(card)
-	if len(extra.Properties) > 0 || len(extra.Originals) > 0 {
+	extra.Further = furtherOf(card)
+	extra.Href = href
+	if len(extra.Properties) > 0 || len(extra.Originals) > 0 || len(extra.Further) > 0 || extra.Href != "" {
 		extraJSON, _ := json.Marshal(extra)
 		contact.VCardExtra = string(extraJSON)
 	}
@@ -540,6 +574,7 @@ func clearVCardOwnedFields(contact *models.Contact) {
 	contact.Addresses, contact.Address = nil, ""
 	contact.URLs = nil
 	contact.IMPPs = nil
+	contact.SocialProfiles = nil
 	// A birthday on a day that does not exist is not in the card Meerkat serves (see
 	// ContactToVCard), so a card without BDAY does not say that it was removed.
 	if models.IsBirthday(contact.Birthday) {
@@ -943,25 +978,68 @@ func isCustomType(t string) bool {
 	return t != "" && !standardTypeTokens[t]
 }
 
-// addTypedField adds field to the card under fieldName, encoding the internal
+// originalLabelParam holds, on a stored original only, the label the card gave
+// the property in its group where that is one of Apple's own ("_$!<HomePage>!$_").
+// It is never written to a card.
+const originalLabelParam = "X-MEERKAT-LABEL"
+
+// addValueField writes an EMAIL, TEL or URL, with the parameters of the card it
+// was read from if its value and type are still the card's.
+func addValueField(card vcard.Card, fieldName, value, t string, nextGroup func() string, originals originals, baseTypeTokens ...string) {
+	original := originals.take(fieldName, func(f vcard.Field) bool {
+		return f.Value == value && sameType(typeFromField(&f), t)
+	})
+	addWithOriginal(card, fieldName, &vcard.Field{Value: value}, t, nextGroup, original, baseTypeTokens...)
+}
+
+// addWithOriginal adds field to the card under fieldName, encoding the internal
 // type token. Standard tokens become a vCard TYPE parameter; a custom label is
 // emitted as a grouped X-ABLabel (Apple convention) so it survives round-trips
-// and renders as a named label. baseTypeTokens are TYPE values
-// always present regardless of the label (e.g. INTERNET for EMAIL).
-func addTypedField(card vcard.Card, fieldName string, field *vcard.Field, t string, nextGroup func() string, baseTypeTokens ...string) {
+// and renders as a named label. baseTypeTokens are TYPE values always present
+// regardless of the label (e.g. INTERNET for EMAIL).
+//
+// original is the property the value was read from, if the card said more than
+// the columns hold: its parameters are written again. Where the custom type was
+// one of its TYPE values (TEL;TYPE=MAIN), no label is added: the card had none.
+// Where it was one of Apple's own labels, the label is written as Apple did.
+func addWithOriginal(card vcard.Card, fieldName string, field *vcard.Field, t string, nextGroup func() string, original *vcard.Field, baseTypeTokens ...string) {
+	label := strings.TrimSpace(t)
+	var params vcard.Params
+	if original != nil {
+		params = vcard.Params{}
+		for name, values := range original.Params {
+			if name != originalLabelParam {
+				params[name] = values
+			}
+		}
+		if l := original.Params.Get(originalLabelParam); normalizeLabel(l) == t {
+			label = l
+		} else if l == "" && isCustomType(t) && slices.ContainsFunc(typeParamTokens(original), func(token string) bool { return strings.EqualFold(token, label) }) {
+			field.Params = params
+			card.Add(fieldName, field)
+			return
+		}
+	}
+
 	if isCustomType(t) {
 		group := nextGroup()
 		field.Group = group
 		if len(baseTypeTokens) > 0 {
 			field.Params = vcard.Params{vcard.ParamType: append([]string(nil), baseTypeTokens...)}
 		}
+		if params != nil {
+			field.Params = params
+		}
 		card.Add(fieldName, field)
-		card.Add(fieldABLabel, &vcard.Field{Group: group, Value: strings.TrimSpace(t)})
+		card.Add(fieldABLabel, &vcard.Field{Group: group, Value: label})
 		return
 	}
 	tokens := append(append([]string(nil), baseTypeTokens...), typeTokens(t)...)
 	if len(tokens) > 0 {
 		field.Params = vcard.Params{vcard.ParamType: tokens}
+	}
+	if params != nil {
+		field.Params = params
 	}
 	card.Add(fieldName, field)
 }
@@ -1028,7 +1106,8 @@ func sameAddress(a, b models.ContactAddress) bool {
 // A custom label lives in the property's group, not in TYPE, so it matches any.
 func sameType(cardType, contactType string) bool {
 	if isCustomType(contactType) {
-		return true
+		// Unless the card had a type of its own in TYPE, which is then the one to match.
+		return !isCustomType(cardType) || strings.EqualFold(strings.TrimSpace(cardType), strings.TrimSpace(contactType))
 	}
 	normal := func(t string) string {
 		if t = strings.ToLower(strings.TrimSpace(t)); t == "mobile" {
@@ -1069,6 +1148,10 @@ func keepOriginals(card vcard.Card) map[string][]vcard.Field {
 	}
 	for name, base := range map[string][]string{vcard.FieldEmail: {"INTERNET"}, vcard.FieldTelephone: nil, vcard.FieldAddress: nil, vcard.FieldURL: nil} {
 		for _, f := range card[name] {
+			if name == vcard.FieldTelephone {
+				// The number as the contact holds it (see phoneValue).
+				f = &vcard.Field{Value: phoneValue(f), Params: f.Params}
+			}
 			if f.Value == "" {
 				continue
 			}
@@ -1085,13 +1168,28 @@ func keepOriginals(card vcard.Card) map[string][]vcard.Field {
 				comps := splitComponents(f.Value)
 				more = more || strings.TrimSpace(component(comps, 0)) != "" || strings.TrimSpace(component(comps, 1)) != ""
 			}
+			// A type of the client's own (TEL;TYPE=MAIN) would come back as a label
+			// in a group; one of Apple's own labels would come back in plain words.
+			label := labelFromGroup(card, f)
+			apple := label != normalizeLabel(label) && isCustomType(normalizeLabel(label))
+			more = more || apple || (label == "" && isCustomType(typeFromField(f)))
 			if more {
 				keep(name, f)
+				if apple {
+					out[name][len(out[name])-1].Params[originalLabelParam] = []string{label}
+				}
 			}
 		}
 	}
 	if org := card.Get(vcard.FieldOrganization); org != nil && len(splitComponents(org.Value)) > 2 {
 		keep(vcard.FieldOrganization, org)
+	}
+	keepSocialProfileOriginals(card, out)
+	keepIMPPOriginals(card, out)
+	keepNameOriginals(card, out)
+	// A birthday that is no full date (1985, 1985-04) has no column.
+	if bday := card.Get(vcard.FieldBirthday); bday != nil && strings.TrimSpace(bday.Value) != "" && normalizeBirthday(bday) == "" {
+		out[vcard.FieldBirthday] = []vcard.Field{{Value: bday.Value, Params: bday.Params}}
 	}
 	if len(out) == 0 {
 		return nil
@@ -1121,17 +1219,6 @@ func (o originals) take(name string, matches func(vcard.Field) bool) *vcard.Fiel
 	return nil
 }
 
-// restoreParams gives a written EMAIL, TEL or URL the parameters of the card it
-// was read from, if its value and type are still the card's.
-func (o originals) restoreParams(name string, field *vcard.Field, contactType string) {
-	value := field.Value
-	if original := o.take(name, func(f vcard.Field) bool {
-		return f.Value == value && sameType(typeFromField(&f), contactType)
-	}); original != nil {
-		field.Params = original.Params
-	}
-}
-
 // normalizeLabel maps Apple's pseudo-labels (e.g. "_$!<Home>!$_") back to our
 // standard tokens; any other label is returned unchanged.
 func normalizeLabel(label string) string {
@@ -1151,20 +1238,23 @@ func typeFromField(field *vcard.Field) string {
 	if field == nil {
 		return ""
 	}
-	for _, raw := range field.Params[vcard.ParamType] {
-		for _, t := range strings.Split(raw, ",") {
-			u := strings.ToUpper(strings.TrimSpace(t))
-			switch u {
-			case "", "INTERNET", "VOICE", "PREF":
-				continue
-			case "CELL", "MOBILE":
-				return "cell"
-			default:
-				return strings.ToLower(u)
-			}
+	// A standard type wins over one of the client's own: Apple marks an iPhone's
+	// number TYPE=IPHONE,CELL,VOICE, which is a mobile number.
+	first := ""
+	for _, u := range typeParamTokens(field) {
+		switch u {
+		case "INTERNET", "VOICE", "PREF":
+			continue
+		case "CELL", "MOBILE":
+			return "cell"
+		}
+		if t := strings.ToLower(u); standardTypeTokens[t] {
+			return t
+		} else if first == "" {
+			first = t
 		}
 	}
-	return ""
+	return first
 }
 
 // isEmptyAddress reports whether a structured address has no content.
@@ -1319,6 +1409,8 @@ func mappedVCardFields() map[string]bool {
 		vcard.FieldPhoto:         true,
 		vcard.FieldURL:           true,
 		vcard.FieldIMPP:          true,
+		fieldXSocialProfile:      true,
+		fieldSocialProfile:       true,
 		vcard.FieldTitle:         true,
 		vcard.FieldRole:          true,
 		fieldDeathDate:           true,

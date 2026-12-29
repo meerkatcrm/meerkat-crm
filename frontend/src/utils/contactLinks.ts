@@ -44,3 +44,28 @@ export function telHref(phone: string): string | undefined {
   if (digits.length > (digits.startsWith('00') ? 17 : 15)) return undefined;
   return `tel:${/^\D*\+/.test(number) ? '+' : ''}${digits}`;
 }
+
+/** A link for a web address, or undefined when the text is not an http(s) one. */
+export function webHref(value: string): string | undefined {
+  const address = value.trim();
+  if (!/^https?:\/\/\S+$/i.test(address)) return undefined;
+  try {
+    return new URL(address).href;
+  } catch {
+    return undefined;
+  }
+}
+
+// How the services write their own names; a vCard has them in any case (LINKEDIN, github).
+const SOCIAL_SERVICES: Record<string, string> = {
+  linkedin: 'LinkedIn', github: 'GitHub', gitlab: 'GitLab', twitter: 'Twitter', x: 'X',
+  facebook: 'Facebook', instagram: 'Instagram', mastodon: 'Mastodon', bluesky: 'Bluesky',
+  youtube: 'YouTube', tiktok: 'TikTok', xing: 'XING', reddit: 'Reddit', threads: 'Threads',
+  telegram: 'Telegram', snapchat: 'Snapchat', pinterest: 'Pinterest', tumblr: 'Tumblr',
+  flickr: 'Flickr', myspace: 'Myspace', sinaweibo: 'Sina Weibo', diaspora: 'Diaspora',
+};
+
+/** The name of a social network as it is shown; one that is not known stays as the vCard has it. */
+export function socialServiceName(service: string): string {
+  return SOCIAL_SERVICES[service.trim().toLowerCase()] ?? service.trim();
+}

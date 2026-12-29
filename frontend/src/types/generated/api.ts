@@ -2418,6 +2418,8 @@ export interface components {
             relationships?: components["schemas"]["Relationship"][];
             reminders?: components["schemas"]["Reminder"][];
             role: string;
+            /** @description Social network profiles. type is the service in lower case, such as linkedin; value is the profile, usually its web address. */
+            social_profiles: components["schemas"]["ContactSocialProfile"][];
             suffix: string;
             urls: components["schemas"]["ContactURL"][];
             work_information: string;
@@ -2460,6 +2462,7 @@ export interface components {
             prefix?: string;
             pronouns?: string;
             role?: string;
+            social_profiles?: components["schemas"]["ContactSocialProfile"][] | null;
             suffix?: string;
             urls?: components["schemas"]["ContactURL"][] | null;
             work_information?: string;
@@ -2545,6 +2548,10 @@ export interface components {
         ContactSaved: {
             contact: components["schemas"]["Contact"];
             message: string;
+        };
+        ContactSocialProfile: {
+            type?: string;
+            value: string;
         };
         ContactSyncStats: {
             /** Format: int64 */
@@ -3484,7 +3491,7 @@ export interface components {
              * @description Which field detail is from; empty without a detail
              * @enum {string}
              */
-            detail_field: "emails" | "phones" | "organization" | "job_title" | "department" | "role" | "middle_name" | "addresses" | "urls" | "impps" | "circles" | "how_we_met" | "food_preference" | "work_information" | "contact_information" | "note" | "custom_field" | "relationship" | "";
+            detail_field: "emails" | "phones" | "organization" | "job_title" | "department" | "role" | "middle_name" | "addresses" | "urls" | "impps" | "social_profiles" | "circles" | "how_we_met" | "food_preference" | "work_information" | "contact_information" | "note" | "custom_field" | "relationship" | "";
             /** @description The name of the custom field that matched, otherwise empty */
             detail_name: string;
             /** Format: int64 */

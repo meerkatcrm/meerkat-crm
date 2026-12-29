@@ -92,7 +92,7 @@ export const CONTACT_DETAIL_COLUMNS = [
   'email', 'phone', 'birthday', 'address', 'how_we_met',
   'food_preference', 'work_information', 'contact_information', 'note',
   'circles', 'photo', 'custom_fields', 'archived',
-  'emails', 'phones', 'addresses', 'urls', 'impps',
+  'emails', 'phones', 'addresses', 'urls', 'impps', 'social_profiles',
   'prefix', 'middle_name', 'suffix', 'organization', 'department',
   'job_title', 'role', 'is_deceased', 'deceased_date', 'immich_person_id'
 ];

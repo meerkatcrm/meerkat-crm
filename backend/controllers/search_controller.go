@@ -39,7 +39,7 @@ type SearchContact struct {
 	ID          uint            `json:"id"`
 	Name        []SearchSegment `json:"name" doc:"The name with the match marked"`
 	Detail      []SearchSegment `json:"detail" doc:"The text that matched, when the name did not"`
-	DetailField string          `json:"detail_field" enum:"emails,phones,organization,job_title,department,role,middle_name,addresses,urls,impps,circles,how_we_met,food_preference,work_information,contact_information,note,custom_field,relationship," doc:"Which field detail is from; empty without a detail"`
+	DetailField string          `json:"detail_field" enum:"emails,phones,organization,job_title,department,role,middle_name,addresses,urls,impps,social_profiles,circles,how_we_met,food_preference,work_information,contact_information,note,custom_field,relationship," doc:"Which field detail is from; empty without a detail"`
 	DetailName  string          `json:"detail_name" doc:"The name of the custom field that matched, otherwise empty"`
 	Archived    bool            `json:"archived"`
 }
@@ -288,6 +288,9 @@ func contactTexts(c models.Contact) []contactText {
 	}
 	for _, i := range c.IMPPs {
 		add("impps", i.Value)
+	}
+	for _, p := range c.SocialProfiles {
+		add("social_profiles", p.Value)
 	}
 	for _, circle := range c.Circles {
 		add("circles", circle)

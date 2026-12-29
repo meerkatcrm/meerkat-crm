@@ -45,6 +45,8 @@ type ContactInput struct {
 	Addresses []ContactAddress `json:"addresses,omitempty" validate:"omitempty,max=25,dive"`
 	URLs      []ContactURL     `json:"urls,omitempty" validate:"omitempty,max=25,dive"`
 	IMPPs     []ContactIMPP    `json:"impps,omitempty" validate:"omitempty,max=25,dive"`
+	// Social network profiles
+	SocialProfiles []ContactSocialProfile `json:"social_profiles,omitempty" validate:"omitempty,max=25,dive"`
 
 	// Structured name parts
 	Prefix     string `json:"prefix,omitempty" validate:"max=50"`

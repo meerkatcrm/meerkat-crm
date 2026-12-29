@@ -313,3 +313,63 @@ test('an e-mail address and a phone number are links, and other text is not', ()
   ]);
   expect(screen.getByText(/ask Tom/)).toBeInTheDocument();
 });
+
+const socialProps = { ...baseProps, enabledFields: resolveEnabledFields(['social_profiles']) };
+
+
+// A value that must never become a link. Put together here so that the linter
+// does not take the test's own text for a script URL.
+const scriptUrl = ['javascript', 'alert(1)'].join(':');
+
+test('shows the social profiles, linking the web addresses', () => {
+  renderWithI18n(
+    <ContactInformation
+      {...socialProps}
+      contact={{
+        firstname: 'Jane',
+        social_profiles: [
+          { type: 'linkedin', value: 'https://www.linkedin.com/in/example-person/' },
+          { type: 'twitter', value: 'jane' },
+          { type: '', value: scriptUrl },
+        ],
+      }}
+      onUpdateContact={vi.fn()}
+    />
+  );
+  expect(screen.getByText('Social profiles')).toBeInTheDocument();
+  const link = screen.getByRole('link', { name: 'https://www.linkedin.com/in/example-person/' });
+  expect(link).toHaveAttribute('href', 'https://www.linkedin.com/in/example-person/');
+  expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  expect(link.parentElement).toHaveTextContent('(LinkedIn)');
+  expect(screen.getByText('jane (Twitter)')).toBeInTheDocument();
+  expect(screen.getByText(scriptUrl)).toBeInTheDocument();
+  expect(screen.getAllByRole('link')).toHaveLength(1);
+});
+
+test('editing the social profiles saves the rows that have a value', async () => {
+  const onUpdateContact = vi.fn().mockResolvedValue(undefined);
+  renderWithI18n(
+    <ContactInformation
+      {...socialProps}
+      contact={{ firstname: 'Jane', social_profiles: [{ type: 'github', value: 'https://github.com/jane' }] }}
+      onUpdateContact={onUpdateContact}
+    />
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  fireEvent.change(screen.getByDisplayValue('https://github.com/jane'), { target: { value: 'https://github.com/jane-doe' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(onUpdateContact).toHaveBeenCalledWith({ social_profiles: [{ type: 'github', value: 'https://github.com/jane-doe' }] })
+  );
+});
+
+test('hides the social profiles when the field is switched off', () => {
+  renderWithI18n(
+    <ContactInformation
+      {...baseProps}
+      contact={{ firstname: 'Jane', social_profiles: [{ type: 'github', value: 'https://github.com/jane' }] }}
+      onUpdateContact={vi.fn()}
+    />
+  );
+  expect(screen.queryByText('Social profiles')).not.toBeInTheDocument();
+});

@@ -104,6 +104,18 @@ type contactRoundTripper struct {
 }
 
 func (t *contactRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	// The client encodes a pushed card itself, with go-vcard: see mcarddav.EncodeCard.
+	if req.Method == http.MethodPut && req.Body != nil && strings.HasPrefix(req.Header.Get("Content-Type"), vcard.MIMEType) {
+		body, err := io.ReadAll(req.Body)
+		req.Body.Close()
+		if err != nil {
+			return nil, err
+		}
+		body = mcarddav.FixSemicolons(body)
+		req = req.Clone(req.Context())
+		req.Body, req.ContentLength = io.NopCloser(bytes.NewReader(body)), int64(len(body))
+		req.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(body)), nil }
+	}
 	resp, err := t.base.RoundTrip(req)
 	if err != nil {
 		return nil, err
@@ -862,6 +874,9 @@ func (r *contactSyncRun) reconcileRemoteObjects() {
 		if !r.pullEnabled() {
 			continue // push-only ignores remote additions
 		}
+		if obj.Card != nil && mcarddav.IsGroupCard(obj.Card) {
+			continue // a group of contacts is no contact
+		}
 		r.mergeRemoteCreation(obj)
 	}
 }
@@ -1147,6 +1162,7 @@ func (r *contactSyncRun) pairFirstTime(obj *remoteObject, link *models.CardDAVCo
 	local.Addresses = slices.Clone(contact.Addresses)
 	local.URLs = slices.Clone(contact.URLs)
 	local.IMPPs = slices.Clone(contact.IMPPs)
+	local.SocialProfiles = slices.Clone(contact.SocialProfiles)
 	local.Circles = slices.Clone(contact.Circles)
 	kept := false
 	if !r.pullUpdate(obj, link, contact, func(updated *models.Contact) { kept = keepMissingValues(updated, &local) }) {
@@ -1217,6 +1233,9 @@ func keepMissingValues(dst, src *models.Contact) bool {
 	}
 	if len(impps) > len(dst.IMPPs) {
 		dst.IMPPs, added = impps, true
+	}
+	if profiles := unionBy(dst.SocialProfiles, src.SocialProfiles, socialProfileKey); len(profiles) > len(dst.SocialProfiles) {
+		dst.SocialProfiles, added = profiles, true
 	}
 	// A card that has categories replaces the contact's circles (VCardToContact).
 	if circles := AddCircles(dst.Circles, src.Circles); len(circles) > len(dst.Circles) {

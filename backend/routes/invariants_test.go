@@ -136,6 +136,8 @@ func (e *isolationEnv) seed(t *testing.T) {
 	create(&activity)
 	gift := models.Gift{UserID: b, Title: "BSecretGift", Description: "BSecretGiftText", Status: models.GiftIdea, Contacts: []models.Contact{contact}}
 	create(&gift)
+	create(&models.CardDAVGroup{UserID: b, Name: "b-list", Card: "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:BSecretList\r\nX-ADDRESSBOOKSERVER-KIND:group\r\nEND:VCARD\r\n", ETag: "g-b"})
+	create(&models.CardDAVSyncState{UserID: b, Token: "b-token", State: `{"b-list":"g-b"}`, UsedAt: now})
 	note := models.Note{UserID: b, Content: "BSecretNote", Date: now, ContactID: &contact.ID}
 	create(&note)
 	relationship := models.Relationship{UserID: b, ContactID: contact.ID, Name: "BSecretRelation", Type: "Sibling", RelatedContactID: &other.ID}
@@ -315,12 +317,13 @@ func (e *isolationEnv) targets(route string) (out []target, ok bool) {
 	if strings.HasPrefix(route, "/carddav/") {
 		// One wildcard route serves every CardDAV path, so the walk picks them: A's own address
 		// book (where an unscoped listing would show B's contacts), B's contact reached through
-		// it by UID and by id, and B's address book itself, which the backend must refuse.
+		// it by UID and by id, B's group card reached through it by name, and B's address book itself, which the backend must refuse.
 		id := strconv.Itoa(int(e.ids["contacts"]))
 		return []target{
 			{"/carddav/addressbooks/a/contacts/", false},
 			{"/carddav/addressbooks/a/contacts/b-uid.vcf", false},
 			{"/carddav/addressbooks/a/contacts/" + id + ".vcf", false},
+			{"/carddav/addressbooks/a/contacts/b-list.vcf", false},
 			{"/carddav/addressbooks/b/contacts/b-uid.vcf", true},
 			{"/carddav/addressbooks/b/contacts/", true},
 		}, true

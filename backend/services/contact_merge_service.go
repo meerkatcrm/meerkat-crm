@@ -390,6 +390,7 @@ func applyMergedFields(target, source *models.Contact, resolutions map[string]st
 	target.IMPPs = unionBy(target.IMPPs, source.IMPPs, func(i models.ContactIMPP) string {
 		return strings.ToLower(strings.TrimSpace(i.Type) + ":" + strings.TrimSpace(i.Value))
 	})
+	target.SocialProfiles = unionBy(target.SocialProfiles, source.SocialProfiles, socialProfileKey)
 	target.Circles = unionBy(target.Circles, source.Circles, func(c string) string { return c })
 
 	if pickSource(mergeFieldDeceased) {
@@ -719,4 +720,10 @@ func orderedPair(a, b uint) [2]uint {
 		a, b = b, a
 	}
 	return [2]uint{a, b}
+}
+
+// socialProfileKey tells two profiles apart: a profile on another service is another one.
+// The value keeps its case, as the path of a web address does.
+func socialProfileKey(p models.ContactSocialProfile) string {
+	return strings.ToLower(strings.TrimSpace(p.Type)) + ":" + strings.TrimSpace(p.Value)
 }

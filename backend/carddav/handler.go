@@ -77,16 +77,50 @@ func (h *Handler) GinHandler() gin.HandlerFunc {
 			h.handler.ServeHTTP(w, c.Request)
 			return
 		}
+		if c.Request.Method == http.MethodDelete {
+			ifMatch := webdav.ConditionalMatch(c.Request.Header.Get("If-Match"))
+			c.Request = c.Request.WithContext(context.WithValue(ctx, deleteIfMatchKey, ifMatch))
+			h.handler.ServeHTTP(c.Writer, c.Request)
+			return
+		}
+
+		// Every other answer may carry cards, which go-webdav encodes itself.
+		out := &cardWriter{ResponseWriter: c.Writer}
+		out.fixed.w = c.Writer
+		defer out.flush()
 
 		homeSet := "/carddav/addressbooks/" + username.(string) + "/"
 		if path := c.Request.URL.Path; c.Request.Method == "PROPFIND" && (path == homeSet || strings.TrimSuffix(path, "/") == h.backend.ownAddressBook(ctx)) {
-			w := &collectionWriter{ResponseWriter: c.Writer, homeSet: path == homeSet, cTag: func() (string, error) { return h.backend.cTag(ctx) }}
+			w := &collectionWriter{ResponseWriter: out, homeSet: path == homeSet,
+				cTag:      func() (string, error) { return h.backend.cTag(ctx) },
+				syncToken: func() (string, error) { return h.backend.syncToken(ctx) },
+			}
 			h.handler.ServeHTTP(w, c.Request)
 			w.flush()
 			return
 		}
 
-		h.handler.ServeHTTP(c.Writer, c.Request)
+		if c.Request.Method == "REPORT" && strings.TrimSuffix(c.Request.URL.Path, "/") == h.backend.ownAddressBook(ctx) &&
+			h.serveSyncCollection(c.Writer, c.Request, username.(string)) {
+			return
+		}
+
+		h.handler.ServeHTTP(out, c.Request)
+	}
+}
+
+// cardWriter corrects the cards in an answer as they are written: see EncodeCard.
+type cardWriter struct {
+	gin.ResponseWriter
+	fixed semicolonWriter
+}
+
+func (w *cardWriter) Write(p []byte) (int, error)       { return w.fixed.Write(p) }
+func (w *cardWriter) WriteString(s string) (int, error) { return w.fixed.Write([]byte(s)) }
+
+func (w *cardWriter) flush() {
+	if err := w.fixed.Flush(); err != nil {
+		logger.Warn().Err(err).Msg("CardDAV: could not finish the answer")
 	}
 }
 
@@ -98,12 +132,14 @@ func (h *Handler) GinHandler() gin.HandlerFunc {
 // new card.
 //
 // On the address book it gives the ctag, without which a client lists every
-// card on each sync to learn whether anything changed.
+// card on each sync to learn whether anything changed, and the sync token and
+// the sync report of RFC 6578 (see sync.go).
 type collectionWriter struct {
 	http.ResponseWriter
-	body    bytes.Buffer
-	homeSet bool // the request is for the home set, not for the address book
-	cTag    func() (string, error)
+	body      bytes.Buffer
+	homeSet   bool // the request is for the home set, not for the address book
+	cTag      func() (string, error)
+	syncToken func() (string, error)
 }
 
 func (w *collectionWriter) Write(p []byte) (int, error) { return w.body.Write(p) }
@@ -112,6 +148,13 @@ func (w *collectionWriter) flush() {
 	const privilegesNotFound = `<current-user-privilege-set xmlns="DAV:"></current-user-privilege-set>`
 	const privileges = `<current-user-privilege-set xmlns="DAV:"><privilege><read/></privilege><privilege><write/></privilege></current-user-privilege-set>`
 	const cTagNotFound = `<getctag xmlns="http://calendarserver.org/ns/"></getctag>`
+	const syncTokenNotFound = `<sync-token xmlns="DAV:"></sync-token>`
+	const reportsNotFound = `<supported-report-set xmlns="DAV:"></supported-report-set>`
+	const reports = `<supported-report-set xmlns="DAV:">` +
+		`<supported-report><report><addressbook-query xmlns="urn:ietf:params:xml:ns:carddav"/></report></supported-report>` +
+		`<supported-report><report><addressbook-multiget xmlns="urn:ietf:params:xml:ns:carddav"/></report></supported-report>` +
+		`<supported-report><report><sync-collection/></report></supported-report>` +
+		`</supported-report-set>`
 
 	withCTag := func(book string) string {
 		if !strings.Contains(book, cTagNotFound) {
@@ -125,6 +168,20 @@ func (w *collectionWriter) flush() {
 		book, _ = foundProp(book, cTagNotFound, `<getctag xmlns="http://calendarserver.org/ns/">`+cTag+`</getctag>`)
 		return book
 	}
+	withSync := func(book string) string {
+		book, _ = foundProp(book, reportsNotFound, reports)
+		if !strings.Contains(book, syncTokenNotFound) {
+			return book
+		}
+		token, err := w.syncToken()
+		if err != nil {
+			logger.Warn().Err(err).Msg("CardDAV: could not give out a sync token")
+			return book
+		}
+		book, _ = foundProp(book, syncTokenNotFound, `<sync-token xmlns="DAV:">`+token+`</sync-token>`)
+		return book
+	}
+	withBookProps := func(book string) string { return withSync(withCTag(book)) }
 
 	// One response per resource: the one asked for, then what it holds. So the
 	// address book is second in the home set's answer and first in its own.
@@ -132,7 +189,7 @@ func (w *collectionWriter) flush() {
 	const end = "</response>"
 	body := w.body.String()
 	if first, rest, ok := strings.Cut(body, end); ok && !w.homeSet {
-		body = withCTag(first) + end + rest
+		body = withBookProps(first) + end + rest
 	} else if ok {
 		if home, granted := foundProp(first, privilegesNotFound, privileges); granted {
 			first = home
@@ -141,7 +198,7 @@ func (w *collectionWriter) flush() {
 			logger.Warn().Msg("CardDAV: could not grant privileges on the address book home set; macOS Contacts will treat contacts as read-only")
 		}
 		if book, after, listed := strings.Cut(rest, end); listed {
-			rest = withCTag(book) + end + after
+			rest = withBookProps(book) + end + after
 		}
 		body = first + end + rest
 	}

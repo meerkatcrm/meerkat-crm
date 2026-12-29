@@ -8,6 +8,7 @@ export type ContactFieldKey =
   | 'addresses'
   | 'urls'
   | 'impps'
+  | 'social_profiles'
   | 'nickname'
   | 'gender'
   | 'birthday'
@@ -39,6 +40,7 @@ export const CONTACT_FIELDS: ContactFieldDef[] = [
   { key: 'addresses', labelKey: 'contacts.address', group: 'communication' },
   { key: 'urls', labelKey: 'contacts.urls', group: 'communication' },
   { key: 'impps', labelKey: 'contacts.impps', group: 'communication' },
+  { key: 'social_profiles', labelKey: 'contacts.socialProfiles', group: 'communication' },
 
   { key: 'prefix', labelKey: 'contacts.prefix', group: 'name' },
   { key: 'middle_name', labelKey: 'contacts.middleName', group: 'name' },

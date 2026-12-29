@@ -191,7 +191,8 @@ func TestMCPFullClearFieldsEmptiesEveryFieldItNames(t *testing.T) {
 		FoodPreference: "Vegan", WorkInformation: "w", ContactInformation: "c",
 		Circles: []string{"Family"}, Emails: []models.ContactEmail{{Value: "anna@example.com"}}, Phones: []models.ContactPhone{{Value: "+49 30 1234567"}},
 		Addresses: []models.ContactAddress{{City: "Hamburg"}}, URLs: []models.ContactURL{{Value: "https://example.com"}},
-		IMPPs: []models.ContactIMPP{{Type: "signal", Value: "anna"}},
+		IMPPs:          []models.ContactIMPP{{Type: "signal", Value: "anna"}},
+		SocialProfiles: []models.ContactSocialProfile{{Type: "github", Value: "https://github.com/anna"}},
 	})
 	before := m.ok("get_contact", map[string]any{"contact_id": anna.ID})
 	assert.Equal(t, `Anna "Anni" Meyer`, before["name"])
