@@ -21,7 +21,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/emersion/go-vcard"
 	"gorm.io/gorm"
 )
 
@@ -183,6 +182,7 @@ func exportData(ctx context.Context, _ *struct{}) (*huma.StreamResponse, error) 
 			joinTyped(contact.Addresses, func(a models.ContactAddress) (string, string) { return a.Type, models.FormatAddress(a) }),
 			joinTyped(contact.URLs, func(u models.ContactURL) (string, string) { return u.Type, u.Value }),
 			joinTyped(contact.IMPPs, func(i models.ContactIMPP) (string, string) { return i.Type, i.Value }),
+			joinTyped(contact.SocialProfiles, func(p models.ContactSocialProfile) (string, string) { return p.Type, p.Value }),
 			contact.CreatedAt.Format(time.RFC3339),
 			contact.UpdatedAt.Format(time.RFC3339),
 		}
@@ -528,10 +528,9 @@ func exportContactsAsVCF(ctx context.Context, _ *struct{}) (*huma.StreamResponse
 
 	photoDir := r.cfg().ProfilePhotoDir
 	var buf bytes.Buffer
-	encoder := vcard.NewEncoder(&buf)
 	for _, contact := range contacts {
 		// A contact that cannot be encoded is left out: the others are still exported.
-		if err := encoder.Encode(carddav.ContactToVCard(&contact, photoDir)); err != nil {
+		if err := carddav.EncodeCard(&buf, carddav.ContactToVCard(&contact, photoDir)); err != nil {
 			log.Error().Err(err).Uint("contact_id", contact.ID).Msg("Failed to encode contact as vCard")
 		}
 	}
@@ -554,7 +553,7 @@ func exportContactAsVCF(ctx context.Context, in *idInput) (*huma.StreamResponse,
 	log := logger.FromContext(r.c)
 	var buf bytes.Buffer
 	card := carddav.ContactToVCard(&contact, r.cfg().ProfilePhotoDir)
-	if err := vcard.NewEncoder(&buf).Encode(card); err != nil {
+	if err := carddav.EncodeCard(&buf, card); err != nil {
 		log.Error().Err(err).Uint("contact_id", contact.ID).Msg("Failed to encode contact as vCard")
 		return nil, apperrors.ErrInternal("Failed to generate vCard")
 	}

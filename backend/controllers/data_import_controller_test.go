@@ -25,13 +25,14 @@ func seedExportSource(t *testing.T, db *gorm.DB, userID uint) {
 		UserID: userID, Firstname: "Alice", Lastname: "Johnson", Nickname: "Ally",
 		Gender: "female", Birthday: "1990-01-15",
 		HowWeMet: "Work conference", Note: "Line one\nLine two, with \"quotes\"",
-		Circles:      []string{"Friends", "Work"},
-		Emails:       []models.ContactEmail{{Type: "work", Value: "alice@example.com"}, {Value: "alice@home.example"}},
-		Phones:       []models.ContactPhone{{Type: "cell", Value: "+49 170 1234567"}},
-		Addresses:    []models.ContactAddress{{Type: "home", Street: "1 Main St", City: "Berlin"}},
-		URLs:         []models.ContactURL{{Type: "blog", Value: "https://alice.example"}},
-		IMPPs:        []models.ContactIMPP{{Type: "signal", Value: "alice.01"}},
-		Organization: "Acme", JobTitle: "Engineer",
+		Circles:        []string{"Friends", "Work"},
+		Emails:         []models.ContactEmail{{Type: "work", Value: "alice@example.com"}, {Value: "alice@home.example"}},
+		Phones:         []models.ContactPhone{{Type: "cell", Value: "+49 170 1234567"}},
+		Addresses:      []models.ContactAddress{{Type: "home", Street: "1 Main St", City: "Berlin"}},
+		URLs:           []models.ContactURL{{Type: "blog", Value: "https://alice.example"}},
+		IMPPs:          []models.ContactIMPP{{Type: "signal", Value: "alice.01"}},
+		SocialProfiles: []models.ContactSocialProfile{{Type: "github", Value: "https://github.com/alice"}, {Value: "alice"}},
+		Organization:   "Acme", JobTitle: "Engineer",
 		Archived:     true,
 		CustomFields: map[string]string{"Pet name": "Rex"},
 	}
@@ -161,6 +162,7 @@ func TestImportData_RoundTripIntoAnotherUser(t *testing.T) {
 	assert.Equal(t, "1 Main St, Berlin", alice.Address)
 	assert.Equal(t, []models.ContactURL{{Type: "blog", Value: "https://alice.example"}}, alice.URLs)
 	assert.Equal(t, []models.ContactIMPP{{Type: "signal", Value: "alice.01"}}, alice.IMPPs)
+	assert.Equal(t, []models.ContactSocialProfile{{Type: "github", Value: "https://github.com/alice"}, {Value: "alice"}}, alice.SocialProfiles)
 	assert.Equal(t, "Acme", alice.Organization)
 	assert.Equal(t, "Engineer", alice.JobTitle)
 	assert.True(t, alice.Archived)

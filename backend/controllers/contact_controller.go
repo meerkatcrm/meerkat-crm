@@ -82,7 +82,7 @@ func RegisterContactOperations(a huma.API) {
 
 // ContactBody is the request body that creates or replaces a contact.
 // It ignores properties it does not know, so a client may send back the contact it
-// was given. The values in emails, phones, urls, impps and addresses do not: the
+// was given. The values in emails, phones, urls, impps, social_profiles and addresses do not: the
 // server never returns anything in them that a request may not carry.
 type ContactBody struct {
 	api.AcceptUnknownFields
@@ -96,43 +96,44 @@ func (b *ContactBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {
 // Contact is a contact as the API returns it. A field that was not asked for with
 // ?fields= comes back empty, not left out.
 type Contact struct {
-	ID                 uint                    `json:"ID"`
-	CreatedAt          time.Time               `json:"CreatedAt"`
-	UpdatedAt          time.Time               `json:"UpdatedAt"`
-	Firstname          string                  `json:"firstname"`
-	Lastname           string                  `json:"lastname"`
-	Nickname           string                  `json:"nickname"`
-	Prefix             string                  `json:"prefix"`
-	MiddleName         string                  `json:"middle_name"`
-	Suffix             string                  `json:"suffix"`
-	Gender             string                  `json:"gender" doc:"male, female, other, prefer_not_to_say, or the user's own wording"`
-	Pronouns           string                  `json:"pronouns"`
-	Email              string                  `json:"email" doc:"The first of emails"`
-	Phone              string                  `json:"phone" doc:"The first of phones"`
-	Address            string                  `json:"address" doc:"The first of addresses, on one line"`
-	Emails             []models.ContactEmail   `json:"emails" nullable:"false"`
-	Phones             []models.ContactPhone   `json:"phones" nullable:"false"`
-	Addresses          []models.ContactAddress `json:"addresses" nullable:"false"`
-	URLs               []models.ContactURL     `json:"urls" nullable:"false"`
-	IMPPs              []models.ContactIMPP    `json:"impps" nullable:"false"`
-	Birthday           string                  `json:"birthday" doc:"YYYY-MM-DD, or --MM-DD when the year is unknown"`
-	IsDeceased         bool                    `json:"is_deceased"`
-	DeceasedDate       string                  `json:"deceased_date" doc:"YYYY-MM-DD"`
-	Photo              string                  `json:"photo" doc:"File name of the profile photo, empty when there is none. Served by GET /contacts/{id}/profile_picture."`
-	PhotoThumbnail     string                  `json:"photo_thumbnail" doc:"URL of the photo's thumbnail, empty when there is none"`
-	ImmichPersonID     string                  `json:"immich_person_id" doc:"The linked Immich person, empty when there is none. Set with PUT /contacts/{id}/immich-person."`
-	HowWeMet           string                  `json:"how_we_met"`
-	FoodPreference     string                  `json:"food_preference"`
-	WorkInformation    string                  `json:"work_information"`
-	ContactInformation string                  `json:"contact_information"`
-	Note               string                  `json:"note"`
-	Circles            []string                `json:"circles" nullable:"false"`
-	CustomFields       map[string]string       `json:"custom_fields"`
-	Organization       string                  `json:"organization" doc:"Organization, department, job_title and role mirror the current employment history entry"`
-	Department         string                  `json:"department"`
-	JobTitle           string                  `json:"job_title"`
-	Role               string                  `json:"role"`
-	Archived           bool                    `json:"archived"`
+	ID                 uint                          `json:"ID"`
+	CreatedAt          time.Time                     `json:"CreatedAt"`
+	UpdatedAt          time.Time                     `json:"UpdatedAt"`
+	Firstname          string                        `json:"firstname"`
+	Lastname           string                        `json:"lastname"`
+	Nickname           string                        `json:"nickname"`
+	Prefix             string                        `json:"prefix"`
+	MiddleName         string                        `json:"middle_name"`
+	Suffix             string                        `json:"suffix"`
+	Gender             string                        `json:"gender" doc:"male, female, other, prefer_not_to_say, or the user's own wording"`
+	Pronouns           string                        `json:"pronouns"`
+	Email              string                        `json:"email" doc:"The first of emails"`
+	Phone              string                        `json:"phone" doc:"The first of phones"`
+	Address            string                        `json:"address" doc:"The first of addresses, on one line"`
+	Emails             []models.ContactEmail         `json:"emails" nullable:"false"`
+	Phones             []models.ContactPhone         `json:"phones" nullable:"false"`
+	Addresses          []models.ContactAddress       `json:"addresses" nullable:"false"`
+	URLs               []models.ContactURL           `json:"urls" nullable:"false"`
+	IMPPs              []models.ContactIMPP          `json:"impps" nullable:"false"`
+	SocialProfiles     []models.ContactSocialProfile `json:"social_profiles" nullable:"false" doc:"Social network profiles. type is the service in lower case, such as linkedin; value is the profile, usually its web address."`
+	Birthday           string                        `json:"birthday" doc:"YYYY-MM-DD, or --MM-DD when the year is unknown"`
+	IsDeceased         bool                          `json:"is_deceased"`
+	DeceasedDate       string                        `json:"deceased_date" doc:"YYYY-MM-DD"`
+	Photo              string                        `json:"photo" doc:"File name of the profile photo, empty when there is none. Served by GET /contacts/{id}/profile_picture."`
+	PhotoThumbnail     string                        `json:"photo_thumbnail" doc:"URL of the photo's thumbnail, empty when there is none"`
+	ImmichPersonID     string                        `json:"immich_person_id" doc:"The linked Immich person, empty when there is none. Set with PUT /contacts/{id}/immich-person."`
+	HowWeMet           string                        `json:"how_we_met"`
+	FoodPreference     string                        `json:"food_preference"`
+	WorkInformation    string                        `json:"work_information"`
+	ContactInformation string                        `json:"contact_information"`
+	Note               string                        `json:"note"`
+	Circles            []string                      `json:"circles" nullable:"false"`
+	CustomFields       map[string]string             `json:"custom_fields"`
+	Organization       string                        `json:"organization" doc:"Organization, department, job_title and role mirror the current employment history entry"`
+	Department         string                        `json:"department"`
+	JobTitle           string                        `json:"job_title"`
+	Role               string                        `json:"role"`
+	Archived           bool                          `json:"archived"`
 
 	// The associations are left out when they were not loaded or are empty.
 	Relationships       []Relationship      `json:"relationships,omitempty" nullable:"false"`
@@ -237,7 +238,7 @@ func toContact(c models.Contact) Contact {
 		Gender: c.Gender, Pronouns: c.Pronouns,
 		Email: c.Email, Phone: c.Phone, Address: c.Address,
 		Emails: mapSlice(c.Emails, same), Phones: mapSlice(c.Phones, same), Addresses: mapSlice(c.Addresses, same),
-		URLs: mapSlice(c.URLs, same), IMPPs: mapSlice(c.IMPPs, same),
+		URLs: mapSlice(c.URLs, same), IMPPs: mapSlice(c.IMPPs, same), SocialProfiles: mapSlice(c.SocialProfiles, same),
 		Birthday: c.Birthday, IsDeceased: c.IsDeceased, DeceasedDate: c.DeceasedDate,
 		Photo: c.Photo, PhotoThumbnail: models.ThumbnailURL(c.ID, c.PhotoThumbnailFile), ImmichPersonID: c.ImmichPersonID,
 		HowWeMet: c.HowWeMet, FoodPreference: c.FoodPreference, WorkInformation: c.WorkInformation,
@@ -295,7 +296,7 @@ var contactSelectableFields = []string{
 	"email", "phone", "birthday", "address", "how_we_met",
 	"food_preference", "work_information", "contact_information", "note",
 	"circles", "photo", "photo_thumbnail", "custom_fields", "archived",
-	"emails", "phones", "addresses", "urls", "impps",
+	"emails", "phones", "addresses", "urls", "impps", "social_profiles",
 	"prefix", "middle_name", "suffix", "organization", "department",
 	"job_title", "role", "is_deceased", "deceased_date", "immich_person_id",
 }
@@ -335,6 +336,10 @@ func applyContactInput(contact *models.Contact, in *models.ContactInput) {
 	contact.Addresses = in.Addresses
 	contact.URLs = in.URLs
 	contact.IMPPs = in.IMPPs
+	contact.SocialProfiles = nil
+	for _, p := range in.SocialProfiles {
+		contact.SocialProfiles = append(contact.SocialProfiles, models.ContactSocialProfile{Type: models.SocialService(p.Type), Value: strings.TrimSpace(p.Value)})
+	}
 	contact.Prefix = in.Prefix
 	contact.MiddleName = in.MiddleName
 	contact.Suffix = in.Suffix

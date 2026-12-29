@@ -403,6 +403,9 @@ func contactFromExportRow(userID uint, row exportRow, customColumns []customColu
 	contact.Addresses = typedItems(row.get("Addresses"), func(k, v string) models.ContactAddress { return models.ContactAddress{Type: k, Street: v} }, &bad)
 	contact.URLs = typedItems(row.get("URLs"), func(k, v string) models.ContactURL { return models.ContactURL{Type: k, Value: v} }, &bad)
 	contact.IMPPs = typedItems(row.get("Messaging"), func(k, v string) models.ContactIMPP { return models.ContactIMPP{Type: k, Value: v} }, &bad)
+	contact.SocialProfiles = typedItems(row.get("Social Profiles"), func(k, v string) models.ContactSocialProfile {
+		return models.ContactSocialProfile{Type: k, Value: v}
+	}, &bad)
 	if bad {
 		dropped = append(dropped, "contact details")
 	}

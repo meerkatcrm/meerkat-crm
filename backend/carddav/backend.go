@@ -2,11 +2,10 @@ package carddav
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"meerkat/logger"
+	"meerkat/middleware"
 	"meerkat/models"
 	"net/http"
 	"path"
@@ -32,6 +31,9 @@ const (
 	circleFilterKey contextKey = "circleFilter"
 	// putReplacedKey holds a *bool that PutAddressObject sets when it replaced a contact
 	putReplacedKey contextKey = "putReplaced"
+	// deleteIfMatchKey holds the If-Match header of a DELETE, which go-webdav
+	// does not hand to DeleteAddressObject
+	deleteIfMatchKey contextKey = "deleteIfMatch"
 )
 
 // Backend implements the carddav.Backend interface
@@ -117,6 +119,7 @@ func (b *Backend) ListAddressBooks(ctx context.Context) ([]carddav.AddressBook, 
 			SupportedAddressData: []carddav.AddressDataType{
 				{ContentType: "text/vcard", Version: "3.0"},
 			},
+			MaxResourceSize: middleware.DefaultMaxBodySize,
 		},
 	}, nil
 }
@@ -140,6 +143,7 @@ func (b *Backend) GetAddressBook(ctx context.Context, urlPath string) (*carddav.
 		SupportedAddressData: []carddav.AddressDataType{
 			{ContentType: "text/vcard", Version: "3.0"},
 		},
+		MaxResourceSize: middleware.DefaultMaxBodySize,
 	}, nil
 }
 
@@ -170,12 +174,12 @@ func (b *Backend) requireOwnAddressObject(ctx context.Context, urlPath string) e
 
 // CreateAddressBook creates a new address book (not supported - single address book per user)
 func (b *Backend) CreateAddressBook(ctx context.Context, addressBook *carddav.AddressBook) error {
-	return fmt.Errorf("creating address books is not supported")
+	return webdav.NewHTTPError(http.StatusForbidden, fmt.Errorf("creating address books is not supported"))
 }
 
 // DeleteAddressBook deletes an address book (not supported)
 func (b *Backend) DeleteAddressBook(ctx context.Context, urlPath string) error {
-	return fmt.Errorf("deleting address books is not supported")
+	return webdav.NewHTTPError(http.StatusForbidden, fmt.Errorf("deleting address books is not supported"))
 }
 
 // GetAddressObject returns a single address object (contact)
@@ -195,10 +199,15 @@ func (b *Backend) GetAddressObject(ctx context.Context, urlPath string, req *car
 	}
 
 	db := b.getDB(ctx)
-	var contact models.Contact
 
-	// Try to find by vcard_uid first, then by ID
-	err = db.Where("user_id = ? AND vcard_uid = ?", userID, uid).First(&contact).Error
+	if group, err := findGroup(db, userID, uid); err == nil {
+		return b.groupToAddressObject(ctx, &group)
+	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, err
+	}
+
+	// By the resource's name first, then by ID
+	contact, err := findByResourceName(db, userID, uid)
 	if err == gorm.ErrRecordNotFound {
 		// Paths from before contacts had a vCard UID used the numeric ID. The whole
 		// name must be a number: "42f1e0c2-…" is a UID, not contact 42.
@@ -242,6 +251,18 @@ func (b *Backend) ListAddressObjects(ctx context.Context, urlPath string, req *c
 	for _, contact := range contacts {
 		objects = append(objects, *b.contactToAddressObject(ctx, &contact))
 	}
+	groups, err := b.groups(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	for _, group := range groups {
+		object, err := b.groupToAddressObject(ctx, &group)
+		if err != nil {
+			logger.Warn().Err(err).Msg("CardDAV: a group card is left out of the address book")
+			continue
+		}
+		objects = append(objects, *object)
+	}
 	return objects, nil
 }
 
@@ -264,23 +285,23 @@ func (b *Backend) offeredContacts(ctx context.Context, userID uint) ([]models.Co
 	return offered, nil
 }
 
-// cTag names the state of the caller's address book: it changes when a contact
-// is added, changed or removed, or enters or leaves the sync filter. A client
-// that sees the ctag it saw last knows that it has nothing to fetch.
-func (b *Backend) cTag(ctx context.Context) (string, error) {
-	userID, err := b.getUserID(ctx)
-	if err != nil {
-		return "", err
+// findByResourceName finds the contact that a CardDAV path names: the one a
+// client stored under this name (VCardExtra.Href), else the one whose vCard UID
+// it is. A contact stored under another name is not found by its UID, so that
+// every contact has one path.
+func findByResourceName(db *gorm.DB, userID uint, name string) (models.Contact, error) {
+	var contact models.Contact
+	err := db.Where("user_id = ?", userID).
+		Where("CASE WHEN json_valid(vcard_extra) THEN json_extract(vcard_extra, '$.href') END = ?", name).
+		First(&contact).Error
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return contact, err
 	}
-	contacts, err := b.offeredContacts(ctx, userID)
-	if err != nil {
-		return "", err
+	err = db.Where("user_id = ? AND vcard_uid = ?", userID, name).First(&contact).Error
+	if err == nil && ResourceName(&contact) != name {
+		return models.Contact{}, gorm.ErrRecordNotFound
 	}
-	state := sha256.New()
-	for _, contact := range contacts {
-		_, _ = fmt.Fprintf(state, "%d %s\n", contact.ID, contact.ETag) // a hash takes every write
-	}
-	return hex.EncodeToString(state.Sum(nil)[:16]), nil
+	return contact, err
 }
 
 // QueryAddressObjects handles REPORT queries
@@ -297,7 +318,7 @@ func (b *Backend) QueryAddressObjects(ctx context.Context, urlPath string, query
 		query = &all
 	}
 
-	return carddav.Filter(query, objects)
+	return filterAddressObjects(query, objects)
 }
 
 // PutAddressObject creates or updates an address object
@@ -311,11 +332,25 @@ func (b *Backend) PutAddressObject(ctx context.Context, urlPath string, card vca
 	}
 
 	db := b.getDB(ctx)
-	uid := extractUIDFromPath(urlPath)
+	name := extractUIDFromPath(urlPath)
+	cardUID := strings.TrimSpace(card.Value(vcard.FieldUID))
 
-	// Check for UID from card if not in path
+	// A group of contacts is no contact: see groups.go.
+	if IsGroupCard(card) {
+		return b.putGroup(ctx, userID, name, card, opts)
+	}
+	if _, err := findGroup(db, userID, name); err == nil {
+		return nil, carddav.NewPreconditionError(carddav.PreconditionNoUIDConflict)
+	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, err
+	}
+
+	// The path names the resource. Most clients name it after the card's UID,
+	// but they need not (RFC 6352, section 5.1): one that does not must find its
+	// card again under the name it chose, which is then kept with the contact.
+	uid := name
 	if uid == "" {
-		uid = card.Value(vcard.FieldUID)
+		uid = cardUID
 	}
 
 	var contact models.Contact
@@ -323,7 +358,7 @@ func (b *Backend) PutAddressObject(ctx context.Context, urlPath string, card vca
 
 	// Try to find existing contact
 	if uid != "" {
-		err = db.Where("user_id = ? AND vcard_uid = ?", userID, uid).First(&contact).Error
+		contact, err = findByResourceName(db, userID, uid)
 		if err == gorm.ErrRecordNotFound {
 			isNew = true
 		} else if err != nil {
@@ -331,6 +366,19 @@ func (b *Backend) PutAddressObject(ctx context.Context, urlPath string, card vca
 		}
 	} else {
 		isNew = true
+	}
+
+	// One UID, one resource (RFC 6352, section 6.3.2.1): a card whose UID is that
+	// of a contact stored under another name is refused, and so is a new UID for
+	// a contact that has one.
+	if cardUID != "" && (isNew || cardUID != contact.VCardUID) {
+		var taken int64
+		if err := db.Model(&models.Contact{}).Where("user_id = ? AND vcard_uid = ?", userID, cardUID).Count(&taken).Error; err != nil {
+			return nil, err
+		}
+		if taken > 0 || !isNew {
+			return nil, carddav.NewPreconditionError(carddav.PreconditionNoUIDConflict)
+		}
 	}
 
 	// A device may still hold a stale copy of a contact that has since left the
@@ -372,6 +420,9 @@ func (b *Backend) PutAddressObject(ctx context.Context, urlPath string, card vca
 	// Convert vCard to contact
 	updatedContact, photoData, photoMediaType, photoURL := VCardToContact(card, &contact)
 	updatedContact.UserID = userID
+	if isNew && name != "" && cardUID != "" && name != cardUID {
+		setHref(updatedContact, name)
+	}
 
 	// Ensure VCardUID is set (RFC 6352 requires every contact to have a UID)
 	if updatedContact.VCardUID == "" {
@@ -467,12 +518,15 @@ func (b *Backend) DeleteAddressObject(ctx context.Context, urlPath string) error
 
 	db := b.getDB(ctx)
 
+	if wasGroup, err := b.deleteGroup(ctx, userID, uid); wasGroup || err != nil {
+		return err
+	}
+
 	// Only by vCard UID. Reads still accept the legacy numeric-ID path, but a
 	// delete must never guess: a client whose UID happens to be the number 42
 	// would otherwise delete contact 42. A device holding a legacy path gets a
 	// 404 and picks up the UID-based path on its next sync.
-	var contact models.Contact
-	err = db.Where("user_id = ? AND vcard_uid = ?", userID, uid).First(&contact).Error
+	contact, err := findByResourceName(db, userID, uid)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return webdav.NewHTTPError(http.StatusNotFound, fmt.Errorf("contact not found"))
 	}
@@ -488,6 +542,14 @@ func (b *Backend) DeleteAddressObject(ctx context.Context, urlPath string) error
 	}
 	if !filter.matches(&contact) {
 		return webdav.NewHTTPError(http.StatusNotFound, fmt.Errorf("contact not found"))
+	}
+
+	// Conditional delete (RFC 7232): a client that deletes the card it last saw
+	// must not delete one that has changed since.
+	if ifMatch, _ := ctx.Value(deleteIfMatchKey).(webdav.ConditionalMatch); ifMatch.IsSet() && !ifMatch.IsWildcard() {
+		if matched, err := ifMatch.MatchETag(contact.ETag); err != nil || !matched {
+			return webdav.NewHTTPError(http.StatusPreconditionFailed, fmt.Errorf("ETag mismatch: resource has been modified"))
+		}
 	}
 
 	// To the trash: the photo file stays until the contact is purged from there.
@@ -538,11 +600,8 @@ func (b *Backend) contactToAddressObject(ctx context.Context, contact *models.Co
 	username := b.getUsername(ctx)
 	photoDir := b.getPhotoDir(ctx)
 
-	// Determine UID for path
-	uid := contact.VCardUID
-	if uid == "" {
-		uid = fmt.Sprintf("%d", contact.ID)
-	}
+	// The resource's name: the one a client gave it, else the UID
+	uid := ResourceName(contact)
 
 	// Generate vCard
 	card := ContactToVCard(contact, photoDir)

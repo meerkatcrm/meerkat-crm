@@ -1204,6 +1204,13 @@
           "role": {
             "type": "string"
           },
+          "social_profiles": {
+            "description": "Social network profiles. type is the service in lower case, such as linkedin; value is the profile, usually its web address.",
+            "items": {
+              "$ref": "#/components/schemas/ContactSocialProfile"
+            },
+            "type": "array"
+          },
           "suffix": {
             "type": "string"
           },
@@ -1237,6 +1244,7 @@
           "addresses",
           "urls",
           "impps",
+          "social_profiles",
           "birthday",
           "is_deceased",
           "deceased_date",
@@ -1401,6 +1409,15 @@
           },
           "role": {
             "type": "string"
+          },
+          "social_profiles": {
+            "items": {
+              "$ref": "#/components/schemas/ContactSocialProfile"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "suffix": {
             "type": "string"
@@ -1709,6 +1726,21 @@
         "required": [
           "message",
           "contact"
+        ],
+        "type": "object"
+      },
+      "ContactSocialProfile": {
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
         ],
         "type": "object"
       },
@@ -4678,6 +4710,7 @@
               "addresses",
               "urls",
               "impps",
+              "social_profiles",
               "circles",
               "how_we_met",
               "food_preference",

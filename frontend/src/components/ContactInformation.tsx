@@ -9,6 +9,7 @@ import BusinessIcon from '@mui/icons-material/Business';
 import BadgeIcon from '@mui/icons-material/Badge';
 import LanguageIcon from '@mui/icons-material/Language';
 import ChatIcon from '@mui/icons-material/Chat';
+import ShareIcon from '@mui/icons-material/Share';
 import NotesIcon from '@mui/icons-material/Notes';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import ClearAllIcon from '@mui/icons-material/ClearAll';
@@ -37,7 +38,7 @@ import { ContactFieldKey, ContactTabKey, resolveEnabledFields } from '../contact
 import { useConfirm } from './ConfirmDialog';
 import { useDateFormat, calculateAgeAtDate } from '../DateFormatProvider';
 import { findBirthdayReminder } from '../utils/birthdayReminder';
-import { mailtoHref, telHref } from '../utils/contactLinks';
+import { mailtoHref, telHref, webHref, socialServiceName } from '../utils/contactLinks';
 
 interface ContactInformationProps {
   contact: Partial<Contact>;
@@ -148,6 +149,7 @@ export default function ContactInformation({
       case 'addresses':
       case 'urls':
       case 'impps':
+      case 'social_profiles':
         return (contact[key]?.length ?? 0) > 0;
       case 'is_deceased':
         return !!contact.is_deceased;
@@ -188,6 +190,30 @@ export default function ContactInformation({
     if (age === null) return undefined;
     return t('dashboard.yearsOld', { age });
   }, [contact.birthday, contact.is_deceased, contact.deceased_date, t, calculateAge]);
+
+  // A profile with a web address opens in a new tab; the service is named as it writes itself.
+  const renderSocialProfiles = (rows: ContactValue[] | undefined) => {
+    if (!rows || rows.length === 0) return (
+      <Typography variant="body2" sx={{ color: 'text.disabled' }}>—</Typography>
+    );
+    return (
+      <Stack>
+        {rows.map((profile, i) => {
+          const href = webHref(profile.value);
+          return (
+            <Typography key={i} variant="body2">
+              {href ? (
+                <Link href={href} target="_blank" rel="noopener noreferrer" underline="hover" sx={{ display: 'inline-block', py: 0.25 }}>
+                  {profile.value}
+                </Link>
+              ) : profile.value}
+              {profile.type ? ` (${socialServiceName(profile.type)})` : ''}
+            </Typography>
+          );
+        })}
+      </Stack>
+    );
+  };
 
   // With hrefOf, each value it gives a link for can be tapped (to call, to write an e-mail).
   const renderValueList = (rows: ContactValue[] | undefined, hrefOf?: (value: string) => string | undefined) => {
@@ -318,6 +344,21 @@ export default function ContactInformation({
             <MultiValueField label={t('contacts.impps')} value={draft} onChange={setDraft} defaultType="" freeTextType />
           )}
           onSave={(draft) => onUpdateContact({ impps: draft.filter((i) => i.value.trim()) })}
+        />
+      )}
+
+      {show('social_profiles') && (
+        <EditableArrayField<ContactValue[]>
+          onEditingChange={trackEditing('social_profiles')}
+          icon={<ShareIcon sx={iconSx} />}
+          label={t('contacts.socialProfiles')}
+          value={contact.social_profiles || []}
+          cloneValue={cloneValues}
+          renderDisplay={renderSocialProfiles}
+          renderEditor={(draft, setDraft) => (
+            <MultiValueField label={t('contacts.socialProfiles')} value={draft} onChange={setDraft} defaultType="" freeTextType />
+          )}
+          onSave={(draft) => onUpdateContact({ social_profiles: draft.filter((p) => p.value.trim()) })}
         />
       )}
 

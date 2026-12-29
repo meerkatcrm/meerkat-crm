@@ -1214,12 +1214,13 @@ func jsonField(t *testing.T, body []byte, field string) json.RawMessage {
 func TestToContact_ReturnsEverySelectableField(t *testing.T) {
 	value := map[string]any{
 		"ID": 7, "is_deceased": true, "archived": true, "circles": []string{"Friends"},
-		"custom_fields": map[string]string{"k": "v"},
-		"emails":        []map[string]string{{"value": "a@example.com"}},
-		"phones":        []map[string]string{{"value": "+1 555 0100"}},
-		"addresses":     []map[string]string{{"city": "Berlin"}},
-		"urls":          []map[string]string{{"value": "https://example.com"}},
-		"impps":         []map[string]string{{"value": "@a"}},
+		"custom_fields":   map[string]string{"k": "v"},
+		"emails":          []map[string]string{{"value": "a@example.com"}},
+		"phones":          []map[string]string{{"value": "+1 555 0100"}},
+		"addresses":       []map[string]string{{"city": "Berlin"}},
+		"urls":            []map[string]string{{"value": "https://example.com"}},
+		"impps":           []map[string]string{{"value": "@a"}},
+		"social_profiles": []map[string]string{{"value": "https://example.com/a"}},
 	}
 	for _, field := range contactSelectableFields {
 		if _, ok := value[field]; !ok {
@@ -1261,5 +1262,42 @@ func TestContact_RefusesABirthdayThatDoesNotExist(t *testing.T) {
 	w := doJSON(t, router, http.MethodPut, path, map[string]string{"firstname": "Older", "birthday": "1990-02-30"})
 	assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	w = doJSON(t, router, http.MethodPut, path, map[string]string{"firstname": "Older", "birthday": "1990-02-31"})
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+}
+
+// Social profiles are a field like the websites: saved, returned by a partial fetch,
+// kept by a save that does not carry them, and emptied by one that sends none.
+func TestContact_SocialProfilesAreSavedAndReturned(t *testing.T) {
+	_, router, _ := setupEmploymentPut(t)
+	w := doJSON(t, router, http.MethodPost, "/contacts", map[string]any{
+		"firstname": "Ada",
+		"social_profiles": []map[string]string{
+			{"type": " LinkedIn ", "value": " https://www.linkedin.com/in/example-person/ "},
+			{"value": "ada"},
+		},
+	})
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	var created struct{ Contact models.Contact }
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &created))
+	path := "/contacts/" + strconv.Itoa(int(created.Contact.ID))
+	want := `[{"type":"linkedin","value":"https://www.linkedin.com/in/example-person/"},{"type":"","value":"ada"}]`
+
+	for _, query := range []string{"", "?fields=ID,firstname,social_profiles"} {
+		w := doRequest(router, "GET", path+query, nil, "")
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.JSONEq(t, want, string(jsonField(t, w.Body.Bytes(), "social_profiles")), query)
+	}
+
+	w = doJSON(t, router, http.MethodPut, path, map[string]any{
+		"firstname":       "Ada",
+		"social_profiles": []map[string]string{{"type": "github", "value": "https://github.com/ada"}},
+	})
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.JSONEq(t, `[{"type":"github","value":"https://github.com/ada"}]`, string(jsonField(t, w.Body.Bytes(), "social_profiles")))
+
+	w = doJSON(t, router, http.MethodPut, path, map[string]any{
+		"firstname":       "Ada",
+		"social_profiles": []map[string]string{{"type": "github", "value": "javascript:alert(1)"}},
+	})
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }

@@ -288,6 +288,14 @@ func deleteUser(ctx context.Context, in *idInput) (*out[MessageBody], error) {
 			return err
 		}
 
+		// Delete what the CardDAV server keeps for the user's clients
+		if err := tx.Where("user_id = ?", userID).Delete(&models.CardDAVGroup{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("user_id = ?", userID).Delete(&models.CardDAVSyncState{}).Error; err != nil {
+			return err
+		}
+
 		// Delete employment history
 		if err := tx.Where("user_id = ?", userID).Delete(&models.EmploymentHistory{}).Error; err != nil {
 			return err

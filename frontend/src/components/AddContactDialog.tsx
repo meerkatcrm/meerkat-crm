@@ -77,6 +77,7 @@ export default function AddContactDialog({
   const [addresses, setAddresses] = useState<ContactAddress[]>([]);
   const [urls, setUrls] = useState<ContactValue[]>([]);
   const [impps, setImpps] = useState<ContactValue[]>([]);
+  const [socialProfiles, setSocialProfiles] = useState<ContactValue[]>([]);
   const [customFieldValues, setCustomFieldValues] = useState<Record<string, string>>({});
   const [selectedCircles, setSelectedCircles] = useState<string[]>([]);
   const [newCircle, setNewCircle] = useState('');
@@ -141,6 +142,7 @@ export default function AddContactDialog({
       const cleanPhones = phones.filter(p => p.value.trim());
       const cleanUrls = urls.filter(u => u.value.trim());
       const cleanImpps = impps.filter(i => i.value.trim());
+      const cleanSocialProfiles = socialProfiles.filter(p => p.value.trim());
       const cleanAddresses = addresses.filter(
         a => a.street.trim() || a.city.trim() || a.region.trim() || a.postal.trim() || a.country.trim()
       );
@@ -169,6 +171,7 @@ export default function AddContactDialog({
         addresses: cleanAddresses,
         urls: cleanUrls,
         impps: cleanImpps,
+        social_profiles: cleanSocialProfiles,
         // Derived primary scalars keep search/list and the backend in sync
         email: cleanEmails[0]?.value || '',
         phone: cleanPhones[0]?.value || '',
@@ -306,6 +309,9 @@ export default function AddContactDialog({
           )}
           {isOn('impps') && (
             <MultiValueField label={t('contacts.impps')} value={impps} onChange={setImpps} defaultType="" freeTextType />
+          )}
+          {isOn('social_profiles') && (
+            <MultiValueField label={t('contacts.socialProfiles')} value={socialProfiles} onChange={setSocialProfiles} defaultType="" freeTextType />
           )}
 
           {isOn('birthday') && (

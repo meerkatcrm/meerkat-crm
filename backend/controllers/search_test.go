@@ -350,12 +350,13 @@ func TestGlobalSearchFindsAContactByAnyOfItsText(t *testing.T) {
 	db, r, u := searchRouter(t)
 	require.NoError(t, db.Create(&models.Contact{
 		UserID: u.ID, Firstname: "Ada", Organization: "Wölfe & Söhne", JobTitle: "Gärtnerin",
-		Addresses:    []models.ContactAddress{{Street: "Hauptstrasse 5", City: "Zürich"}},
-		URLs:         []models.ContactURL{{Value: "https://blumen.example/ada"}},
-		IMPPs:        []models.ContactIMPP{{Type: "signal", Value: "adagarten"}},
-		Circles:      []string{"Chor"},
-		Note:         strings.Repeat("filler ", 40) + "collects orchids",
-		CustomFields: map[string]string{"Allergy": "Peanuts", "Pet": "Dackel 山田"},
+		Addresses:      []models.ContactAddress{{Street: "Hauptstrasse 5", City: "Zürich"}},
+		URLs:           []models.ContactURL{{Value: "https://blumen.example/ada"}},
+		IMPPs:          []models.ContactIMPP{{Type: "signal", Value: "adagarten"}},
+		SocialProfiles: []models.ContactSocialProfile{{Type: "linkedin", Value: "https://www.linkedin.com/in/adalovelace/"}},
+		Circles:        []string{"Chor"},
+		Note:           strings.Repeat("filler ", 40) + "collects orchids",
+		CustomFields:   map[string]string{"Allergy": "Peanuts", "Pet": "Dackel 山田"},
 	}).Error)
 
 	for term, want := range map[string][2]string{
@@ -365,6 +366,7 @@ func TestGlobalSearchFindsAContactByAnyOfItsText(t *testing.T) {
 		"chor":    {"circles", "[Chor]"},
 		"blumen":  {"urls", "https://[blumen].example/ada"},
 		"adagart": {"impps", "[adagart]en"},
+		"adalove": {"social_profiles", "https://www.linkedin.com/in/[adalove]lace/"},
 		"peanuts": {"custom_field", "[Peanuts]"},
 		"山田":      {"custom_field", "Dackel [山田]"}, // a substring search
 	} {

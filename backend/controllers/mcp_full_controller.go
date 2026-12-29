@@ -425,12 +425,12 @@ var mcpClearable = map[string][]string{
 	"about": {"note"}, "circles": {"circles"},
 	// The single address of old and the list are one field to the user.
 	"emails": {"emails", "email"}, "phones": {"phones", "phone"}, "addresses": {"addresses", "address"},
-	"websites": {"urls"}, "messengers": {"impps"},
+	"websites": {"urls"}, "messengers": {"impps"}, "social_profiles": {"social_profiles"},
 }
 
 type mcpClearFieldsInput struct {
 	ContactID uint     `json:"contact_id"`
-	Fields    []string `json:"fields" jsonschema:"Of lastname, nickname, birthday, how_we_met, food_preference, work_information, contact_information, about, circles, emails, phones, addresses, websites, messengers"`
+	Fields    []string `json:"fields" jsonschema:"Of lastname, nickname, birthday, how_we_met, food_preference, work_information, contact_information, about, circles, emails, phones, addresses, websites, messengers, social_profiles"`
 }
 
 func (s mcpSession) clearFields(in mcpClearFieldsInput) (any, error) {

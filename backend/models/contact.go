@@ -35,6 +35,25 @@ type ContactIMPP struct {
 	Value string `json:"value" validate:"required,max=200,safeurl"`
 }
 
+// ContactSocialProfile is a single social network profile (vCard X-SOCIALPROFILE).
+// Type holds the service in lower case (e.g. "linkedin"); Value holds the profile,
+// usually its web address.
+type ContactSocialProfile struct {
+	Type  string `json:"type" required:"false" validate:"max=30"`
+	Value string `json:"value" validate:"required,max=500,safeurl"`
+}
+
+// SocialService is the stored form of a social network's name: trimmed, in lower
+// case and cut to the validation limit, so that "LinkedIn" and the "LINKEDIN" of a
+// vCard are one service.
+func SocialService(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	if r := []rune(s); len(r) > 30 {
+		s = strings.TrimSpace(string(r[:30]))
+	}
+	return s
+}
+
 // ContactAddress is a single structured postal address (vCard ADR).
 type ContactAddress struct {
 	Type    string `json:"type" required:"false" validate:"max=30"`
@@ -108,6 +127,8 @@ type Contact struct {
 	Addresses []ContactAddress `gorm:"column:addresses;type:text;serializer:json" json:"addresses"`
 	URLs      []ContactURL     `gorm:"column:urls;type:text;serializer:json" json:"urls"`
 	IMPPs     []ContactIMPP    `gorm:"column:impps;type:text;serializer:json" json:"impps"`
+	// Social network profiles (vCard X-SOCIALPROFILE)
+	SocialProfiles []ContactSocialProfile `gorm:"column:social_profiles;type:text;serializer:json" json:"social_profiles"`
 
 	// Structured name parts (vCard N)
 	Prefix     string `gorm:"type:text" json:"prefix" validate:"max=50"`

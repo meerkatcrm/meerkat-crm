@@ -203,6 +203,9 @@ func ParseVCF(reader io.Reader, db *gorm.DB, userID uint) (contacts []VCFContact
 
 		// Validate contact
 		validationErrors := ValidateImportedContact(contact)
+		if carddav.IsGroupCard(card) {
+			validationErrors = append(validationErrors, "This card is a group of contacts, not a contact")
+		}
 		preview.ValidationErrors = validationErrors
 
 		if len(validationErrors) > 0 {
@@ -1073,6 +1076,9 @@ func MergeImportedContact(existing *models.Contact, incoming *models.Contact) {
 	if len(incoming.IMPPs) > 0 {
 		existing.IMPPs = incoming.IMPPs
 	}
+	if len(incoming.SocialProfiles) > 0 {
+		existing.SocialProfiles = incoming.SocialProfiles
+	}
 	if incoming.MiddleName != "" {
 		existing.MiddleName = incoming.MiddleName
 	}
@@ -1132,6 +1138,9 @@ func KeepUnlistedValues(existing, incoming *models.Contact) {
 	}
 	if len(incoming.IMPPs) > 0 {
 		incoming.IMPPs = unionBy(incoming.IMPPs, existing.IMPPs, func(i models.ContactIMPP) string { return lower(i.Type + ":" + i.Value) })
+	}
+	if len(incoming.SocialProfiles) > 0 {
+		incoming.SocialProfiles = unionBy(incoming.SocialProfiles, existing.SocialProfiles, socialProfileKey)
 	}
 	if len(incoming.Circles) > 0 {
 		incoming.Circles = AddCircles(incoming.Circles, existing.Circles)

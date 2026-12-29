@@ -33,9 +33,9 @@ func setupRouter() (*gorm.DB, *gin.Engine) {
 	sqlDB, _ := db.DB()
 	sqlDB.SetMaxOpenConns(1)
 
-	db.AutoMigrate(&models.Contact{}, &models.Activity{}, &models.Note{}, models.Relationship{}, models.Reminder{}, models.User{}, models.Webhook{}, models.WebhookDelivery{}, &models.EmailOutbox{}, &models.EmploymentHistory{}, &models.LifeEvent{}, &models.Gift{})
+	db.AutoMigrate(&models.Contact{}, &models.Activity{}, &models.Note{}, models.Relationship{}, models.Reminder{}, models.User{}, models.Webhook{}, models.WebhookDelivery{}, &models.EmailOutbox{}, &models.EmploymentHistory{}, &models.LifeEvent{}, &models.Gift{}, &models.CardDAVGroup{}, &models.CardDAVSyncState{})
 	// The search indexes are SQL-only (FTS5 tables and triggers), so build them from the real migrations
-	for _, migration := range []string{"000041_add_fts_search", "000049_search_all_contact_fields", "000059_add_gifts_search"} {
+	for _, migration := range []string{"000041_add_fts_search", "000049_search_all_contact_fields", "000059_add_gifts_search", "000062_search_contact_social_profiles"} {
 		ftsSQL, err := os.ReadFile("../database/migrations/" + migration + ".up.sql")
 		if err != nil {
 			panic(err)

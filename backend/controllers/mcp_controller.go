@@ -213,6 +213,7 @@ type mcpContact struct {
 	Addresses          []string          `json:"addresses,omitempty"`
 	Websites           []string          `json:"websites,omitempty"`
 	Messengers         []string          `json:"messengers,omitempty"`
+	SocialProfiles     []string          `json:"social_profiles,omitempty"`
 	JobTitle           string            `json:"job_title,omitempty"`
 	HowWeMet           string            `json:"how_we_met,omitempty"`
 	FoodPreference     string            `json:"food_preference,omitempty"`
@@ -392,6 +393,9 @@ func (s mcpSession) contact(id uint, history int) (*mcpContact, error) {
 		Addresses:  mapSlice(c.Addresses, models.FormatAddress),
 		Websites:   mapSlice(c.URLs, func(u models.ContactURL) string { return u.Value }),
 		Messengers: mapSlice(c.IMPPs, func(i models.ContactIMPP) string { return strings.TrimPrefix(i.Type+": "+i.Value, ": ") }),
+		SocialProfiles: mapSlice(c.SocialProfiles, func(p models.ContactSocialProfile) string {
+			return strings.TrimPrefix(p.Type+": "+p.Value, ": ")
+		}),
 		Reminders:  mapSlice(c.Reminders, toMCPReminder),
 		Notes:      []mcpNote{},
 		Activities: []mcpActivity{},
