@@ -8,7 +8,8 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     // The Docker files and .env set these names as build-time variables.
     envPrefix: 'REACT_APP_',
-    server: { port, strictPort: true, host: true },
+    // Listens on localhost only. For another device on the network: yarn start --host
+    server: { port, strictPort: true },
     build: {
       // The Dockerfiles copy the bundle from build/.
       outDir: 'build',
