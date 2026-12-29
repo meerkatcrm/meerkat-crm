@@ -289,18 +289,24 @@ func (b *Backend) offeredContacts(ctx context.Context, userID uint) ([]models.Co
 // client stored under this name (VCardExtra.Href), else the one whose vCard UID
 // it is. A contact stored under another name is not found by its UID, so that
 // every contact has one path.
+//
+// The UID is looked up first, since it has an index and nearly every contact is
+// stored under its UID: a multiget asks once per card. Only a name that is no
+// contact's UID is looked for among the stored names, and only in the rows that
+// have one.
 func findByResourceName(db *gorm.DB, userID uint, name string) (models.Contact, error) {
 	var contact models.Contact
-	err := db.Where("user_id = ?", userID).
+	err := db.Where("user_id = ? AND vcard_uid = ?", userID, name).First(&contact).Error
+	if err == nil && ResourceName(&contact) == name {
+		return contact, nil
+	}
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return models.Contact{}, err
+	}
+	contact = models.Contact{}
+	err = db.Where("user_id = ? AND vcard_extra LIKE ?", userID, `%"href"%`).
 		Where("CASE WHEN json_valid(vcard_extra) THEN json_extract(vcard_extra, '$.href') END = ?", name).
 		First(&contact).Error
-	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		return contact, err
-	}
-	err = db.Where("user_id = ? AND vcard_uid = ?", userID, name).First(&contact).Error
-	if err == nil && ResourceName(&contact) != name {
-		return models.Contact{}, gorm.ErrRecordNotFound
-	}
 	return contact, err
 }
 
