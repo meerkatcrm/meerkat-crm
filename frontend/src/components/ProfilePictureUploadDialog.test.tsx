@@ -103,6 +103,16 @@ describe('ProfilePictureUploadDialog remove photo', () => {
   });
 });
 
+describe('ProfilePictureUploadDialog with a given image', () => {
+  test('opens in the cropper and offers no other image', async () => {
+    await i18n.changeLanguage('en');
+    render(<ProfilePictureUploadDialog open source="/images/4" onClose={() => {}} onUpload={async () => {}} />);
+    expect(screen.getByRole('slider', { name: 'Zoom' })).toBeInTheDocument();
+    expect(document.querySelector('img')?.getAttribute('src')).toBe('/images/4');
+    expect(screen.queryByText('Change image')).toBeNull();
+  });
+});
+
 describe('ProfilePictureUploadDialog paste from clipboard', () => {
   beforeEach(async () => {
     vi.resetAllMocks();

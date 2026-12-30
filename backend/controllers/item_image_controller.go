@@ -25,9 +25,9 @@ import (
 	"gorm.io/gorm"
 )
 
-// Notes and activities carry images: rows of the images table, each with a JPEG and a
-// smaller copy of it in the profile photo directory. The image column of the item names
-// the file of its first image, for clients that know one image only.
+// Notes, activities and contacts carry images: rows of the images table, each with a JPEG
+// and a smaller copy of it in the profile photo directory. The image column of a note or an
+// activity names the file of its first image, for clients that know one image only.
 
 const (
 	// maxItemImageSize caps the longest side of a stored image, imageThumbnailSize that of
@@ -44,7 +44,8 @@ type imageItem struct {
 	Owner models.ImageOwner
 	Max   int // how many images one item takes
 	// Event is the webhook fired when the images change, with load's result as
-	// payload: the same item an update through the regular endpoint would send.
+	// payload: the same item an update through the regular endpoint would send. Empty for
+	// contacts, whose own data says nothing about their images.
 	Event string
 	load  func(r request, id uint) (any, error)
 }
@@ -68,6 +69,7 @@ var imageItems = []imageItem{
 			err := loadActivityImages(r, activities)
 			return activities[0], err
 		}},
+	{Table: "contacts", Name: "Contact", Owner: models.ImageOfContact, Max: 50},
 }
 
 // loadImageIDs sets the image ids of every row, with one query.
@@ -168,6 +170,9 @@ func RegisterItemImageOperations(a huma.API) {
 			return it.order(ctx, in.ID, in.Body.ImageIDs)
 		})
 
+		if it.Owner == models.ImageOfContact {
+			continue
+		}
 		// The operations from when an item had one image. Deprecated, but kept for the apps
 		// that use them.
 		path = "/" + it.Table + "/{id}/image"
@@ -258,6 +263,9 @@ func (it imageItem) change(r request, id uint, created string, fn func(tx *gorm.
 		if unused, err = fn(tx, images); err != nil {
 			return err
 		}
+		if it.Event == "" {
+			return nil
+		}
 		return it.owned(tx, r.userID, id).Updates(map[string]any{
 			"image":      gorm.Expr("COALESCE((SELECT file FROM images WHERE "+string(it.Owner)+" = ? ORDER BY position, id LIMIT 1), '')", id),
 			"updated_at": r.clock().Now(),
@@ -274,7 +282,9 @@ func (it imageItem) change(r request, id uint, created string, fn func(tx *gorm.
 		return apperrors.ErrDatabase("Failed to change the images").WithError(err)
 	}
 	carddav.RemoveContactPhotoFile(dir, unused...)
-	it.notifyImagesChanged(r, id)
+	if it.Event != "" {
+		it.notifyImagesChanged(r, id)
+	}
 	return nil
 }
 
@@ -507,7 +517,11 @@ func deleteImage(ctx context.Context, in *idInput) (*out[MessageBody], error) {
 		if err == nil && files == nil {
 			return nil, apperrors.ErrNotFound("Image")
 		}
-		return files, err
+		if err != nil || it.Owner != models.ImageOfContact {
+			return files, err
+		}
+		avatar, err := clearAvatarOf(tx, img)
+		return append(files, avatar...), err
 	}); err != nil {
 		return nil, err
 	}

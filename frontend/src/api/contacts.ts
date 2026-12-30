@@ -135,20 +135,6 @@ export async function getContactProfilePicture(
   return response.blob();
 }
 
-// Upload contact profile picture
-export async function uploadProfilePicture(
-  id: string | number,
-  imageBlob: Blob
-): Promise<void> {
-  const formData = new FormData();
-  formData.append('photo', imageBlob, 'profile.jpg');
-
-  await apiJson(`/contacts/${id}/profile_picture`, {
-    method: 'POST',
-    body: formData,
-  });
-}
-
 // Remove contact profile picture
 export async function removeProfilePicture(id: string | number): Promise<void> {
   await apiJson(`/contacts/${id}/profile_picture`, {

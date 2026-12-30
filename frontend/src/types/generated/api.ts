@@ -894,6 +894,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/contacts/{id}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a contact's images
+         * @description The contact's own images, and those of its notes and activities.
+         */
+        get: operations["list-contact-images"];
+        /**
+         * Put the images of a contact in order
+         * @description Names every image once. Answers 409 when the images are not the ones named, because one was added or deleted meanwhile. Refused in demo mode.
+         */
+        put: operations["order-contact-images"];
+        /**
+         * Add an image to a contact
+         * @description It goes after the images already there; a contact takes at most 50. Takes a JPEG, PNG or HEIC file of at most 10 MB. It is scaled down to at most 1600 pixels on its longer side and stored as JPEG. Refused in demo mode.
+         */
+        post: operations["add-contact-image"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/contacts/{id}/immich-person": {
         parameters: {
             query?: never;
@@ -1023,6 +1051,26 @@ export interface paths {
         put?: never;
         /** Add a note about a contact */
         post: operations["create-contact-note"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/{id}/profile_image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Use one of a contact's images as profile picture
+         * @description The profile picture is cut from the image, which stays as it is. A profile picture from elsewhere, such as a sync, joins the images when it is replaced, even beyond the limit. Refused in demo mode.
+         */
+        put: operations["set-contact-profile-image"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2675,6 +2723,17 @@ export interface components {
             type?: string;
             value: string;
         };
+        ContactImages: {
+            /** @description The contact's own images, in order. Served by GET /images/{id}. */
+            image_ids: number[];
+            /**
+             * Format: int64
+             * @description The one of image_ids that is the profile picture. null when there is no profile picture or it came from elsewhere, such as a sync
+             */
+            profile_image_id: number | null;
+            /** @description Images of the contact's notes and activities, newest first */
+            shared: components["schemas"]["SharedImage"][];
+        };
         ContactList: {
             contacts: components["schemas"]["Contact"][];
         };
@@ -3076,6 +3135,23 @@ export interface components {
             id: number;
             /** @description All images, in order */
             image_ids: number[];
+        };
+        ImageCrop: {
+            /**
+             * Format: double
+             * @description Side of the square, as a fraction of the image's width
+             */
+            width: number;
+            /**
+             * Format: double
+             * @description Left edge, as a fraction of the image's width
+             */
+            x: number;
+            /**
+             * Format: double
+             * @description Top edge, as a fraction of the image's height
+             */
+            y: number;
         };
         ImageOrder: {
             /** @description All images, in order */
@@ -3509,6 +3585,17 @@ export interface components {
             /** @description Only with enabled */
             provider_name?: string;
         };
+        ProfileImageInputBody: {
+            /** @description The part to use; the centre of the image when missing */
+            crop?: components["schemas"]["ImageCrop"];
+            /**
+             * Format: int64
+             * @description One of the contact's own images
+             */
+            image_id: number;
+        } & {
+            [key: string]: unknown;
+        };
         RelatedContact: {
             /** Format: int64 */
             ID: number;
@@ -3757,6 +3844,21 @@ export interface components {
             contact_id: number;
         } & {
             [key: string]: unknown;
+        };
+        SharedImage: {
+            /** Format: date-time */
+            date: string;
+            /**
+             * Format: int64
+             * @description The note or activity
+             */
+            id: number;
+            /** Format: int64 */
+            image_id: number;
+            /** @description The title of the activity, or the beginning of the note */
+            title: string;
+            /** @enum {string} */
+            type: "note" | "activity";
         };
         SkippedRow: {
             detail?: string;
@@ -6120,6 +6222,113 @@ export interface operations {
             };
         };
     };
+    "list-contact-images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactImages"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "order-contact-images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageOrderInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageOrder"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "add-contact-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description The image
+                     */
+                    image: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageAdded"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "link-contact-immich-person": {
         parameters: {
             query?: never;
@@ -6480,6 +6689,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NoteSaved"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "set-contact-profile-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileImageInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contact"];
                 };
             };
             /** @description Error */

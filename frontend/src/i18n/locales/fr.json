@@ -697,6 +697,7 @@
   },
   "profilePicture": {
     "title": "Télécharger une photo de profil",
+    "cropTitle": "Choisir le cadrage",
     "selectImage": "Sélectionner une image",
     "dragOrClick": "Cliquez pour parcourir ou glissez-déposez",
     "pasteHint": "Vous pouvez aussi coller une image ou une capture d'écran (Ctrl+V / ⌘V)",
@@ -714,6 +715,23 @@
     "remove": "Supprimer la photo",
     "confirmRemove": "Supprimer la photo de profil de ce contact ?",
     "removeError": "Impossible de supprimer la photo de profil"
+  },
+  "contactPhotos": {
+    "tab": "Photos",
+    "add": "Ajouter des photos",
+    "none": "Aucune photo pour le moment.",
+    "empty": "Aucune photo pour le moment. Ajoutez-en, déposez-les ou collez-les ici.",
+    "shared": "Des notes et activités",
+    "current": "Photo de profil actuelle",
+    "currentHint": "Elle vient d'une synchronisation, d'un import ou d'une version antérieure. Elle rejoindra les photos quand vous en choisirez une autre.",
+    "isProfile": "Photo de profil : modifier le cadrage",
+    "useAsProfile": "Utiliser comme photo de profil",
+    "full": "Ce contact a déjà {{max}} photos. Supprimez-en une dans l'onglet Photos, ou utilisez-y l'une d'elles comme photo de profil.",
+    "confirmDelete": "Supprimer cette photo ?",
+    "confirmDeleteProfile": "Supprimer cette photo ? C'est la photo de profil, qui sera aussi retirée.",
+    "missing": "Le fichier de cette photo est introuvable.",
+    "loadError": "Impossible de charger les photos.",
+    "saveError": "Les photos n'ont pas pu être entièrement enregistrées."
   },
   "itemImage": {
     "alt": "Image jointe",

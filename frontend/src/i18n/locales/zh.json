@@ -697,6 +697,7 @@
   },
   "profilePicture": {
     "title": "上传头像",
+    "cropTitle": "选择显示区域",
     "selectImage": "选择图片",
     "dragOrClick": "点击浏览或拖放文件",
     "pasteHint": "也可以粘贴图片或截图（Ctrl+V / ⌘V）",
@@ -714,6 +715,23 @@
     "remove": "移除照片",
     "confirmRemove": "要移除此联系人的头像吗？",
     "removeError": "移除头像失败"
+  },
+  "contactPhotos": {
+    "tab": "照片",
+    "add": "添加照片",
+    "none": "还没有照片。",
+    "empty": "还没有照片。您可以添加、拖放或粘贴照片到此处。",
+    "shared": "来自笔记和活动",
+    "current": "当前头像",
+    "currentHint": "它来自同步、导入或早期版本。当您选择其他头像时，它会加入照片。",
+    "isProfile": "头像：更改显示区域",
+    "useAsProfile": "用作头像",
+    "full": "此联系人已有 {{max}} 张照片。请在“照片”标签页中删除一张，或在那里选择一张用作头像。",
+    "confirmDelete": "删除这张照片？",
+    "confirmDeleteProfile": "删除这张照片？它是当前头像，头像也会一并移除。",
+    "missing": "这张照片的文件缺失。",
+    "loadError": "无法加载照片。",
+    "saveError": "部分照片未能保存。"
   },
   "itemImage": {
     "alt": "附加的图片",

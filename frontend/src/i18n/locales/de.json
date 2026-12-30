@@ -697,6 +697,7 @@
   },
   "profilePicture": {
     "title": "Profilbild hochladen",
+    "cropTitle": "Ausschnitt wählen",
     "selectImage": "Bild auswählen",
     "dragOrClick": "Klicken zum Durchsuchen oder per Drag & Drop",
     "pasteHint": "Sie können auch ein Bild oder einen Screenshot einfügen (Strg+V / ⌘V)",
@@ -714,6 +715,23 @@
     "remove": "Foto entfernen",
     "confirmRemove": "Profilbild dieses Kontakts entfernen?",
     "removeError": "Profilbild konnte nicht entfernt werden"
+  },
+  "contactPhotos": {
+    "tab": "Fotos",
+    "add": "Fotos hinzufügen",
+    "none": "Noch keine Fotos.",
+    "empty": "Noch keine Fotos. Fügen Sie welche hinzu, auch durch Ziehen oder Einfügen.",
+    "shared": "Aus Notizen und Aktivitäten",
+    "current": "Aktuelles Profilbild",
+    "currentHint": "Es stammt aus einer Synchronisierung, einem Import oder einer früheren Version. Es kommt zu den Fotos, sobald Sie ein anderes wählen.",
+    "isProfile": "Profilbild: Ausschnitt ändern",
+    "useAsProfile": "Als Profilbild verwenden",
+    "full": "Dieser Kontakt hat bereits {{max}} Fotos. Löschen Sie eines im Tab „Fotos“ oder verwenden Sie dort eines davon als Profilbild.",
+    "confirmDelete": "Dieses Foto löschen?",
+    "confirmDeleteProfile": "Dieses Foto löschen? Es ist das Profilbild, das damit ebenfalls entfernt wird.",
+    "missing": "Die Datei dieses Fotos fehlt.",
+    "loadError": "Die Fotos konnten nicht geladen werden.",
+    "saveError": "Die Fotos konnten nicht vollständig gespeichert werden."
   },
   "itemImage": {
     "alt": "Angehängtes Bild",

@@ -16,6 +16,8 @@ You can add **custom fields** through the settings menu. These will appear on ev
 
 **Profile pictures** are stored downsized to 400x400px as files together with 48x48px thumbnail files. You upload pictures directly or enter an image URL and have the backend pull it in from the web. Currently JPEG, PNG and HEIC up to 10 MB are supported file formats.
 
+A contact has a **photo gallery** of up to 50 images on its *Photos* tab. The person button below a photo makes it the profile picture and lets you choose the visible part; the photo itself stays whole. A picture you upload as profile picture joins the gallery, and so does a synced or imported one when you replace it. The tab also shows the images of the contact's notes and activities. Merging two contacts keeps the photos of both.
+
 You can **archive** contacts to hide them from the contact list and the dashboard; the search in the header still finds them, marked as archived and listed last. Archiving permanently deletes all active reminders for that contact. Notes, activities and relationships are preserved. Archived contacts are still synced via CardDAV (as often you might have phone contacts that you want to keep but do not want them to show up in Meerkat CRM).
 
 

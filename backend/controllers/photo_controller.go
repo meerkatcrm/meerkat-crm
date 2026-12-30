@@ -59,6 +59,7 @@ func registerPhotoOperations(a huma.API, tags []string) {
 		Summary: "Remove a contact's profile picture", Tags: tags,
 		Description: "Refused in demo mode.",
 	}, deleteContactPhoto)
+	registerContactImageOperations(a, tags)
 }
 
 type getContactPhotoInput struct {
@@ -150,12 +151,7 @@ func uploadContactPhoto(ctx context.Context, in *idInput) (*out[Contact], error)
 	swap := carddav.NewPhotoSwap(&contact)
 	swap.Apply(&contact, photoPath, thumbnailPath)
 
-	// Only the photo columns: a full Save would write back every other field as read
-	// above and undo an edit made in the meantime. UpdatedAt still moves, so AfterSave
-	// gives the contact a new CardDAV ETag.
-	if err := r.db.Model(&contact).Select("photo", "photo_thumbnail_file", "photo_thumbnail").Updates(map[string]any{
-		"photo": contact.Photo, "photo_thumbnail_file": contact.PhotoThumbnailFile, "photo_thumbnail": contact.LegacyThumbnail,
-	}).Error; err != nil {
+	if err := updatePhotoColumns(r.db, &contact, photoPath, thumbnailPath); err != nil {
 		// Clean up the newly saved files since the DB update failed
 		swap.Rollback(cfg.ProfilePhotoDir, &contact)
 		return nil, apperrors.ErrDatabase("update").WithError(err)
@@ -190,11 +186,7 @@ func deleteContactPhoto(ctx context.Context, in *idInput) (*out[Contact], error)
 	}
 
 	old := contact
-	// Only the photo columns: a full Save would write back every other field as read
-	// above and undo an edit made in the meantime. UpdatedAt still moves, so AfterSave
-	// gives the contact a new CardDAV ETag.
-	if err := r.db.Model(&contact).Select("photo", "photo_thumbnail_file", "photo_thumbnail").
-		Updates(map[string]any{"photo": "", "photo_thumbnail_file": "", "photo_thumbnail": ""}).Error; err != nil {
+	if err := updatePhotoColumns(r.db, &contact, "", ""); err != nil {
 		return nil, apperrors.ErrDatabase("update").WithError(err)
 	}
 
@@ -268,8 +260,12 @@ func processAndSavePhoto(file *multipart.FileHeader, uploadDir string) (string, 
 	}
 
 	// Crop to centered square if rectangular
-	img = cropToSquare(img)
+	return saveProfilePhoto(cropToSquare(img), uploadDir)
+}
 
+// saveProfilePhoto stores a square picture as profile photo and thumbnail, and returns
+// their file names.
+func saveProfilePhoto(img image.Image, uploadDir string) (string, string, error) {
 	// Generate unique filename for full photo
 	baseFilename := uuid.New().String()
 	photoPath := baseFilename + "_photo.jpg" // Always save as JPG
