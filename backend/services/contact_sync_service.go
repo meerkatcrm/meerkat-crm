@@ -17,6 +17,7 @@ import (
 	"meerkat/metrics"
 	"meerkat/models"
 	"meerkat/netguard"
+	"meerkat/phone"
 	"net"
 	"net/http"
 	"net/url"
@@ -1229,7 +1230,11 @@ func keepMissingValues(dst, src *models.Contact, region string) bool {
 		dst.Emails, added = emails, true
 	}
 	// A conversion alone is taken over but adds nothing: the card has the number already.
-	added = added || len(phones) > len(contactPhones(dst))
+	// A label written into a number is not on the card either.
+	added = added || len(phones) > len(contactPhones(dst)) || slices.ContainsFunc(phones, func(p models.ContactPhone) bool {
+		_, label := phone.Split(p.Value)
+		return label != "" && !slices.ContainsFunc(contactPhones(dst), func(o models.ContactPhone) bool { return o.Value == p.Value })
+	})
 	if !slices.Equal(phones, contactPhones(dst)) {
 		dst.Phones = phones
 	}

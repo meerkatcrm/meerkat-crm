@@ -288,6 +288,8 @@ export default function ContactsPage() {
     } else {
       showInfo(t('contacts.bulkEdit.noneChanged'));
     }
+    refreshPhoneCountries();
+    refreshPhoneReviews();
     await refetch();
     await refreshCircles();
   };

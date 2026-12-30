@@ -77,6 +77,14 @@ func TestReconcilePhonesReviewsANewLabel(t *testing.T) {
 	}
 }
 
+// The stored text already had the label: the entry was accepted with another one, so the
+// same text coming back from a card or a file is not new.
+func TestReconcilePhonesKeepsAConversionWhenTheLabelledTextReturns(t *testing.T) {
+	stored := []ContactPhone{{Type: "cell", Value: "+33612345678", Typed: "06 12 34 56 78 (mum)", Region: "FR"}}
+	got := reconciled(stored, []ContactPhone{{Type: "cell", Value: "06 12 34 56 78 (mum)"}}, "FR")
+	assert.Equal(t, "+33612345678", got[0].Value)
+}
+
 func TestDedupePhones(t *testing.T) {
 	a := ContactPhone{Type: "cell", Value: "+33612345678", Typed: "06 12 34 56 78", Region: "FR"}
 	b := ContactPhone{Type: "cell", Value: "+33612345678", Typed: "+33 6 12 34 56 78", Region: "FR"}

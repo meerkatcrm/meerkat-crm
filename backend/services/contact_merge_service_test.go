@@ -432,6 +432,12 @@ func TestImportKeepsDifferentlyLabelledEntries(t *testing.T) {
 	}
 }
 
+func TestKeepMissingValuesCountsALabelledText(t *testing.T) {
+	dst := models.Contact{Phones: []models.ContactPhone{{Type: "cell", Value: "+33612345678", Region: "FR"}}}
+	src := models.Contact{Phones: []models.ContactPhone{{Type: "cell", Value: "+33 6 12 34 56 78 mum"}}}
+	assert.True(t, keepMissingValues(&dst, &src, "FR"), "the card does not have the label yet")
+}
+
 func TestKeepMissingValuesKeepsOwnNumbersAndAddsNewOnes(t *testing.T) {
 	dst := models.Contact{Phones: []models.ContactPhone{{Type: "home", Value: "06 12 34 56 78"}, {Type: "work", Value: "+33612345678"}}}
 	src := models.Contact{Phones: []models.ContactPhone{{Value: "+41 69 876 54 32"}}}

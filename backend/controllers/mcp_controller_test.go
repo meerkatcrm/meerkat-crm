@@ -360,4 +360,8 @@ func TestMCPAddPhoneSkipsAKnownNumberSpelledNationally(t *testing.T) {
 
 	updated := m.ok("update_contact", map[string]any{"contact_id": anna.ID, "add_phone": "06 12 34 56 78"})
 	assert.Equal(t, []any{"+33612345678"}, updated["phones"])
+
+	// With a label the number does not have, there is something to keep.
+	updated = m.ok("update_contact", map[string]any{"contact_id": anna.ID, "add_phone": "+33612345678 (work)"})
+	assert.Len(t, updated["phones"], 2)
 }

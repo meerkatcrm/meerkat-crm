@@ -43,11 +43,11 @@ export default function SettingsPage() {
   const [passwordSuccess, setPasswordSuccess] = useState('');
   const [changingPassword, setChangingPassword] = useState(false);
 
-  const [defaultCountry, setDefaultCountry] = useState('');
+  const [defaultCountry, setDefaultCountry] = useState<string | null>(null);
   const { showError } = useSnackbar();
 
   useEffect(() => {
-    getDefaultCountry().then((s) => setDefaultCountry(s?.default_country ?? '')).catch(console.error);
+    getDefaultCountry().then((s) => setDefaultCountry(s?.default_country ?? null)).catch(console.error);
   }, []);
 
   const handleDefaultCountryChange = async (code: string) => {

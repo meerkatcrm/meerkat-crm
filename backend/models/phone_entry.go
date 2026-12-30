@@ -118,8 +118,9 @@ func ReconcilePhones(incoming, stored []ContactPhone, region string) {
 		// A label written into the text of a converted number is new: the entry goes back
 		// to review, which proposes it.
 		_, label := phone.Split(in.Value)
+		_, had := phone.Split(s.Typed)
 		relabelled := IsConverted(s.Value) && !IsConverted(in.Value) &&
-			label != "" && !strings.EqualFold(label, in.Type)
+			label != "" && !strings.EqualFold(label, in.Type) && !strings.EqualFold(label, had)
 		in.Typed = cmp.Or(s.Typed, s.Value)
 		if relabelled {
 			in.Typed = in.Value

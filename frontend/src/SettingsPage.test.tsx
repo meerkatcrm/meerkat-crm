@@ -42,3 +42,18 @@ test('shows the default country and restores it when saving fails', async () => 
   expect(screen.getByText(/Choose the country again/)).toBeInTheDocument();
   log.mockRestore();
 });
+
+test('"None" can be chosen when nothing was ever chosen', async () => {
+  api.getDefaultCountry.mockResolvedValue({ default_country: null, countries: ['FR'] });
+  api.updateDefaultCountry.mockResolvedValue(undefined);
+  render(
+    <I18nextProvider i18n={i18n}>
+      <SnackbarProvider>
+        <SettingsPage />
+      </SnackbarProvider>
+    </I18nextProvider>
+  );
+  fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Default country' }));
+  fireEvent.click(screen.getByRole('option', { name: 'None' }));
+  expect(api.updateDefaultCountry).toHaveBeenCalledWith('');
+});

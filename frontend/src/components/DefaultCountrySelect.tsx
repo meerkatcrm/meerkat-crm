@@ -4,7 +4,10 @@ import { FormControl, InputLabel, MenuItem, Select } from '@mui/material';
 import { getDefaultCountry } from '../api/users';
 import { countryName } from '../utils/phoneCountry';
 
-export default function DefaultCountrySelect({ value, onChange }: { value: string; onChange: (code: string) => void }) {
+// The select's own value for "none" (""), so that choosing it differs from no choice (null).
+const NONE = 'none';
+
+export default function DefaultCountrySelect({ value, onChange }: { value: string | null; onChange: (code: string) => void }) {
   const { t, i18n } = useTranslation();
   const [countries, setCountries] = useState<string[]>([]);
 
@@ -22,10 +25,10 @@ export default function DefaultCountrySelect({ value, onChange }: { value: strin
       <Select
         labelId="country-select-label"
         label={t('settings.defaultCountry.label')}
-        value={countries.includes(value) ? value : ''}
-        onChange={(e) => onChange(e.target.value)}
+        value={value === '' ? NONE : value && countries.includes(value) ? value : ''}
+        onChange={(e) => onChange(e.target.value === NONE ? '' : e.target.value)}
       >
-        <MenuItem value="">{t('settings.defaultCountry.none')}</MenuItem>
+        <MenuItem value={NONE}>{t('settings.defaultCountry.none')}</MenuItem>
         {options.map(({ code, name }) => <MenuItem key={code} value={code}>{name}</MenuItem>)}
       </Select>
     </FormControl>

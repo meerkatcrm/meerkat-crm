@@ -718,7 +718,14 @@ func (f mcpContactFields) applyTo(body *ContactBody, region string) error {
 	if f.Email != "" && !slices.ContainsFunc(body.Emails, func(e models.ContactEmail) bool { return strings.EqualFold(e.Value, f.Email) }) {
 		body.Emails = append(body.Emails, models.ContactEmail{Value: f.Email})
 	}
-	if f.Phone != "" && !slices.ContainsFunc(body.Phones, func(p models.ContactPhone) bool { return phone.Key(p.Value, region) == phone.Key(f.Phone, region) }) {
+	_, label := phone.Split(f.Phone)
+	known := func(p models.ContactPhone) bool {
+		_, had := phone.Split(p.Value)
+		// The same number with a label it does not have yet is something new to keep.
+		return phone.Key(p.Value, region) == phone.Key(f.Phone, region) &&
+			(label == "" || strings.EqualFold(label, had) || strings.EqualFold(label, p.Type))
+	}
+	if f.Phone != "" && !slices.ContainsFunc(body.Phones, known) {
 		body.Phones = append(body.Phones, models.ContactPhone{Value: f.Phone})
 	}
 	return mcpValidate(&body.ContactInput)

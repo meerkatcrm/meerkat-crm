@@ -50,7 +50,7 @@ export default function DefaultCountryPrompt() {
       <DialogTitle>{t('settings.defaultCountry.prompt')}</DialogTitle>
       <DialogContent>
         <Typography variant="body2" sx={{ mb: 2 }}>{t('settings.defaultCountry.description')}</Typography>
-        <DefaultCountrySelect value={country} onChange={setCountry} />
+        <DefaultCountrySelect value={country || null} onChange={setCountry} />
       </DialogContent>
       <DialogActions>
         {failed && <Button disabled={saving} onClick={dismiss}>{t('common.close')}</Button>}
