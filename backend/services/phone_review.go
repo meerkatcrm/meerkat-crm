@@ -69,11 +69,17 @@ func underReview(phones []models.ContactPhone, i int, region string) (item Phone
 		item.ProposedType = string(r[:30])
 	}
 	for j, o := range phones {
-		if j != i && o.Value == item.Proposed {
+		if j != i && o.Value == item.Proposed && mergeable(o, item.ProposedType) {
 			item.DuplicateLabels = append(item.DuplicateLabels, o.Type)
 		}
 	}
 	return item, country, true
+}
+
+// mergeable tells whether accepting may merge another entry of the number into one
+// labelled label: an entry the user chose to keep apart only under that very label.
+func mergeable(o models.ContactPhone, label string) bool {
+	return !o.Kept || strings.EqualFold(o.Type, label)
 }
 
 // ponytail: reads every contact on each call; store a pending flag if lists get large.
@@ -160,7 +166,7 @@ func AcceptPhoneReview(db *gorm.DB, userID uint, a PhoneAcceptance) (models.Cont
 		next := make([]models.ContactPhone, 0, len(c.Phones))
 		at := -1 // the merged entry takes the first place, so the primary number stays
 		for j, o := range c.Phones {
-			same := j == i || o.Value == chosen.Value
+			same := j == i || o.Value == chosen.Value && mergeable(o, chosen.Type)
 			switch {
 			case !same:
 				next = append(next, o)
@@ -175,6 +181,7 @@ func AcceptPhoneReview(db *gorm.DB, userID uint, a PhoneAcceptance) (models.Cont
 					at = len(next)
 					next = append(next, chosen)
 				}
+				chosen.Kept = chosen.Kept || j != i && o.Kept
 				if j != i && phone.HasPlus(o.Typed) && !phone.HasPlus(chosen.Typed) {
 					chosen.Typed = o.Typed
 				}

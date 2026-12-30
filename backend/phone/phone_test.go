@@ -1,6 +1,8 @@
 package phone
 
 import (
+	"os"
+	"runtime/debug"
 	"strings"
 	"testing"
 )
@@ -72,7 +74,14 @@ func TestRegions(t *testing.T) {
 }
 
 func TestParserVersion(t *testing.T) {
-	if v := ParserVersion(); strings.HasSuffix(v, "unknown") {
-		t.Errorf("ParserVersion() = %q", v)
+	gomod, err := os.ReadFile("../go.mod")
+	if err != nil || !strings.Contains(string(gomod), parserModule+" ") {
+		t.Errorf("go.mod does not require %q: %v", parserModule, err)
+	}
+	// A test binary lists its dependencies only from Go 1.27 on; a built one always does.
+	if info, ok := debug.ReadBuildInfo(); ok && len(info.Deps) > 0 {
+		if v := ParserVersion(); strings.HasSuffix(v, "unknown") {
+			t.Errorf("ParserVersion() = %q", v)
+		}
 	}
 }

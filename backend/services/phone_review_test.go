@@ -245,3 +245,26 @@ func TestPhoneReviewCutsALongLabel(t *testing.T) {
 	require.NoError(t, accept(db, userID, labelled(item, item.ProposedType, false)))
 	assert.Equal(t, "+33612345678", storedPhones(t, db, contact.ID)[0].Value)
 }
+
+// Entries kept apart stay so when another spelling of their number is accepted; only one
+// with the very same label absorbs it.
+func TestPhoneReviewLeavesKeptEntriesApart(t *testing.T) {
+	kept := func(label string) models.ContactPhone {
+		return models.ContactPhone{Type: label, Value: "+33612345678", Typed: "+33612345678", Region: "FR", Kept: true}
+	}
+	for added, want := range map[string][]string{
+		"06 12 34 56 78 (garden)": {"cell", "work", "garden"},
+		"06 12 34 56 78 (work)":   {"cell", "work"},
+	} {
+		db, userID, c := setupPhoneReview(t, kept("cell"), kept("work"), models.ContactPhone{Value: added})
+		items := reviews(t, db, userID)
+		require.Len(t, items, 1, added)
+		require.NoError(t, accept(db, userID, labelled(items[0], items[0].ProposedType, false)), added)
+		var labels []string
+		for _, p := range storedPhones(t, db, c.ID) {
+			labels = append(labels, p.Type)
+		}
+		assert.Equal(t, want, labels, added)
+		assert.Empty(t, reviews(t, db, userID), added)
+	}
+}

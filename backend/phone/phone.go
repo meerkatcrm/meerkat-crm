@@ -123,12 +123,14 @@ func IsRegion(code string) bool {
 // rules is raised when this package changes what it derives.
 const rules = "1"
 
+const parserModule = "github.com/nyaruka/phonenumbers/v2"
+
 // ParserVersion changes whenever stored derived values may be out of date. It ends in
 // "unknown" when the binary carries no module information.
 func ParserVersion() string {
 	if info, ok := debug.ReadBuildInfo(); ok {
 		for _, dep := range info.Deps {
-			if dep.Path == "github.com/nyaruka/phonenumbers/v2" {
+			if dep.Path == parserModule {
 				return rules + "/" + dep.Version
 			}
 		}
