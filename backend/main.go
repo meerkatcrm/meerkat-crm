@@ -100,7 +100,7 @@ func main() {
 	prepareEncryptionKey(db, cfg)
 
 	if n, err := services.RecomputeAllPhones(db, phone.ParserVersion()); err != nil {
-		logger.Error().Err(err).Msg("Could not recompute phone numbers; they are recomputed as contacts are saved")
+		logger.Error().Err(err).Msg("Could not recompute phone numbers; this is tried again at the next start")
 	} else if n > 0 {
 		logger.Info().Int("contacts", n).Msg("Recomputed phone numbers")
 	}

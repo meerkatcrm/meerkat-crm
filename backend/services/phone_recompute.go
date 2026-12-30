@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
-	"time"
 
 	"meerkat/models"
 
@@ -49,7 +48,7 @@ func RecomputePhones(db *gorm.DB, userID uint) (int, error) {
 		}
 		columns := map[string]any{"phones": string(next), "phone": phones[0].Value}
 		if cardChanged {
-			columns["etag"] = fmt.Sprintf("e-%d-%d", row.ID, time.Now().UnixNano())
+			columns["etag"] = fmt.Sprintf("e-%d-%d", row.ID, db.NowFunc().UnixNano())
 		}
 		// Matching the old text too: a save that came in between wins.
 		res := db.Table("contacts").Where("id = ? AND phones = ?", row.ID, row.Phones).UpdateColumns(columns)
