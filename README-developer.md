@@ -95,9 +95,8 @@
 	3. After upgrades, run `yarn build` for production bundles
 
 **Releases (only relevant for maintainers)**
-- Ensure all changes are committed and pushed to `main`
-- Create a tag using semantic versioning: `git tag v1.5.3`
-- Push the tag to GitHub: `git push origin v1.5.3`
-- This triggers a GitHub Actions workflow that automatically builds and publishes Docker images to GHCR, and creates a draft GitHub release
-- Write the release notes in the draft, above the Docker Images section, and publish it
+- In a pull request, rename `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) to `## [1.5.3] - YYYY-MM-DD`, add an empty `## [Unreleased]` above it and update the compare links at the end of the file. This is the time to review the notes; `python3 .github/release-notes/release_notes.py 1.5.3` shows them as they will be published
+- After the merge, tag that commit on `main` using semantic versioning and push the tag: `git tag v1.5.3`, then `git push origin v1.5.3`
+- The tag is the whole release: [docker-publish.yml](.github/workflows/docker-publish.yml) publishes the Docker image to GHCR and then the GitHub release, with the changelog section as its notes
+- If the changelog has no entries for the version, the workflow fails before it publishes anything. Add them in a new commit on `main`, then move the tag: `git tag -f v1.5.3` and `git push -f origin v1.5.3`
 - Users can then deploy the new version by setting `IMAGE_TAG=1.5.3`, without the leading `v` (or by just using `:latest`) in their `.env` and running `docker compose up -d`
