@@ -1,4 +1,5 @@
 import { test, expect, LOGGED_OUT, signInAsNewUser, uniqueUser, createTestContact } from './fixtures';
+import { API_BASE_URL } from './global-setup';
 
 // Preferences belong to the user, so each test gets its own rather than
 // changing the seeded user under the specs running alongside it.
@@ -36,5 +37,27 @@ test.describe('Preferences', () => {
 
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Einstellungen' })).toBeVisible();
+  });
+
+  test('a new user is asked once for the default phone country', async ({ page }) => {
+    // Not signInAsNewUser, which answers the prompt.
+    const user = uniqueUser('e2e_country');
+    expect((await page.request.post(`${API_BASE_URL}/register`, { data: user })).ok()).toBeTruthy();
+    await page.goto('/');
+    await page.getByLabel(/username or email/i).fill(user.username);
+    await page.getByLabel(/password/i).fill(user.password);
+    await page.getByRole('button', { name: /login/i }).click();
+
+    const prompt = page.getByRole('dialog');
+    await prompt.getByRole('combobox').click();
+    await page.getByRole('option', { name: 'France', exact: true }).click();
+    await prompt.getByRole('button', { name: 'Confirm' }).click();
+    await expect(prompt).toBeHidden();
+
+    const asked = page.waitForResponse(/\/users\/me$/);
+    await page.goto('/settings');
+    expect((await (await asked).json()).default_country).toBe('FR');
+    await expect(page.getByText('France', { exact: true })).toBeVisible();
+    await expect(prompt).toHaveCount(0);
   });
 });

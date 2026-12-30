@@ -123,7 +123,8 @@ export interface UserCredentials {
 
 /**
  * Registers a user (an existing account is fine, any other failure is not) and
- * returns an API context logged in as them. The caller disposes it.
+ * returns an API context logged in as them, with "None" as their default country.
+ * The caller disposes it.
  */
 export async function loginAsNewUser(user: UserCredentials): Promise<APIRequestContext> {
   // Without an explicit storageState this inherits the seeded user's cookies
@@ -139,6 +140,10 @@ export async function loginAsNewUser(user: UserCredentials): Promise<APIRequestC
     data: { identifier: user.username, password: user.password },
   });
   expect(login.ok(), `logging in ${user.username} failed: ${login.status()}`).toBeTruthy();
+
+  // Until it is answered, the default country prompt covers the app.
+  const country = await context.patch(`${API_BASE_URL}/users/default-country`, { data: { default_country: '' } });
+  expect(country.ok(), `setting the default country of ${user.username} failed: ${country.status()}`).toBeTruthy();
   return context;
 }
 

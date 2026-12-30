@@ -48,7 +48,8 @@ const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).not.toBe
 
 test('proposes the browser country and saves it only once confirmed', async () => {
   renderPrompt();
-  expect(await screen.findByRole('combobox')).toHaveTextContent('France');
+  // The select is empty until it has read the country list itself.
+  await waitFor(() => expect(screen.getByRole('combobox')).toHaveTextContent('France'));
   expect(api.updateDefaultCountry).not.toHaveBeenCalled();
 
   fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));

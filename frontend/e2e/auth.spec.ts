@@ -97,6 +97,7 @@ test.describe('Authentication', () => {
       await page.getByLabel(/username or email/i).fill(username);
       await page.getByLabel(/password/i).fill('RegPassword123!');
       await page.getByRole('button', { name: /login/i }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'None' }).click();
       await expect(page.getByRole('heading', { name: /dashboard/i })).toBeVisible({ timeout: 10000 });
     });
   });

@@ -157,6 +157,14 @@ async function loginAndCreateContacts(context: BrowserContext): Promise<void> {
 
   console.log('Logged in successfully');
 
+  // Until it is answered, the default country prompt covers the app.
+  const country = await context.request.patch(`${API_BASE_URL}/users/default-country`, {
+    data: { default_country: '' },
+  });
+  if (!country.ok()) {
+    throw new Error(`Setting the default country failed: ${country.status()} - ${await country.text()}`);
+  }
+
   // Remove data left behind by previous runs so the suite starts clean
   await cleanupLeftoverTestData(context);
 
