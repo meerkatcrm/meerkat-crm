@@ -23,7 +23,6 @@ import (
 	"time"
 
 	"github.com/emersion/go-vcard"
-	"github.com/gen2brain/heic"
 	"github.com/google/uuid"
 	"github.com/nfnt/resize"
 	"golang.org/x/image/webp"
@@ -729,20 +728,20 @@ func decodePhoto(photoData []byte, mediaType string) (image.Image, error) {
 	case strings.Contains(mediaType, "webp"):
 		img, err = webp.Decode(reader)
 	case strings.Contains(mediaType, "heic") || strings.Contains(mediaType, "heif"):
-		img, err = heic.Decode(reader)
+		img, err = httputil.DecodeHEIC(reader)
 	default:
 		// Check for HEIC magic bytes if media type is unknown
 		// HEIC files have "ftyp" followed by "heic", "heix", "hevc", "hevx", or "mif1" at byte 4
 		if len(photoData) >= 12 && string(photoData[4:8]) == "ftyp" {
 			brand := string(photoData[8:12])
 			if brand == "heic" || brand == "heix" || brand == "hevc" || brand == "hevx" || brand == "mif1" {
-				img, err = heic.Decode(reader)
+				img, err = httputil.DecodeHEIC(reader)
 			}
 		}
 		// Media type missing or unrecognized: try each decoder in turn.
 		if img == nil {
 			for _, decode := range []func(io.Reader) (image.Image, error){
-				jpeg.Decode, png.Decode, gif.Decode, webp.Decode, heic.Decode,
+				jpeg.Decode, png.Decode, gif.Decode, webp.Decode, httputil.DecodeHEIC,
 			} {
 				reader.Seek(0, io.SeekStart)
 				if img, err = decode(reader); err == nil {

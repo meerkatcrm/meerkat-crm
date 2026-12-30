@@ -3,15 +3,14 @@ package httputil
 import (
 	"bytes"
 	"encoding/binary"
-	"github.com/gen2brain/heic"
 	"hash/crc32"
 	"image"
 	"image/png"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
+
+	"github.com/gen2brain/h265/heic"
 )
 
 // pngHeader builds a PNG that declares the given size and carries no pixels.
@@ -68,39 +67,52 @@ func TestCheckImageDimensions(t *testing.T) {
 	}
 }
 
-// Real HEIC files pass the size check: stills, grayscale and a sequence. The
-// samples are the decoder library's own. Under the brand "mif1", which the library
-// does not register, the check refuses only what the decoder does not read either
-// (which of the two depends on how the library is built), so it loses no upload
-// that works.
+// Real HEIC files pass the size check and decode: an 8-bit still, a grayscale
+// one and a sequence, also under the generic brand "mif1" that some cameras and
+// converters write for an ordinary still.
 func TestCheckImageDimensionsReadsHEIC(t *testing.T) {
-	out, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/gen2brain/heic").Output()
-	if err != nil {
-		t.Skipf("cannot locate the heic module: %v", err)
-	}
-	dir := filepath.Join(strings.TrimSpace(string(out)), "testdata")
-	// The library decodes with a system libheif where there is one and with its
-	// built-in decoder otherwise (the release image); the two differ on mif1.
-	for _, wasm := range []bool{false, true} {
-		heic.ForceWasmMode = wasm
-		for _, name := range []string{"test8.heic", "gray.heic", "anim.heic"} {
-			data, err := os.ReadFile(filepath.Join(dir, name))
-			if err != nil {
-				t.Skipf("no sample %s: %v", name, err)
+	for _, name := range []string{"test8.heic", "gray.heic", "anim.heic"} {
+		data, err := os.ReadFile(filepath.Join("testdata", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		mif1 := bytes.Clone(data)
+		copy(mif1[8:12], "mif1")
+		for brand, file := range map[string][]byte{"its own brand": data, "mif1": mif1} {
+			if err := CheckImageDimensions(bytes.NewReader(file)); err != nil {
+				t.Errorf("%s under %s: size check: %v", name, brand, err)
 			}
-			if err := CheckImageDimensions(bytes.NewReader(data)); err != nil {
-				t.Errorf("%s: %v", name, err)
-			}
-			// The same file under a brand the library does not register.
-			mif1 := bytes.Clone(data)
-			copy(mif1[8:12], "mif1")
-			if CheckImageDimensions(bytes.NewReader(mif1)) == nil {
-				continue
-			}
-			if _, err := heic.Decode(bytes.NewReader(mif1)); err == nil {
-				t.Errorf("%s with brand mif1 is refused by the check but decodes", name)
+			if _, err := DecodeHEIC(bytes.NewReader(file)); err != nil {
+				t.Errorf("%s under %s: decode: %v", name, brand, err)
 			}
 		}
 	}
-	heic.ForceWasmMode = false
+}
+
+// A HEIC frame larger than the decoder is allowed to code is refused, whatever
+// the header says.
+func TestDecodeHEICHasAFrameLimit(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("testdata", "test8.heic"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := heic.Decode(bytes.NewReader(data), heic.Options{FrameSizeLimit: 16}); err == nil {
+		t.Error("a frame over the limit decoded")
+	}
+}
+
+// A photo taken with the phone upright is stored turned, with the rotation in the
+// file. Left to its default the decoder returns it as stored, i.e. sideways.
+func TestDecodeHEICAppliesTheRotationOfTheFile(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("testdata", "rotated.heic"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, err := DecodeHEIC(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if size := img.Bounds().Size(); size != image.Pt(480, 640) {
+		t.Errorf("decoded as %v, want the 640x480 image turned to 480x640", size)
+	}
 }
