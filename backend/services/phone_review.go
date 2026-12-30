@@ -82,7 +82,7 @@ func mergeable(o models.ContactPhone, label string) bool {
 	return !o.Kept || strings.EqualFold(o.Type, label)
 }
 
-// ponytail: reads every contact on each call; store a pending flag if lists get large.
+// Reads every contact on each call; store a pending flag if lists get large.
 func PhoneReviews(db *gorm.DB, userID uint) ([]PhoneReview, error) {
 	region, err := models.DefaultRegion(db, userID)
 	if err != nil {
