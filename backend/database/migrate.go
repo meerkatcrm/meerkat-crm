@@ -22,7 +22,7 @@ import (
 var migrationsFS embed.FS
 
 // InitDB initializes the database connection and runs migrations. now names the copy
-// that is made before a migration.
+// that is made before a migration, and tells which older copies have expired.
 func InitDB(dbPath string, now time.Time) (*gorm.DB, error) {
 	// Open database connection for migrations
 	sqlDB, err := sql.Open("sqlite", migrationDSN(dbPath))
@@ -43,6 +43,10 @@ func InitDB(dbPath string, now time.Time) (*gorm.DB, error) {
 	// Run migrations
 	if err := RunMigrations(sqlDB); err != nil {
 		return nil, fmt.Errorf("failed to run migrations: %w%s", err, storageHint(err))
+	}
+	// Only now that the upgrade worked: until then every copy may be needed
+	if n := expirePreMigrationCopies(dbPath, now); n > 0 {
+		logger.Info().Int("copies", n).Msg("Deleted old copies of the database from before earlier upgrades")
 	}
 	// Databases written while foreign keys were off may hold orphan rows.
 	warnForeignKeyViolations(sqlDB, dbPath)

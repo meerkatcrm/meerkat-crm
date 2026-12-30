@@ -93,14 +93,14 @@ func TestPrunePreMigrationCopies_KeepsTheNewest(t *testing.T) {
 		at := testEpoch.Add(time.Duration(i) * time.Minute)
 		require.NoError(t, os.Chtimes(filepath.Join(dir, name), at, at))
 	}
-	prunePreMigrationCopies(dir, "meerkat")
+	prunePreMigrationCopies(dir, "meerkat", preMigrationSchemasKept)
 	// A name that would be a glob pattern is taken as it is
 	for i, name := range []string{"my[1]-schema1-a.db", "my[1]-schema2-b.db", "my[1]-schema3-c.db", "my[1]-schema4-d.db"} {
 		require.NoError(t, os.WriteFile(filepath.Join(dir, name), nil, 0o600))
 		at := testEpoch.Add(time.Duration(i) * time.Minute)
 		require.NoError(t, os.Chtimes(filepath.Join(dir, name), at, at))
 	}
-	prunePreMigrationCopies(dir, "my[1]")
+	prunePreMigrationCopies(dir, "my[1]", preMigrationSchemasKept)
 	assert.NoFileExists(t, filepath.Join(dir, "my[1]-schema1-a.db"))
 	for _, name := range []string{"my[1]-schema2-b.db", "my[1]-schema3-c.db", "my[1]-schema4-d.db"} {
 		require.NoError(t, os.Remove(filepath.Join(dir, name)))
@@ -114,7 +114,7 @@ func TestPrunePreMigrationCopies_KeepsTheNewest(t *testing.T) {
 	assert.ElementsMatch(t, []string{"meerkat-schema10-a.db", "meerkat-schema20-b.db", "meerkat-schema30-c.db", "other.db"}, names)
 }
 
-func TestCopyBeforeMigration_ASecondCopyInTheSameSecondKeepsTheFirst(t *testing.T) {
+func TestCopyBeforeMigration_ASecondCopyInTheSameSecondGetsItsOwnFile(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "meerkat.db")
 	db, err := sql.Open("sqlite", migrationDSN(path))
@@ -127,9 +127,110 @@ func TestCopyBeforeMigration_ASecondCopyInTheSameSecondKeepsTheFirst(t *testing.
 	require.NoError(t, err)
 	second, err := copyBeforeMigration(db, path, testEpoch)
 	require.NoError(t, err)
-	assert.NotEqual(t, first, second)
-	assert.FileExists(t, first)
-	assert.FileExists(t, second)
+	assert.NotEqual(t, first, second, "the second copy is not written into the first")
+	// Same schema, same data: the complete newer copy stands in for the older one
+	assert.Equal(t, []string{second}, preMigrationCopies(t, dir))
+}
+
+// A container that restarts by itself on an upgrade that fails at its second
+// migration: every restart copies the half-migrated database again.
+func TestCopyBeforeMigration_ARestartLoopKeepsTheCopyFromBeforeTheUpgrade(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "meerkat.db")
+	db, err := sql.Open("sqlite", migrationDSN(path))
+	require.NoError(t, err)
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	require.NoError(t, newMigrator(t, db).Migrate(33))
+
+	before, err := copyBeforeMigration(db, path, testEpoch)
+	require.NoError(t, err)
+	// Migration 34 was applied, 35 failed
+	_, err = db.Exec(`UPDATE schema_migrations SET version = 35, dirty = 1`)
+	require.NoError(t, err)
+
+	var last string
+	for restart := 1; restart <= 5; restart++ {
+		last, err = copyBeforeMigration(db, path, testEpoch.Add(time.Duration(restart)*time.Minute))
+		require.NoError(t, err)
+	}
+	assert.Contains(t, filepath.Base(before), "meerkat-schema33-")
+	assert.Contains(t, filepath.Base(last), "meerkat-schema34-")
+	assert.ElementsMatch(t, []string{before, last}, preMigrationCopies(t, dir),
+		"the only copy the old release can open is still there, next to the newest of the retries")
+}
+
+func TestExpirePreMigrationCopies_DeletesOldCopiesAndUnfinishedOnes(t *testing.T) {
+	dir := t.TempDir()
+	copies := filepath.Join(dir, PreMigrationDir)
+	require.NoError(t, os.MkdirAll(copies, 0o700))
+	now := testEpoch
+	for name, age := range map[string]time.Duration{
+		"meerkat-schema30-old.db":     preMigrationCopyMaxAge + time.Hour,
+		"meerkat-schema31-recent.db":  preMigrationCopyMaxAge - time.Hour,
+		"meerkat-schema32-future.db":  -time.Hour, // the clock was set back
+		"meerkat-schema32-cut.db.tmp": time.Minute,
+		"other-schema30-old.db":       preMigrationCopyMaxAge + time.Hour,
+		"meerkat-notes-from-2020.txt": preMigrationCopyMaxAge + time.Hour,
+		"meerkat-schemaX-not-ours.db": preMigrationCopyMaxAge + time.Hour,
+	} {
+		file := filepath.Join(copies, name)
+		require.NoError(t, os.WriteFile(file, []byte("x"), 0o600))
+		require.NoError(t, os.Chtimes(file, now.Add(-age), now.Add(-age)))
+	}
+
+	assert.Equal(t, 1, expirePreMigrationCopies(filepath.Join(dir, "meerkat.db")+"?_pragma=x", now))
+
+	left, err := os.ReadDir(copies)
+	require.NoError(t, err)
+	var names []string
+	for _, e := range left {
+		names = append(names, e.Name())
+	}
+	assert.ElementsMatch(t, []string{"meerkat-schema31-recent.db", "meerkat-schema32-future.db",
+		"other-schema30-old.db", "meerkat-notes-from-2020.txt", "meerkat-schemaX-not-ours.db"}, names)
+
+	assert.Zero(t, expirePreMigrationCopies(filepath.Join(t.TempDir(), "meerkat.db"), now), "no directory, nothing to do")
+	assert.Zero(t, expirePreMigrationCopies(":memory:", now))
+}
+
+// The copies expire once an upgrade has worked, never while one fails.
+func TestInitDB_ExpiresOldCopiesOnlyAfterTheMigrationWorked(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "meerkat.db")
+	old := filepath.Join(dir, PreMigrationDir, "meerkat-schema20-20250101-000000.db")
+	require.NoError(t, os.MkdirAll(filepath.Dir(old), 0o700))
+	require.NoError(t, os.WriteFile(old, []byte("x"), 0o600))
+	longAgo := testEpoch.Add(-2 * preMigrationCopyMaxAge)
+	require.NoError(t, os.Chtimes(old, longAgo, longAgo))
+
+	// Migration 34 adds contacts.note: with the column there already, it fails
+	seed, err := sql.Open("sqlite", migrationDSN(path))
+	require.NoError(t, err)
+	defer seed.Close()
+	seed.SetMaxOpenConns(1)
+	require.NoError(t, newMigrator(t, seed).Migrate(33))
+	_, err = seed.Exec(`ALTER TABLE contacts ADD COLUMN note TEXT`)
+	require.NoError(t, err)
+
+	for restart := 0; restart < 5; restart++ {
+		_, err = InitDB(path, testEpoch.Add(time.Duration(restart)*time.Minute))
+		require.Error(t, err)
+	}
+	assert.FileExists(t, old, "the upgrade failed: every copy stays")
+	assert.Len(t, preMigrationCopies(t, dir), 2, "the old one and one of schema 33, however often it restarted")
+
+	_, err = seed.Exec(`ALTER TABLE contacts DROP COLUMN note`)
+	require.NoError(t, err)
+	db, err := InitDB(path, testEpoch.Add(time.Hour))
+	require.NoError(t, err)
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	defer sqlDB.Close()
+	assert.NoFileExists(t, old)
+	left := preMigrationCopies(t, dir)
+	require.Len(t, left, 1)
+	assert.Contains(t, filepath.Base(left[0]), "meerkat-schema33-", "the copy of this upgrade stays")
 }
 
 func TestCopyBeforeMigration_FailsWhenTheSchemaVersionCannotBeRead(t *testing.T) {
@@ -186,13 +287,57 @@ func TestCopyBeforeMigration_ReplacesAnUnfinishedCopyAndLeavesNoneBehind(t *test
 	db.SetMaxOpenConns(1)
 	require.NoError(t, newMigrator(t, db).Migrate(33))
 
-	// What a start that was killed while copying in the same second left behind
+	// What starts that were killed while copying left behind, in the same second and before
 	require.NoError(t, os.MkdirAll(filepath.Join(dir, PreMigrationDir), 0o700))
 	stale := filepath.Join(dir, PreMigrationDir, "meerkat-schema33-"+testEpoch.Format("20060102-150405")+".db.tmp")
 	require.NoError(t, os.WriteFile(stale, []byte("cut off"), 0o600))
+	earlier := filepath.Join(dir, PreMigrationDir, "meerkat-schema33-20251231-235900.db.tmp")
+	require.NoError(t, os.WriteFile(earlier, []byte("cut off"), 0o600))
 
 	copied, err := copyBeforeMigration(db, path, testEpoch)
 	require.NoError(t, err)
 	assert.Equal(t, []string{copied}, preMigrationCopies(t, dir))
 	assert.NoFileExists(t, stale)
+	assert.NoFileExists(t, earlier)
+}
+
+// Retries that get one migration further each time leave a copy per schema: none of
+// them may push out the copy from before the upgrade while the upgrade still fails.
+func TestCopyBeforeMigration_RetriesFailingAtDifferentMigrationsKeepEveryCopy(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "meerkat.db")
+	db, err := sql.Open("sqlite", migrationDSN(path))
+	require.NoError(t, err)
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	require.NoError(t, newMigrator(t, db).Migrate(33))
+
+	before, err := copyBeforeMigration(db, path, testEpoch)
+	require.NoError(t, err)
+	for failed := 35; failed <= 39; failed++ {
+		_, err = db.Exec(`UPDATE schema_migrations SET version = ?, dirty = 1`, failed)
+		require.NoError(t, err)
+		_, err = copyBeforeMigration(db, path, testEpoch.Add(time.Duration(failed)*time.Minute))
+		require.NoError(t, err)
+	}
+	assert.FileExists(t, before)
+	assert.Len(t, preMigrationCopies(t, dir), 6)
+
+	// The upgrade worked in the end: down to the newest schemas
+	assert.Zero(t, expirePreMigrationCopies(path, testEpoch))
+	assert.Len(t, preMigrationCopies(t, dir), preMigrationSchemasKept)
+}
+
+func TestPrunePreMigrationCopies_OfTwoWrittenAtTheSameInstantKeepsTheLaterName(t *testing.T) {
+	dir := t.TempDir()
+	names := []string{"meerkat-schema33-20260101-000000.db", "meerkat-schema33-20260101-000000-2.db",
+		"meerkat-schema33-20260101-000000-9.db", "meerkat-schema33-20260101-000000-10.db", "meerkat-schema33-20251231-235959-11.db"}
+	for _, name := range names {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), nil, 0o600))
+		require.NoError(t, os.Chtimes(filepath.Join(dir, name), testEpoch, testEpoch))
+	}
+	prunePreMigrationCopies(dir, "meerkat", 0)
+	left, err := filepath.Glob(filepath.Join(dir, "*.db"))
+	require.NoError(t, err)
+	assert.Equal(t, []string{filepath.Join(dir, "meerkat-schema33-20260101-000000-10.db")}, left)
 }
