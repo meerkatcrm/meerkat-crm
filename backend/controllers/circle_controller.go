@@ -204,8 +204,8 @@ func updateCircle(ctx context.Context, in *circleUpdateInput) (*out[Circle], err
 	}
 	// Another circle already has the new name. A change of case alone is no clash,
 	// unless contacts are in a circle of that other spelling: the rename would
-	// merge the two.
-	if slices.ContainsFunc(circles, func(c Circle) bool { return c.Name != circle.Name && strings.EqualFold(c.Name, name) }) {
+	// merge the two. Without a rename there is nothing to clash with.
+	if name != circle.Name && slices.ContainsFunc(circles, func(c Circle) bool { return c.Name != circle.Name && strings.EqualFold(c.Name, name) }) {
 		return nil, apperrors.ErrAlreadyExists("Circle")
 	}
 
@@ -301,14 +301,16 @@ func rewriteCircle(tx *gorm.DB, userID uint, from, to string) ([]models.Contact,
 		if !containsCircle(contact.Circles, from) {
 			continue
 		}
-		// A rename keeps the circle's place in the contact's list.
+		// A rename keeps the circle's place in the contact's list. The other names
+		// stay as they are, also two that differ only in case.
 		circles := make([]string, 0, len(contact.Circles))
+		placed := false
 		for _, c := range contact.Circles {
-			if strings.EqualFold(c, from) {
-				c = to
-			}
-			if c != "" && !containsCircle(circles, c) {
+			if !strings.EqualFold(c, from) {
 				circles = append(circles, c)
+			} else if to != "" && !placed {
+				circles = append(circles, to)
+				placed = true
 			}
 		}
 		contact.Circles = circles

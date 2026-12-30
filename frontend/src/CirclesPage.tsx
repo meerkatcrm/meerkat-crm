@@ -137,11 +137,11 @@ export default function CirclesPage() {
 
   const handleAdd = async (circle: Circle) => {
     const ids = toAdd.map((c) => c.ID);
-    setToAdd([]);
-    await run(
-      () => bulkUpdateContacts({ contact_ids: ids, add_circles: [circle.name] }),
-      t('circles.membersAdded', { count: ids.length, name: circle.name })
-    );
+    // The picked contacts stay until they are added: a failed request loses none.
+    await run(async () => {
+      await bulkUpdateContacts({ contact_ids: ids, add_circles: [circle.name] });
+      setToAdd([]);
+    }, t('circles.membersAdded', { count: ids.length, name: circle.name }));
   };
 
   const handleRemove = (circle: Circle, contact: Contact) =>

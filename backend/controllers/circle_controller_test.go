@@ -181,3 +181,19 @@ func TestCircleRenameToAnotherSpellingInUseIsRefused(t *testing.T) {
 	require.Equal(t, []string{"Family"}, circlesOfContact(t, db, anna.ID))
 	require.Equal(t, []string{"FAMILY"}, circlesOfContact(t, db, ben.ID))
 }
+
+func TestCircleSpelledTwoWaysCanBeEditedAndKeepsOtherSpellings(t *testing.T) {
+	db, router, user := circleRouter(t)
+	contactInCircles(t, db, user.ID, "Anna", "Family")
+	contactInCircles(t, db, user.ID, "Ben", "family")
+	cleo := contactInCircles(t, db, user.ID, "Cleo", "Work", "Friends", "FRIENDS")
+
+	// No rename, so the other spelling is no clash.
+	w := doJSON(t, router, http.MethodPut, "/circles", map[string]any{"name": "Family", "color": "#00ff00"})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+
+	// Taking Cleo out of one circle leaves her other names alone.
+	w = doRequest(router, http.MethodDelete, "/circles?name=Work", nil, "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Equal(t, []string{"Friends", "FRIENDS"}, circlesOfContact(t, db, cleo.ID))
+}
