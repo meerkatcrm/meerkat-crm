@@ -155,7 +155,7 @@ Ensure you have [Go](https://golang.org/doc/install) installed. Then, set up you
    ```
 
 You can find a more comprehensive overview for developers in the [developer README](README-developer.md).
-Run make precommit before opening a pull request; it runs formatting, linting, type checks and unit tests. To run the whole app with test data and real integrations, see the dev stage (docs/development/dev-stage.md).
+Run make precommit before opening a pull request; it runs formatting, linting, type checks and unit tests. User-facing changes also need an entry in the [changelog](CHANGELOG.md). To run the whole app with test data and real integrations, see the dev stage (docs/development/dev-stage.md).
 
 ## Alternative software
 Notable other personal CRM systems are
