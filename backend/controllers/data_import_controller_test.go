@@ -27,7 +27,7 @@ func seedExportSource(t *testing.T, db *gorm.DB, userID uint) {
 		HowWeMet: "Work conference", Note: "Line one\nLine two, with \"quotes\"",
 		Circles:        []string{"Friends", "Work"},
 		Emails:         []models.ContactEmail{{Type: "work", Value: "alice@example.com"}, {Value: "alice@home.example"}},
-		Phones:         []models.ContactPhone{{Type: "cell", Value: "+49 170 1234567"}},
+		Phones:         []models.ContactPhone{{Type: "cell", Value: "+49 170 1234567"}, {Type: "home", Value: "+33612345678", Typed: "06 12 34 56 78", Region: "FR"}},
 		Addresses:      []models.ContactAddress{{Type: "home", Street: "1 Main St", City: "Berlin"}},
 		URLs:           []models.ContactURL{{Type: "blog", Value: "https://alice.example"}},
 		IMPPs:          []models.ContactIMPP{{Type: "signal", Value: "alice.01"}},
@@ -157,7 +157,10 @@ func TestImportData_RoundTripIntoAnotherUser(t *testing.T) {
 	assert.Equal(t, []string{"Friends", "Work"}, alice.Circles)
 	assert.Equal(t, []models.ContactEmail{{Type: "work", Value: "alice@example.com"}, {Value: "alice@home.example"}}, alice.Emails)
 	assert.Equal(t, "alice@example.com", alice.Email)
-	assert.Equal(t, []models.ContactPhone{{Type: "cell", Value: "+491701234567", Typed: "+491701234567", Region: "DE"}}, alice.Phones)
+	assert.Equal(t, []models.ContactPhone{
+		{Type: "cell", Value: "+491701234567", Typed: "+49 170 1234567", Region: "DE"},
+		{Type: "home", Value: "+33612345678", Typed: "06 12 34 56 78", Region: "FR"},
+	}, alice.Phones)
 	assert.Equal(t, []models.ContactAddress{{Type: "home", Street: "1 Main St, Berlin"}}, alice.Addresses)
 	assert.Equal(t, "1 Main St, Berlin", alice.Address)
 	assert.Equal(t, []models.ContactURL{{Type: "blog", Value: "https://alice.example"}}, alice.URLs)

@@ -188,6 +188,6 @@ var ContactExportHeaders = []string{
 	"Contact Information", "Note", "Circles",
 	"Prefix", "Middle Name", "Suffix", "Organization", "Department", "Job Title", "Role",
 	"Deceased", "Deceased Date", "Archived",
-	"Emails", "Phones", "Addresses", "URLs", "Messaging", "Social Profiles",
+	"Emails", "Phones", "Typed Phones", "Addresses", "URLs", "Messaging", "Social Profiles",
 	"Created At", "Updated At",
 }

@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/csv"
 	"fmt"
@@ -179,6 +180,7 @@ func exportData(ctx context.Context, _ *struct{}) (*huma.StreamResponse, error) 
 			strconv.FormatBool(contact.Archived),
 			joinTyped(contact.Emails, func(e models.ContactEmail) (string, string) { return e.Type, e.Value }),
 			joinTyped(contact.Phones, func(p models.ContactPhone) (string, string) { return p.Type, p.Value }),
+			joinTyped(contact.Phones, func(p models.ContactPhone) (string, string) { return p.Type, cmp.Or(p.Typed, p.Value) }),
 			joinTyped(contact.Addresses, func(a models.ContactAddress) (string, string) { return a.Type, models.FormatAddress(a) }),
 			joinTyped(contact.URLs, func(u models.ContactURL) (string, string) { return u.Type, u.Value }),
 			joinTyped(contact.IMPPs, func(i models.ContactIMPP) (string, string) { return i.Type, i.Value }),
