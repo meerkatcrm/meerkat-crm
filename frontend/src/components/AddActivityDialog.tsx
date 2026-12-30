@@ -37,7 +37,7 @@ interface AddActivityDialogProps {
     date: string;
     end_date: string | null;
     contact_ids: number[];
-  }, image?: File) => Promise<void>;
+  }, images: File[]) => Promise<void>;
   preselectedContactId?: number;
   /** Offers existing activities too: adds the preselected contact to the chosen ones. */
   onAddToExisting?: (activityIds: number[]) => Promise<void>;
@@ -60,7 +60,7 @@ export default function AddActivityDialog({
   const [date, setDate] = useState(formatDate(todayISO()));
   const [endDate, setEndDate] = useState('');
   const [selectedContacts, setSelectedContacts] = useState<Contact[]>([]);
-  const [image, setImage] = useState<File | null>();
+  const [images, setImages] = useState<File[]>([]);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   // Saving before the preselected contact arrives would store the activity without it.
@@ -143,7 +143,7 @@ export default function AddActivityDialog({
         date: parsedDate,
         end_date: parsedEndDate,
         contact_ids: selectedContacts.map((c) => c.ID),
-      }, image ?? undefined);
+      }, images);
       handleClose();
     } catch (err) {
       // What the server refused, such as a text that is too long, when it said so.
@@ -163,7 +163,7 @@ export default function AddActivityDialog({
     setEndDate('');
     setSelectedContacts([]);
     setSearchInput('');
-    setImage(undefined);
+    setImages([]);
     setError('');
     onClose();
   };
@@ -300,7 +300,7 @@ export default function AddActivityDialog({
                 onLoadingChange={setLoadingCircle}
               />
 
-              <ImageAttachmentField type="activities" value={image} onChange={setImage} date={date} endDate={endDate} />
+              <ImageAttachmentField value={images} onChange={(next) => setImages(next as File[])} date={date} endDate={endDate} />
             </>
           )}
         </Box>
@@ -315,7 +315,7 @@ export default function AddActivityDialog({
           </Button>
         ) : (
           <Button onClick={handleSave} variant="contained" disabled={saving || loadingPreselected || loadingCircle}>
-            {t('activityDialog.save')}
+            {saving ? t('common.saving') : t('activityDialog.save')}
           </Button>
         )}
       </DialogActions>

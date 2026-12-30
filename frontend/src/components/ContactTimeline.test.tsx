@@ -10,7 +10,7 @@ import type { Activity } from '../api/activities';
 import type { ReminderCompletion } from '../api/reminders';
 
 const date = '2026-03-04T00:00:00Z';
-const note: Note = { ID: 1, content: 'Met for coffee', date, CreatedAt: '', UpdatedAt: '', contact_id: null, image: '' };
+const note: Note = { ID: 1, content: 'Met for coffee', date, CreatedAt: '', UpdatedAt: '', contact_id: null, image: '', image_ids: [] };
 const activity: Activity = {
   ID: 2,
   title: 'Lunch',
@@ -19,6 +19,7 @@ const activity: Activity = {
   date,
   end_date: null,
   image: '',
+  image_ids: [],
   CreatedAt: '',
   UpdatedAt: '',
   contacts: [

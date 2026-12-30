@@ -3,7 +3,6 @@ package controllers
 import (
 	"context"
 	"meerkat/api"
-	"meerkat/carddav"
 	apperrors "meerkat/errors"
 	"meerkat/models"
 	"meerkat/services"
@@ -69,13 +68,14 @@ type Note struct {
 	Content   string    `json:"content"`
 	Date      time.Time `json:"date"`
 	ContactID *uint     `json:"contact_id" nullable:"true"`
-	Image     string    `json:"image" doc:"File name of the note's image, empty when it has none. Served by GET /notes/{id}/image."`
+	Image     string    `json:"image" deprecated:"true" doc:"File name of the note's first image, empty when it has none. Served by GET /notes/{id}/image. Use image_ids."`
+	ImageIDs  []uint    `json:"image_ids" nullable:"false" doc:"The note's images, in order. Served by GET /images/{id}."`
 }
 
 func toNote(n models.Note) Note {
 	return Note{
 		ID: n.ID, CreatedAt: n.CreatedAt, UpdatedAt: n.UpdatedAt,
-		Content: n.Content, Date: n.Date, ContactID: n.ContactID, Image: n.Image,
+		Content: n.Content, Date: n.Date, ContactID: n.ContactID, Image: n.Image, ImageIDs: mapSlice(n.ImageIDs, same),
 	}
 }
 
@@ -131,6 +131,9 @@ func listContactNotes(ctx context.Context, in *idInput) (*out[ContactNotes], err
 	if err := r.db.Where("contact_id = ? AND user_id = ?", in.ID, r.userID).Find(&notes).Error; err != nil {
 		return nil, apperrors.ErrDatabase("Failed to retrieve notes").WithError(err)
 	}
+	if err := loadNoteImages(r, notes); err != nil {
+		return nil, err
+	}
 	return respond(ContactNotes{Notes: toNotes(notes)}), nil
 }
 
@@ -160,7 +163,7 @@ func createNote(ctx context.Context, in *noteBodyInput) (*out[NoteSaved], error)
 }
 
 func saveNewNote(r request, body NoteBody, contactID *uint) (*out[NoteSaved], error) {
-	note := models.Note{UserID: r.userID, Content: body.Content, Date: body.Date, ContactID: contactID}
+	note := models.Note{UserID: r.userID, Content: body.Content, Date: body.Date, ContactID: contactID, ImageIDs: []uint{}}
 	if err := r.db.Create(&note).Error; err != nil {
 		return nil, apperrors.ErrDatabase("Failed to save note").WithError(err)
 	}
@@ -177,7 +180,11 @@ func getNote(ctx context.Context, in *idInput) (*out[Note], error) {
 	if appErr != nil {
 		return nil, appErr
 	}
-	return respond(toNote(note)), nil
+	notes := []models.Note{note}
+	if err := loadNoteImages(r, notes); err != nil {
+		return nil, err
+	}
+	return respond(toNote(notes[0])), nil
 }
 
 type listNotesInput struct {
@@ -228,6 +235,9 @@ func listUnassignedNotes(ctx context.Context, in *listNotesInput) (*out[NotePage
 		Find(&notes).Error; err != nil {
 		return nil, apperrors.ErrDatabase("Failed to retrieve unassigned notes").WithError(err)
 	}
+	if err := loadNoteImages(r, notes); err != nil {
+		return nil, err
+	}
 	return respond(NotePage{Notes: toNotes(notes), Total: total, Page: pagination.Page, Limit: pagination.Limit}), nil
 }
 
@@ -254,6 +264,11 @@ func updateNote(ctx context.Context, in *idNoteBodyInput) (*out[NoteSaved], erro
 	if err := r.db.Model(&note).Select("content", "date", "contact_id").Updates(&note).Error; err != nil {
 		return nil, apperrors.ErrDatabase("Failed to update note").WithError(err)
 	}
+	notes := []models.Note{note}
+	if err := loadNoteImages(r, notes); err != nil {
+		return nil, err
+	}
+	note = notes[0]
 	go services.TriggerWebhooks(r.db, r.cfg(), r.userID, "note.updated", note, r.clock())
 	return respond(NoteSaved{Message: "Note updated successfully", Note: toNote(note)}), nil
 }
@@ -267,10 +282,9 @@ func deleteNote(ctx context.Context, in *idInput) (*out[MessageBody], error) {
 	if appErr != nil {
 		return nil, appErr
 	}
-	if err := r.db.Delete(&note).Error; err != nil {
+	if err := deleteWithImages(r, &note, models.ImageOfNote, note.ID); err != nil {
 		return nil, apperrors.ErrDatabase("Failed to delete note").WithError(err)
 	}
-	carddav.RemoveContactPhotoFile(r.cfg().ProfilePhotoDir, note.Image)
 	go services.TriggerWebhooks(r.db, r.cfg(), r.userID, "note.deleted", gin.H{"id": note.ID}, r.clock())
 	return respond(MessageBody{Message: "Note deleted"}), nil
 }

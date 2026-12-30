@@ -594,12 +594,13 @@
     },
     "photos": {
       "pick": "Choisir dans Immich",
-      "title": "Choisir une photo dans Immich",
+      "title": "Choisir des photos dans Immich",
       "contact": "De ce contact",
       "latest": "Les plus récentes",
       "none": "Aucune photo trouvée.",
       "unlinked": "Ce contact n'est lié à aucune personne Immich. Liez-le d'abord sur la page du contact.",
-      "more": "Charger plus"
+      "more": "Charger plus",
+      "add": "Ajouter ({{number}})"
     }
   },
   "search": {
@@ -716,10 +717,20 @@
   },
   "itemImage": {
     "alt": "Image jointe",
-    "attach": "Joindre une image",
-    "replace": "Remplacer l'image",
+    "attach": "Ajouter des images",
     "remove": "Supprimer l'image",
-    "noPreview": "{{name}} (aperçu indisponible dans ce navigateur, converti à l'enregistrement)"
+    "noPreview": "{{name}} (aperçu indisponible dans ce navigateur, converti à l'enregistrement)",
+    "loadError": "Cette image n'a pas pu être chargée.",
+    "altNumber": "Image {{number}}",
+    "viewer": "Visionneuse d'images",
+    "previous": "Image précédente",
+    "next": "Image suivante",
+    "list": "Images jointes",
+    "removeNumber": "Supprimer l'image {{number}}",
+    "moveEarlier": "Avancer l'image {{number}}",
+    "moveLater": "Reculer l'image {{number}}",
+    "limit": "{{max}} images au maximum.",
+    "dropHint": "Vous pouvez aussi déposer ou coller des images ici."
   },
   "settings": {
     "title": "Paramètres",

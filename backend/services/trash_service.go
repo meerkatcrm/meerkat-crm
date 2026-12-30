@@ -141,8 +141,9 @@ func purgeTrashed(db *gorm.DB, userID, id uint, photoDir string, before *time.Ti
 		if before != nil && !contact.DeletedAt.Time.Before(*before) {
 			return gorm.ErrRecordNotFound
 		}
-		if err := tx.Unscoped().Model(&models.Note{}).
-			Where("contact_id = ? AND user_id = ? AND image <> ''", id, userID).Pluck("image", &files).Error; err != nil {
+		var err error
+		if files, err = models.DeleteImages(tx, userID,
+			"contact_id = ? OR note_id IN (SELECT id FROM notes WHERE contact_id = ? AND user_id = ?)", id, id, userID); err != nil {
 			return err
 		}
 		files = append(files, contact.Photo, contact.PhotoThumbnailFile)

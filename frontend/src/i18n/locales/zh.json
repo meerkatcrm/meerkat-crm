@@ -599,7 +599,8 @@
       "latest": "最新",
       "none": "未找到照片。",
       "unlinked": "此联系人尚未关联 Immich 人物。请先在联系人页面进行关联。",
-      "more": "加载更多"
+      "more": "加载更多",
+      "add": "添加（{{number}}）"
     }
   },
   "search": {
@@ -716,10 +717,20 @@
   },
   "itemImage": {
     "alt": "附加的图片",
-    "attach": "附加图片",
-    "replace": "替换图片",
+    "attach": "添加图片",
     "remove": "移除图片",
-    "noPreview": "{{name}}（此浏览器无法预览，保存时会自动转换）"
+    "noPreview": "{{name}}（此浏览器无法预览，保存时会自动转换）",
+    "loadError": "无法加载此图片。",
+    "altNumber": "图片 {{number}}",
+    "viewer": "图片查看器",
+    "previous": "上一张图片",
+    "next": "下一张图片",
+    "list": "附加的图片",
+    "removeNumber": "移除图片 {{number}}",
+    "moveEarlier": "将图片 {{number}} 前移",
+    "moveLater": "将图片 {{number}} 后移",
+    "limit": "最多可添加 {{max}} 张图片。",
+    "dropHint": "您也可以将图片拖放或粘贴到此处。"
   },
   "settings": {
     "title": "设置",

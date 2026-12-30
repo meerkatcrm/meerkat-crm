@@ -1,19 +1,5 @@
-import { test, expect, createTestContact, deleteTestContact } from './fixtures';
+import { test, expect, createTestContact, deleteTestContact, solidPng } from './fixtures';
 import { API_BASE_URL } from './global-setup';
-import type { Page } from '@playwright/test';
-
-// A real image large enough for the cropper to work with.
-async function solidPng(page: Page): Promise<Buffer> {
-  const dataUrl = await page.evaluate(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 400;
-    const context = canvas.getContext('2d') as CanvasRenderingContext2D;
-    context.fillStyle = '#666';
-    context.fillRect(0, 0, 400, 400);
-    return canvas.toDataURL('image/png');
-  });
-  return Buffer.from(dataUrl.split(',')[1], 'base64');
-}
 
 test.describe('Profile photo', () => {
   test('an uploaded photo is still shown after a reload', async ({ page }) => {

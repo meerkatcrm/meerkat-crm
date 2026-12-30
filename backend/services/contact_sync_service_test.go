@@ -32,7 +32,7 @@ func newContactSyncDB(t *testing.T) *gorm.DB {
 	require.NoError(t, db.AutoMigrate(
 		&models.User{}, &models.Contact{}, &models.JobExecution{},
 		&models.CardDAVConnection{}, &models.CardDAVContactLink{}, &models.EmploymentHistory{}, &models.LifeEvent{}, &models.Gift{}, &models.Circle{}, &models.CardDAVGroup{}, &models.CardDAVSyncState{},
-		&models.Reminder{}, &models.Note{}, &models.Relationship{}, &models.Activity{},
+		&models.Reminder{}, &models.Note{}, &models.Image{}, &models.Relationship{}, &models.Activity{},
 		&models.ReminderCompletion{}, &models.ContactDuplicateDismissal{},
 	))
 	return db

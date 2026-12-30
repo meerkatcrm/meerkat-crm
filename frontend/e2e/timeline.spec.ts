@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { createTestContact, deleteTestContact, acceptConfirm } from './fixtures';
+import { createTestContact, deleteTestContact, acceptConfirm, solidPng } from './fixtures';
 import { API_BASE_URL } from './global-setup';
 
 // Notes and activities both render in the contact's Timeline tab. Each test
@@ -90,6 +90,60 @@ test.describe('Timeline', () => {
     } finally {
       await deleteTestContact(page.request, host.ID);
       await deleteTestContact(page.request, guest.ID);
+    }
+  });
+
+  test('should keep several images on a note, in order', async ({ page }) => {
+    const contact = await createTestContact(page.request);
+    const content = `E2E photos ${Date.now()}`;
+    const image = async (name: string, color: string) => ({ name, mimeType: 'image/png', buffer: await solidPng(page, color) });
+
+    try {
+      await page.goto(`/contacts/${contact.ID}`);
+      await page.getByRole('button', { name: /add note/i }).click();
+      let dialog = page.getByRole('dialog');
+      await dialog.getByLabel(/content/i).fill(content);
+      await dialog.locator('input[type="file"]').setInputFiles([await image('a.png', '#a00'), await image('b.png', '#0a0')]);
+      await expect(dialog.getByRole('button', { name: /^Image \d$/ })).toHaveCount(2);
+      await dialog.getByRole('button', { name: /^save$/i }).click();
+      await expect(dialog).toBeHidden();
+
+      const item = page.getByRole('listitem').filter({ hasText: content });
+      const thumbnails = item.getByRole('button', { name: /^Image \d$/ });
+      const srcs = () => thumbnails.locator('img').evaluateAll((all) => all.map((img) => img.getAttribute('src')));
+      await expect(thumbnails).toHaveCount(2);
+      const [first, second] = await srcs();
+
+      // Swap the two and put a third in front of them.
+      await item.getByRole('button', { name: 'Edit' }).click({ force: true });
+      dialog = page.getByRole('dialog');
+      await dialog.locator('input[type="file"]').setInputFiles([await image('c.png', '#00a')]);
+      await dialog.getByRole('button', { name: 'Move image 2 forward' }).click();
+      await dialog.getByRole('button', { name: 'Move image 3 forward' }).click();
+      await dialog.getByRole('button', { name: 'Move image 2 forward' }).click();
+      await dialog.getByRole('button', { name: /^save$/i }).click();
+      await expect(dialog).toBeHidden();
+      await page.reload();
+      await expect(thumbnails).toHaveCount(3);
+      expect((await srcs()).slice(1)).toEqual([second, first]);
+
+      await thumbnails.first().click();
+      const viewer = page.getByRole('dialog', { name: 'Image viewer' });
+      await page.keyboard.press('ArrowRight');
+      await expect(viewer.getByText('2 / 3')).toBeVisible();
+      const shown = viewer.getByRole('img', { name: 'Image 2' });
+      await expect.poll(() => shown.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(400);
+      await page.keyboard.press('Escape');
+      await expect(viewer).toBeHidden();
+
+      await item.getByRole('button', { name: 'Edit' }).click({ force: true });
+      await dialog.getByRole('button', { name: 'Remove image 1' }).click();
+      await dialog.getByRole('button', { name: /^save$/i }).click();
+      await expect(dialog).toBeHidden();
+      await expect(thumbnails).toHaveCount(2);
+      expect(await srcs()).toEqual([second, first]);
+    } finally {
+      await deleteTestContact(page.request, contact.ID);
     }
   });
 

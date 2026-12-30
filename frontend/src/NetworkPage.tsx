@@ -29,7 +29,7 @@ import EditTimelineItemDialog from './components/EditTimelineItemDialog';
 import { useGraph } from './hooks/useGraph';
 import { GraphNode } from './types/graph';
 import { Activity, getActivity, updateActivity, deleteActivity } from './api/activities';
-import { applyImageChange, ImageChange } from './api/itemImages';
+import { saveImages, StagedImage } from './api/images';
 import { Contact } from './api/contacts';
 import { getCurrentUser } from './api/admin';
 import { NetworkFilters, loadNetworkFilters, saveNetworkFilters } from './networkFilters';
@@ -61,9 +61,8 @@ export default function NetworkPage() {
     activityDate?: string;
     activityEndDate?: string;
     activityContacts?: Contact[];
-    itemId?: number;
-    image?: string;
-    imageChange?: ImageChange;
+    images?: StagedImage[];
+    savedImages?: number[];
   }>({});
   const [editDateError, setEditDateError] = useState('');
 
@@ -151,8 +150,8 @@ export default function NetworkPage() {
         activityDate: activity.date ? formatDate(activity.date) : '',
         activityEndDate: activity.end_date ? formatDate(activity.end_date) : '',
         activityContacts: activity.contacts || [],
-        itemId: activity.ID,
-        image: activity.image,
+        images: activity.image_ids,
+        savedImages: activity.image_ids,
       });
     } catch (err) {
       handleError(err, { operation: 'fetching activity' }, { showError });
@@ -188,7 +187,7 @@ export default function NetworkPage() {
         end_date: endDate,
         contact_ids: editValues.activityContacts?.map(c => c.ID) || [],
       });
-      await applyImageChange('activities', editingActivity.ID, editValues.imageChange);
+      await saveImages('activities', editingActivity.ID, editValues.images ?? [], editValues.savedImages);
       handleActivityEditClose();
       await refetch();
     } catch (err) {

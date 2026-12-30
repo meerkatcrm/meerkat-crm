@@ -25,7 +25,7 @@ func setupDeletedUserJobsDB(t *testing.T) (*gorm.DB, models.User, models.User) {
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, db.AutoMigrate(
-		&models.User{}, &models.Contact{}, &models.Activity{}, &models.Note{}, &models.Relationship{}, &models.Reminder{},
+		&models.User{}, &models.Contact{}, &models.Activity{}, &models.Note{}, &models.Image{}, &models.Relationship{}, &models.Reminder{},
 		&models.EmploymentHistory{}, &models.LifeEvent{}, &models.Gift{}, &models.Circle{}, &models.CardDAVGroup{}, &models.CardDAVSyncState{}, &models.CalendarSubscription{}, &models.CalendarEventLink{},
 		&models.CardDAVConnection{}, &models.CardDAVContactLink{}, &models.Webhook{}, &models.WebhookDelivery{},
 	))

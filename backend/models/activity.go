@@ -16,7 +16,8 @@ type Activity struct {
 	Date        time.Time `json:"date" validate:"required"`
 	// EndDate is the last day of an activity that spans several days, else nil.
 	EndDate  *time.Time `json:"end_date"`
-	Image    string     `gorm:"not null;default:''" json:"image"` // set only through the image endpoints
+	Image    string     `gorm:"not null;default:''" json:"image"` // file of the first image; set only through the image endpoints
+	ImageIDs []uint     `gorm:"-" json:"image_ids"`               // from the images table, see controllers.loadImageIDs
 	Contacts []Contact  `gorm:"many2many:activity_contacts;foreignKey:ID;joinForeignKey:ActivityID;References:ID;joinReferences:ContactID" json:"contacts,omitempty"`
 }
 

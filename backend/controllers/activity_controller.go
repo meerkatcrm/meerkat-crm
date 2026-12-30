@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"meerkat/api"
-	"meerkat/carddav"
 	apperrors "meerkat/errors"
 	"meerkat/logger"
 	"meerkat/models"
@@ -90,7 +89,8 @@ type Activity struct {
 	Location    string            `json:"location"`
 	Date        time.Time         `json:"date"`
 	EndDate     *time.Time        `json:"end_date" nullable:"true" doc:"Last day of an activity that spans several days"`
-	Image       string            `json:"image" doc:"File name of the activity's image, empty when it has none. Served by GET /activities/{id}/image."`
+	Image       string            `json:"image" deprecated:"true" doc:"File name of the activity's first image, empty when it has none. Served by GET /activities/{id}/image. Use image_ids."`
+	ImageIDs    []uint            `json:"image_ids" nullable:"false" doc:"The activity's images, in order. Served by GET /images/{id}."`
 	Contacts    []ActivityContact `json:"contacts,omitempty" nullable:"false" doc:"The contacts who took part. Left out when there are none, and where the list was not asked for."`
 }
 
@@ -98,7 +98,7 @@ func toActivity(a models.Activity) Activity {
 	activity := Activity{
 		ID: a.ID, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt,
 		Title: a.Title, Description: a.Description, Location: a.Location,
-		Date: a.Date, EndDate: a.EndDate, Image: a.Image,
+		Date: a.Date, EndDate: a.EndDate, Image: a.Image, ImageIDs: mapSlice(a.ImageIDs, same),
 	}
 	for _, c := range a.Contacts {
 		activity.Contacts = append(activity.Contacts, toActivityContact(c))
@@ -199,7 +199,7 @@ func createActivity(ctx context.Context, in *activityBodyInput) (*out[ActivitySa
 
 	activity := models.Activity{
 		UserID: r.userID, Title: in.Body.Title, Date: in.Body.Date, EndDate: endDate,
-		Description: in.Body.Description, Location: in.Body.Location,
+		Description: in.Body.Description, Location: in.Body.Location, ImageIDs: []uint{},
 	}
 	// The activity and its participants are saved together or not at all.
 	if txErr := r.db.Transaction(func(tx *gorm.DB) error {
@@ -228,7 +228,11 @@ func getActivity(ctx context.Context, in *idInput) (*out[Activity], error) {
 	if appErr != nil {
 		return nil, appErr
 	}
-	return respond(toActivity(activity)), nil
+	activities := []models.Activity{activity}
+	if err := loadActivityImages(r, activities); err != nil {
+		return nil, err
+	}
+	return respond(toActivity(activities[0])), nil
 }
 
 func listActivities(ctx context.Context, in *listActivitiesInput) (*out[ActivityPage], error) {
@@ -286,6 +290,9 @@ func listActivities(ctx context.Context, in *listActivitiesInput) (*out[Activity
 	var activities []models.Activity
 	if err := query.Find(&activities).Error; err != nil {
 		return nil, apperrors.ErrDatabase("Failed to retrieve activities").WithError(err)
+	}
+	if err := loadActivityImages(r, activities); err != nil {
+		return nil, err
 	}
 	return respond(ActivityPage{
 		Activities: mapSlice(activities, toActivity), Total: total, Page: pagination.Page, Limit: pagination.Limit,
@@ -345,6 +352,11 @@ func updateActivity(ctx context.Context, in *idActivityBodyInput) (*out[Activity
 	if err := r.db.Preload("Contacts", "contacts.user_id = ?", r.userID).Where("user_id = ?", r.userID).First(&activity, "id = ?", in.ID).Error; err != nil {
 		return nil, apperrors.ErrDatabase("Failed to reload activity").WithError(err)
 	}
+	activities := []models.Activity{activity}
+	if err := loadActivityImages(r, activities); err != nil {
+		return nil, err
+	}
+	activity = activities[0]
 
 	go services.TriggerWebhooks(r.db, r.cfg(), r.userID, "activity.updated", activity, r.clock())
 	return respond(toActivity(activity)), nil
@@ -359,10 +371,9 @@ func deleteActivity(ctx context.Context, in *idInput) (*out[MessageBody], error)
 	if appErr != nil {
 		return nil, appErr
 	}
-	if err := r.db.Delete(&activity).Error; err != nil {
+	if err := deleteWithImages(r, &activity, models.ImageOfActivity, activity.ID); err != nil {
 		return nil, apperrors.ErrDatabase("Failed to delete activity").WithError(err)
 	}
-	carddav.RemoveContactPhotoFile(r.cfg().ProfilePhotoDir, activity.Image)
 
 	go services.TriggerWebhooks(r.db, r.cfg(), r.userID, "activity.deleted", gin.H{"id": activity.ID}, r.clock())
 	return respond(MessageBody{Message: "Activity deleted"}), nil
@@ -386,6 +397,9 @@ func listContactActivities(ctx context.Context, in *idInput) (*out[ActivityList]
 		Where("activity_contacts.contact_id = ?", contact.ID).
 		Find(&activities).Error; err != nil {
 		return nil, apperrors.ErrDatabase("Failed to retrieve activities for contact").WithError(err)
+	}
+	if err := loadActivityImages(r, activities); err != nil {
+		return nil, err
 	}
 	return respond(ActivityList{Activities: mapSlice(activities, toActivity)}), nil
 }
@@ -445,6 +459,9 @@ func addContactToActivities(ctx context.Context, in *contactActivitiesInput) (*o
 		}
 		logger.FromContext(r.c).Error().Err(err).Msg("Error adding contact to activities")
 		return nil, apperrors.ErrDatabase("Failed to add the contact to the activities").WithError(err)
+	}
+	if err := loadActivityImages(r, activities); err != nil {
+		return nil, err
 	}
 
 	for _, activity := range activities {

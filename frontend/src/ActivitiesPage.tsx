@@ -28,8 +28,8 @@ import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { useActivities } from './hooks/useActivities';
 import { useDebouncedValue } from './hooks/useDebounce';
 import { createActivity, updateActivity, deleteActivity, Activity } from './api/activities';
-import { applyImageChange, ImageChange, uploadItemImage } from './api/itemImages';
-import ItemImage from './components/ItemImage';
+import { saveImages, StagedImage } from './api/images';
+import ItemImages from './components/ItemImages';
 import { Contact } from './api/contacts';
 import AddActivityDialog from './components/AddActivityDialog';
 import EditTimelineItemDialog from './components/EditTimelineItemDialog';
@@ -96,9 +96,8 @@ const ActivitiesPage: React.FC = () => {
     activityDate?: string;
     activityEndDate?: string;
     activityContacts?: Contact[];
-    itemId?: number;
-    image?: string;
-    imageChange?: ImageChange;
+    images?: StagedImage[];
+    savedImages?: number[];
   }>({});
   const [infoAnchorEl, setInfoAnchorEl] = useState<HTMLElement | null>(null);
   const infoOpen = Boolean(infoAnchorEl);
@@ -138,14 +137,14 @@ const ActivitiesPage: React.FC = () => {
     date: string;
     end_date: string | null;
     contact_ids: number[];
-  }, image?: File) => {
+  }, images: File[]) => {
     try {
       const created = await createActivity({
         ...activity,
         date: new Date(activity.date).toISOString()
       });
       // The activity exists either way: a failed upload must not make Save create it again.
-      if (image) await uploadItemImage('activities', created.ID, image).catch((err) => handleError(err, { operation: 'uploading image' }, { showError }));
+      if (images.length > 0) await saveImages('activities', created.ID, images).catch((err) => handleError(err, { operation: 'uploading image' }, { showError }));
       setAddDialogOpen(false);
       refetch();
     } catch (err) {
@@ -164,8 +163,8 @@ const ActivitiesPage: React.FC = () => {
       activityDate: activity.date ? formatDate(activity.date) : '',
       activityEndDate: activity.end_date ? formatDate(activity.end_date) : '',
       activityContacts: activity.contacts || [],
-      itemId: activity.ID,
-      image: activity.image,
+      images: activity.image_ids,
+      savedImages: activity.image_ids,
     });
   };
 
@@ -191,7 +190,7 @@ const ActivitiesPage: React.FC = () => {
         end_date: endDate,
         contact_ids: editValues.activityContacts?.map(c => c.ID) || [],
       });
-      await applyImageChange('activities', editingActivity.ID, editValues.imageChange);
+      await saveImages('activities', editingActivity.ID, editValues.images ?? [], editValues.savedImages);
       setEditingActivity(null);
       setEditValues({});
       refetch();
@@ -366,7 +365,7 @@ const ActivitiesPage: React.FC = () => {
                             📍 {activity.location}
                           </Typography>
                         )}
-                        <ItemImage type="activities" id={activity.ID} image={activity.image} />
+                        <ItemImages ids={activity.image_ids} />
                       </Box>
                       <Box
                         className="edit-actions"

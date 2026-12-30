@@ -51,19 +51,48 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download the image of an activity */
+        /**
+         * Download the first image of an activity
+         * @deprecated
+         */
         get: operations["get-activity-image"];
         put?: never;
         /**
-         * Set or replace the image of an activity
-         * @description Takes a JPEG, PNG or HEIC file of at most 10 MB. It is scaled down to at most 1600 pixels on its longer side and stored as JPEG. Refused in demo mode.
+         * Set or replace the first image of an activity
+         * @deprecated
+         * @description Any other images stay. Takes a JPEG, PNG or HEIC file of at most 10 MB. It is scaled down to at most 1600 pixels on its longer side and stored as JPEG. Refused in demo mode.
          */
         post: operations["upload-activity-image"];
         /**
-         * Remove the image of an activity
-         * @description Answers 404 when there is no image. Refused in demo mode.
+         * Remove the first image of an activity
+         * @deprecated
+         * @description The next image, if any, becomes the first. Answers 404 when there is no image. Refused in demo mode.
          */
         delete: operations["delete-activity-image"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activities/{id}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put the images of an activity in order
+         * @description Names every image once. Answers 409 when the images are not the ones named, because one was added or deleted meanwhile. Refused in demo mode.
+         */
+        put: operations["order-activity-images"];
+        /**
+         * Add an image to an activity
+         * @description It goes after the images already there; an activity takes at most 20. Takes a JPEG, PNG or HEIC file of at most 10 MB. It is scaled down to at most 1600 pixels on its longer side and stored as JPEG. Refused in demo mode.
+         */
+        post: operations["add-activity-image"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1339,6 +1368,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/images/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download an image
+         * @description An id always stands for the same picture, so the answer may be cached for good.
+         */
+        get: operations["get-image"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete an image
+         * @description Refused in demo mode.
+         */
+        delete: operations["delete-image"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/immich/connection": {
         parameters: {
             query?: never;
@@ -1525,19 +1578,48 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download the image of a note */
+        /**
+         * Download the first image of a note
+         * @deprecated
+         */
         get: operations["get-note-image"];
         put?: never;
         /**
-         * Set or replace the image of a note
-         * @description Takes a JPEG, PNG or HEIC file of at most 10 MB. It is scaled down to at most 1600 pixels on its longer side and stored as JPEG. Refused in demo mode.
+         * Set or replace the first image of a note
+         * @deprecated
+         * @description Any other images stay. Takes a JPEG, PNG or HEIC file of at most 10 MB. It is scaled down to at most 1600 pixels on its longer side and stored as JPEG. Refused in demo mode.
          */
         post: operations["upload-note-image"];
         /**
-         * Remove the image of a note
-         * @description Answers 404 when there is no image. Refused in demo mode.
+         * Remove the first image of a note
+         * @deprecated
+         * @description The next image, if any, becomes the first. Answers 404 when there is no image. Refused in demo mode.
          */
         delete: operations["delete-note-image"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notes/{id}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put the images of a note in order
+         * @description Names every image once. Answers 409 when the images are not the ones named, because one was added or deleted meanwhile. Refused in demo mode.
+         */
+        put: operations["order-note-images"];
+        /**
+         * Add an image to a note
+         * @description It goes after the images already there; a note takes at most 20. Takes a JPEG, PNG or HEIC file of at most 10 MB. It is scaled down to at most 1600 pixels on its longer side and stored as JPEG. Refused in demo mode.
+         */
+        post: operations["add-note-image"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2059,8 +2141,13 @@ export interface components {
              * @description Last day of an activity that spans several days
              */
             end_date: string | null;
-            /** @description File name of the activity's image, empty when it has none. Served by GET /activities/{id}/image. */
+            /**
+             * @deprecated
+             * @description File name of the activity's first image, empty when it has none. Served by GET /activities/{id}/image. Use image_ids.
+             */
             image: string;
+            /** @description The activity's images, in order. Served by GET /images/{id}. */
+            image_ids: number[];
             location: string;
             title: string;
         };
@@ -2981,6 +3068,25 @@ export interface components {
             /** @description Path of the feed on this server. It holds the secret token. */
             path: string;
         };
+        ImageAdded: {
+            /**
+             * Format: int64
+             * @description The new image
+             */
+            id: number;
+            /** @description All images, in order */
+            image_ids: number[];
+        };
+        ImageOrder: {
+            /** @description All images, in order */
+            image_ids: number[];
+        };
+        ImageOrderInputBody: {
+            /** @description All images, in order */
+            image_ids: number[];
+        } & {
+            [key: string]: unknown;
+        };
         ImmichConnection: {
             base_url: string;
             /** @description False when none is set up; the other fields are empty then */
@@ -3130,7 +3236,7 @@ export interface components {
             incoming_relationships: components["schemas"]["Relationship"][];
         };
         ItemImage: {
-            /** @description File name of the image, empty when it was removed */
+            /** @description File name of the first image, empty when there is none */
             image: string;
         };
         LanguageBody: {
@@ -3365,8 +3471,13 @@ export interface components {
             content: string;
             /** Format: date-time */
             date: string;
-            /** @description File name of the note's image, empty when it has none. Served by GET /notes/{id}/image. */
+            /**
+             * @deprecated
+             * @description File name of the note's first image, empty when it has none. Served by GET /notes/{id}/image. Use image_ids.
+             */
             image: string;
+            /** @description The note's images, in order. Served by GET /images/{id}. */
+            image_ids: number[];
         };
         NoteBody: {
             /**
@@ -4028,6 +4139,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemImage"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "order-activity-images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageOrderInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageOrder"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "add-activity-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description The image
+                     */
+                    image: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageAdded"];
                 };
             };
             /** @description Error */
@@ -7177,6 +7364,71 @@ export interface operations {
             };
         };
     };
+    "get-image": {
+        parameters: {
+            query?: {
+                /** @description true for a copy of at most 480 pixels on its longer side */
+                thumbnail?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image, a JPEG file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "delete-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "get-immich-connection": {
         parameters: {
             query?: never;
@@ -7729,6 +7981,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemImage"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "order-note-images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageOrderInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageOrder"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "add-note-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description The image
+                     */
+                    image: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageAdded"];
                 };
             };
             /** @description Error */

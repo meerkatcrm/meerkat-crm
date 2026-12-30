@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { createNote } from '../api/notes';
 import { createActivity, addContactToActivities } from '../api/activities';
-import { uploadItemImage } from '../api/itemImages';
+import { saveImages } from '../api/images';
 import { handleError, ErrorNotifier } from '../utils/errorHandler';
 
 export function useContactDialogs(
@@ -12,7 +12,7 @@ export function useContactDialogs(
   const [noteDialogOpen, setNoteDialogOpen] = useState(false);
   const [activityDialogOpen, setActivityDialogOpen] = useState(false);
 
-  const handleSaveNote = async (content: string, date: string, image?: File) => {
+  const handleSaveNote = async (content: string, date: string, images: File[] = []) => {
     if (!contactId) return;
 
     try {
@@ -23,7 +23,7 @@ export function useContactDialogs(
         date: new Date(date).toISOString(),
         contact_id: parseInt(contactId)
       });
-      if (image) await uploadItemImage('notes', note.ID, image).catch((err) => handleError(err, { operation: 'uploading image' }, notifier));
+      if (images.length > 0) await saveImages('notes', note.ID, images).catch((err) => handleError(err, { operation: 'uploading image' }, notifier));
       await onRefresh();
     } catch (err) {
       // The dialog shows why, next to what was typed; it needs the error itself for that.
@@ -39,7 +39,7 @@ export function useContactDialogs(
     date: string;
     end_date: string | null;
     contact_ids: number[];
-  }, image?: File) => {
+  }, images: File[] = []) => {
     try {
       const created = await createActivity({
         title: activity.title,
@@ -49,7 +49,7 @@ export function useContactDialogs(
         end_date: activity.end_date,
         contact_ids: activity.contact_ids
       });
-      if (image) await uploadItemImage('activities', created.ID, image).catch((err) => handleError(err, { operation: 'uploading image' }, notifier));
+      if (images.length > 0) await saveImages('activities', created.ID, images).catch((err) => handleError(err, { operation: 'uploading image' }, notifier));
       await onRefresh();
     } catch (err) {
       // The dialog shows why, next to what was typed; it needs the error itself for that.

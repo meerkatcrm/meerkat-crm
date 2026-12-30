@@ -594,12 +594,13 @@
     },
     "photos": {
       "pick": "Choose from Immich",
-      "title": "Choose a photo from Immich",
+      "title": "Choose photos from Immich",
       "contact": "Of this contact",
       "latest": "Latest",
       "none": "No photos found.",
       "unlinked": "This contact is not linked to an Immich person. Link it on the contact's page first.",
-      "more": "Load more"
+      "more": "Load more",
+      "add": "Add ({{number}})"
     }
   },
   "search": {
@@ -716,10 +717,20 @@
   },
   "itemImage": {
     "alt": "Attached image",
-    "attach": "Attach image",
-    "replace": "Replace image",
+    "attach": "Add images",
     "remove": "Remove image",
-    "noPreview": "{{name}} (no preview in this browser, it is converted on save)"
+    "noPreview": "{{name}} (no preview in this browser, it is converted on save)",
+    "loadError": "This image could not be loaded.",
+    "altNumber": "Image {{number}}",
+    "viewer": "Image viewer",
+    "previous": "Previous image",
+    "next": "Next image",
+    "list": "Attached images",
+    "removeNumber": "Remove image {{number}}",
+    "moveEarlier": "Move image {{number}} forward",
+    "moveLater": "Move image {{number}} back",
+    "limit": "At most {{max}} images fit here.",
+    "dropHint": "You can also drop images here or paste them."
   },
   "settings": {
     "title": "Settings",

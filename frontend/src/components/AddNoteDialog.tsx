@@ -18,7 +18,7 @@ import ImageAttachmentField from './ImageAttachmentField';
 interface AddNoteDialogProps {
   open: boolean;
   onClose: () => void;
-  onSave: (content: string, date: string, image?: File) => Promise<void>;
+  onSave: (content: string, date: string, images: File[]) => Promise<void>;
   /** The contact the note is about, when it is about one. */
   contactId?: number;
 }
@@ -28,7 +28,7 @@ export default function AddNoteDialog({ open, onClose, onSave, contactId }: AddN
   const { formatDate, parseDateInput } = useDateFormat();
   const [content, setContent] = useState('');
   const [date, setDate] = useState(formatDate(todayISO()));
-  const [image, setImage] = useState<File | null>();
+  const [images, setImages] = useState<File[]>([]);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -46,7 +46,7 @@ export default function AddNoteDialog({ open, onClose, onSave, contactId }: AddN
 
     setSaving(true);
     try {
-      await onSave(content, parsedDate || todayISO(), image ?? undefined);
+      await onSave(content, parsedDate || todayISO(), images);
       handleClose();
     } catch (err) {
       // What the server refused, such as a text that is too long, when it said so.
@@ -59,7 +59,7 @@ export default function AddNoteDialog({ open, onClose, onSave, contactId }: AddN
   const handleClose = () => {
     setContent('');
     setDate(formatDate(todayISO()));
-    setImage(undefined);
+    setImages([]);
     setError('');
     onClose();
   };
@@ -86,7 +86,7 @@ export default function AddNoteDialog({ open, onClose, onSave, contactId }: AddN
             autoFocus
           />
           <DateField label={t('noteDialog.date')} value={date} onChange={setDate} fullWidth />
-          <ImageAttachmentField type="notes" value={image} onChange={setImage} date={date} contactId={contactId} />
+          <ImageAttachmentField value={images} onChange={(next) => setImages(next as File[])} date={date} contactId={contactId} />
         </Box>
       </DialogContent>
       <DialogActions>
@@ -94,7 +94,7 @@ export default function AddNoteDialog({ open, onClose, onSave, contactId }: AddN
           {t('noteDialog.cancel')}
         </Button>
         <Button onClick={handleSave} variant="contained" disabled={saving}>
-          {t('noteDialog.save')}
+          {saving ? t('common.saving') : t('noteDialog.save')}
         </Button>
       </DialogActions>
     </AppDialog>

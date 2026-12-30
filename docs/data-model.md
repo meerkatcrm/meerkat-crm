@@ -25,6 +25,8 @@ Use Activities to document events or interactions with one or more contacts (eg.
 
 Activities appear on each linked contact's detail page in the **Timeline** tab, most recent activities show first.
 
+An activity can carry up to 20 **images**. Pick several at once, drop them on the dialog or paste them, and put them in order with the arrows; a click on an image in a list shows it full size. Notes take images in the same way.
+
 If an activity already exists, for example because you added someone else at the same dinner first, choose **Existing activities** in the **Add Activity** dialog of the contact. You can search for activities and add the contact to several at once.
 
 The global **Activities** page lists every activity across all contacts and offers searching and a date range filter; an activity over several days is found by any of its days.

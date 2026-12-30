@@ -30,7 +30,7 @@ import { LifeEvent, lifeEventTypeKey } from '../api/lifeEvents';
 import { useDateFormat } from '../DateFormatProvider';
 import { contactDisplayName } from '../utils/contactName';
 import { responsiveTimelineSx } from './timelineLayout';
-import ItemImage from './ItemImage';
+import ItemImages from './ItemImages';
 
 // instant: date is a real timestamp (shown by local day) rather than a date-only value.
 // A life event's date is in the birthday format, so it may have no year.
@@ -129,11 +129,7 @@ export default function ContactTimeline({ timelineItems, onEditItem, onEditLifeE
                   </Typography>
                 )}
                 {(item.type === 'note' || item.type === 'activity') && (
-                  <ItemImage
-                    type={item.type === 'note' ? 'notes' : 'activities'}
-                    id={item.data.ID}
-                    image={(item.data as Note | Activity).image}
-                  />
+                  <ItemImages ids={(item.data as Note | Activity).image_ids} />
                 )}
                 {item.type === 'activity' && (item.data as Activity).location && (
                   <Typography

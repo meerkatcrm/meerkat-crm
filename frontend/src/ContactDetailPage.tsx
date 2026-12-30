@@ -1049,13 +1049,11 @@ function ContactDetail() {
         <EditTimelineItemDialog
           open={!!editingTimelineItem}
           onClose={handleCancelEditTimelineItem}
-          onSave={() => {
-            if (editingTimelineItem.type === 'note') {
-              handleUpdateNote(editingTimelineItem.id);
-            } else {
-              handleUpdateActivity(editingTimelineItem.id);
-            }
-          }}
+          onSave={() =>
+            editingTimelineItem.type === 'note'
+              ? handleUpdateNote(editingTimelineItem.id)
+              : handleUpdateActivity(editingTimelineItem.id)
+          }
           onDelete={() => {
             if (editingTimelineItem.type === 'note') {
               handleDeleteNote(editingTimelineItem.id);

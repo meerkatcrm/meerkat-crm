@@ -16,12 +16,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   and they sync with your phone and CardDAV server.
 - **Add a contact to an existing activity** ([#459](https://github.com/meerkatcrm/meerkat-crm/issues/459)):
   pick it on the contact's page instead of entering it again.
+- **Several images per note and activity** ([#452](https://github.com/meerkatcrm/meerkat-crm/issues/452)):
+  add up to 20, put them in order and view them full screen.
 
 ### Changed
 
 - **Copies made before an upgrade expire**: the database copies in `pre-upgrade/` are deleted after
   30 days, once an upgrade has succeeded. They used to keep deleted contacts and accounts for much
   longer.
+
+### Deprecated
+
+- **The single `image` field in the API** ([#452](https://github.com/meerkatcrm/meerkat-crm/issues/452)):
+  it and its endpoints only reach the first image of a note or activity.
 
 ### Fixed
 
