@@ -36,11 +36,12 @@ func Parse(value, defaultRegion string) Number {
 	}
 }
 
-// Text after a number: in parentheses, or bare words after a space. Neither holds a digit,
+// Text after a number: in parentheses, or bare words after a space, a comma or a spaced
+// dash. Neither holds a digit,
 // so "(0)" and "ext. 12" stay part of the number.
 var (
 	parenLabel = regexp.MustCompile(`^(.*\d.*?)\s*\(([^()\d]*\p{L}[^()\d]*)\)\s*$`)
-	wordLabel  = regexp.MustCompile(`^(.*\d\)?)\s+(\p{L}[\p{L}'’ .\-]*?)\s*$`)
+	wordLabel  = regexp.MustCompile(`^(.*\d\)?)(?:\s*,\s*|\s+[-–—]\s+|\s+)(\p{L}[\p{L}'’ .\-]*?)\s*$`)
 )
 
 // Split separates a number from a label written after it. The number part needs at least
