@@ -162,11 +162,23 @@ export default function ContactsPage() {
 
   // On its own, so that a failure here leaves the other filters alone
   const refreshPhoneCountries = useCallback(() => {
-    getPhoneCountries().then(setPhoneCountries).catch(console.error);
+    getPhoneCountries().then(countries => {
+      setPhoneCountries(countries);
+      // A filter on a country that is gone would keep applying with no way to clear it.
+      setPhoneCountry(current => (countries.includes(current) ? current : ''));
+    }).catch(console.error);
   }, []);
   useEffect(() => {
     refreshPhoneCountries();
   }, [refreshPhoneCountries]);
+
+  const [phoneReviewCount, setPhoneReviewCount] = useState(0);
+  const refreshPhoneReviews = useCallback(() => {
+    getPhoneReviews().then(items => setPhoneReviewCount(items.length)).catch(console.error);
+  }, []);
+  useEffect(() => {
+    refreshPhoneReviews();
+  }, [refreshPhoneReviews]);
 
   // Reset to page 1 when search, filter, sort or the archived toggle changes (but not on initial mount)
   const prevFiltersRef = useRef({ searchQuery, selectedCircle, phoneCountry, activeSort, showArchived });
@@ -206,6 +218,7 @@ export default function ContactsPage() {
 
   const handleImportComplete = async () => {
     refreshPhoneCountries();
+    refreshPhoneReviews();
     await refetch();
     await refreshCircles();
   };
@@ -287,10 +300,6 @@ export default function ContactsPage() {
 
   const toggleSelectMode = () => (selectMode ? exitSelectMode() : setSelectMode(true));
 
-  const [phoneReviewCount, setPhoneReviewCount] = useState(0);
-  useEffect(() => {
-    getPhoneReviews().then(items => setPhoneReviewCount(items.length)).catch(console.error);
-  }, []);
 
   // Buttons on a wide screen, one menu on a phone.
   const secondaryActions = [

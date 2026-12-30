@@ -487,6 +487,10 @@ func phoneDigitsMatch(query *gorm.DB, userID uint, term string, args []any) (str
 		for _, c := range punctuation {
 			expr = "replace(" + expr + ", '" + string(c) + "', '')"
 		}
+		// Tabs and no-break spaces, as pasted or imported numbers hold them.
+		for _, c := range []string{"9", "160", "8239"} {
+			expr = "replace(" + expr + ", char(" + c + "), '')"
+		}
 		return expr
 	}
 	conds := []string{compact("phone") + " LIKE @digits",

@@ -50,6 +50,23 @@ afterEach(() => {
   vi.mocked(getContacts).mockReset();
 });
 
+test('an import reads the numbers to review again', async () => {
+  renderAt('/contacts');
+  vi.mocked(getPhoneReviews).mockResolvedValueOnce([{} as PhoneReview]);
+  fireEvent.click(screen.getByText('finish-import'));
+  expect(await screen.findByText('1 phone number to review')).toBeInTheDocument();
+});
+
+test('a country filter whose country is gone is cleared', async () => {
+  renderAt('/contacts');
+  fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Phone country' }));
+  fireEvent.click(within(screen.getByRole('listbox')).getByText(/France/));
+  expect(lastParams()).toMatchObject({ phoneCountry: 'FR' });
+  vi.mocked(getPhoneCountries).mockResolvedValueOnce([]);
+  fireEvent.click(screen.getByText('finish-import'));
+  await waitFor(() => expect(lastParams()?.phoneCountry).toBeFalsy());
+});
+
 test('an import reads the phone countries again', async () => {
   renderAt('/contacts');
   await waitFor(() => expect(getPhoneCountries).toHaveBeenCalled());
