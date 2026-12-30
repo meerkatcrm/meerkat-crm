@@ -160,3 +160,42 @@ test('a failed load shows the error', async () => {
   expect(await screen.findByText('offline')).toBeInTheDocument();
   expect(screen.queryByText('Nothing to review')).not.toBeInTheDocument();
 });
+
+test('Accept all skips a duplicate whose label differs from the edited field', async () => {
+  api.getPhoneReviews.mockResolvedValue([item({ duplicate_labels: ['mum'] }), item({ contact_id: 9, duplicate_labels: [] })]);
+  renderPage();
+  await button('Accept all');
+  fireEvent.change(screen.getAllByRole('combobox', { name: 'Label' })[0], { target: { value: 'work' } });
+  fireEvent.click(await button('Accept all'));
+  await reloaded();
+  expect(api.acceptPhoneReview.mock.calls.map(([b]) => b.contact_id)).toEqual([9]);
+});
+
+test('a card keeps its field when an earlier one leaves the list', async () => {
+  const other = item({ contact_id: 9, firstname: 'Bob', duplicate_labels: [] });
+  api.getPhoneReviews.mockResolvedValueOnce([item(), other]).mockResolvedValue([other]);
+  renderPage();
+  await button('Accept all');
+  const field = screen.getAllByRole('combobox', { name: 'Label' })[1];
+  fireEvent.click(screen.getAllByRole('button', { name: 'Accept' })[0]);
+  await waitFor(() => expect(screen.getAllByRole('combobox', { name: 'Label' })).toHaveLength(1));
+  expect(label()).toBe(field);
+});
+
+test('the label is limited to 30 characters and locked while a write runs', async () => {
+  api.acceptPhoneReview.mockReturnValue(new Promise(() => {}));
+  renderPage();
+  const accept = await button('Accept');
+  expect(label()).toHaveAttribute('maxlength', '30');
+  fireEvent.click(accept);
+  expect(label()).toBeDisabled();
+});
+
+test('no stale card stays when the reload after a 409 fails', async () => {
+  api.acceptPhoneReview.mockRejectedValue(conflict());
+  api.getPhoneReviews.mockResolvedValueOnce([item()]).mockRejectedValue(new Error('offline'));
+  renderPage();
+  fireEvent.click(await button('Accept'));
+  expect(await screen.findByText('offline')).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Ann Lee' })).not.toBeInTheDocument();
+});

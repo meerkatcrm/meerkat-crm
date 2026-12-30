@@ -52,6 +52,8 @@ export default function PhoneReviewPage() {
       setItems(await getPhoneReviews());
       setError('');
     } catch (err) {
+      // Cards read before a write may no longer be true.
+      setItems(null);
       setError(getErrorMessage(err));
     }
   }, []);
@@ -74,10 +76,10 @@ export default function PhoneReviewPage() {
     setBusy(false);
   };
 
-  // Leaves out what would remove an entry with another label: that needs a look.
+  // Leaves out what would remove an entry labelled unlike its card's field: that needs a look.
   const acceptAll = async () => {
     for (const item of items ?? []) {
-      if (item.duplicate_labels.some((l) => l !== item.proposed_type)) continue;
+      if (item.duplicate_labels.some((l) => l !== labelOf(item))) continue;
       try {
         await acceptPhoneReview(acceptance(item, labelOf(item), false));
       } catch (err) {
@@ -85,6 +87,14 @@ export default function PhoneReviewPage() {
         if (!isStale(err)) throw err;
       }
     }
+  };
+
+  // Identical entries are told apart by their order.
+  const seen: Record<string, number> = {};
+  const cardKey = (item: PhoneReview) => {
+    const key = keyOf(item);
+    seen[key] = (seen[key] ?? 0) + 1;
+    return `${key}#${seen[key]}`;
   };
 
   return (
@@ -113,12 +123,12 @@ export default function PhoneReviewPage() {
         !error && <Alert severity="success">{t('phoneReview.empty')}</Alert>
       ) : (
         <Stack spacing={1.5}>
-          {items.map((item, index) => {
+          {items.map((item) => {
             const label = labelOf(item);
             const setLabel = (value: string) => setLabels((old) => ({ ...old, [keyOf(item)]: value }));
             const duplicates = item.duplicate_labels;
             return (
-              <Card key={index} variant="outlined">
+              <Card key={cardKey(item)} variant="outlined">
                 <CardContent sx={{ pb: 1 }}>
                   <Link component={RouterLink} to={`/contacts/${item.contact_id}`} underline="hover">
                     {contactDisplayName(item)}
@@ -128,6 +138,7 @@ export default function PhoneReviewPage() {
                   </Typography>
                   <Autocomplete
                     freeSolo
+                    disabled={busy}
                     size="small"
                     sx={{ maxWidth: 320 }}
                     options={[...new Set([item.proposed_type, ...duplicates])].filter(Boolean)}
@@ -135,7 +146,13 @@ export default function PhoneReviewPage() {
                     inputValue={label}
                     onChange={(_, value) => setLabel(value ?? '')}
                     onInputChange={(_, value) => setLabel(value)}
-                    renderInput={(params) => <TextField {...params} label={t('phoneReview.label')} />}
+                    renderInput={(params) => (
+                      <TextField
+                        {...params}
+                        label={t('phoneReview.label')}
+                        slotProps={{ ...params.slotProps, htmlInput: { ...params.slotProps.htmlInput, maxLength: 30 } }}
+                      />
+                    )}
                   />
                   {duplicates.length > 0 && (
                     <Typography variant="body2" sx={{ mt: 1, color: 'text.secondary' }}>
