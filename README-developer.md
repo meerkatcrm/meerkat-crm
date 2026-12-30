@@ -95,6 +95,7 @@
 	3. After upgrades, run `yarn build` for production bundles
 
 **Releases (only relevant for maintainers)**
+- In [CHANGELOG.md](CHANGELOG.md), rename `[Unreleased]` to the new version with its date (`## [1.5.3] - 2026-01-31`), add an empty `[Unreleased]` section above it, and update the links at the end of the file: a new one for the version, and `[Unreleased]` compares from the new tag
 - Ensure all changes are committed and pushed to `main`
 - Create a tag using semantic versioning: `git tag v1.5.3`
 - Push the tag to GitHub: `git push origin v1.5.3`

@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **Circles page** ([#186](https://github.com/meerkatcrm/meerkat-crm/issues/186)): see all your
+  circles and their contacts in one place, give a circle a colour and a description, rename or
+  delete it, and create one before it has any contacts.
 - **Social profiles** ([#443](https://github.com/meerkatcrm/meerkat-crm/issues/443)): LinkedIn,
   GitHub and other profiles are a contact field of their own. You can edit, search and export them,
   and they sync with your phone and CardDAV server.
