@@ -17,7 +17,6 @@ import (
 	"meerkat/metrics"
 	"meerkat/models"
 	"meerkat/netguard"
-	"meerkat/phone"
 	"net"
 	"net/http"
 	"net/url"
@@ -1131,7 +1130,8 @@ func (r *contactSyncRun) pairFirstTime(obj *remoteObject, link *models.CardDAVCo
 
 	if localWins && r.pushEnabled() {
 		remote, photoData, mediaType, photoURL := mcarddav.VCardToContact(obj.Card, nil)
-		changed := keepMissingValues(contact, remote, r.region)
+		phones := contact.Phones
+		changed := keepMissingValues(contact, remote, r.region) || !slices.Equal(phones, contact.Phones)
 		// The push writes the card from the local contact alone. What the card
 		// has that no column holds (its unmapped properties, the details kept in
 		// VCardExtra.Originals) and its picture would be gone from the server.
@@ -1221,15 +1221,17 @@ func keepMissingValues(dst, src *models.Contact, region string) bool {
 
 	lower := func(v string) string { return strings.ToLower(strings.TrimSpace(v)) }
 	emails := unionBy(contactEmails(dst), contactEmails(src), func(e models.ContactEmail) string { return lower(e.Value) })
-	phones := unionBy(contactPhones(dst), contactPhones(src), func(p models.ContactPhone) string { return phone.Key(p.Value, region) })
+	phones := unionPhones(contactPhones(dst), contactPhones(src), region)
 	addresses := unionBy(contactAddresses(dst), contactAddresses(src), func(a models.ContactAddress) string { return lower(models.FormatAddress(a)) })
 	urls := unionBy(dst.URLs, src.URLs, func(u models.ContactURL) string { return strings.TrimSpace(u.Value) })
 	impps := unionBy(dst.IMPPs, src.IMPPs, func(i models.ContactIMPP) string { return lower(i.Type + ":" + i.Value) })
 	if len(emails) > len(contactEmails(dst)) {
 		dst.Emails, added = emails, true
 	}
-	if len(phones) > len(contactPhones(dst)) {
-		dst.Phones, added = phones, true
+	// A conversion alone is taken over but adds nothing: the card has the number already.
+	added = added || len(phones) > len(contactPhones(dst))
+	if !slices.Equal(phones, contactPhones(dst)) {
+		dst.Phones = phones
 	}
 	if len(addresses) > len(contactAddresses(dst)) {
 		dst.Addresses, added = addresses, true

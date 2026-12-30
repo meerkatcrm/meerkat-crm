@@ -431,3 +431,18 @@ func TestPhoneMatchingUsesDefaultCountry(t *testing.T) {
 	assert.Equal(t, anna.ID, match.ExistingContactID)
 	assert.Equal(t, match, idx.Detect("", "", "", "0033 6 12 34 56 78"))
 }
+
+func TestMergeKeepsAConvertedNumber(t *testing.T) {
+	db, userID := setupMergeDB(t)
+	setCountry(t, db, userID, "FR")
+	target := createContact(t, db, models.Contact{UserID: userID, Firstname: "A", Phones: []models.ContactPhone{{Type: "cell", Value: "06 12 34 56 78"}}})
+	source := createContact(t, db, models.Contact{UserID: userID, Firstname: "B", Phones: []models.ContactPhone{{Type: "work", Value: "+33 6 12 34 56 78"}}})
+	_, err := MergeContacts(db, userID, target.ID, source.ID, nil)
+	require.NoError(t, err)
+	assert.Equal(t, []models.ContactPhone{{Type: "cell", Value: "+33612345678", Typed: "06 12 34 56 78", Region: "FR"}}, storedPhones(t, db, target.ID))
+}
+
+func TestUnionPhonesLeavesAConvertedEntryAlone(t *testing.T) {
+	a := []models.ContactPhone{{Type: "work", Value: "06 12 34 56 78"}, {Type: "cell", Value: "+33612345678", Region: "FR"}}
+	assert.Equal(t, a, unionPhones(a, []models.ContactPhone{{Value: "+33612345678", Region: "FR"}}, "FR"))
+}

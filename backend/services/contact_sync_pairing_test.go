@@ -204,6 +204,31 @@ func TestContactSyncFirstPairingLocalWinsKeepsRemoteOnlyValues(t *testing.T) {
 	})
 }
 
+// The card states the country of a number the local contact still has as typed.
+func TestContactSyncFirstPairingKeepsAConvertedNumber(t *testing.T) {
+	runContactSync(t, models.CardDAVDirectionTwoWay, func(t *testing.T, env *contactSyncEnv) {
+		setCountry(t, env.db, env.user.ID, "FR")
+		local := models.Contact{
+			UserID: env.user.ID, Firstname: "Frank", Lastname: "Match",
+			Emails: []models.ContactEmail{{Type: "home", Value: "frank@example.com"}},
+			Phones: []models.ContactPhone{{Type: "cell", Value: "06 12 34 56 78"}},
+		}
+		require.NoError(t, env.db.Create(&local).Error)
+		putRemoteCard(t, env, "uid-remote-frank", "FN:Frank Match", "N:Match;Frank;;;",
+			"EMAIL;TYPE=HOME:frank@example.com", "TEL;TYPE=WORK:+33 6 12 34 56 78")
+		env.remote.setRemoteRevision(t, "uid-remote-frank", time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC))
+
+		env.sync(t)
+
+		assert.Equal(t, []models.ContactPhone{{Type: "cell", Value: "+33612345678", Typed: "06 12 34 56 78", Region: "FR"}}, storedPhones(t, env.db, local.ID))
+		card, ok := env.remote.card(t, "uid-remote-frank")
+		require.True(t, ok)
+		require.Len(t, card[vcard.FieldTelephone], 1)
+		assert.Equal(t, "+33612345678", card.Value(vcard.FieldTelephone))
+		assert.Equal(t, ContactSyncStats{}, env.sync(t))
+	})
+}
+
 func TestKeepMissingValuesClampsTheJoinedNote(t *testing.T) {
 	dst := models.Contact{Note: strings.Repeat("a", models.MaxNoteLength-10)}
 	src := models.Contact{Note: strings.Repeat("b", 100)}

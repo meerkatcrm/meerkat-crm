@@ -1,6 +1,7 @@
 package services
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"maps"
@@ -397,7 +398,7 @@ func applyMergedFields(target, source *models.Contact, resolutions map[string]st
 	}
 
 	target.Emails = unionBy(contactEmails(target), contactEmails(source), func(e models.ContactEmail) string { return emailKey(e.Value) })
-	target.Phones = unionBy(contactPhones(target), contactPhones(source), func(p models.ContactPhone) string { return phone.Key(p.Value, region) })
+	target.Phones = unionPhones(contactPhones(target), contactPhones(source), region)
 	target.Addresses = unionBy(contactAddresses(target), contactAddresses(source), func(a models.ContactAddress) string {
 		return strings.ToLower(models.FormatAddress(a))
 	})
@@ -765,4 +766,23 @@ func orderedPair(a, b uint) [2]uint {
 // The value keeps its case, as the path of a web address does.
 func socialProfileKey(p models.ContactSocialProfile) string {
 	return strings.ToLower(strings.TrimSpace(p.Type)) + ":" + strings.TrimSpace(p.Value)
+}
+
+// unionPhones is unionBy for phone numbers. Where only b has a number converted, the entry
+// kept from a takes over the conversion, with its own label and typed text.
+func unionPhones(a, b []models.ContactPhone, region string) []models.ContactPhone {
+	key := func(p models.ContactPhone) string { return phone.Key(p.Value, region) }
+	out := unionBy(a, b, key)
+	for _, p := range b {
+		models.SettlePhone(&p, region) // one read from a card is not settled yet
+		same := func(o models.ContactPhone) bool { return key(o) == key(p) }
+		if p.Region == "" || slices.ContainsFunc(out, func(o models.ContactPhone) bool { return o.Value == p.Value }) {
+			continue
+		}
+		if i := slices.IndexFunc(out, same); i >= 0 {
+			out[i].Typed = cmp.Or(out[i].Typed, out[i].Value)
+			out[i].Value, out[i].Region, out[i].Issue = p.Value, p.Region, ""
+		}
+	}
+	return out
 }
