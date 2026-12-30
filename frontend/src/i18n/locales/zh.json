@@ -460,7 +460,16 @@
     "save": "保存",
     "required": "标题和日期为必填项",
     "dateError": "日期格式无效。请检查您的日期格式设置。",
-    "saveError": "保存活动失败"
+    "saveError": "保存活动失败",
+    "newOrExisting": "新活动或已有活动",
+    "newActivity": "新活动",
+    "existingActivities": "已有活动",
+    "activities": "活动",
+    "existingHint": "该联系人将被添加到您选择的每个活动中。",
+    "alreadyInActivity": "已添加",
+    "addToExisting": "添加",
+    "addToExistingError": "无法将联系人添加到活动",
+    "loadExistingError": "无法加载活动"
   },
   "activities": {
     "title": "活动",

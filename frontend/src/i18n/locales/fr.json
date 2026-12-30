@@ -460,7 +460,16 @@
     "save": "Enregistrer",
     "required": "Le titre et la date sont requis",
     "dateError": "Format de date invalide. Vérifiez votre paramètre de format de date.",
-    "saveError": "Impossible d'enregistrer l'activité"
+    "saveError": "Impossible d'enregistrer l'activité",
+    "newOrExisting": "Activité nouvelle ou existante",
+    "newActivity": "Nouvelle activité",
+    "existingActivities": "Activités existantes",
+    "activities": "Activités",
+    "existingHint": "Le contact est ajouté à chaque activité choisie.",
+    "alreadyInActivity": "Déjà ajouté",
+    "addToExisting": "Ajouter",
+    "addToExistingError": "Impossible d'ajouter le contact aux activités",
+    "loadExistingError": "Impossible de charger les activités"
   },
   "activities": {
     "title": "Activités",

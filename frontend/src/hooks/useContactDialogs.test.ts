@@ -138,3 +138,18 @@ test('a failed image upload is reported but does not fail the save, so the dialo
   expect(onRefresh).toHaveBeenCalledTimes(1);
   expect(notes.createNote).toHaveBeenCalledTimes(1);
 });
+
+test('adding the contact to existing activities refreshes; a failure is left to the dialog', async () => {
+  quietLogs();
+  const { result, onRefresh, showError } = setup();
+  await act(() => result.current.handleAddToActivities([3, 4]));
+  expect(activities.addContactToActivities).toHaveBeenCalledWith('12', [3, 4]);
+  expect(onRefresh).toHaveBeenCalledTimes(1);
+
+  activities.addContactToActivities.mockRejectedValue(new Error('boom'));
+  await act(async () => {
+    await expect(result.current.handleAddToActivities([3])).rejects.toThrow('boom');
+  });
+  expect(showError).not.toHaveBeenCalled();
+  expect(onRefresh).toHaveBeenCalledTimes(1);
+});

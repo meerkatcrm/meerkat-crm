@@ -198,7 +198,8 @@ function ContactDetail() {
     setNoteDialogOpen,
     setActivityDialogOpen,
     handleSaveNote,
-    handleSaveActivity
+    handleSaveActivity,
+    handleAddToActivities
   } = useContactDialogs(id, refreshNotesAndActivities, { showError });
 
   const {
@@ -1018,6 +1019,7 @@ function ContactDetail() {
         open={activityDialogOpen}
         onClose={() => setActivityDialogOpen(false)}
         onSave={handleSaveActivity}
+        onAddToExisting={handleAddToActivities}
         preselectedContactId={contact?.ID}
       />
 

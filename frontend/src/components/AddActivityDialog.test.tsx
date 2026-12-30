@@ -1,12 +1,15 @@
-import { test, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import i18n from '../i18n/config';
 import { DateFormatProvider } from '../DateFormatProvider';
 import AddActivityDialog from './AddActivityDialog';
 import * as contactsApi from '../api/contacts';
+import * as activitiesApi from '../api/activities';
 
 vi.mock('../api/contacts');
+vi.mock('../api/activities');
+const getActivities = vi.mocked(activitiesApi.getActivities);
 const mocked = vi.mocked(contactsApi);
 const anna = { ID: 7, firstname: 'Anna', lastname: 'Schmidt' } as contactsApi.Contact;
 
@@ -120,4 +123,84 @@ test('the end date is not judged while either date is still being typed', () => 
 
   fireEvent.change(screen.getByRole('textbox', { name: /^Date/ }), { target: { value: '01.01.2020' } });
   expect(screen.queryByText(endDateError)).not.toBeInTheDocument();
+});
+
+describe('existing activities', () => {
+  const activity = (ID: number, title: string, contacts: { ID: number; firstname: string }[] = []) =>
+    ({ ID, title, date: '2026-07-10T00:00:00Z', end_date: null, location: 'Bern', contacts }) as activitiesApi.Activity;
+  const dinner = activity(1, 'Dinner', [{ ID: 8, firstname: 'Ben' }]);
+  const hike = activity(2, 'Hike');
+  const party = activity(3, 'Party', [{ ID: 7, firstname: 'Anna' }]);
+
+  function setup(onAddToExisting = vi.fn().mockResolvedValue(undefined)) {
+    mocked.getContact.mockResolvedValue(anna);
+    mocked.getContacts.mockResolvedValue({ contacts: [], total: 0, page: 1, limit: 100 });
+    getActivities.mockResolvedValue({ activities: [dinner, hike, party], total: 3, page: 1, limit: 50 });
+    const onClose = vi.fn();
+    render(
+      <I18nextProvider i18n={i18n}>
+        <DateFormatProvider>
+          <AddActivityDialog open onClose={onClose} onSave={vi.fn()} preselectedContactId={7} onAddToExisting={onAddToExisting} />
+        </DateFormatProvider>
+      </I18nextProvider>
+    );
+    return { onAddToExisting, onClose };
+  }
+  const openPicker = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Existing activities' }));
+    const picker = screen.getByRole('combobox', { name: 'Activities' });
+    // The picker takes the focus and opens by itself.
+    await screen.findByRole('option', { name: /Dinner/ });
+    return picker;
+  };
+
+  test('the contact is added to the chosen activities; one it is in already cannot be chosen', async () => {
+    const { onAddToExisting, onClose } = setup();
+    const picker = await openPicker();
+    expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
+    expect(screen.getByRole('option', { name: /Dinner/ })).toHaveTextContent('Bern · Ben');
+    expect(screen.getByRole('option', { name: /Party.*Already added/ })).toHaveAttribute('aria-disabled', 'true');
+
+    fireEvent.click(screen.getByRole('option', { name: /Dinner/ }));
+    // The list closes after a choice, or it would cover the button.
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    fireEvent.mouseDown(picker);
+    fireEvent.click(await screen.findByRole('option', { name: /Hike/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(onAddToExisting).toHaveBeenCalledWith([1, 2]);
+  });
+
+  test('a title typed before switching is searched for', async () => {
+    setup();
+    fireEvent.change(screen.getByRole('textbox', { name: /^Title/ }), { target: { value: 'Dinner' } });
+    const picker = await openPicker();
+    expect(picker).toHaveValue('Dinner');
+    expect(getActivities).toHaveBeenCalledWith(expect.objectContaining({ search: 'Dinner', includeContacts: true }));
+    // Back again, what was typed is still there.
+    fireEvent.click(screen.getByRole('button', { name: 'New activity' }));
+    expect(screen.getByRole('textbox', { name: /^Title/ })).toHaveValue('Dinner');
+  });
+
+  test('a failure keeps the dialog open with the choice', async () => {
+    const { onClose } = setup(vi.fn().mockRejectedValue(new Error('boom')));
+    await openPicker();
+    fireEvent.click(screen.getByRole('option', { name: /Dinner/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(await screen.findByText('Failed to add the contact to the activities')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /^Dinner/ })).toBeInTheDocument();
+  });
+
+  test('without a contact page there is no choice', () => {
+    mocked.getContacts.mockResolvedValue({ contacts: [], total: 0, page: 1, limit: 100 });
+    render(
+      <I18nextProvider i18n={i18n}>
+        <DateFormatProvider>
+          <AddActivityDialog open onClose={vi.fn()} onSave={vi.fn()} />
+        </DateFormatProvider>
+      </I18nextProvider>
+    );
+    expect(screen.queryByRole('button', { name: 'Existing activities' })).not.toBeInTheDocument();
+  });
 });

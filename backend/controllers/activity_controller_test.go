@@ -488,3 +488,55 @@ func TestUpdateActivity_ContactsLeftOutStay(t *testing.T) {
 	w = doJSON(t, router, http.MethodPut, path, gin.H{"title": "Dinner", "date": "2030-05-04T00:00:00Z", "contact_ids": []uint{theirs.ID}})
 	assert.Equal(t, http.StatusNotFound, w.Code, w.Body.String())
 }
+
+// Adding a contact to activities only adds links: the other contacts and the end date stay.
+func TestAddContactToActivities(t *testing.T) {
+	db := newTestDB(t)
+	user := newTestUser(t, db, "owner", false)
+	stranger := newTestUser(t, db, "stranger", false)
+	router := routerAs(db, user.ID, config.Config{})
+	mountContacts(router)
+	host, guest := newTestContact(t, db, user.ID, "Host"), newTestContact(t, db, user.ID, "Guest")
+	day := time.Date(2026, 5, 4, 0, 0, 0, 0, time.UTC)
+	end := day.AddDate(0, 0, 3)
+	trip := models.Activity{UserID: user.ID, Title: "Trip", Location: "Bern", Date: day, EndDate: &end}
+	dinner := models.Activity{UserID: user.ID, Title: "Dinner", Date: day.AddDate(0, 1, 0)}
+	theirs := models.Activity{UserID: stranger.ID, Title: "Theirs", Date: day}
+	for _, a := range []*models.Activity{&trip, &dinner, &theirs} {
+		require.NoError(t, db.Create(a).Error)
+	}
+	links := func(contactID uint) (n int64) {
+		require.NoError(t, db.Table("activity_contacts").Where("contact_id = ?", contactID).Count(&n).Error)
+		return n
+	}
+	add := func(contactID uint, ids ...uint) *httptest.ResponseRecorder {
+		return doJSON(t, router, http.MethodPost, fmt.Sprintf("/contacts/%d/activities", contactID), gin.H{"activity_ids": ids})
+	}
+
+	require.Equal(t, http.StatusOK, add(host.ID, trip.ID).Code)
+	// One id twice, and one the contact is in already, change nothing more.
+	for range 2 {
+		w := add(guest.ID, trip.ID, dinner.ID, dinner.ID)
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		got := decodeJSON[ActivityList](t, w).Activities
+		require.Len(t, got, 2)
+		assert.Equal(t, "Dinner", got[0].Title, "the latest first")
+		assert.Len(t, got[1].Contacts, 2, "the host still took part")
+		assert.Equal(t, "Bern", got[1].Location)
+		require.NotNil(t, got[1].EndDate)
+		assert.True(t, end.Equal(*got[1].EndDate))
+	}
+	assert.EqualValues(t, 2, links(guest.ID))
+
+	// All or nothing: an activity of someone else, or a deleted one, adds no link at all.
+	other := newTestContact(t, db, user.ID, "Other")
+	assert.Equal(t, http.StatusNotFound, add(other.ID, trip.ID, theirs.ID).Code)
+	require.NoError(t, db.Delete(&dinner).Error)
+	assert.Equal(t, http.StatusNotFound, add(other.ID, trip.ID, dinner.ID).Code)
+	assert.EqualValues(t, 0, links(other.ID))
+
+	foreign := newTestContact(t, db, stranger.ID, "Foreign")
+	assert.Equal(t, http.StatusNotFound, add(foreign.ID, trip.ID).Code)
+	assert.Equal(t, http.StatusBadRequest, add(other.ID).Code)
+	assert.Equal(t, http.StatusBadRequest, add(other.ID, []uint{}...).Code)
+}

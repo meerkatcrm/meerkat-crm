@@ -25,6 +25,8 @@ Use Activities to document events or interactions with one or more contacts (eg.
 
 Activities appear on each linked contact's detail page in the **Timeline** tab, most recent activities show first.
 
+If an activity already exists, for example because you added someone else at the same dinner first, choose **Existing activities** in the **Add Activity** dialog of the contact. You can search for activities and add the contact to several at once.
+
 The global **Activities** page lists every activity across all contacts and offers searching and a date range filter; an activity over several days is found by any of its days.
 
 The **search box in the header** looks through contacts (every text of a contact: names, e-mail addresses, phone numbers, organization and job, addresses, websites, messenger handles, circles, the text fields, the note and your custom fields), the notes of all contacts and the journal, activities (title, description, location) and gifts (title, notes) at once. It suggests the best matches while you type, with the matching text marked and, for a contact, the field it was found in; Enter opens a page with all results, group by group. A contact opens its page, a note the contact it belongs to, a journal note or an activity its list, filtered by what you typed, and a gift the first of its contacts. Contacts in the trash, their notes and the gifts that are for no one else are not found.

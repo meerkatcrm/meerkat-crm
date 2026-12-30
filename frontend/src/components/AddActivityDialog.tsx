@@ -9,11 +9,15 @@ import {
   Autocomplete,
   Chip,
   CircularProgress,
+  ToggleButton,
+  ToggleButtonGroup,
 } from '@mui/material';
 import AppDialog from './AppDialog';
 import { ApiError } from '../api/client';
 import { useTranslation } from 'react-i18next';
 import { Contact, getContact } from '../api/contacts';
+import { Activity } from '../api/activities';
+import ExistingActivitiesPicker from './ExistingActivitiesPicker';
 import { useContactSearch } from '../hooks/useContactSearch';
 import { useDateFormat } from '../DateFormatProvider';
 import ActivityDateFields from './ActivityDateFields';
@@ -35,6 +39,8 @@ interface AddActivityDialogProps {
     contact_ids: number[];
   }, image?: File) => Promise<void>;
   preselectedContactId?: number;
+  /** Offers existing activities too: adds the preselected contact to the chosen ones. */
+  onAddToExisting?: (activityIds: number[]) => Promise<void>;
 }
 
 export default function AddActivityDialog({
@@ -42,9 +48,12 @@ export default function AddActivityDialog({
   onClose,
   onSave,
   preselectedContactId,
+  onAddToExisting,
 }: AddActivityDialogProps) {
   const { t } = useTranslation();
   const { formatDate, parseDateInput } = useDateFormat();
+  const [mode, setMode] = useState<'new' | 'existing'>('new');
+  const [existing, setExisting] = useState<Activity[]>([]);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState('');
@@ -95,6 +104,19 @@ export default function AddActivityDialog({
     };
   }, [open, preselectedContactId]);
 
+  const handleAddToExisting = async () => {
+    if (!onAddToExisting || existing.length === 0) return;
+    setSaving(true);
+    try {
+      await onAddToExisting(existing.map((a) => a.ID));
+      handleClose();
+    } catch (err) {
+      setError(err instanceof ApiError && err.details ? err.getDisplayMessage() : t('activityDialog.addToExistingError'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleSave = async () => {
     if (!title.trim() || !date) {
       setError(t('activityDialog.required'));
@@ -132,6 +154,8 @@ export default function AddActivityDialog({
   };
 
   const handleClose = () => {
+    setMode('new');
+    setExisting([]);
     setTitle('');
     setDescription('');
     setLocation('');
@@ -144,6 +168,9 @@ export default function AddActivityDialog({
     onClose();
   };
 
+  const canAddToExisting = !!preselectedContactId && !!onAddToExisting;
+  const showExisting = canAddToExisting && mode === 'existing';
+
   const getContactLabel = (contact: Contact) => contactDisplayName(contact, { nickname: true });
 
   return (
@@ -151,104 +178,146 @@ export default function AddActivityDialog({
       <DialogTitle>{t('activityDialog.title')}</DialogTitle>
       <DialogContent>
         <Box sx={{ pt: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <TextField
-            label={t('activityDialog.activityTitle')}
-            placeholder={t('activityDialog.titlePlaceholder')}
-            value={title}
-            onChange={(e) => {
-              setTitle(e.target.value);
-              setError('');
-            }}
-            error={!!error}
-            helperText={error}
-            fullWidth
-            required
-            autoFocus
-          />
-          
-          <TextField
-            label={t('activityDialog.description')}
-            placeholder={t('activityDialog.descriptionPlaceholder')}
-            multiline
-            rows={3}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            fullWidth
-          />
-          
-          <TextField
-            label={t('activityDialog.location')}
-            placeholder={t('activityDialog.locationPlaceholder')}
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-            fullWidth
-          />
-          
-          <ActivityDateFields
-            date={date}
-            endDate={endDate}
-            onChange={(next) => {
-              setDate(next.date);
-              setEndDate(next.endDate);
-            }}
-            required
-          />
-          
-          <Autocomplete
-            multiple
-            options={contacts}
-            getOptionLabel={getContactLabel}
-            value={selectedContacts}
-            onChange={(_, newValue) => setSelectedContacts(newValue)}
-            onInputChange={(_, value) => setSearchInput(value)}
-            inputValue={searchInput}
-            loading={loading}
-            filterOptions={(x) => x}
-            isOptionEqualToValue={(option, value) => option.ID === value.ID}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                label={t('activityDialog.contacts')}
-                placeholder={t('activityDialog.selectContacts')}
-                slotProps={{
-                  ...params.slotProps,
-                  input: {
-                    ...params.slotProps.input,
-                    endAdornment: (
-                      <>
-                        {loading ? <CircularProgress color="inherit" size={20} /> : null}
-                        {params.slotProps.input.endAdornment}
-                      </>
-                    ),
-                  }
-                }}
-              />
-            )}
-            renderValue={(value, getItemProps) =>
-              value.map((contact, index) => (
-                <Chip
-                  label={getContactLabel(contact)}
-                  {...getItemProps({ index })}
-                  key={contact.ID}
-                />
-              ))
-            }
-          />
-          <AddCircleButton
-            onAdd={(added) => setSelectedContacts((prev) => addContacts(prev, added))}
-            onLoadingChange={setLoadingCircle}
-          />
+          {canAddToExisting && (
+            <ToggleButtonGroup
+              value={mode}
+              exclusive
+              fullWidth
+              size="small"
+              color="primary"
+              disabled={saving}
+              aria-label={t('activityDialog.newOrExisting')}
+              onChange={(_, next: 'new' | 'existing' | null) => {
+                if (!next) return;
+                setMode(next);
+                setError('');
+              }}
+            >
+              <ToggleButton value="new">{t('activityDialog.newActivity')}</ToggleButton>
+              <ToggleButton value="existing">{t('activityDialog.existingActivities')}</ToggleButton>
+            </ToggleButtonGroup>
+          )}
 
-          <ImageAttachmentField type="activities" value={image} onChange={setImage} date={date} endDate={endDate} />
+          {showExisting ? (
+            <ExistingActivitiesPicker
+              contactId={preselectedContactId}
+              value={existing}
+              onChange={(next) => {
+                setExisting(next);
+                setError('');
+              }}
+              // Whoever typed a title before noticing that the activity exists finds it at once.
+              initialSearch={title}
+              error={error}
+            />
+          ) : (
+            <>
+              <TextField
+                label={t('activityDialog.activityTitle')}
+                placeholder={t('activityDialog.titlePlaceholder')}
+                value={title}
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  setError('');
+                }}
+                error={!!error}
+                helperText={error}
+                fullWidth
+                required
+                autoFocus
+              />
+
+              <TextField
+                label={t('activityDialog.description')}
+                placeholder={t('activityDialog.descriptionPlaceholder')}
+                multiline
+                rows={3}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                fullWidth
+              />
+
+              <TextField
+                label={t('activityDialog.location')}
+                placeholder={t('activityDialog.locationPlaceholder')}
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                fullWidth
+              />
+
+              <ActivityDateFields
+                date={date}
+                endDate={endDate}
+                onChange={(next) => {
+                  setDate(next.date);
+                  setEndDate(next.endDate);
+                }}
+                required
+              />
+
+              <Autocomplete
+                multiple
+                options={contacts}
+                getOptionLabel={getContactLabel}
+                value={selectedContacts}
+                onChange={(_, newValue) => setSelectedContacts(newValue)}
+                onInputChange={(_, value) => setSearchInput(value)}
+                inputValue={searchInput}
+                loading={loading}
+                filterOptions={(x) => x}
+                isOptionEqualToValue={(option, value) => option.ID === value.ID}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label={t('activityDialog.contacts')}
+                    placeholder={t('activityDialog.selectContacts')}
+                    slotProps={{
+                      ...params.slotProps,
+                      input: {
+                        ...params.slotProps.input,
+                        endAdornment: (
+                          <>
+                            {loading ? <CircularProgress color="inherit" size={20} /> : null}
+                            {params.slotProps.input.endAdornment}
+                          </>
+                        ),
+                      }
+                    }}
+                  />
+                )}
+                renderValue={(value, getItemProps) =>
+                  value.map((contact, index) => (
+                    <Chip
+                      label={getContactLabel(contact)}
+                      {...getItemProps({ index })}
+                      key={contact.ID}
+                    />
+                  ))
+                }
+              />
+              <AddCircleButton
+                onAdd={(added) => setSelectedContacts((prev) => addContacts(prev, added))}
+                onLoadingChange={setLoadingCircle}
+              />
+
+              <ImageAttachmentField type="activities" value={image} onChange={setImage} date={date} endDate={endDate} />
+            </>
+          )}
         </Box>
       </DialogContent>
       <DialogActions>
         <Button onClick={handleClose} disabled={saving}>
           {t('activityDialog.cancel')}
         </Button>
-        <Button onClick={handleSave} variant="contained" disabled={saving || loadingPreselected || loadingCircle}>
-          {t('activityDialog.save')}
-        </Button>
+        {showExisting ? (
+          <Button onClick={handleAddToExisting} variant="contained" disabled={saving || existing.length === 0}>
+            {t('activityDialog.addToExisting')}
+          </Button>
+        ) : (
+          <Button onClick={handleSave} variant="contained" disabled={saving || loadingPreselected || loadingCircle}>
+            {t('activityDialog.save')}
+          </Button>
+        )}
       </DialogActions>
     </AppDialog>
   );

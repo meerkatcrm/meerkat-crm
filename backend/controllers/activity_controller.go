@@ -27,6 +27,12 @@ func RegisterActivityOperations(a huma.API) {
 		Summary: "List the activities a contact took part in", Tags: tags,
 	}, listContactActivities)
 	api.Register(a, huma.Operation{
+		OperationID: "add-contact-to-activities", Method: http.MethodPost, Path: "/contacts/{id}/activities",
+		Summary: "Add a contact to existing activities", Tags: tags,
+		Description: "The contact joins those who already took part; of the activities themselves only UpdatedAt changes. " +
+			"An activity the contact is already in stays as it is. All of them are changed or, on an error, none.",
+	}, addContactToActivities)
+	api.Register(a, huma.Operation{
 		OperationID: "create-activity", Method: http.MethodPost, Path: "/activities",
 		Summary: "Add an activity", Tags: tags,
 	}, createActivity)
@@ -380,6 +386,71 @@ func listContactActivities(ctx context.Context, in *idInput) (*out[ActivityList]
 		Where("activity_contacts.contact_id = ?", contact.ID).
 		Find(&activities).Error; err != nil {
 		return nil, apperrors.ErrDatabase("Failed to retrieve activities for contact").WithError(err)
+	}
+	return respond(ActivityList{Activities: mapSlice(activities, toActivity)}), nil
+}
+
+type contactActivitiesInput struct {
+	ID   uint `path:"id" minimum:"1"`
+	Body struct {
+		api.AcceptUnknownFields
+		ActivityIDs []uint `json:"activity_ids" nullable:"false" minItems:"1" maxItems:"100" doc:"The activities the contact took part in too"`
+	}
+}
+
+// addContactToActivities only adds links. Sending each activity back with a longer
+// contact list would undo whatever was changed in it since the caller loaded it.
+func addContactToActivities(ctx context.Context, in *contactActivitiesInput) (*out[ActivityList], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids := slices.Compact(slices.Sorted(slices.Values(in.Body.ActivityIDs)))
+
+	var activities []models.Activity
+	var joined []uint
+	if err := r.db.Transaction(func(tx *gorm.DB) error {
+		contact, appErr := loadOwned[models.Contact](tx, r.userID, in.ID, "Contact")
+		if appErr != nil {
+			return appErr
+		}
+		var found int64
+		if err := tx.Model(&models.Activity{}).Where("user_id = ? AND id IN ?", r.userID, ids).Count(&found).Error; err != nil {
+			return err
+		}
+		if found != int64(len(ids)) {
+			return apperrors.ErrNotFound("One or more activities")
+		}
+		for _, id := range ids {
+			result := tx.Exec("INSERT INTO activity_contacts (activity_id, contact_id) VALUES (?, ?) ON CONFLICT DO NOTHING", id, contact.ID)
+			if result.Error != nil {
+				return result.Error
+			}
+			if result.RowsAffected > 0 {
+				joined = append(joined, id)
+			}
+		}
+		if len(joined) > 0 {
+			if err := tx.Model(&models.Activity{}).Where("user_id = ? AND id IN ?", r.userID, joined).
+				Update("updated_at", r.clock().Now()).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Preload("Contacts", "contacts.user_id = ?", r.userID).
+			Where("user_id = ? AND id IN ?", r.userID, ids).Order("date DESC, id DESC").Find(&activities).Error
+	}); err != nil {
+		var appErr *apperrors.AppError
+		if errors.As(err, &appErr) {
+			return nil, appErr
+		}
+		logger.FromContext(r.c).Error().Err(err).Msg("Error adding contact to activities")
+		return nil, apperrors.ErrDatabase("Failed to add the contact to the activities").WithError(err)
+	}
+
+	for _, activity := range activities {
+		if slices.Contains(joined, activity.ID) {
+			go services.TriggerWebhooks(r.db, r.cfg(), r.userID, "activity.updated", activity, r.clock())
+		}
 	}
 	return respond(ActivityList{Activities: mapSlice(activities, toActivity)}), nil
 }

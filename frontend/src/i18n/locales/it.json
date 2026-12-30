@@ -460,7 +460,16 @@
     "save": "Salva",
     "required": "Titolo e data sono obbligatori",
     "dateError": "Formato data non valido. Controlla le impostazioni del formato data.",
-    "saveError": "Impossibile salvare l'attività"
+    "saveError": "Impossibile salvare l'attività",
+    "newOrExisting": "Attività nuova o esistente",
+    "newActivity": "Nuova attività",
+    "existingActivities": "Attività esistenti",
+    "activities": "Attività",
+    "existingHint": "Il contatto viene aggiunto a ogni attività scelta.",
+    "alreadyInActivity": "Già aggiunto",
+    "addToExisting": "Aggiungi",
+    "addToExistingError": "Impossibile aggiungere il contatto alle attività",
+    "loadExistingError": "Impossibile caricare le attività"
   },
   "activities": {
     "title": "Attività",

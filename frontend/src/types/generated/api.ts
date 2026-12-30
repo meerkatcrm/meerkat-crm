@@ -764,7 +764,11 @@ export interface paths {
         /** List the activities a contact took part in */
         get: operations["list-contact-activities"];
         put?: never;
-        post?: never;
+        /**
+         * Add a contact to existing activities
+         * @description The contact joins those who already took part; of the activities themselves only UpdatedAt changes. An activity the contact is already in stays as it is. All of them are changed or, on an error, none.
+         */
+        post: operations["add-contact-to-activities"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2485,6 +2489,12 @@ export interface components {
             suffix: string;
             urls: components["schemas"]["ContactURL"][];
             work_information: string;
+        };
+        ContactActivitiesInputBody: {
+            /** @description The activities the contact took part in too */
+            activity_ids: number[];
+        } & {
+            [key: string]: unknown;
         };
         ContactAddress: {
             city?: string;
@@ -5629,6 +5639,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityList"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "add-contact-to-activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactActivitiesInputBody"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
