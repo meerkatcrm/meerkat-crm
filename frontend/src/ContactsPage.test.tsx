@@ -11,6 +11,7 @@ vi.mock('./hooks/useContacts', () => ({
   useContacts: vi.fn(() => ({ contacts: [], total: 0, loading: false, error: null, refetch: vi.fn() })),
 }));
 vi.mock('./api/contacts', () => ({ getCircles: vi.fn(async () => []), getContacts: vi.fn() }));
+vi.mock('./api/circles', () => ({ getCircleDetails: vi.fn(async () => []) }));
 vi.mock('./api/admin', () => ({ getCurrentUser: vi.fn(async () => ({})) }));
 vi.mock('./components/AddContactDialog', () => ({ default: () => null }));
 vi.mock('./components/ImportContactsDialog', () => ({ default: () => null }));

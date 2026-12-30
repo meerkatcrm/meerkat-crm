@@ -288,6 +288,10 @@ func deleteUser(ctx context.Context, in *idInput) (*out[MessageBody], error) {
 			return err
 		}
 
+		if err := tx.Where("user_id = ?", userID).Delete(&models.Circle{}).Error; err != nil {
+			return err
+		}
+
 		// Delete what the CardDAV server keeps for the user's clients
 		if err := tx.Where("user_id = ?", userID).Delete(&models.CardDAVGroup{}).Error; err != nil {
 			return err

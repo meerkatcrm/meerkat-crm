@@ -403,6 +403,22 @@ func TestValidateDeceasedDate_AcceptsTodaysDate(t *testing.T) {
 	assert.NoError(t, err, "today's UTC date (%s) should be accepted", todayUTC)
 }
 
+func TestValidateDeceasedDate_AcceptsTodayAheadOfUTC(t *testing.T) {
+	// East of UTC, the local calendar date can already be the next day.
+	// UTC+14 is the furthest ahead, so that date must be accepted (#455).
+	todayAhead := time.Now().UTC().Add(14 * time.Hour).Format("2006-01-02")
+	s := deceasedTestStruct{DeceasedDate: todayAhead}
+	err := validate.Struct(s)
+	assert.NoError(t, err, "today's date in UTC+14 (%s) should be accepted", todayAhead)
+}
+
+func TestValidateDeceasedDate_RejectsDayAfterFurthestTimezone(t *testing.T) {
+	afterAhead := time.Now().UTC().Add(14*time.Hour).AddDate(0, 0, 1).Format("2006-01-02")
+	s := deceasedTestStruct{DeceasedDate: afterAhead}
+	err := validate.Struct(s)
+	assert.Error(t, err, "the day after today in UTC+14 (%s) should be refused", afterAhead)
+}
+
 // TestValidateStruct_PartialDate tests partial date validation through ValidateStruct
 func TestValidateStruct_PartialDate(t *testing.T) {
 	type TestStruct struct {

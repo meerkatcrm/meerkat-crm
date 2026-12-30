@@ -1,5 +1,7 @@
 name: Build and Push Docker Images
 
+# Upstream only, so that pushing upstream's tags to a fork does not publish images or
+# releases there. A fork that wants its own changes the repository name in the jobs' `if`.
 on:
   push:
     tags: ['v*']
@@ -31,6 +33,7 @@ jobs:
           fi
 
   create-release:
+    if: github.repository == 'meerkatcrm/meerkat-crm'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -72,6 +75,7 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-') }}
 
   build-and-push:
+    if: github.repository == 'meerkatcrm/meerkat-crm'
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -13,7 +13,7 @@ import (
 	_ "image/jpeg"
 	_ "image/png"
 
-	"github.com/gen2brain/heic"
+	"github.com/gen2brain/h265/heic"
 	_ "golang.org/x/image/webp"
 )
 
@@ -34,10 +34,10 @@ var (
 // accept more than its header reader does (a HEIC image sequence, of which every
 // frame is then decoded), so an unknown size is not a small one.
 //
-// A HEIF file is read by its own header reader when the registry does not know
-// its brand: the decoder registers "heic" and its variants but not "mif1", which
-// some cameras and converters write for an ordinary still, and which the decoder
-// itself reads on the builds that ship (it does not with a system libheif).
+// HEIC is read through the registry too: importing the decoder registers its
+// brands, the generic "mif1" and "msf1" included. A HEIF file under a brand the
+// registry does not know goes to the decoder's own header reader, so the check
+// refuses no file that DecodeHEIC would decode.
 func CheckImageDimensions(r io.Reader) error {
 	data, err := io.ReadAll(r)
 	if err != nil {
@@ -55,6 +55,20 @@ func CheckImageDimensions(r io.Reader) error {
 	}
 	return nil
 }
+
+// DecodeHEIC decodes a HEIC image the way it is meant to be seen: the decoder
+// leaves the rotation, mirroring and crop the file asks for to the caller unless
+// told to apply them, and a photo from a phone held upright is stored sideways.
+// Call CheckImageDimensions first. The frame limit is a second bound, on what the
+// bitstream itself codes: twice MaxImagePixels, since a coded frame is padded and
+// can be cropped to the size the header declares.
+func DecodeHEIC(r io.Reader) (image.Image, error) {
+	return heic.Decode(r, heic.Options{AutoRotate: true, FrameSizeLimit: heicFrameLimit})
+}
+
+// heicFrameLimit is the coded frame size DecodeHEIC accepts, in pixels. A variable
+// so that a test can lower it to the size of its samples.
+var heicFrameLimit = 2 * MaxImagePixels
 
 // imageDecodes holds a slot for each image being decoded. An image within
 // MaxImagePixels can still take several hundred megabytes while it is decoded and

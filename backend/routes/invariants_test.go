@@ -136,6 +136,7 @@ func (e *isolationEnv) seed(t *testing.T) {
 	create(&activity)
 	gift := models.Gift{UserID: b, Title: "BSecretGift", Description: "BSecretGiftText", Status: models.GiftIdea, Contacts: []models.Contact{contact}}
 	create(&gift)
+	create(&models.Circle{UserID: b, Name: "BSecretEmptyCircle", Color: "#123456", Description: "BSecretCircleText"})
 	create(&models.CardDAVGroup{UserID: b, Name: "b-list", Card: "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:BSecretList\r\nX-ADDRESSBOOKSERVER-KIND:group\r\nEND:VCARD\r\n", ETag: "g-b"})
 	create(&models.CardDAVSyncState{UserID: b, Token: "b-token", State: `{"b-list":"g-b"}`, UsedAt: now})
 	note := models.Note{UserID: b, Content: "BSecretNote", Date: now, ContactID: &contact.ID}

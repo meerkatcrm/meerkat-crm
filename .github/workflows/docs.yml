@@ -16,7 +16,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Upstream only: a fork has no Pages site, so this would fail there. The deploy
+  # job needs this one and is skipped with it.
   build:
+    if: github.repository == 'meerkatcrm/meerkat-crm'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

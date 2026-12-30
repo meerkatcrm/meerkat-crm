@@ -48,6 +48,9 @@ node_modules/
 .classpath
 .settings/
 
+# Tools
+.jip.local.toml
+
 # OS specific
 .DS_Store
 .DS_Store/

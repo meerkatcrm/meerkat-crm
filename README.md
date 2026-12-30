@@ -27,7 +27,7 @@ You can find the detailed documentation here: [docs.meerkat-crm.com](https://doc
 ## Features
 - Contact management
     - add and search contacts
-    - group contacts by circles (e.g. friends, family, work)
+    - group contacts by circles (e.g. friends, family, work), each with a colour and a description
     - store relationships of contacts (e.g. spouses, children)
     - employment history with current and past jobs
     - CardDAV server for two-way synchronization with your phone's contact list and CardDAV client to use with your own external server

@@ -4,16 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-> **Developers**: keep entries short, see
-> [CLAUDE_INSTRUCTIONS.md § Changelog](.github/CLAUDE_INSTRUCTIONS.md#changelog).
-
-Releases before 1.7.0 are described on the
-[releases page](https://github.com/meerkatcrm/meerkat-crm/releases).
-
 ## [Unreleased]
 
 ### Added
 
+- **Circles page** ([#186](https://github.com/meerkatcrm/meerkat-crm/issues/186)): see all your
+  circles and their contacts in one place, give a circle a colour and a description, rename or
+  delete it, and create one before it has any contacts.
 - **Social profiles** ([#443](https://github.com/meerkatcrm/meerkat-crm/issues/443)): LinkedIn,
   GitHub and other profiles are a contact field of their own. You can edit, search and export them,
   and they sync with your phone and CardDAV server.
@@ -272,9 +269,204 @@ Releases before 1.7.0 are described on the
 - **Profile photos in vCard imports**: they were discarded when you imported several contacts at
   once.
 
+## [1.6.2] - 2026-07-25
+
+### Fixed
+
+- **All-in-one image on ARM**: the image now runs on ARM servers such as a Raspberry Pi.
+
+## [1.6.1] - 2026-07-14
+
+### Fixed
+
+- **Docker health check** ([#175](https://github.com/meerkatcrm/meerkat-crm/issues/175)): the container
+  was reported as unhealthy on some systems.
+
+## [1.6.0] - 2026-07-12
+
+### Added
+
+- **Calendar sync**: events from your iCal calendars, also password-protected ones, become
+  activities. You choose how often each calendar is read.
+- **French translation**.
+- **ISO date format**: enter and show dates as YYYY-MM-DD.
+
+### Changed
+
+- **One Docker image**: Meerkat now ships as a single all-in-one image, which the default
+  `docker-compose.yml` uses. The separate backend and frontend images are still published.
+
+### Fixed
+
+- **Line breaks in text fields**: multi-line text on a contact is shown with its line breaks.
+
+## [1.5.0] - 2026-06-23
+
+### Added
+
+- **More contact fields**: new optional fields that you can turn on or off, and fields that take
+  several values, such as addresses. The import reads them too.
+- **Email through your own SMTP server**: reminder, birthday and password reset emails no longer
+  need Resend.
+- **Spanish translation**.
+- **Custom address types**: label an address with a type of your own.
+- **Today's birthdays stand out** on the dashboard.
+
+### Changed
+
+- **Integrations page**: a new layout that matches the rest of the app.
+
+## [1.4.1] - 2026-05-23
+
+### Fixed
+
+- **Reminder times**: set `REMINDER_TIMEZONE` so that reminders go out at the configured time in
+  your time zone.
+
+## [1.4.0] - 2026-05-19
+
+### Added
+
+- **Webhooks**: notify other software when something changes in Meerkat.
+
+## [1.3.6] - 2026-05-04
+
+### Fixed
+
+- **Phone sync with large address books**: syncing many contacts ran into the request limit.
+
+## [1.3.5] - 2026-04-27
+
+### Added
+
+- **Network graph**: center it on a contact and filter it by circle.
+
+### Changed
+
+- **Italian translation**: updated.
+
+## [1.3.4] - 2026-04-17
+
+### Added
+
+- **Type to find a circle**: the circle dropdown on a contact filters as you type.
+
+### Changed
+
+- **API tokens for all users** ([#108](https://github.com/meerkatcrm/meerkat-crm/issues/108)): they are
+  no longer limited to administrators.
+
+### Fixed
+
+- **Open a contact in a new tab** ([#110](https://github.com/meerkatcrm/meerkat-crm/issues/110)):
+  Cmd-click or Ctrl-click in the contact list now works.
+
+## [1.3.3] - 2026-04-13
+
+### Added
+
+- **Close registration**: `DISABLE_REGISTRATION=true` stops new users from signing up.
+
+### Fixed
+
+- **Wrong dates west of UTC**: dates could be shown wrongly in time zones behind UTC.
+
+## [1.3.2] - 2026-04-11
+
+No user-facing changes: dependency updates and clearer documentation for SSO.
+
+## [1.3.1] - 2026-04-10
+
+### Added
+
+- **SSO with self-hosted providers**: `OIDC_TRUST_EMAIL=true` accepts email addresses that the
+  provider has not marked as verified.
+
+## [1.3.0] - 2026-04-10
+
+### Added
+
+- **Single sign-on**: sign in through an OIDC provider, as a new user or linked to an existing
+  account.
+- **Pets as relationships**: cat, dog and pet are new relationship types.
+
+## [1.2.3] - 2026-04-06
+
+### Fixed
+
+- **ARM64 Docker images**: repairs the images introduced in 1.2.2.
+
+## [1.2.2] - 2026-04-06
+
+### Added
+
+- **Docker images for ARM64**, for a Raspberry Pi and similar servers.
+
+## [1.2.1] - 2026-04-05
+
+### Added
+
+- **Italian translation**.
+
+### Fixed
+
+- **Dialogs keep your input**: a click outside a dialog no longer closes it.
+
+## [1.2.0] - 2026-04-03
+
+### Added
+
+- **API tokens**: administrators can create tokens to script against Meerkat or connect other
+  applications.
+- **Run the container as your own user**: `PUID` and `PGID` set its user and group.
+
+### Changed
+
+- **Shorter usernames**: one character is enough.
+
+## [1.1.0] - 2026-03-31
+
+### Added
+
+- **Birthday separators** ([#67](https://github.com/meerkatcrm/meerkat-crm/issues/67)): they are typed
+  for you as you enter a date.
+- **Health check from outside**: `/health` is reachable through the web address, for monitors such
+  as Uptime Kuma.
+
+### Fixed
+
+- **Password length**: passwords longer than 72 characters are refused.
+
+## [1.0.0] - 2026-03-26
+
+First stable release: contacts with circles and relationships, notes and activities on a timeline,
+reminders by email, upcoming birthdays and sync with your phone through CardDAV, in English and
+German.
+
+Versions before 1.0.0 were development versions without release notes.
+
 [Unreleased]: https://github.com/meerkatcrm/meerkat-crm/compare/v2.0.1...main
 [2.0.1]: https://github.com/meerkatcrm/meerkat-crm/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/meerkatcrm/meerkat-crm/compare/v1.8.0...v2.0.0
 [1.8.0]: https://github.com/meerkatcrm/meerkat-crm/compare/v1.7.0...v1.8.0
 [1.7.1]: https://github.com/meerkatcrm/meerkat-crm/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/meerkatcrm/meerkat-crm/compare/v1.6.2...v1.7.0
+[1.6.2]: https://github.com/meerkatcrm/meerkat-crm/compare/v1.6.1...v1.6.2
+[1.6.1]: https://github.com/meerkatcrm/meerkat-crm/compare/v1.6.0...v1.6.1
+[1.6.0]: https://github.com/meerkatcrm/meerkat-crm/compare/v1.5.0...v1.6.0
+[1.5.0]: https://github.com/meerkatcrm/meerkat-crm/compare/v1.4.1...v1.5.0
+[1.4.1]: https://github.com/meerkatcrm/meerkat-crm/compare/v1.4.0...v1.4.1
+[1.4.0]: https://github.com/meerkatcrm/meerkat-crm/compare/v1.3.6...v1.4.0
+[1.3.6]: https://github.com/meerkatcrm/meerkat-crm/compare/v1.3.5...v1.3.6
+[1.3.5]: https://github.com/meerkatcrm/meerkat-crm/compare/v1.3.4...v1.3.5
+[1.3.4]: https://github.com/meerkatcrm/meerkat-crm/compare/v1.3.3...v1.3.4
+[1.3.3]: https://github.com/meerkatcrm/meerkat-crm/compare/v1.3.2...v1.3.3
+[1.3.2]: https://github.com/meerkatcrm/meerkat-crm/compare/v1.3.1...v1.3.2
+[1.3.1]: https://github.com/meerkatcrm/meerkat-crm/compare/v1.3.0...v1.3.1
+[1.3.0]: https://github.com/meerkatcrm/meerkat-crm/compare/v1.2.3...v1.3.0
+[1.2.3]: https://github.com/meerkatcrm/meerkat-crm/compare/v1.2.2...v1.2.3
+[1.2.2]: https://github.com/meerkatcrm/meerkat-crm/compare/v1.2.1...v1.2.2
+[1.2.1]: https://github.com/meerkatcrm/meerkat-crm/compare/v1.2.0...v1.2.1
+[1.2.0]: https://github.com/meerkatcrm/meerkat-crm/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/meerkatcrm/meerkat-crm/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/meerkatcrm/meerkat-crm/releases/tag/v1.0.0

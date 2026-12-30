@@ -29,6 +29,9 @@ concurrency:
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
+    # Upstream only: the upload fails in a fork that uses CodeQL's default setup or
+    # has code scanning off. Pull requests from forks still run here, upstream.
+    if: github.repository == 'meerkatcrm/meerkat-crm'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
