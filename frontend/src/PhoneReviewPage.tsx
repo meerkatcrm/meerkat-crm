@@ -39,7 +39,7 @@ const isStale = (err: unknown) => err instanceof ApiError && (err.status === 404
 export default function PhoneReviewPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { showError } = useSnackbar();
+  const { showError, showInfo } = useSnackbar();
   const [items, setItems] = useState<PhoneReview[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -78,15 +78,22 @@ export default function PhoneReviewPage() {
 
   // Leaves out what would remove an entry labelled unlike its card's field: that needs a look.
   const acceptAll = async () => {
+    let skipped = 0;
     for (const item of items ?? []) {
-      if (item.duplicate_labels.some((l) => l !== labelOf(item))) continue;
+      if (item.duplicate_labels.some((l) => l !== labelOf(item))) {
+        skipped++;
+        continue;
+      }
       try {
         await acceptPhoneReview(acceptance(item, labelOf(item), false));
       } catch (err) {
         // An earlier accept can settle or change a later item.
         if (!isStale(err)) throw err;
+        // 404: already settled, so nothing is left to look at.
+        if ((err as ApiError).status === 409) skipped++;
       }
     }
+    if (skipped) showInfo(t('phoneReview.acceptAllSkipped', { count: skipped }));
   };
 
   // Identical entries are told apart by their order.

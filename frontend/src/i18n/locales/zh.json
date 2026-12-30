@@ -1456,6 +1456,8 @@
     "empty": "没有待检查项",
     "accept": "接受",
     "acceptAll": "全部接受",
+    "acceptAllSkipped_one": "有 {{count}} 个号码未被接受，请在下方检查。",
+    "acceptAllSkipped_other": "有 {{count}} 个号码未被接受，请在下方检查。",
     "keepBoth": "保留两者",
     "keepTyped": "保持原样",
     "label": "标签",

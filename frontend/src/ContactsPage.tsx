@@ -161,9 +161,12 @@ export default function ContactsPage() {
   }, []);
 
   // On its own, so that a failure here leaves the other filters alone
-  useEffect(() => {
+  const refreshPhoneCountries = useCallback(() => {
     getPhoneCountries().then(setPhoneCountries).catch(console.error);
   }, []);
+  useEffect(() => {
+    refreshPhoneCountries();
+  }, [refreshPhoneCountries]);
 
   // Reset to page 1 when search, filter, sort or the archived toggle changes (but not on initial mount)
   const prevFiltersRef = useRef({ searchQuery, selectedCircle, phoneCountry, activeSort, showArchived });
@@ -202,6 +205,7 @@ export default function ContactsPage() {
   };
 
   const handleImportComplete = async () => {
+    refreshPhoneCountries();
     await refetch();
     await refreshCircles();
   };

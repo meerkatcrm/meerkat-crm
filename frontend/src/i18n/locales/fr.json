@@ -1456,6 +1456,8 @@
     "empty": "Rien à vérifier",
     "accept": "Accepter",
     "acceptAll": "Tout accepter",
+    "acceptAllSkipped_one": "{{count}} numéro n’a pas été accepté. Vérifiez-le ci-dessous.",
+    "acceptAllSkipped_other": "{{count}} numéros n’ont pas été acceptés. Vérifiez-les ci-dessous.",
     "keepBoth": "Garder les deux",
     "keepTyped": "Garder tel quel",
     "label": "Libellé",

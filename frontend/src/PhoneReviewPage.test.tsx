@@ -142,6 +142,8 @@ test('Accept all skips differing duplicates, sends edits, goes past 409 and relo
     [8, 'mum', false],
     [9, 'work', false],
   ]);
+  // The differing duplicate and the refused one.
+  expect(await screen.findByText(/2 numbers were not accepted/)).toBeInTheDocument();
 });
 
 test('another failure stops Accept all, is shown, and the list is reloaded', async () => {

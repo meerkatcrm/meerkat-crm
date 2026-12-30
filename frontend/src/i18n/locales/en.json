@@ -1456,6 +1456,8 @@
     "empty": "Nothing to review",
     "accept": "Accept",
     "acceptAll": "Accept all",
+    "acceptAllSkipped_one": "{{count}} number was not accepted. Check it below.",
+    "acceptAllSkipped_other": "{{count}} numbers were not accepted. Check them below.",
     "keepBoth": "Keep both",
     "keepTyped": "Keep as typed",
     "label": "Label",

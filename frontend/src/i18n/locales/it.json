@@ -1456,6 +1456,8 @@
     "empty": "Niente da controllare",
     "accept": "Accetta",
     "acceptAll": "Accetta tutto",
+    "acceptAllSkipped_one": "{{count}} numero non è stato accettato. Controllalo qui sotto.",
+    "acceptAllSkipped_other": "{{count}} numeri non sono stati accettati. Controllali qui sotto.",
     "keepBoth": "Tieni entrambi",
     "keepTyped": "Lascia com'è",
     "label": "Etichetta",

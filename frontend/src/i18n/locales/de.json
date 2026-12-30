@@ -1456,6 +1456,8 @@
     "empty": "Nichts zu prüfen",
     "accept": "Übernehmen",
     "acceptAll": "Alle übernehmen",
+    "acceptAllSkipped_one": "{{count}} Nummer wurde nicht übernommen. Bitte unten prüfen.",
+    "acceptAllSkipped_other": "{{count}} Nummern wurden nicht übernommen. Bitte unten prüfen.",
     "keepBoth": "Beide behalten",
     "keepTyped": "So lassen",
     "label": "Bezeichnung",

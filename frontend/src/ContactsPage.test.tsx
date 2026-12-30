@@ -2,7 +2,7 @@ import { test, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, within, fireEvent, waitFor, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
 import { SnackbarProvider } from './context/SnackbarContext';
-import { getContacts } from './api/contacts';
+import { getContacts, getPhoneCountries } from './api/contacts';
 import './i18n/config';
 import ContactsPage from './ContactsPage';
 import { getPhoneReviews, type PhoneReview } from './api/phoneReviews';
@@ -15,7 +15,9 @@ vi.mock('./api/contacts', () => ({ getCircles: vi.fn(async () => []), getPhoneCo
 vi.mock('./api/phoneReviews', () => ({ getPhoneReviews: vi.fn(async () => []) }));
 vi.mock('./api/admin', () => ({ getCurrentUser: vi.fn(async () => ({})) }));
 vi.mock('./components/AddContactDialog', () => ({ default: () => null }));
-vi.mock('./components/ImportContactsDialog', () => ({ default: () => null }));
+vi.mock('./components/ImportContactsDialog', () => ({
+  default: ({ onImportComplete }: { onImportComplete: () => void }) => <button onClick={onImportComplete}>finish-import</button>,
+}));
 vi.mock('./components/BulkEditContactsDialog', () => ({
   default: ({ open, contactIds, onComplete }: { open: boolean; contactIds: number[]; onComplete: (n: number, kept: number) => void }) =>
     open ? (
@@ -46,6 +48,14 @@ afterEach(() => {
   localStorage.clear();
   vi.mocked(useContacts).mockReset();
   vi.mocked(getContacts).mockReset();
+});
+
+test('an import reads the phone countries again', async () => {
+  renderAt('/contacts');
+  await waitFor(() => expect(getPhoneCountries).toHaveBeenCalled());
+  vi.mocked(getPhoneCountries).mockClear();
+  fireEvent.click(screen.getByText('finish-import'));
+  await waitFor(() => expect(getPhoneCountries).toHaveBeenCalled());
 });
 
 test('without a search the remembered sort is used and Best match is not offered', () => {
