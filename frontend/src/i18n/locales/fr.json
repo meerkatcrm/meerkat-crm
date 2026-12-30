@@ -1444,5 +1444,21 @@
     },
     "birthday": "Date invalide. Vérifiez la date et votre paramètre de format de date.",
     "deceasedDate": "Date invalide. Doit être une date réelle et passée, égale ou postérieure à l'anniversaire."
+  },
+  "phoneReview": {
+    "button": "Vérifier les numéros",
+    "title": "Numéros à vérifier",
+    "notice_one": "{{count}} numéro à vérifier",
+    "notice_other": "{{count}} numéros à vérifier",
+    "open": "Vérifier",
+    "empty": "Rien à vérifier",
+    "accept": "Accepter",
+    "acceptAll": "Tout accepter",
+    "keepBoth": "Garder les deux",
+    "keepTyped": "Garder tel quel",
+    "label": "Libellé",
+    "noLabel": "sans libellé",
+    "duplicate": "Ce numéro est déjà enregistré comme : {{labels}}. « Accepter » fusionne ces entrées en une seule.",
+    "changed": "Le numéro a changé. La liste a été rechargée."
   }
 }

@@ -1444,5 +1444,21 @@
     },
     "birthday": "日期无效。请检查日期和您的日期格式设置。",
     "deceasedDate": "日期无效。必须是真实存在的过去日期，且不早于生日。"
+  },
+  "phoneReview": {
+    "button": "检查号码",
+    "title": "待检查的号码",
+    "notice_one": "有 {{count}} 个号码待检查",
+    "notice_other": "有 {{count}} 个号码待检查",
+    "open": "检查",
+    "empty": "没有待检查项",
+    "accept": "接受",
+    "acceptAll": "全部接受",
+    "keepBoth": "保留两者",
+    "keepTyped": "保持原样",
+    "label": "标签",
+    "noLabel": "无标签",
+    "duplicate": "该号码已保存为：{{labels}}。“接受”会将这些条目合并为一条。",
+    "changed": "号码已更改，列表已重新加载。"
   }
 }

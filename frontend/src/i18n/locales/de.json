@@ -1444,5 +1444,21 @@
     },
     "birthday": "Ungültiges Datum. Überprüfen Sie das Datum und Ihre Datumsformat-Einstellung.",
     "deceasedDate": "Ungültiges Datum. Muss ein echtes, vergangenes Datum am oder nach dem Geburtstag sein."
+  },
+  "phoneReview": {
+    "button": "Nummern prüfen",
+    "title": "Zu prüfende Nummern",
+    "notice_one": "{{count}} Nummer zu prüfen",
+    "notice_other": "{{count}} Nummern zu prüfen",
+    "open": "Prüfen",
+    "empty": "Nichts zu prüfen",
+    "accept": "Übernehmen",
+    "acceptAll": "Alle übernehmen",
+    "keepBoth": "Beide behalten",
+    "keepTyped": "So lassen",
+    "label": "Bezeichnung",
+    "noLabel": "ohne Bezeichnung",
+    "duplicate": "Diese Nummer ist bereits gespeichert als: {{labels}}. „Übernehmen“ führt diese Einträge zusammen.",
+    "changed": "Die Nummer wurde geändert. Die Liste wurde neu geladen."
   }
 }

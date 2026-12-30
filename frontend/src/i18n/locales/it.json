@@ -1444,5 +1444,21 @@
     },
     "birthday": "Data non valida. Controlla la data e le impostazioni del formato data.",
     "deceasedDate": "Data non valida. Deve essere una data reale e passata, uguale o successiva al compleanno."
+  },
+  "phoneReview": {
+    "button": "Controlla numeri",
+    "title": "Numeri da controllare",
+    "notice_one": "{{count}} numero da controllare",
+    "notice_other": "{{count}} numeri da controllare",
+    "open": "Controlla",
+    "empty": "Niente da controllare",
+    "accept": "Accetta",
+    "acceptAll": "Accetta tutto",
+    "keepBoth": "Tieni entrambi",
+    "keepTyped": "Lascia com'è",
+    "label": "Etichetta",
+    "noLabel": "senza etichetta",
+    "duplicate": "Questo numero è già salvato come: {{labels}}. «Accetta» unisce queste voci in una sola.",
+    "changed": "Il numero è cambiato. L'elenco è stato ricaricato."
   }
 }

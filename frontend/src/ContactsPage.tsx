@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useContacts } from './hooks/useContacts';
 import { getCircles, getContacts } from './api/contacts';
 import { getCurrentUser } from './api/admin';
+import { getPhoneReviews } from './api/phoneReviews';
 import { resolveEnabledFields, ContactFieldKey } from './contactFields';
 import AddContactDialog from './components/AddContactDialog';
 import ImportContactsDialog from './components/ImportContactsDialog';
@@ -12,6 +13,7 @@ import { ContactListNav, isNavigableSort } from './contactListNav';
 import { useSnackbar } from './context/SnackbarContext';
 import { getErrorMessage } from './utils/errorHandler';
 import {
+  Alert,
   Box,
   Card,
   Avatar,
@@ -42,6 +44,7 @@ import EditIcon from '@mui/icons-material/Edit';
 import PersonAddIcon from '@mui/icons-material/PersonAdd';
 import FileUploadIcon from '@mui/icons-material/FileUpload';
 import CallMergeIcon from '@mui/icons-material/CallMerge';
+import PhoneIcon from '@mui/icons-material/Phone';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import { ContactListSkeleton } from './components/LoadingSkeletons';
 import { contactDisplayName, contactInitial } from './utils/contactName';
@@ -270,9 +273,15 @@ export default function ContactsPage() {
 
   const toggleSelectMode = () => (selectMode ? exitSelectMode() : setSelectMode(true));
 
+  const [phoneReviewCount, setPhoneReviewCount] = useState(0);
+  useEffect(() => {
+    getPhoneReviews().then(items => setPhoneReviewCount(items.length)).catch(console.error);
+  }, []);
+
   // Buttons on a wide screen, one menu on a phone.
   const secondaryActions = [
     { icon: <CallMergeIcon />, label: t('contacts.duplicates.button'), onClick: () => navigate('/contacts/duplicates') },
+    { icon: <PhoneIcon />, label: t('phoneReview.button'), onClick: () => navigate('/contacts/phone-reviews') },
     { icon: <DeleteOutlineIcon />, label: t('trash.title'), onClick: () => navigate('/contacts/trash') },
     { icon: <FileUploadIcon />, label: t('contacts.import.button', 'Import'), onClick: () => setImportDialogOpen(true) },
   ];
@@ -401,6 +410,15 @@ export default function ContactsPage() {
           )}
         </Stack>
       </Stack>
+      {phoneReviewCount > 0 && (
+        <Alert
+          severity="info"
+          sx={{ mb: 2 }}
+          action={<Button color="inherit" size="small" component={Link} to="/contacts/phone-reviews">{t('phoneReview.open')}</Button>}
+        >
+          {t('phoneReview.notice', { count: phoneReviewCount })}
+        </Alert>
+      )}
       {(totalContacts > 0 || searchQuery || selectedCircle) && (
         <Box sx={{ mb: 2, p: 1.5, bgcolor: 'action.hover', borderRadius: 1, display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
           <Typography variant="body2" sx={{ flexGrow: 1 }}>

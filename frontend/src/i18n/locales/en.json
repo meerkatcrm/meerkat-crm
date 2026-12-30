@@ -1444,5 +1444,21 @@
     },
     "birthday": "Invalid date. Check the date and your date format setting.",
     "deceasedDate": "Invalid date. Must be a real, past date on or after the birthday."
+  },
+  "phoneReview": {
+    "button": "Review numbers",
+    "title": "Phone numbers to review",
+    "notice_one": "{{count}} phone number to review",
+    "notice_other": "{{count}} phone numbers to review",
+    "open": "Review",
+    "empty": "Nothing to review",
+    "accept": "Accept",
+    "acceptAll": "Accept all",
+    "keepBoth": "Keep both",
+    "keepTyped": "Keep as typed",
+    "label": "Label",
+    "noLabel": "no label",
+    "duplicate": "This number is already saved as: {{labels}}. Accept merges these entries into one.",
+    "changed": "The number has changed. The list was reloaded."
   }
 }

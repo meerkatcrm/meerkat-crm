@@ -5,12 +5,14 @@ import { SnackbarProvider } from './context/SnackbarContext';
 import { getContacts } from './api/contacts';
 import './i18n/config';
 import ContactsPage from './ContactsPage';
+import { getPhoneReviews, type PhoneReview } from './api/phoneReviews';
 import { useContacts } from './hooks/useContacts';
 
 vi.mock('./hooks/useContacts', () => ({
   useContacts: vi.fn(() => ({ contacts: [], total: 0, loading: false, error: null, refetch: vi.fn() })),
 }));
 vi.mock('./api/contacts', () => ({ getCircles: vi.fn(async () => []), getContacts: vi.fn() }));
+vi.mock('./api/phoneReviews', () => ({ getPhoneReviews: vi.fn(async () => []) }));
 vi.mock('./api/admin', () => ({ getCurrentUser: vi.fn(async () => ({})) }));
 vi.mock('./components/AddContactDialog', () => ({ default: () => null }));
 vi.mock('./components/ImportContactsDialog', () => ({ default: () => null }));
@@ -258,4 +260,20 @@ test('a valid page with contacts is left alone', () => {
   mockList([contact(11, 'Kim')], 12);
   renderAt('/contacts?page=2');
   expect(lastParams()).toMatchObject({ page: 2 });
+});
+
+test('numbers to review are announced with a link to them', async () => {
+  vi.mocked(getPhoneReviews).mockResolvedValueOnce([{} as PhoneReview, {} as PhoneReview]);
+  renderAt('/contacts');
+  expect(await screen.findByText('2 phone numbers to review')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Review' })).toHaveAttribute('href', '/contacts/phone-reviews');
+});
+
+test('nothing is announced when the list cannot be loaded', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.mocked(getPhoneReviews).mockRejectedValueOnce(new Error('500'));
+  renderAt('/contacts');
+  await waitFor(() => expect(log).toHaveBeenCalled());
+  expect(screen.queryByText(/phone numbers? to review/)).not.toBeInTheDocument();
+  log.mockRestore();
 });

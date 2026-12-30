@@ -45,6 +45,7 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 
 const ContactsPage = lazy(() => import('./ContactsPage'));
 const DuplicatesPage = lazy(() => import('./DuplicatesPage'));
+const PhoneReviewPage = lazy(() => import('./PhoneReviewPage'));
 const TrashPage = lazy(() => import('./TrashPage'));
 const BackupsPage = lazy(() => import('./BackupsPage'));
 const ContactDetailPage = lazy(() => import('./ContactDetailPage'));
@@ -436,6 +437,7 @@ function AppContent({ token, setToken }: { token: string | null; setToken: (toke
         <Routes>
           <Route path="/contacts" element={<LazyPage><ContactsPage /></LazyPage>} />
           <Route path="/contacts/duplicates" element={<LazyPage><DuplicatesPage /></LazyPage>} />
+          <Route path="/contacts/phone-reviews" element={<LazyPage><PhoneReviewPage /></LazyPage>} />
           <Route path="/contacts/trash" element={<LazyPage><TrashPage /></LazyPage>} />
           <Route path="/contacts/:id" element={<LazyPage><ContactDetailPage /></LazyPage>} />
           <Route path="/notes" element={<LazyPage><NotesPage /></LazyPage>} />
