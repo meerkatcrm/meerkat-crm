@@ -378,6 +378,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/circles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the circles with their colour, description and number of contacts
+         * @description A circle exists when a contact is in it, or when it was created here. GET /contacts/circles lists the names only.
+         */
+        get: operations["list-circle-details"];
+        /**
+         * Set a circle's colour and description, and rename it
+         * @description The colour and the description are replaced. With new_name the circle is renamed on every contact and in the circle filters of the CardDAV server and the birthdays.
+         */
+        put: operations["update-circle"];
+        /** Create a circle that no contact is in yet */
+        post: operations["create-circle"];
+        /**
+         * Delete a circle and take every contact out of it
+         * @description The contacts themselves are kept.
+         */
+        delete: operations["delete-circle"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/contacts": {
         parameters: {
             query?: never;
@@ -440,7 +469,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the names of all circles contacts are in */
+        /** List the names of all circles, those without contacts included */
         get: operations["list-circles"];
         put?: never;
         post?: never;
@@ -2337,6 +2366,25 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        Circle: {
+            /** @description A hex colour such as #1976d2; empty when the circle has none */
+            color: string;
+            /**
+             * Format: int64
+             * @description The contacts in the circle; archived ones and those in the trash are not counted
+             */
+            contact_count: number;
+            description: string;
+            name: string;
+        };
+        CircleBody: {
+            /** @description A hex colour such as #1976d2 */
+            color?: string;
+            description?: string;
+            name: string;
+        } & {
+            [key: string]: unknown;
+        };
         CircleFilter: {
             circles: string[];
             /** @enum {string} */
@@ -2350,6 +2398,20 @@ export interface components {
              * @enum {string}
              */
             mode: "all" | "include" | "exclude";
+        } & {
+            [key: string]: unknown;
+        };
+        CircleList: {
+            circles: components["schemas"]["Circle"][];
+        };
+        CircleUpdateBody: {
+            /** @description A hex colour such as #1976d2; left out, the circle has none */
+            color?: string;
+            description?: string;
+            /** @description The circle to change. Compared without regard to case */
+            name: string;
+            /** @description Renames the circle; left out, it keeps its name */
+            new_name?: string;
         } & {
             [key: string]: unknown;
         };
@@ -4680,6 +4742,133 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CardDAVAddressBooks"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-circle-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CircleList"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-circle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CircleUpdateBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Circle"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "create-circle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CircleBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Circle"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "delete-circle": {
+        parameters: {
+            query: {
+                /** @description The circle to delete. Compared without regard to case */
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBody"];
                 };
             };
             /** @description Error */

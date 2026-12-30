@@ -37,7 +37,7 @@ func RegisterContactOperations(a huma.API) {
 	}, createContact)
 	api.Register(a, huma.Operation{
 		OperationID: "list-circles", Method: http.MethodGet, Path: "/contacts/circles",
-		Summary: "List the names of all circles contacts are in", Tags: tags,
+		Summary: "List the names of all circles, those without contacts included", Tags: tags,
 	}, listCircles)
 	api.Register(a, huma.Operation{
 		OperationID: "list-random-contacts", Method: http.MethodGet, Path: "/contacts/random",
@@ -760,12 +760,13 @@ func listCircles(ctx context.Context, _ *struct{}) (*out[CircleNames], error) {
 	if err != nil {
 		return nil, err
 	}
-	circles := CircleNames{}
-	err = r.db.Raw(`SELECT DISTINCT json_each.value AS circle
-	               FROM contacts, json_each(contacts.circles)
-	               WHERE contacts.user_id = ?`, r.userID).Scan(&circles).Error
-	if err != nil {
-		return nil, apperrors.ErrDatabase("Failed to retrieve circles").WithError(err)
+	all, appErr := circlesOf(r.db, r.userID)
+	if appErr != nil {
+		return nil, appErr
+	}
+	circles := make(CircleNames, len(all))
+	for i, circle := range all {
+		circles[i] = circle.Name
 	}
 	return respond(circles), nil
 }

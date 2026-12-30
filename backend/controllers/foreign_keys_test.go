@@ -63,7 +63,7 @@ func TestDeletePathsWithForeignKeysEnforced(t *testing.T) {
 	for _, model := range []any{
 		&models.User{}, &models.ApiToken{}, &models.Webhook{}, &models.CalendarSubscription{},
 		&models.CalendarEventLink{}, &models.CardDAVConnection{}, &models.CardDAVContactLink{},
-		&models.CardDAVSync{}, &models.ReminderCompletion{}, &models.EmploymentHistory{}, &models.LifeEvent{}, &models.Gift{}, &models.CardDAVGroup{}, &models.CardDAVSyncState{},
+		&models.CardDAVSync{}, &models.ReminderCompletion{}, &models.EmploymentHistory{}, &models.LifeEvent{}, &models.Gift{}, &models.Circle{}, &models.CardDAVGroup{}, &models.CardDAVSyncState{},
 		&models.ContactDuplicateDismissal{},
 	} {
 		column := "user_id"
@@ -97,6 +97,7 @@ func seedUserReferencingRows(t *testing.T, db *gorm.DB, userID uint, contact mod
 	require.NoError(t, db.Create(&connection).Error)
 	require.NoError(t, db.Create(&models.CardDAVContactLink{ConnectionID: connection.ID, UserID: userID, ContactID: contact.ID, RemoteUID: "r", RemotePath: "/ab/r.vcf"}).Error)
 	require.NoError(t, db.Create(&models.CardDAVSync{UserID: userID, SyncToken: "s", LastModified: now}).Error)
+	require.NoError(t, db.Create(&models.Circle{UserID: userID, Name: "c"}).Error)
 }
 
 // seedContactData gives contact a row in every table that references contacts.

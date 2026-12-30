@@ -3,6 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useContacts } from './hooks/useContacts';
 import { getCircles, getContacts } from './api/contacts';
+import { circleColors, useCircles } from './hooks/useCircles';
+import CircleDot from './components/CircleDot';
 import { getCurrentUser } from './api/admin';
 import { resolveEnabledFields, ContactFieldKey } from './contactFields';
 import AddContactDialog from './components/AddContactDialog';
@@ -58,6 +60,9 @@ export default function ContactsPage() {
   const page = parseInt(searchParams.get('page') || '1', 10);
   const [selectedCircle, setSelectedCircle] = useState('');
   const [circles, setCircles] = useState<string[]>([]);
+  // Only for the colours of the chips: the names above also come from the bulk dialogs.
+  const { data: circleDetails } = useCircles();
+  const colors = useMemo(() => circleColors(circleDetails), [circleDetails]);
   const [sortOption, setSortOption] = useState(() => {
     return localStorage.getItem('contacts-sort-option') || 'id-desc';
   });
@@ -559,6 +564,7 @@ export default function ContactsPage() {
                       <Chip
                         key={`${contact.ID}-${circle}`}
                         label={circle}
+                        icon={colors.has(circle.toLowerCase()) ? <CircleDot color={colors.get(circle.toLowerCase())} size={8} /> : undefined}
                         size="small"
                         variant="outlined"
                         clickable={!selectMode}

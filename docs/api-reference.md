@@ -105,7 +105,7 @@ Every request and response carries an `X-Request-ID` header created by the middl
 | `DELETE` | `/contacts/:id` | Delete a contact |
 | `POST` | `/contacts/:id/archive` | Archive a contact |
 | `POST` | `/contacts/:id/unarchive` | Unarchive a contact |
-| `GET` | `/contacts/circles` | List all circles in use |
+| `GET` | `/contacts/circles` | List the names of all circles, those without contacts included |
 | `GET` | `/contacts/random` | Get five random contacts |
 | `GET` | `/contacts/birthdays` | Get upcoming birthdays |
 | `POST` | `/contacts/:id/profile_picture` | Upload a profile picture (multipart) |
@@ -121,6 +121,19 @@ Every request and response carries an `X-Request-ID` header created by the middl
 | `POST` | `/contacts/:id/relationships` | Create a relationship |
 | `PUT` | `/contacts/:id/relationships/:rid` | Update a relationship |
 | `DELETE` | `/contacts/:id/relationships/:rid` | Delete a relationship |
+
+### Circles
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/circles` | List the circles with their `color`, `description` and `contact_count` |
+| `POST` | `/circles` | Create a circle that no contact is in yet |
+| `PUT` | `/circles` | Set a circle's colour and description, and rename it with `new_name` |
+| `DELETE` | `/circles?name=` | Delete a circle and take every contact out of it |
+
+A circle is named in the body or the query, not the path, and names compare without regard to case. Which contacts are in a circle is the `circles` list of each contact: a circle exists when a contact is in it or when it was created here, and contacts join and leave through `PUT /contacts/:id` or `POST /contacts/bulk-update`. `contact_count` leaves out archived contacts and those in the trash.
+
+`PUT /circles` replaces the colour (a hex colour such as `#1976d2`) and the description. With `new_name` the circle is renamed on every contact, those in the trash included, and in the circle filters of the CardDAV server and the birthdays; a name another circle has is refused with `409`. `DELETE /circles` keeps the contacts and leaves the circle filters as they are. Contacts changed by either send `contact.updated`.
 
 ### Gifts
 
