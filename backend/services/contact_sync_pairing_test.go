@@ -208,7 +208,7 @@ func TestKeepMissingValuesClampsTheJoinedNote(t *testing.T) {
 	dst := models.Contact{Note: strings.Repeat("a", models.MaxNoteLength-10)}
 	src := models.Contact{Note: strings.Repeat("b", 100)}
 
-	require.True(t, keepMissingValues(&dst, &src))
+	require.True(t, keepMissingValues(&dst, &src, ""))
 
 	assert.Len(t, []rune(dst.Note), models.MaxNoteLength)
 	assert.True(t, strings.HasSuffix(dst.Note, "b"))
@@ -224,7 +224,7 @@ func TestKeepMissingValuesJoinsNotesOnlyWhereTheyDiffer(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			dst := models.Contact{Note: tc.dst}
-			keepMissingValues(&dst, &models.Contact{Note: tc.src})
+			keepMissingValues(&dst, &models.Contact{Note: tc.src}, "")
 			assert.Equal(t, tc.want, dst.Note)
 		})
 	}

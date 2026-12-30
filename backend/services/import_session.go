@@ -259,7 +259,10 @@ func (m *ImportSessionManager) PreviewCSV(db *gorm.DB, userID uint, req models.I
 		return nil, err
 	}
 
-	contacts, previews, stats := GenerateCSVPreview(db, userID, sessionData.rows, sessionData.session.Headers, req.Mappings)
+	contacts, previews, stats, genErr := GenerateCSVPreview(db, userID, sessionData.rows, sessionData.session.Headers, req.Mappings)
+	if genErr != nil {
+		return nil, apperrors.ErrDatabase("Failed to preview the import").WithError(genErr)
+	}
 
 	// Cache preview data and built contacts in the session for the confirm step.
 	m.mu.Lock()
@@ -308,6 +311,11 @@ func (m *ImportSessionManager) Confirm(db *gorm.DB, userID uint, req models.Impo
 	result := models.ImportResult{Errors: []string{}}
 	assigned := CleanCircles(req.Circles)
 	isVCFImport := sessionData.importType == "vcf"
+
+	region, err := models.DefaultRegion(db, userID)
+	if err != nil {
+		return nil, apperrors.ErrDatabase("Failed to import").WithError(err)
+	}
 
 	txErr := db.Transaction(func(tx *gorm.DB) error {
 		for _, preview := range sessionData.session.PreviewRows {
@@ -383,7 +391,7 @@ func (m *ImportSessionManager) Confirm(db *gorm.DB, userID uint, req models.Impo
 				parsed := preview.ParsedContact
 				if !isVCFImport {
 					_, labels := buildContactFromRow(userID, sessionData.session.Headers, sessionData.rows[preview.RowIndex], sessionData.session.Mappings)
-					KeepCSVUnlistedValues(&existing, incoming, labels)
+					KeepCSVUnlistedValues(&existing, incoming, labels, region)
 				}
 				if !isVCFImport && len(incoming.Addresses) > 0 {
 					parsed = maps.Clone(parsed)

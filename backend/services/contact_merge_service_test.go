@@ -388,3 +388,46 @@ func TestMergeContactsKeepsSelfMark(t *testing.T) {
 	require.NotNil(t, user.SelfContactID)
 	assert.Equal(t, target.ID, *user.SelfContactID)
 }
+
+func TestKeepUnlistedValuesMatchesAcrossFormats(t *testing.T) {
+	existing := models.Contact{Phones: []models.ContactPhone{{Value: "06 12 34 56 78"}}}
+	incoming := models.Contact{Phones: []models.ContactPhone{{Value: "+33612345678"}}}
+	KeepUnlistedValues(&existing, &incoming, "FR")
+	assert.Len(t, incoming.Phones, 1)
+}
+
+func TestKeepMissingValuesKeepsOwnNumbersAndAddsNewOnes(t *testing.T) {
+	dst := models.Contact{Phones: []models.ContactPhone{{Type: "home", Value: "06 12 34 56 78"}, {Type: "work", Value: "+33612345678"}}}
+	src := models.Contact{Phones: []models.ContactPhone{{Value: "+41 69 876 54 32"}}}
+	require.True(t, keepMissingValues(&dst, &src, "FR"))
+	assert.Len(t, dst.Phones, 3)
+}
+
+func TestDuplicatesSeparateCountries(t *testing.T) {
+	db, userID := setupMergeDB(t)
+	for name, number := range map[string]string{"French": "+33 6 98 76 54 32", "Swiss": "+41 69 876 54 32"} {
+		createContact(t, db, models.Contact{UserID: userID, Firstname: name, Phones: []models.ContactPhone{{Value: number}}})
+	}
+	pairs, err := FindDuplicateContacts(db, userID)
+	require.NoError(t, err)
+	assert.Empty(t, pairs)
+}
+
+func TestPhoneMatchingUsesDefaultCountry(t *testing.T) {
+	db, userID := setupMergeDB(t)
+	require.NoError(t, db.Model(&models.User{}).Where("id = ?", userID).Update("default_country", "FR").Error)
+	// Not converted on save: the label keeps the value as typed.
+	anna := createContact(t, db, models.Contact{UserID: userID, Firstname: "Anna", Phones: []models.ContactPhone{{Value: "06 12 34 56 78 (home)"}}})
+	createContact(t, db, models.Contact{UserID: userID, Firstname: "Bea", Phones: []models.ContactPhone{{Value: "+33 6 12 34 56 78"}}})
+
+	pairs, err := FindDuplicateContacts(db, userID)
+	require.NoError(t, err)
+	assert.Len(t, pairs, 1)
+
+	idx, err := NewDuplicateIndex(db, userID)
+	require.NoError(t, err)
+	match := DetectDuplicate(db, userID, "", "", "", "0033 6 12 34 56 78", "FR")
+	require.NotNil(t, match)
+	assert.Equal(t, anna.ID, match.ExistingContactID)
+	assert.Equal(t, match, idx.Detect("", "", "", "0033 6 12 34 56 78"))
+}

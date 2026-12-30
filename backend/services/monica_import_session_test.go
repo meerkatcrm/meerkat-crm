@@ -153,7 +153,7 @@ func TestDuplicateIndexMatchesDetectDuplicate(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			want := DetectDuplicate(db, 1, tc.firstname, tc.lastname, tc.email, tc.phone)
+			want := DetectDuplicate(db, 1, tc.firstname, tc.lastname, tc.email, tc.phone, "")
 			got := idx.Detect(tc.firstname, tc.lastname, tc.email, tc.phone)
 			assert.Equal(t, want, got)
 		})

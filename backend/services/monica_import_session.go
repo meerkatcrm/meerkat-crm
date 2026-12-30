@@ -633,6 +633,10 @@ func (m *MonicaImportManager) Confirm(db *gorm.DB, userID uint, req models.Monic
 		s.setPhase(models.MonicaPhaseReady, 0, 0)
 		return nil, apperrors.ErrDatabase("Failed to load user").WithError(err)
 	}
+	region := "" // the default country, for matching phone numbers
+	if user.DefaultCountry != nil {
+		region = *user.DefaultCountry
+	}
 
 	actionMap := buildActionMap(req.Actions)
 	result := models.MonicaImportResult{ImportResult: models.ImportResult{Errors: []string{}}, Issues: []models.MonicaImportIssue{}}
@@ -696,7 +700,7 @@ func (m *MonicaImportManager) Confirm(db *gorm.DB, userID uint, req models.Monic
 				incoming := contactData.Contact
 				// Monica's record is its own view of the person: a phone number
 				// it does not have was not removed there, so the contact keeps it.
-				KeepUnlistedValues(&existing, &incoming)
+				KeepUnlistedValues(&existing, &incoming, region)
 				MergeImportedContact(&existing, &incoming)
 				// Custom fields are additive: never overwrite values the user
 				// already maintains in Meerkat.

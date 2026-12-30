@@ -851,3 +851,24 @@ func TestContactSyncPullDoesNotReopenEndedJob(t *testing.T) {
 		assert.Equal(t, "+491522222", updated.Phone, "the rest of the remote edit still applies")
 	})
 }
+
+func TestContactSyncNationalSpellingPushesNothing(t *testing.T) {
+	runContactSync(t, models.CardDAVDirectionTwoWay, func(t *testing.T, env *contactSyncEnv) {
+		require.NoError(t, env.db.Model(&env.user).Update("default_country", "FR").Error)
+		local := models.Contact{UserID: env.user.ID, Firstname: "Nat", Lastname: "Spelled", VCardUID: "uid-national",
+			Phones: []models.ContactPhone{{Type: "cell", Value: "+33612345678"}}}
+		require.NoError(t, env.db.Create(&local).Error)
+		env.remote.putRaw(t, "uid-national", "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:uid-national\r\nFN:Nat Spelled\r\n"+
+			"N:Spelled;Nat;;;\r\nTEL;TYPE=cell:06 12 34 56 78\r\nEND:VCARD\r\n")
+
+		stats := env.sync(t)
+		assert.Equal(t, 0, stats.PushedUpdated)
+		stats = env.sync(t)
+		assert.Equal(t, ContactSyncStats{}, stats)
+
+		contacts := env.localContacts(t)
+		require.Len(t, contacts, 1)
+		require.Len(t, contacts[0].Phones, 1)
+		assert.Equal(t, "+33612345678", contacts[0].Phones[0].Value)
+	})
+}

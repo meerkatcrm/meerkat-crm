@@ -77,6 +77,10 @@ func FindDuplicateContacts(db *gorm.DB, userID uint) ([]models.DuplicatePair, er
 		Where("user_id = ?", userID).Order("id").Find(&contacts).Error; err != nil {
 		return nil, err
 	}
+	region, err := models.DefaultRegion(db, userID)
+	if err != nil {
+		return nil, err
+	}
 
 	var dismissals []models.ContactDuplicateDismissal
 	if err := db.Where("user_id = ?", userID).Find(&dismissals).Error; err != nil {
@@ -102,6 +106,7 @@ func FindDuplicateContacts(db *gorm.DB, userID uint) ([]models.DuplicatePair, er
 		}
 		buckets[reason][key] = append(buckets[reason][key], idx)
 	}
+	numbers := make([][]dupPhone, len(contacts))
 	for i := range contacts {
 		c := &contacts[i]
 		add(DuplicateReasonName, duplicateNameKey(c.Firstname, c.Lastname), i)
@@ -109,19 +114,24 @@ func FindDuplicateContacts(db *gorm.DB, userID uint) ([]models.DuplicatePair, er
 			add(DuplicateReasonEmail, emailKey(e.Value), i)
 		}
 		for _, p := range contactPhones(c) {
-			add(DuplicateReasonPhone, phoneKey(p.Value), i)
+			n := dupPhoneOf(p.Value, region)
+			numbers[i] = append(numbers[i], n)
+			add(DuplicateReasonPhone, n.tail, i)
 		}
 	}
 
 	reasonsByPair := map[[2]int][]string{}
 	for _, reason := range []string{DuplicateReasonName, DuplicateReasonEmail, DuplicateReasonPhone} {
-		for _, members := range buckets[reason] {
+		for key, members := range buckets[reason] {
 			if len(members) < 2 || len(members) > maxDuplicateBucketSize {
 				continue
 			}
 			for a := 0; a < len(members); a++ {
 				for b := a + 1; b < len(members); b++ {
 					pair := [2]int{members[a], members[b]}
+					if reason == DuplicateReasonPhone && !samePhone(numbers[pair[0]], numbers[pair[1]], key) {
+						continue
+					}
 					if !slices.Contains(reasonsByPair[pair], reason) {
 						reasonsByPair[pair] = append(reasonsByPair[pair], reason)
 					}
@@ -301,7 +311,11 @@ func MergeContacts(db *gorm.DB, userID, targetID, sourceID uint, resolutions map
 		if err != nil {
 			return err
 		}
-		result.DiscardedPhoto = applyMergedFields(target, source, resolutions)
+		region, err := models.DefaultRegion(tx, userID)
+		if err != nil {
+			return err
+		}
+		result.DiscardedPhoto = applyMergedFields(target, source, resolutions, region)
 		if err := tx.Scopes(models.OmitImmichLink).Save(target).Error; err != nil {
 			return err
 		}
@@ -355,7 +369,7 @@ func loadMergePair(db *gorm.DB, userID, targetID, sourceID uint) (*models.Contac
 
 // applyMergedFields writes the merged field values into target and returns a
 // contact holding only the photo that lost out (zero value if none did).
-func applyMergedFields(target, source *models.Contact, resolutions map[string]string) models.Contact {
+func applyMergedFields(target, source *models.Contact, resolutions map[string]string, region string) models.Contact {
 	pickSource := func(key string) bool { return resolutions[key] == MergeResolutionSource }
 
 	for _, f := range mergeScalarFields {
@@ -383,7 +397,7 @@ func applyMergedFields(target, source *models.Contact, resolutions map[string]st
 	}
 
 	target.Emails = unionBy(contactEmails(target), contactEmails(source), func(e models.ContactEmail) string { return emailKey(e.Value) })
-	target.Phones = unionBy(contactPhones(target), contactPhones(source), func(p models.ContactPhone) string { return phone.Digits(p.Value) })
+	target.Phones = unionBy(contactPhones(target), contactPhones(source), func(p models.ContactPhone) string { return phone.Key(p.Value, region) })
 	target.Addresses = unionBy(contactAddresses(target), contactAddresses(source), func(a models.ContactAddress) string {
 		return strings.ToLower(models.FormatAddress(a))
 	})
@@ -679,8 +693,11 @@ func hasPhoto(c *models.Contact) bool {
 // unionBy appends the items of b whose key is not already in a, keeping order.
 func unionBy[T any](a, b []T, key func(T) string) []T {
 	seen := make(map[string]bool, len(a)+len(b))
-	out := make([]T, 0, len(a)+len(b))
-	for _, item := range slices.Concat(a, b) {
+	for _, item := range a {
+		seen[key(item)] = true
+	}
+	out := append(make([]T, 0, len(a)+len(b)), a...)
+	for _, item := range b {
 		k := key(item)
 		if k != "" && seen[k] {
 			continue
@@ -705,15 +722,36 @@ func emailKey(email string) string {
 	return strings.ToLower(strings.TrimSpace(email))
 }
 
-func phoneKey(number string) string {
-	digits := phone.Digits(number)
+// dupPhone is what duplicate detection compares of one number: the trailing digits, and
+// the whole key when the number is valid, so that two countries' numbers that share
+// those digits are told apart.
+type dupPhone struct{ tail, exact string }
+
+func dupPhoneOf(value, region string) dupPhone {
+	digits, exact := phone.Digits(value), ""
+	number, _ := phone.Split(value)
+	if n := phone.Parse(number, region); n.E164 != "" {
+		digits, exact = phone.Digits(n.E164), phone.Key(value, region)
+	}
 	if len(digits) < minPhoneMatchDigits {
-		return ""
+		return dupPhone{}
 	}
 	if len(digits) > phoneMatchDigits {
 		digits = digits[len(digits)-phoneMatchDigits:]
 	}
-	return digits
+	return dupPhone{tail: digits, exact: exact}
+}
+
+// samePhone reports whether a number of a and one of b that end in tail can be the same.
+func samePhone(a, b []dupPhone, tail string) bool {
+	for _, x := range a {
+		for _, y := range b {
+			if x.tail == tail && y.tail == tail && (x.exact == "" || y.exact == "" || x.exact == y.exact) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func orderedPair(a, b uint) [2]uint {

@@ -571,6 +571,8 @@ type contactSyncRun struct {
 	// Building a card reads the contact's photo off disk and base64-encodes it,
 	// so the change-detection and push phases must not each pay for it.
 	localHashes map[uint]string
+	// region is the user's default country, for comparing phone numbers.
+	region string
 }
 
 // localHash returns the contact's canonical vCard hash, building the card at
@@ -638,6 +640,9 @@ func (s *ContactSyncService) syncConnection(ctx context.Context, db *gorm.DB, cf
 		localHashes: map[uint]string{},
 	}
 
+	if run.region, err = models.DefaultRegion(db, conn.UserID); err != nil {
+		return run, err
+	}
 	if err := run.loadLocalState(); err != nil {
 		return run, err
 	}
@@ -1126,7 +1131,7 @@ func (r *contactSyncRun) pairFirstTime(obj *remoteObject, link *models.CardDAVCo
 
 	if localWins && r.pushEnabled() {
 		remote, photoData, mediaType, photoURL := mcarddav.VCardToContact(obj.Card, nil)
-		changed := keepMissingValues(contact, remote)
+		changed := keepMissingValues(contact, remote, r.region)
 		// The push writes the card from the local contact alone. What the card
 		// has that no column holds (its unmapped properties, the details kept in
 		// VCardExtra.Originals) and its picture would be gone from the server.
@@ -1166,7 +1171,7 @@ func (r *contactSyncRun) pairFirstTime(obj *remoteObject, link *models.CardDAVCo
 	local.SocialProfiles = slices.Clone(contact.SocialProfiles)
 	local.Circles = slices.Clone(contact.Circles)
 	kept := false
-	if !r.pullUpdate(obj, link, contact, func(updated *models.Contact) { kept = keepMissingValues(updated, &local) }) {
+	if !r.pullUpdate(obj, link, contact, func(updated *models.Contact) { kept = keepMissingValues(updated, &local, r.region) }) {
 		return
 	}
 	if kept && r.pushEnabled() {
@@ -1177,7 +1182,7 @@ func (r *contactSyncRun) pairFirstTime(obj *remoteObject, link *models.CardDAVCo
 // keepMissingValues completes dst with what only src has, in the fields a vCard
 // describes (see clearVCardOwnedFields), and reports whether it added anything.
 // dst's own values stay first, so its primary email, phone and address remain.
-func keepMissingValues(dst, src *models.Contact) bool {
+func keepMissingValues(dst, src *models.Contact, region string) bool {
 	added := false
 	scalar := func(d *string, s string) {
 		if strings.TrimSpace(*d) == "" && strings.TrimSpace(s) != "" {
@@ -1216,7 +1221,7 @@ func keepMissingValues(dst, src *models.Contact) bool {
 
 	lower := func(v string) string { return strings.ToLower(strings.TrimSpace(v)) }
 	emails := unionBy(contactEmails(dst), contactEmails(src), func(e models.ContactEmail) string { return lower(e.Value) })
-	phones := unionBy(contactPhones(dst), contactPhones(src), func(p models.ContactPhone) string { return phone.Digits(p.Value) })
+	phones := unionBy(contactPhones(dst), contactPhones(src), func(p models.ContactPhone) string { return phone.Key(p.Value, region) })
 	addresses := unionBy(contactAddresses(dst), contactAddresses(src), func(a models.ContactAddress) string { return lower(models.FormatAddress(a)) })
 	urls := unionBy(dst.URLs, src.URLs, func(u models.ContactURL) string { return strings.TrimSpace(u.Value) })
 	impps := unionBy(dst.IMPPs, src.IMPPs, func(i models.ContactIMPP) string { return lower(i.Type + ":" + i.Value) })

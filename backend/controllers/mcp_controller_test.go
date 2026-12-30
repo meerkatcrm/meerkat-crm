@@ -352,3 +352,12 @@ func TestMCPUpcomingCapsTheReminders(t *testing.T) {
 	require.NoError(t, models.DeleteContactCascade(m.db, m.user.ID, anna.ID))
 	assert.Empty(t, m.ok("upcoming", nil)["reminders"])
 }
+
+func TestMCPAddPhoneSkipsAKnownNumberSpelledNationally(t *testing.T) {
+	m := newMCPTest(t)
+	require.NoError(t, m.db.Model(&models.User{}).Where("1 = 1").Update("default_country", "FR").Error)
+	anna := m.contact(models.Contact{Firstname: "Anna", Phones: []models.ContactPhone{{Value: "+33612345678"}}})
+
+	updated := m.ok("update_contact", map[string]any{"contact_id": anna.ID, "add_phone": "06 12 34 56 78"})
+	assert.Equal(t, []any{"+33612345678"}, updated["phones"])
+}

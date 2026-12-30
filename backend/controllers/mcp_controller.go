@@ -12,6 +12,7 @@ import (
 	"meerkat/fuzzy"
 	"meerkat/middleware"
 	"meerkat/models"
+	"meerkat/phone"
 	"meerkat/services"
 	"net/http"
 	"slices"
@@ -706,7 +707,7 @@ type mcpContactFields struct {
 }
 
 // applyTo lays the given fields over body.
-func (f mcpContactFields) applyTo(body *ContactBody) error {
+func (f mcpContactFields) applyTo(body *ContactBody, region string) error {
 	given, err := json.Marshal(f)
 	if err == nil {
 		err = json.Unmarshal(given, &body.ContactInput)
@@ -717,7 +718,7 @@ func (f mcpContactFields) applyTo(body *ContactBody) error {
 	if f.Email != "" && !slices.ContainsFunc(body.Emails, func(e models.ContactEmail) bool { return strings.EqualFold(e.Value, f.Email) }) {
 		body.Emails = append(body.Emails, models.ContactEmail{Value: f.Email})
 	}
-	if f.Phone != "" && !slices.ContainsFunc(body.Phones, func(p models.ContactPhone) bool { return p.Value == f.Phone }) {
+	if f.Phone != "" && !slices.ContainsFunc(body.Phones, func(p models.ContactPhone) bool { return phone.Key(p.Value, region) == phone.Key(f.Phone, region) }) {
 		body.Phones = append(body.Phones, models.ContactPhone{Value: f.Phone})
 	}
 	return mcpValidate(&body.ContactInput)
@@ -745,8 +746,12 @@ func (s mcpSession) createContact(in mcpCreateContactInput) (any, error) {
 			}, nil
 		}
 	}
+	region, err := models.DefaultRegion(r.db, r.userID)
+	if err != nil {
+		return nil, err
+	}
 	var body ContactBody
-	if err := in.applyTo(&body); err != nil {
+	if err := in.applyTo(&body, region); err != nil {
 		return nil, err
 	}
 	saved, err := createContact(s.ctx, &contactBodyInput{Body: body})
@@ -774,7 +779,11 @@ func (s mcpSession) updateContact(in mcpUpdateContactInput) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := in.applyTo(&body); err != nil {
+	region, err := models.DefaultRegion(r.db, r.userID)
+	if err != nil {
+		return nil, err
+	}
+	if err := in.applyTo(&body, region); err != nil {
 		return nil, err
 	}
 	return s.saveContact(in.ContactID, body, before)

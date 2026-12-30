@@ -149,6 +149,10 @@ func ParseCSV(reader io.Reader) (headers []string, rows [][]string, err error) {
 
 // ParseVCF reads and parses a VCF file, returning contact data and previews
 func ParseVCF(reader io.Reader, db *gorm.DB, userID uint) (contacts []VCFContactData, previews []models.ImportRowPreview, stats ImportStats, err error) {
+	region, err := models.DefaultRegion(db, userID)
+	if err != nil {
+		return nil, nil, stats, err
+	}
 	data, err := io.ReadAll(reader)
 	if err != nil {
 		return nil, nil, stats, fmt.Errorf("failed to read VCF file: %w", err)
@@ -236,7 +240,7 @@ func ParseVCF(reader io.Reader, db *gorm.DB, userID uint) (contacts []VCFContact
 				}
 			}
 			if duplicate == nil {
-				duplicate = DetectDuplicate(db, userID, contact.Firstname, contact.Lastname, contact.Email, contact.Phone)
+				duplicate = DetectDuplicate(db, userID, contact.Firstname, contact.Lastname, contact.Email, contact.Phone, region)
 			}
 			if duplicate != nil {
 				preview.DuplicateMatch = duplicate
@@ -402,7 +406,11 @@ func SuggestColumnMappings(headers []string) []models.ColumnMapping {
 }
 
 // GenerateCSVPreview applies mappings to CSV rows
-func GenerateCSVPreview(db *gorm.DB, userID uint, rows [][]string, headers []string, mappings []models.ColumnMapping) ([]models.Contact, []models.ImportRowPreview, ImportStats) {
+func GenerateCSVPreview(db *gorm.DB, userID uint, rows [][]string, headers []string, mappings []models.ColumnMapping) ([]models.Contact, []models.ImportRowPreview, ImportStats, error) {
+	region, err := models.DefaultRegion(db, userID)
+	if err != nil {
+		return nil, nil, ImportStats{}, err
+	}
 	contacts := make([]models.Contact, len(rows))
 	var previews []models.ImportRowPreview
 	var stats ImportStats
@@ -425,7 +433,7 @@ func GenerateCSVPreview(db *gorm.DB, userID uint, rows [][]string, headers []str
 			stats.ValidCount++
 
 			// Detect duplicates using the denormalized primary scalars.
-			duplicate := DetectDuplicate(db, userID, contact.Firstname, contact.Lastname, contact.Email, contact.Phone)
+			duplicate := DetectDuplicate(db, userID, contact.Firstname, contact.Lastname, contact.Email, contact.Phone, region)
 			if duplicate != nil {
 				preview.DuplicateMatch = duplicate
 				preview.SuggestedAction = "update"
@@ -436,7 +444,7 @@ func GenerateCSVPreview(db *gorm.DB, userID uint, rows [][]string, headers []str
 		previews = append(previews, preview)
 	}
 
-	return contacts, previews, stats
+	return contacts, previews, stats, nil
 }
 
 // ContactToPreviewMap converts a Contact to a preview map used for display in the
@@ -578,7 +586,7 @@ func NormalizeGender(input string) string {
 }
 
 // DetectDuplicate checks for existing contacts matching the given fields
-func DetectDuplicate(db *gorm.DB, userID uint, firstname, lastname, email, number string) *models.DuplicateMatch {
+func DetectDuplicate(db *gorm.DB, userID uint, firstname, lastname, email, number, region string) *models.DuplicateMatch {
 	var existing models.Contact
 
 	// Priority 1: Email match (if email provided)
@@ -611,14 +619,14 @@ func DetectDuplicate(db *gorm.DB, userID uint, firstname, lastname, email, numbe
 	}
 
 	// Priority 3: Phone match (if phone provided)
-	// Normalize phone numbers for comparison (strip non-digits)
+	// Numbers are compared by their key, so national and international spellings match.
 	if number != "" {
-		normalizedPhone := phone.Digits(number)
-		if len(normalizedPhone) >= 5 { // Only match if we have enough digits
+		if len(phone.Digits(number)) >= 5 { // Only match if we have enough digits
+			key := phone.Key(number, region)
 			var contacts []models.Contact
 			if err := db.Where("user_id = ? AND phone != ''", userID).Find(&contacts).Error; err == nil {
 				for _, c := range contacts {
-					if phone.Digits(c.Phone) == normalizedPhone {
+					if phone.Key(c.Phone, region) == key {
 						return &models.DuplicateMatch{
 							ExistingContactID: c.ID,
 							ExistingFirstname: c.Firstname,
@@ -654,6 +662,7 @@ func newDuplicateMatch(c *models.Contact, reason string) *models.DuplicateMatch 
 // ordering are identical.
 type DuplicateIndex struct {
 	contacts []models.Contact
+	region   string
 	byEmail  map[string]*models.Contact
 	byName   map[string]*models.Contact
 	byPhone  map[string]*models.Contact
@@ -670,6 +679,11 @@ func NewDuplicateIndex(db *gorm.DB, userID uint) (*DuplicateIndex, error) {
 		byName:  map[string]*models.Contact{},
 		byPhone: map[string]*models.Contact{},
 	}
+	region, err := models.DefaultRegion(db, userID)
+	if err != nil {
+		return nil, err
+	}
+	idx.region = region
 	// Ordered by id so the lowest-id contact wins a key, matching the
 	// ORDER BY id that GORM's First() applies in DetectDuplicate.
 	if err := db.Where("user_id = ?", userID).Order("id").Find(&idx.contacts).Error; err != nil {
@@ -689,8 +703,8 @@ func NewDuplicateIndex(db *gorm.DB, userID uint) (*DuplicateIndex, error) {
 			put(idx.byName, nameKey(c.Firstname, c.Lastname), c)
 		}
 		if c.Phone != "" {
-			if normalized := phone.Digits(c.Phone); len(normalized) >= 5 {
-				put(idx.byPhone, normalized, c)
+			if len(phone.Digits(c.Phone)) >= 5 {
+				put(idx.byPhone, phone.Key(c.Phone, region), c)
 			}
 		}
 	}
@@ -710,9 +724,8 @@ func (idx *DuplicateIndex) Detect(firstname, lastname, email, number string) *mo
 		}
 	}
 	if number != "" {
-		normalized := phone.Digits(number)
-		if len(normalized) >= 5 {
-			if c, found := idx.byPhone[normalized]; found {
+		if len(phone.Digits(number)) >= 5 {
+			if c, found := idx.byPhone[phone.Key(number, idx.region)]; found {
 				return newDuplicateMatch(c, "phone")
 			}
 		}
@@ -1123,13 +1136,13 @@ func MergeImportedContact(existing *models.Contact, incoming *models.Contact) {
 // replaces each list, loses nothing. It is for a source that holds its own view of
 // a person (Monica), where a value missing from the record does not mean that the
 // user removed it. The record's values come first and stay the primary ones.
-func KeepUnlistedValues(existing, incoming *models.Contact) {
+func KeepUnlistedValues(existing, incoming *models.Contact, region string) {
 	lower := func(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
 	if len(incoming.Emails) > 0 {
 		incoming.Emails = unionBy(incoming.Emails, contactEmails(existing), func(e models.ContactEmail) string { return lower(e.Value) })
 	}
 	if len(incoming.Phones) > 0 {
-		incoming.Phones = unionBy(incoming.Phones, contactPhones(existing), func(p models.ContactPhone) string { return phone.Digits(p.Value) })
+		incoming.Phones = unionBy(incoming.Phones, contactPhones(existing), func(p models.ContactPhone) string { return phone.Key(p.Value, region) })
 	}
 	if len(incoming.Addresses) > 0 {
 		incoming.Addresses = unionBy(incoming.Addresses, contactAddresses(existing), func(a models.ContactAddress) string { return lower(models.FormatAddress(a)) })
@@ -1152,12 +1165,12 @@ func KeepUnlistedValues(existing, incoming *models.Contact) {
 // contact already has, so that MergeImportedContact, which replaces each list, loses
 // nothing. A CSV row holds only the columns the file has; a vCard is complete, and
 // its lists replace the contact's as they are. labels come from building incoming.
-func KeepCSVUnlistedValues(existing, incoming *models.Contact, labels csvRowLabels) {
+func KeepCSVUnlistedValues(existing, incoming *models.Contact, labels csvRowLabels, region string) {
 	value := strings.TrimSpace
 	lower := func(s string) string { return strings.ToLower(value(s)) }
 	incoming.Emails = withUnlisted(incoming.Emails, existing.Emails, func(e models.ContactEmail) string { return lower(e.Value) },
 		labels.emails, keepType[models.ContactEmail](func(v *models.ContactEmail) *string { return &v.Type }))
-	incoming.Phones = withUnlisted(incoming.Phones, existing.Phones, func(p models.ContactPhone) string { return phone.Digits(p.Value) },
+	incoming.Phones = withUnlisted(incoming.Phones, existing.Phones, func(p models.ContactPhone) string { return phone.Key(p.Value, region) },
 		labels.phones, keepType[models.ContactPhone](func(v *models.ContactPhone) *string { return &v.Type }))
 	// A URL's path is case-sensitive, and a handle is another one on another service (its type).
 	incoming.URLs = withUnlisted(incoming.URLs, existing.URLs, func(u models.ContactURL) string { return value(u.Value) },
