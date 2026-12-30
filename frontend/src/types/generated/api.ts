@@ -1809,6 +1809,27 @@ export interface paths {
         patch: operations["update-date-format"];
         trace?: never;
     };
+    "/users/default-country": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the default phone country and the countries to choose from */
+        get: operations["get-default-country"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set the default phone country
+         * @description Phone numbers without a country code are read in it. Numbers already converted do not change.
+         */
+        patch: operations["update-default-country"];
+        trace?: never;
+    };
     "/users/enabled-contact-fields": {
         parameters: {
             query?: never;
@@ -2590,6 +2611,8 @@ export interface components {
             created_at: string;
             custom_field_names: string[];
             date_format: string;
+            /** @description The default phone country; null when never chosen, empty when chosen to be none */
+            default_country: string | null;
             /** @description The server refuses uploads and password changes in demo mode */
             demo_mode: boolean;
             email: string;
@@ -2667,6 +2690,21 @@ export interface components {
         DateFormatSaved: {
             date_format: string;
             message: string;
+        };
+        DefaultCountryBody: {
+            /** @description Two-letter country code, or empty for none */
+            default_country: string;
+        } & {
+            [key: string]: unknown;
+        };
+        DefaultCountrySaved: {
+            default_country: string;
+            message: string;
+        };
+        DefaultCountrySettings: {
+            countries: string[];
+            /** @description null when never chosen, empty when chosen to be none */
+            default_country: string | null;
         };
         DeviceAuthPending: {
             /** @description The token name the app asked for. The app chose it: nothing verifies it. */
@@ -8197,6 +8235,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DateFormatSaved"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "get-default-country": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefaultCountrySettings"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-default-country": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefaultCountryBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefaultCountrySaved"];
                 };
             };
             /** @description Error */

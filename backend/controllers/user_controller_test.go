@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -827,4 +828,32 @@ func TestLoginUser_TheLockingAttemptAnswersTheSameForAnUnknownAccount(t *testing
 		}
 		assert.Equal(t, http.StatusTooManyRequests, attempt(identifier), "%s: the attempt that locks it", identifier)
 	}
+}
+
+func TestUpdateDefaultCountry(t *testing.T) {
+	db, _ := setupRouter()
+	user := models.User{Username: "c", Email: "c@example.com", Password: "x"}
+	require.NoError(t, db.Create(&user).Error)
+	contact := models.Contact{UserID: user.ID, Firstname: "A", Phones: []models.ContactPhone{{Value: "06 12 34 56 78"}}}
+	require.NoError(t, db.Create(&contact).Error)
+	router := routerAs(db, user.ID, config.Config{})
+	mountContacts(router)
+
+	w := doRequest(router, "GET", "/users/default-country", nil, "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"default_country":null`)
+	assert.Contains(t, w.Body.String(), `"FR"`)
+
+	w = doRequest(router, "PATCH", "/users/default-country", strings.NewReader(`{"default_country":"XX"}`), "application/json")
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+	w = doRequest(router, "PATCH", "/users/default-country", strings.NewReader(`{"default_country":"FR"}`), "application/json")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+
+	var got models.Contact
+	require.NoError(t, db.First(&got, contact.ID).Error)
+	assert.Equal(t, "06 12 34 56 78", got.Phones[0].Value, "national numbers wait for review")
+	assert.Empty(t, got.Phones[0].Issue)
+
+	w = doRequest(router, "GET", "/users/me", nil, "")
+	assert.Contains(t, w.Body.String(), `"default_country":"FR"`)
 }

@@ -1859,6 +1859,13 @@
           "date_format": {
             "type": "string"
           },
+          "default_country": {
+            "description": "The default phone country; null when never chosen, empty when chosen to be none",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "demo_mode": {
             "description": "The server refuses uploads and password changes in demo mode",
             "type": "boolean"
@@ -1924,6 +1931,7 @@
           "email",
           "language",
           "date_format",
+          "default_country",
           "is_admin",
           "created_at",
           "updated_at",
@@ -2107,6 +2115,58 @@
         "required": [
           "message",
           "date_format"
+        ],
+        "type": "object"
+      },
+      "DefaultCountryBody": {
+        "additionalProperties": true,
+        "properties": {
+          "default_country": {
+            "description": "Two-letter country code, or empty for none",
+            "type": "string"
+          }
+        },
+        "required": [
+          "default_country"
+        ],
+        "type": "object"
+      },
+      "DefaultCountrySaved": {
+        "additionalProperties": false,
+        "properties": {
+          "default_country": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "default_country"
+        ],
+        "type": "object"
+      },
+      "DefaultCountrySettings": {
+        "additionalProperties": false,
+        "properties": {
+          "countries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "default_country": {
+            "description": "null when never chosen, empty when chosen to be none",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "default_country",
+          "countries"
         ],
         "type": "object"
       },
@@ -11741,6 +11801,77 @@
           }
         },
         "summary": "Set how dates are shown",
+        "tags": [
+          "user settings"
+        ]
+      }
+    },
+    "/users/default-country": {
+      "get": {
+        "operationId": "get-default-country",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefaultCountrySettings"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Get the default phone country and the countries to choose from",
+        "tags": [
+          "user settings"
+        ]
+      },
+      "patch": {
+        "description": "Phone numbers without a country code are read in it. Numbers already converted do not change.",
+        "operationId": "update-default-country",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefaultCountryBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefaultCountrySaved"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Set the default phone country",
         "tags": [
           "user settings"
         ]

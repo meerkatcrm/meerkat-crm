@@ -7,6 +7,7 @@ import (
 	apperrors "meerkat/errors"
 	"meerkat/middleware"
 	"meerkat/models"
+	"meerkat/phone"
 	"meerkat/services"
 	"net/http"
 	"slices"
@@ -39,6 +40,15 @@ func RegisterUserSettingsOperations(a huma.API) {
 		OperationID: "update-date-format", Method: http.MethodPatch, Path: "/users/date-format",
 		Summary: "Set how dates are shown", Tags: tags,
 	}, updateDateFormat)
+	api.Register(a, huma.Operation{
+		OperationID: "get-default-country", Method: http.MethodGet, Path: "/users/default-country",
+		Summary: "Get the default phone country and the countries to choose from", Tags: tags,
+	}, getDefaultCountry)
+	api.Register(a, huma.Operation{
+		OperationID: "update-default-country", Method: http.MethodPatch, Path: "/users/default-country",
+		Summary: "Set the default phone country", Tags: tags,
+		Description: "Phone numbers without a country code are read in it. Numbers already converted do not change.",
+	}, updateDefaultCountry)
 	api.Register(a, huma.Operation{
 		OperationID: "get-custom-field-names", Method: http.MethodGet, Path: "/users/custom-fields",
 		Summary: "List the names of the custom contact fields", Tags: tags,
@@ -108,6 +118,7 @@ type CurrentUser struct {
 	Email                  string    `json:"email"`
 	Language               string    `json:"language"`
 	DateFormat             string    `json:"date_format"`
+	DefaultCountry         *string   `json:"default_country" nullable:"true" doc:"The default phone country; null when never chosen, empty when chosen to be none"`
 	IsAdmin                bool      `json:"is_admin"`
 	CreatedAt              time.Time `json:"created_at"`
 	UpdatedAt              time.Time `json:"updated_at"`
@@ -145,7 +156,8 @@ func getCurrentUser(ctx context.Context, _ *struct{}) (*out[CurrentUser], error)
 	}
 	return respond(CurrentUser{
 		ID: user.ID, Username: user.Username, Email: user.Email, Language: user.Language, DateFormat: user.DateFormat,
-		IsAdmin: user.IsAdmin, CreatedAt: user.CreatedAt, UpdatedAt: user.UpdatedAt,
+		DefaultCountry: user.DefaultCountry,
+		IsAdmin:        user.IsAdmin, CreatedAt: user.CreatedAt, UpdatedAt: user.UpdatedAt,
 		CustomFieldNames: mapSlice(user.CustomFieldNames, same), EnabledContactFields: user.EnabledContactFields,
 		HideEmptyContactFields: user.HideEmptyContactFields, HiddenContactTabs: mapSlice(user.HiddenContactTabs, same),
 		SelfContactID: user.SelfContactID, MCPEnabled: user.MCPEnabled, CardDAVHideDeceased: user.CardDAVHideDeceased,
@@ -220,6 +232,58 @@ func updateDateFormat(ctx context.Context, in *struct{ Body DateFormatBody }) (*
 		return nil, err
 	}
 	return respond(DateFormatSaved{Message: "Date format updated successfully", DateFormat: in.Body.DateFormat}), nil
+}
+
+// DefaultCountrySettings is the default phone country and what it can be set to.
+type DefaultCountrySettings struct {
+	DefaultCountry *string  `json:"default_country" nullable:"true" doc:"null when never chosen, empty when chosen to be none"`
+	Countries      []string `json:"countries" nullable:"false"`
+}
+
+func getDefaultCountry(ctx context.Context, _ *struct{}) (*out[DefaultCountrySettings], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	user, err := currentUser(r)
+	if err != nil {
+		return nil, err
+	}
+	return respond(DefaultCountrySettings{DefaultCountry: user.DefaultCountry, Countries: phone.Regions()}), nil
+}
+
+// DefaultCountryBody is the request body that sets the default phone country.
+type DefaultCountryBody struct {
+	api.AcceptUnknownFields
+	DefaultCountry string `json:"default_country" doc:"Two-letter country code, or empty for none"`
+}
+
+func (b *DefaultCountryBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {
+	if b.DefaultCountry == "" || phone.IsRegion(b.DefaultCountry) {
+		return nil
+	}
+	return []error{&huma.ErrorDetail{Location: prefix.With("default_country"),
+		Message: "must be a two-letter country code or empty", Value: b.DefaultCountry}}
+}
+
+// DefaultCountrySaved is the response to setting the default phone country.
+type DefaultCountrySaved struct {
+	Message        string `json:"message"`
+	DefaultCountry string `json:"default_country"`
+}
+
+func updateDefaultCountry(ctx context.Context, in *struct{ Body DefaultCountryBody }) (*out[DefaultCountrySaved], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := updateOwnColumns(r, map[string]any{"default_country": in.Body.DefaultCountry}); err != nil {
+		return nil, err
+	}
+	if _, err := services.RecomputePhones(r.db, r.userID); err != nil {
+		return nil, apperrors.ErrDatabase("recompute phone numbers").WithError(err)
+	}
+	return respond(DefaultCountrySaved{Message: "Default country updated successfully", DefaultCountry: in.Body.DefaultCountry}), nil
 }
 
 // CustomFieldNamesBody is the request body that replaces the custom field names.
