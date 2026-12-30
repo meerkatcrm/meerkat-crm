@@ -769,17 +769,33 @@ func socialProfileKey(p models.ContactSocialProfile) string {
 }
 
 // unionPhones is unionBy for phone numbers. Where only b has a number converted, the entry
-// kept from a takes over the conversion, with its own label and typed text.
+// kept from a takes over the conversion, with its own label and typed text. A label written
+// into the text of a number is never dropped: that text replaces the entry without one, for
+// the review to read, and two different labels keep both entries.
 func unionPhones(a, b []models.ContactPhone, region string) []models.ContactPhone {
 	key := func(p models.ContactPhone) string { return phone.Key(p.Value, region) }
+	written := func(p models.ContactPhone) string {
+		if _, label := phone.Split(p.Value); !strings.EqualFold(label, p.Type) {
+			return strings.ToLower(label)
+		}
+		return ""
+	}
 	out := unionBy(a, b, key)
 	for _, p := range b {
 		models.SettlePhone(&p, region) // one read from a card is not settled yet
 		same := func(o models.ContactPhone) bool { return key(o) == key(p) }
-		if p.Region == "" || slices.ContainsFunc(out, func(o models.ContactPhone) bool { return o.Value == p.Value }) {
-			continue
-		}
-		if i := slices.IndexFunc(out, same); i >= 0 {
+		i := slices.IndexFunc(out, same)
+		label := written(p)
+		switch {
+		case i < 0:
+		case label != "" && written(out[i]) == "":
+			out[i].Value, out[i].Typed, out[i].Region, out[i].Issue = p.Value, p.Value, "", p.Issue
+		case label != "":
+			if !slices.ContainsFunc(out, func(o models.ContactPhone) bool { return same(o) && written(o) == label }) {
+				out = append(out, p)
+			}
+		case p.Region == "" || written(out[i]) != "":
+		case !slices.ContainsFunc(out, func(o models.ContactPhone) bool { return o.Value == p.Value }):
 			out[i].Typed = cmp.Or(out[i].Typed, out[i].Value)
 			out[i].Value, out[i].Region, out[i].Issue = p.Value, p.Region, ""
 		}

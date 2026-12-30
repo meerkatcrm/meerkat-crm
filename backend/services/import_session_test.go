@@ -1241,3 +1241,13 @@ func TestImportSession_OldSessionsMakeRoom(t *testing.T) {
 	defer mgr.mu.RUnlock()
 	assert.LessOrEqual(t, len(mgr.sessions), maxImportSessions+maxImportSessionsPerUser)
 }
+
+func TestExportRowKeepsTypedPhoneWhenAnotherIsDropped(t *testing.T) {
+	row := exportRow{
+		index: map[string]int{"Firstname": 0, "Phones": 1, "Typed Phones": 2},
+		cells: []string{"Marie", "cell: +33612345678; home: nope", "cell: 06 12 34 56 78; home: nope"},
+	}
+	contact, _, _ := contactFromExportRow(1, row, nil)
+	require.Len(t, contact.Phones, 1)
+	assert.Equal(t, "06 12 34 56 78", contact.Phones[0].Typed)
+}

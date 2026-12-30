@@ -1142,7 +1142,8 @@ func KeepUnlistedValues(existing, incoming *models.Contact, region string) {
 		incoming.Emails = unionBy(incoming.Emails, contactEmails(existing), func(e models.ContactEmail) string { return lower(e.Value) })
 	}
 	if len(incoming.Phones) > 0 {
-		incoming.Phones = unionBy(incoming.Phones, contactPhones(existing), func(p models.ContactPhone) string { return phone.Key(p.Value, region) })
+		incoming.Phones = keepLabelledPhones(unionBy(incoming.Phones, contactPhones(existing), func(p models.ContactPhone) string { return phone.Key(p.Value, region) }),
+			contactPhones(existing), region)
 	}
 	if len(incoming.Addresses) > 0 {
 		incoming.Addresses = unionBy(incoming.Addresses, contactAddresses(existing), func(a models.ContactAddress) string { return lower(models.FormatAddress(a)) })
@@ -1172,6 +1173,9 @@ func KeepCSVUnlistedValues(existing, incoming *models.Contact, labels csvRowLabe
 		labels.emails, keepType[models.ContactEmail](func(v *models.ContactEmail) *string { return &v.Type }))
 	incoming.Phones = withUnlisted(incoming.Phones, existing.Phones, func(p models.ContactPhone) string { return phone.Key(p.Value, region) },
 		labels.phones, keepType[models.ContactPhone](func(v *models.ContactPhone) *string { return &v.Type }))
+	if len(incoming.Phones) > 0 {
+		incoming.Phones = keepLabelledPhones(incoming.Phones, existing.Phones, region)
+	}
 	// A URL's path is case-sensitive, and a handle is another one on another service (its type).
 	incoming.URLs = withUnlisted(incoming.URLs, existing.URLs, func(u models.ContactURL) string { return value(u.Value) },
 		labels.urls, keepType[models.ContactURL](func(v *models.ContactURL) *string { return &v.Type }))
@@ -1180,6 +1184,41 @@ func KeepCSVUnlistedValues(existing, incoming *models.Contact, labels csvRowLabe
 		incoming.Addresses = mergeCSVAddresses(existing.Addresses, incoming.Addresses, labels.addresses)
 		incoming.Address = models.FormatAddress(incoming.Addresses[0])
 	}
+}
+
+// keepLabelledPhones puts back what matching by number alone dropped: the other entries
+// of a number the contact holds under several labels.
+func keepLabelledPhones(merged, existing []models.ContactPhone, region string) []models.ContactPhone {
+	id := func(p models.ContactPhone) [2]string {
+		return [2]string{phone.Key(p.Value, region), strings.ToLower(p.Type)}
+	}
+	labels := map[string]map[string]bool{}
+	for _, p := range existing {
+		if k := id(p); k[1] != "" {
+			if labels[k[0]] == nil {
+				labels[k[0]] = map[string]bool{}
+			}
+			labels[k[0]][k[1]] = true
+		}
+	}
+	have := map[[2]string]bool{}
+	for _, p := range merged {
+		have[id(p)] = true
+	}
+	for _, p := range existing {
+		k := id(p)
+		if k[1] == "" || len(labels[k[0]]) < 2 || have[k] {
+			continue
+		}
+		have[k] = true
+		// An entry without a label takes it before another entry is added.
+		if i := slices.IndexFunc(merged, func(m models.ContactPhone) bool { return id(m) == [2]string{k[0], ""} }); i >= 0 {
+			merged[i].Type = p.Type
+		} else {
+			merged = append(merged, p)
+		}
+	}
+	return merged
 }
 
 // keepType gives a row value the type of the contact's equal one, if that one has a type.

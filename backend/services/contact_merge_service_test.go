@@ -396,6 +396,42 @@ func TestKeepUnlistedValuesMatchesAcrossFormats(t *testing.T) {
 	assert.Len(t, incoming.Phones, 1)
 }
 
+func TestUnionPhonesKeepsLabelsInText(t *testing.T) {
+	converted := models.ContactPhone{Type: "cell", Value: "+33612345678", Typed: "+33612345678", Region: "FR"}
+	mom := models.ContactPhone{Type: "cell", Value: "06 12 34 56 78 (Mom)", Typed: "06 12 34 56 78 (Mom)"}
+	work := models.ContactPhone{Type: "cell", Value: "06 12 34 56 78 (work)", Typed: "06 12 34 56 78 (work)"}
+	values := func(a, b models.ContactPhone) []string {
+		var out []string
+		for _, p := range unionPhones([]models.ContactPhone{a}, []models.ContactPhone{b}, "FR") {
+			out = append(out, p.Value)
+		}
+		return out
+	}
+	assert.Equal(t, []string{mom.Value}, values(mom, converted))
+	assert.Equal(t, []string{mom.Value}, values(converted, mom))
+	assert.Equal(t, []string{mom.Value, work.Value}, values(mom, work))
+	assert.Equal(t, []string{mom.Value}, values(mom, mom))
+}
+
+func TestImportKeepsDifferentlyLabelledEntries(t *testing.T) {
+	existing := models.Contact{Phones: []models.ContactPhone{{Type: "home", Value: "+33612345678"}, {Type: "work", Value: "+33612345678"}}}
+	for name, merge := range map[string]func(incoming *models.Contact){
+		"vcard": func(in *models.Contact) { KeepUnlistedValues(&existing, in, "FR") },
+		"csv": func(in *models.Contact) {
+			KeepCSVUnlistedValues(&existing, in, csvRowLabels{phones: []bool{false}}, "FR")
+		},
+	} {
+		incoming := models.Contact{Phones: []models.ContactPhone{{Value: "06 12 34 56 78"}}}
+		merge(&incoming)
+		var types []string
+		for _, p := range incoming.Phones {
+			types = append(types, p.Type)
+		}
+		assert.Subset(t, types, []string{"home", "work"}, name)
+		assert.Len(t, types, 2, name)
+	}
+}
+
 func TestKeepMissingValuesKeepsOwnNumbersAndAddsNewOnes(t *testing.T) {
 	dst := models.Contact{Phones: []models.ContactPhone{{Type: "home", Value: "06 12 34 56 78"}, {Type: "work", Value: "+33612345678"}}}
 	src := models.Contact{Phones: []models.ContactPhone{{Value: "+41 69 876 54 32"}}}

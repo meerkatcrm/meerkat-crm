@@ -398,13 +398,21 @@ func contactFromExportRow(userID uint, row exportRow, customColumns []customColu
 	}
 	var bad bool
 	contact.Emails = typedItems(row.get("Emails"), func(k, v string) models.ContactEmail { return models.ContactEmail{Type: k, Value: v} }, &bad)
-	contact.Phones = typedItems(row.get("Phones"), func(k, v string) models.ContactPhone { return models.ContactPhone{Type: k, Value: v} }, &bad)
-	// Matched by position; ReconcilePhones drops a text that is not the same number.
-	if typed := splitTypedList(row.get("Typed Phones")); len(typed) == len(contact.Phones) {
-		for i := range typed {
-			contact.Phones[i].Typed = typed[i][1]
-		}
+	// Typed texts are matched by position, before an invalid number is dropped;
+	// ReconcilePhones drops a text that is not the same number.
+	typed := splitTypedList(row.get("Typed Phones"))
+	if len(typed) != len(splitTypedList(row.get("Phones"))) {
+		typed = nil
 	}
+	next := 0
+	contact.Phones = typedItems(row.get("Phones"), func(k, v string) models.ContactPhone {
+		p := models.ContactPhone{Type: k, Value: v}
+		if typed != nil {
+			p.Typed = typed[next][1]
+		}
+		next++
+		return p
+	}, &bad)
 	// The export flattens an address to one line, so it comes back as the street.
 	contact.Addresses = typedItems(row.get("Addresses"), func(k, v string) models.ContactAddress { return models.ContactAddress{Type: k, Street: v} }, &bad)
 	contact.URLs = typedItems(row.get("URLs"), func(k, v string) models.ContactURL { return models.ContactURL{Type: k, Value: v} }, &bad)
