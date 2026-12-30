@@ -195,8 +195,8 @@ func validateBirthday(fl validator.FieldLevel) bool {
 }
 
 // validateDeceasedDate validates that a deceased date is a full YYYY-MM-DD
-// date, not in the future, and not before the contact's Birthday (when
-// Birthday is present and has a known year).
+// date, not after today in any timezone, and not before the contact's Birthday
+// (when Birthday is present and has a known year).
 func validateDeceasedDate(fl validator.FieldLevel) bool {
 	deceasedDate := fl.Field().String()
 	if deceasedDate == "" {
@@ -212,8 +212,12 @@ func validateDeceasedDate(fl validator.FieldLevel) bool {
 	if err != nil {
 		return false
 	}
-	todayUTC := time.Now().UTC().Truncate(24 * time.Hour)
-	if parsedDeceased.After(todayUTC) {
+	// A calendar date can already be today east of UTC while UTC is still on
+	// the previous day. UTC+14 is the furthest ahead, so refuse only a date
+	// after the current day there.
+	nowAhead := time.Now().UTC().Add(14 * time.Hour)
+	todayAhead := time.Date(nowAhead.Year(), nowAhead.Month(), nowAhead.Day(), 0, 0, 0, 0, time.UTC)
+	if parsedDeceased.After(todayAhead) {
 		return false
 	}
 

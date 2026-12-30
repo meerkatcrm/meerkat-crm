@@ -38,6 +38,7 @@ import { ContactFieldKey, ContactTabKey, resolveEnabledFields } from '../contact
 import { useConfirm } from './ConfirmDialog';
 import { useDateFormat, calculateAgeAtDate } from '../DateFormatProvider';
 import { findBirthdayReminder } from '../utils/birthdayReminder';
+import { now } from '../utils/now';
 import { mailtoHref, telHref, webHref, socialServiceName } from '../utils/contactLinks';
 
 interface ContactInformationProps {
@@ -464,8 +465,11 @@ export default function ContactInformation({
           onSave={async (draft) => {
             const typed = draft.isDeceased ? draft.deceasedDate.trim() : '';
             const deceasedDate = typed ? parseDateInput(typed) : '';
-            if (deceasedDate === null) {
-              // Not a date: stay in the editor. The server judges the rest (past, after the birthday).
+            // The server allows today anywhere in the world, so only the browser knows the user's own today.
+            const d = now();
+            const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            if (deceasedDate === null || deceasedDate > today) {
+              // Not a date, or a future one: stay in the editor. The server judges the rest (after the birthday).
               setDeceasedDateError(t('validation.deceasedDate'));
               throw new Error('invalid date of death');
             }

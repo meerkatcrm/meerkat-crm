@@ -259,6 +259,15 @@ test('the date of death is typed into a text box with a placeholder, like every 
   await waitFor(() => expect(onUpdateContact).toHaveBeenCalledWith({ is_deceased: true, deceased_date: '2020-01-15' }));
 });
 
+test('a date of death after the user\'s own today is not saved, and says so', async () => {
+  const onUpdateContact = editDeceased({ is_deceased: true, deceased_date: '2020-01-15' });
+  const input = screen.getByRole('textbox', { name: 'Date of death' }) as HTMLInputElement;
+  fireEvent.change(input, { target: { value: input.value.replace('2020', '2999') } });
+  fireEvent.click(screen.getByText('Save'));
+  expect(await screen.findByText(/Invalid date/)).toBeInTheDocument();
+  expect(onUpdateContact).not.toHaveBeenCalled();
+});
+
 test('a date of death that cannot be read is not saved, and says so', async () => {
   const onUpdateContact = editDeceased({ is_deceased: true, deceased_date: '' });
   fireEvent.change(screen.getByRole('textbox', { name: 'Date of death' }), { target: { value: 'tomorrow' } });
