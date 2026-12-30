@@ -96,10 +96,10 @@
 	3. After upgrades, run `yarn build` for production bundles
 
 **Releases (only relevant for maintainers)**
-- In [CHANGELOG.md](CHANGELOG.md), rename `[Unreleased]` to the new version with its date (`## [1.5.3] - 2026-01-31`), add an empty `[Unreleased]` section above it, and update the links at the end of the file: a new one for the version, and `[Unreleased]` compares from the new tag
-- Ensure all changes are committed and pushed to `main`
-- Create a tag using semantic versioning: `git tag v1.5.3`
-- Push the tag to GitHub: `git push origin v1.5.3`
-- This triggers a GitHub Actions workflow that automatically builds and publishes Docker images to GHCR, and creates a draft GitHub release
-- Write the release notes in the draft, above the Docker Images section, and publish it
+- In a pull request, rename `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) to `## [1.5.3] - YYYY-MM-DD`, add an empty `## [Unreleased]` above it and update the compare links at the end of the file. `python3 .github/release-notes/release_notes.py 1.5.3` shows the notes the release will start with
+- After the merge, tag that commit on `main` using semantic versioning and push the tag: `git tag v1.5.3`, then `git push origin v1.5.3`
+- The tag triggers [docker-publish.yml](.github/workflows/docker-publish.yml), which publishes the Docker image to GHCR and then creates a draft GitHub release, with the changelog section as its notes
+- Review the draft on the [releases page](https://github.com/meerkatcrm/meerkat-crm/releases), edit the notes if needed, and publish it
+- If the changelog has no entries for the version, the workflow fails before it publishes anything. Add them in a new commit on `main`, then move the tag: `git tag -f v1.5.3` and `git push -f origin v1.5.3`
+- A pre-release is a tag with a suffix, such as `v1.6.0-rc.1`. It needs no changelog change: its notes are the entries below `## [Unreleased]`, unless the changelog has a section for it. Its draft is marked as a pre-release, and its image is not tagged `latest`
 - Users can then deploy the new version by setting `IMAGE_TAG=1.5.3`, without the leading `v` (or by just using `:latest`) in their `.env` and running `docker compose up -d`

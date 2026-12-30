@@ -20,6 +20,20 @@ jobs:
       - name: Run tests
         run: python3 -m unittest discover -s .github/ai-review
 
+  release-notes:
+    permissions:
+      contents: read
+    name: Release notes script
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run tests
+        run: python3 -m unittest discover -s .github/release-notes
+
   backend:
     permissions:
       contents: read

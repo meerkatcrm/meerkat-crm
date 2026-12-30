@@ -10,12 +10,34 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
 
+# Pushing a tag prepares the whole release: check the changelog, publish the image,
+# then draft the GitHub release, so that a release never points to a missing image.
+# The draft is published by hand.
 jobs:
+  check-changelog:
+    if: github.repository == 'meerkatcrm/meerkat-crm'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Require changelog entries for this version
+        run: |
+          if ! python3 .github/release-notes/release_notes.py "$GITHUB_REF_NAME"; then
+            echo "::error file=CHANGELOG.md::No release notes for $GITHUB_REF_NAME, so nothing was published. The log says why. If the changelog has no entries, add them in a new commit on main and move the tag to it."
+            exit 1
+          fi
+
   create-release:
     if: github.repository == 'meerkatcrm/meerkat-crm'
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    needs: build-and-push
 
     steps:
       - name: Checkout repository
@@ -29,19 +51,28 @@ jobs:
         id: version
         run: echo "image_tag=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
+      - name: Write release notes from the changelog
+        env:
+          IMAGE_TAG: ${{ steps.version.outputs.image_tag }}
+        run: |
+          python3 .github/release-notes/release_notes.py "$IMAGE_TAG" > release-notes.md
+          cat >> release-notes.md <<EOF
+
+          ## Docker Images
+
+          \`\`\`
+          ghcr.io/${GITHUB_REPOSITORY}:${IMAGE_TAG}
+          \`\`\`
+          EOF
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          # A draft, so the notes can be written by hand before publishing.
+          # A draft, so the notes can be edited before publishing.
           draft: true
-          append_body: true
-          body: |
-
-            ## Docker Images
-
-            ```
-            ghcr.io/${{ github.repository }}:${{ steps.version.outputs.image_tag }}
-            ```
+          body_path: release-notes.md
+          # A tag such as v2.1.0-rc.1 must not become the latest release.
+          prerelease: ${{ contains(github.ref_name, '-') }}
 
   build-and-push:
     if: github.repository == 'meerkatcrm/meerkat-crm'
@@ -49,6 +80,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+    needs: check-changelog
 
     steps:
       - name: Checkout repository
