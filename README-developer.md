@@ -26,6 +26,9 @@
 - Logs use zerolog via [backend/logger/logger.go](backend/logger/logger.go); set LOG_LEVEL and LOG_PRETTY for debugging, and rely on request IDs threaded through middleware.
 - Rate limiting is IP-based via [backend/middleware/rate_limiter.go](backend/middleware/rate_limiter.go); respect separate auth/general buckets when adding endpoints.
 
+**Changelog**
+- User-facing changes need a bullet under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md), written for users and self-hosters rather than developers. The rules are in [.github/CLAUDE_INSTRUCTIONS.md](.github/CLAUDE_INSTRUCTIONS.md#changelog).
+
 **Docker (All-in-one Image)**
 - The whole app ships as a single container built from the root [Dockerfile](Dockerfile): one Go binary serves the React bundle, `/api`, `/carddav` and `/health`.
 - Copy `.env.example` to `.env` and configure `JWT_SECRET_KEY`, `FRONTEND_URL`, and optionally `DATA_PATH`/`PHOTOS_PATH` for volume locations.

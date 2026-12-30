@@ -43,6 +43,7 @@ with any of them outstanding — say explicitly which one is failing instead.
    hand-rolled format.
 5. **New contact field** → every layer of the checklist below, or it silently
    loses data.
+6. **Any user-facing change** → an entry in `CHANGELOG.md`, see [Changelog](#changelog).
 
 The local `.claude/hooks/` verification hooks do not run in CI. In a workflow you
 must run the suites yourself.
@@ -89,6 +90,57 @@ embedded in the binary. Always write the matching `.down.sql`.
 - Custom hooks return `{ data, loading, error, refetch }`.
 - MUI for all UI; `useTranslation()` for all copy.
 - Page components live at `src/*.tsx` — there is no `src/pages/` directory.
+
+## Changelog
+
+Update `CHANGELOG.md` under `[Unreleased]` for any user-facing change, in the same pull request. The
+audience is people who use or self-host Meerkat, not developers, so keep it non-technical. Settings
+that a self-hoster has to know, such as environment variables, are fine.
+
+**Sections** (Keep a Changelog order; use only what applies):
+
+- `Added`: new features
+- `Changed`: changes to existing behavior
+- `Deprecated`: features being phased out
+- `Removed`: removed features
+- `Fixed`: bug fixes
+- `Security`: vulnerability fixes
+- `Internal`: dev-only changes (tooling, tests, refactors, CI) with no visible effect on users
+
+Order bullets within a section roughly by importance. Breaking changes, including steps needed before
+an upgrade, go in a `> **Breaking change**: ...` blockquote at the top of the release.
+
+**Format**:
+`- **Bold lead phrase** ([#123](https://github.com/meerkatcrm/meerkat-crm/issues/123)): what changed, and — only where it isn't obvious — what was wrong before.`
+
+**Hard limits** — limits, not targets:
+
+- One bullet per change. **Two lines of prose, ~40 words, maximum.** No sub-bullets, no second
+  paragraph. If it doesn't fit, you are explaining too much.
+- Reference the GitHub issue where one exists, as a link straight after the lead phrase. Take the
+  number from the commit's or pull request's `fixes #123` / `related: #123`, never the number of the
+  pull request itself. No issue, no reference.
+- Several commits that together deliver one feature get **one** bullet, not one each. A fix for
+  something that is itself unreleased gets none.
+- `Internal` is **not a second commit history**: git already has that, in more detail and better
+  indexed. It lists only internal changes that are particularly valuable, disruptive, or otherwise a
+  highlight of the release: roughly **3 entries per release, one line each (~25 words)**. Everything
+  else — test and flake fixes, refactors, dependency bumps, perf tweaks, lint config, tidy-ups —
+  gets **no entry at all**. If you are unsure whether it qualifies, it doesn't.
+
+**Never in the changelog**: rationale and trade-offs; how it was implemented; file, function,
+library or framework names (outside `Internal`); edge cases; the story of how a bug was found;
+future plans; anything the lead phrase already said. Those belong in the commit message or the
+developer docs.
+
+```
+Bad  - **Failed upgrades keep the copy you need**: pruning kept the three newest copies by age,
+       so with `restart: unless-stopped` every restart of a half-applied upgrade made another
+       copy, and the third one pushed out the copy from before the upgrade. One copy is now kept
+       per schema version, for the three newest versions, and retries replace their own copy.
+Good - **Failed upgrades keep the copy you need**: a container that restarted again and again
+       during a failed upgrade deleted the copy from before the upgrade.
+```
 
 ## Git boundaries in CI
 
