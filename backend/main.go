@@ -14,6 +14,7 @@ import (
 	"meerkat/logger"
 	"meerkat/metrics"
 	"meerkat/middleware"
+	"meerkat/phone"
 	"meerkat/routes"
 	"meerkat/services"
 	"net"
@@ -97,6 +98,12 @@ func main() {
 	jwt.TimeFunc = clk.Now
 
 	prepareEncryptionKey(db, cfg)
+
+	if n, err := services.RecomputeAllPhones(db, phone.ParserVersion()); err != nil {
+		logger.Error().Err(err).Msg("Could not recompute phone numbers; they are recomputed as contacts are saved")
+	} else if n > 0 {
+		logger.Info().Int("contacts", n).Msg("Recomputed phone numbers")
+	}
 
 	// Thumbnails used to live in the database as base64: move them into files (idempotent,
 	// before serving, so lists never miss a thumbnail).
