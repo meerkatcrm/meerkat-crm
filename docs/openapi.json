@@ -4280,6 +4280,82 @@
         ],
         "type": "object"
       },
+      "PhoneReview": {
+        "additionalProperties": false,
+        "properties": {
+          "contact_id": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "duplicate_type": {
+            "description": "Label of another entry with the proposed number, if it differs or would merge",
+            "type": "string"
+          },
+          "firstname": {
+            "type": "string"
+          },
+          "lastname": {
+            "type": "string"
+          },
+          "proposed": {
+            "type": "string"
+          },
+          "proposed_type": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "typed": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contact_id",
+          "firstname",
+          "lastname",
+          "typed",
+          "value",
+          "type",
+          "proposed",
+          "proposed_type",
+          "duplicate_type"
+        ],
+        "type": "object"
+      },
+      "PhoneReviewDecision": {
+        "additionalProperties": true,
+        "properties": {
+          "contact_id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "keep_both": {
+            "type": "boolean"
+          },
+          "new_type": {
+            "description": "Label after accepting; left out, the proposed one",
+            "maxLength": 30,
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contact_id",
+          "value"
+        ],
+        "type": "object"
+      },
       "RelatedContact": {
         "additionalProperties": false,
         "properties": {
@@ -7745,6 +7821,125 @@
         "summary": "Upload a vCard file and get its contacts with duplicates marked",
         "tags": [
           "contact import"
+        ]
+      }
+    },
+    "/contacts/phone-reviews": {
+      "get": {
+        "description": "A number without a country code, read in the default country, or two entries with the same number and different labels (proposed equals value).",
+        "operationId": "list-phone-reviews",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PhoneReview"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List the phone numbers waiting for a decision",
+        "tags": [
+          "contacts"
+        ]
+      }
+    },
+    "/contacts/phone-reviews/accept": {
+      "post": {
+        "description": "keep_both keeps the other entries with the same number; without it they are merged into this one.",
+        "operationId": "accept-phone-review",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneReviewDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Convert a number to the proposed one, or settle a duplicate",
+        "tags": [
+          "contacts"
+        ]
+      }
+    },
+    "/contacts/phone-reviews/reject": {
+      "post": {
+        "description": "The proposal is not offered again for the same country.",
+        "operationId": "reject-phone-review",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneReviewDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Keep a number as typed",
+        "tags": [
+          "contacts"
         ]
       }
     },

@@ -683,6 +683,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/contacts/phone-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the phone numbers waiting for a decision
+         * @description A number without a country code, read in the default country, or two entries with the same number and different labels (proposed equals value).
+         */
+        get: operations["list-phone-reviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/phone-reviews/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Convert a number to the proposed one, or settle a duplicate
+         * @description keep_both keeps the other entries with the same number; without it they are merged into this one.
+         */
+        post: operations["accept-phone-review"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/phone-reviews/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep a number as typed
+         * @description The proposal is not offered again for the same country.
+         */
+        post: operations["reject-phone-review"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/contacts/random": {
         parameters: {
             query?: never;
@@ -3370,6 +3430,30 @@ export interface components {
             /** @description Only with enabled */
             provider_name?: string;
         };
+        PhoneReview: {
+            /** Format: int64 */
+            contact_id: number;
+            /** @description Label of another entry with the proposed number, if it differs or would merge */
+            duplicate_type: string;
+            firstname: string;
+            lastname: string;
+            proposed: string;
+            proposed_type: string;
+            type: string;
+            typed: string;
+            value: string;
+        };
+        PhoneReviewDecision: {
+            /** Format: int64 */
+            contact_id: number;
+            keep_both?: boolean;
+            /** @description Label after accepting; left out, the proposed one */
+            new_type?: string;
+            type?: string;
+            value: string;
+        } & {
+            [key: string]: unknown;
+        };
         RelatedContact: {
             /** Format: int64 */
             ID: number;
@@ -5332,6 +5416,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportPreviewResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-phone-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneReview"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "accept-phone-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneReviewDecision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "reject-phone-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneReviewDecision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBody"];
                 };
             };
             /** @description Error */
