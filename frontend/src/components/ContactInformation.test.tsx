@@ -373,3 +373,24 @@ test('hides the social profiles when the field is switched off', () => {
   );
   expect(screen.queryByText('Social profiles')).not.toBeInTheDocument();
 });
+
+test('a phone shows its country, what was typed and what is wrong with it', () => {
+  // A variable, not a literal in the prop: the contact type does not list the read-only phone parts.
+  const phones = [
+    { type: 'cell', value: '+33612345678', typed: '06 12 34 56 78', region: 'FR' },
+    { type: 'cell', value: '112', typed: '112', issue: 'invalid' },
+  ];
+  renderWithI18n(
+    <ContactInformation
+      {...baseProps}
+      enabledFields={resolveEnabledFields(['phones'])}
+      contact={{ firstname: 'Jane', phones }}
+      onUpdateContact={vi.fn()}
+    />
+  );
+  expect(screen.getByText(/🇫🇷 France/)).toBeInTheDocument();
+  expect(screen.getByText('typed as 06 12 34 56 78')).toBeInTheDocument();
+  expect(screen.getByText('Not a valid phone number')).toBeInTheDocument();
+  // Unchanged text is not repeated.
+  expect(screen.queryByText('typed as 112')).not.toBeInTheDocument();
+});

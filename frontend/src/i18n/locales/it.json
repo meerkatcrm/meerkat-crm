@@ -99,6 +99,11 @@
     "backToLogin": "Torna al login"
   },
   "contacts": {
+    "typedAs": "inserito come {{typed}}",
+    "phoneIssue": {
+      "invalid": "Numero di telefono non valido",
+      "no_country": "Imposta il paese predefinito nelle Impostazioni per verificare questo numero"
+    },
     "title": "Contatti",
     "moreActions": "Altre azioni",
     "filterByCircle": "Filtra per Cerchia",

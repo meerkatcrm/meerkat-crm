@@ -99,6 +99,11 @@
     "backToLogin": "Zurück zur Anmeldung"
   },
   "contacts": {
+    "typedAs": "eingegeben als {{typed}}",
+    "phoneIssue": {
+      "invalid": "Keine gültige Telefonnummer",
+      "no_country": "Lege in den Einstellungen dein Standardland fest, um diese Nummer zu prüfen"
+    },
     "title": "Kontakte",
     "moreActions": "Weitere Aktionen",
     "filterByCircle": "Nach Kreis filtern",

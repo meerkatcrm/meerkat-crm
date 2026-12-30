@@ -99,6 +99,11 @@
     "backToLogin": "Volver al inicio de sesión"
   },
   "contacts": {
+    "typedAs": "escrito como {{typed}}",
+    "phoneIssue": {
+      "invalid": "No es un número de teléfono válido",
+      "no_country": "Define tu país predeterminado en Ajustes para comprobar este número"
+    },
     "title": "Contactos",
     "moreActions": "Más acciones",
     "filterByCircle": "Filtrar por Círculo",

@@ -99,6 +99,11 @@
     "backToLogin": "Back to login"
   },
   "contacts": {
+    "typedAs": "typed as {{typed}}",
+    "phoneIssue": {
+      "invalid": "Not a valid phone number",
+      "no_country": "Set your default country in Settings to check this number"
+    },
     "title": "Contacts",
     "moreActions": "More actions",
     "filterByCircle": "Filter by Circle",

@@ -99,6 +99,11 @@
     "backToLogin": "Retour à la connexion"
   },
   "contacts": {
+    "typedAs": "saisi : {{typed}}",
+    "phoneIssue": {
+      "invalid": "Numéro de téléphone non valide",
+      "no_country": "Définissez votre pays par défaut dans les paramètres pour vérifier ce numéro"
+    },
     "title": "Contacts",
     "moreActions": "Plus d'actions",
     "filterByCircle": "Filtrer par cercle",

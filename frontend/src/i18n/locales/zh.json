@@ -99,6 +99,11 @@
     "backToLogin": "返回登录"
   },
   "contacts": {
+    "typedAs": "原始输入：{{typed}}",
+    "phoneIssue": {
+      "invalid": "无效的电话号码",
+      "no_country": "请在设置中选择默认国家/地区以检查此号码"
+    },
     "title": "联系人",
     "moreActions": "更多操作",
     "filterByCircle": "按圈子筛选",

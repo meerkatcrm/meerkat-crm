@@ -39,6 +39,7 @@ import { useConfirm } from './ConfirmDialog';
 import { useDateFormat, calculateAgeAtDate } from '../DateFormatProvider';
 import { findBirthdayReminder } from '../utils/birthdayReminder';
 import { mailtoHref, telHref, webHref, socialServiceName } from '../utils/contactLinks';
+import { countryFlag, countryName } from '../utils/phoneCountry';
 
 interface ContactInformationProps {
   contact: Partial<Contact>;
@@ -118,7 +119,7 @@ export default function ContactInformation({
   onToggleBirthdayReminder,
   onDeleteReminders,
 }: ContactInformationProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { confirm, confirmDialog } = useConfirm();
   const { formatBirthday, formatDate, parseDateInput, getBirthdayPlaceholder, calculateAge } = useDateFormat();
   const [deceasedDateError, setDeceasedDateError] = useState('');
@@ -216,7 +217,7 @@ export default function ContactInformation({
   };
 
   // With hrefOf, each value it gives a link for can be tapped (to call, to write an e-mail).
-  const renderValueList = (rows: ContactValue[] | undefined, hrefOf?: (value: string) => string | undefined) => {
+  const renderValueList = (rows: (ContactValue & { typed?: string; region?: string; issue?: string })[] | undefined, hrefOf?: (value: string) => string | undefined) => {
     if (!rows || rows.length === 0) return (
       <Typography variant="body2" sx={{
         color: "text.disabled"
@@ -233,6 +234,17 @@ export default function ContactInformation({
                 <Link href={href} underline="hover" sx={{ display: 'inline-block', py: 0.25 }}>{r.value}</Link>
               ) : r.value}
               {r.type ? ` (${t(`contacts.types.${r.type}`, r.type)})` : ''}
+              {r.region ? ` · ${countryFlag(r.region)} ${countryName(r.region, i18n.language)}` : ''}
+              {r.typed && r.typed !== r.value ? (
+                <Typography component="span" variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>
+                  {t('contacts.typedAs', { typed: r.typed })}
+                </Typography>
+              ) : null}
+              {r.issue ? (
+                <Typography component="span" variant="caption" sx={{ display: 'block', color: 'warning.main' }}>
+                  {t(`contacts.phoneIssue.${r.issue}`)}
+                </Typography>
+              ) : null}
             </Typography>
           );
         })}
