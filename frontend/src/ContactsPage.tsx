@@ -2,7 +2,7 @@ import { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useContacts } from './hooks/useContacts';
-import { getCircles, getContacts } from './api/contacts';
+import { getCircles, getContacts, getPhoneCountries } from './api/contacts';
 import { getCurrentUser } from './api/admin';
 import { getPhoneReviews } from './api/phoneReviews';
 import { resolveEnabledFields, ContactFieldKey } from './contactFields';
@@ -49,18 +49,21 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import { ContactListSkeleton } from './components/LoadingSkeletons';
 import { contactDisplayName, contactInitial } from './utils/contactName';
 import { thumbnailSrc } from './utils/thumbnail';
+import { countryFlag, countryName } from './utils/phoneCountry';
 
 // Mirrors models.MaxBulkContacts on the server
 const MAX_BULK_CONTACTS = 1000;
 
 export default function ContactsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const searchQuery = searchParams.get('search') || '';
   const page = parseInt(searchParams.get('page') || '1', 10);
   const [selectedCircle, setSelectedCircle] = useState('');
   const [circles, setCircles] = useState<string[]>([]);
+  const [phoneCountry, setPhoneCountry] = useState('');
+  const [phoneCountries, setPhoneCountries] = useState<string[]>([]);
   const [sortOption, setSortOption] = useState(() => {
     return localStorage.getItem('contacts-sort-option') || 'id-desc';
   });
@@ -115,10 +118,11 @@ export default function ContactsPage() {
   const listParams = useMemo(() => ({
     search: searchQuery,
     circle: selectedCircle,
+    phoneCountry,
     sort: sortField === 'relevance' ? undefined : sortField,
     order: sortField === 'relevance' ? undefined : sortOrder,
     includeArchived: showArchived,
-  }), [searchQuery, selectedCircle, sortField, sortOrder, showArchived]);
+  }), [searchQuery, selectedCircle, phoneCountry, sortField, sortOrder, showArchived]);
 
   const contactParams = useMemo(() => ({ ...listParams, page, limit: pageSize }), [listParams, page]);
 
@@ -156,13 +160,19 @@ export default function ContactsPage() {
     fetchData();
   }, []);
 
+  // On its own, so that a failure here leaves the other filters alone
+  useEffect(() => {
+    getPhoneCountries().then(setPhoneCountries).catch(console.error);
+  }, []);
+
   // Reset to page 1 when search, filter, sort or the archived toggle changes (but not on initial mount)
-  const prevFiltersRef = useRef({ searchQuery, selectedCircle, activeSort, showArchived });
+  const prevFiltersRef = useRef({ searchQuery, selectedCircle, phoneCountry, activeSort, showArchived });
   useEffect(() => {
     const prev = prevFiltersRef.current;
     if (
       prev.searchQuery !== searchQuery ||
       prev.selectedCircle !== selectedCircle ||
+      prev.phoneCountry !== phoneCountry ||
       prev.activeSort !== activeSort ||
       prev.showArchived !== showArchived
     ) {
@@ -170,9 +180,9 @@ export default function ContactsPage() {
       // A selection is made within one list: other filters would hide what it holds
       selectionEpoch.current++;
       setSelectedIds(new Set());
-      prevFiltersRef.current = { searchQuery, selectedCircle, activeSort, showArchived };
+      prevFiltersRef.current = { searchQuery, selectedCircle, phoneCountry, activeSort, showArchived };
     }
-  }, [searchQuery, selectedCircle, activeSort, showArchived, setPage]);
+  }, [searchQuery, selectedCircle, phoneCountry, activeSort, showArchived, setPage]);
 
   // Filter contacts by selected circle
   // With backend pagination, contacts are already filtered
@@ -314,6 +324,22 @@ export default function ContactsPage() {
             ))}
           </Select>
         </FormControl>
+        {phoneCountries.length > 0 && (
+          <FormControl sx={{ minWidth: { xs: 0, sm: 180 }, flex: { xs: '1 1 40%', sm: 'none' } }} size="small">
+            <InputLabel id="phone-country-select-label">{t('contacts.filterByPhoneCountry')}</InputLabel>
+            <Select
+              labelId="phone-country-select-label"
+              value={phoneCountry}
+              label={t('contacts.filterByPhoneCountry')}
+              onChange={e => setPhoneCountry(e.target.value)}
+            >
+              <MenuItem value="">{t('contacts.allPhoneCountries')}</MenuItem>
+              {phoneCountries.map(code => (
+                <MenuItem key={code} value={code}>{countryFlag(code)} {countryName(code, i18n.language)}</MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+        )}
         <FormControl sx={{ minWidth: { xs: 0, sm: 150 }, flex: { xs: '1 1 40%', sm: 'none' } }} size="small">
           <InputLabel id="sort-select-label">{t('contacts.sortBy')}</InputLabel>
           <Select

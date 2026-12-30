@@ -36,7 +36,7 @@ afterEach(() => {
 
 test('loads on mount, forwarding every filter', async () => {
   mocked.getContacts.mockResolvedValue(response([anna], { total: 40, page: 2 }));
-  const params: GetContactsParams = { page: 2, limit: 10, search: 'an', circle: 'Work', sort: 'firstname', order: 'asc', archived: true };
+  const params: GetContactsParams = { page: 2, limit: 10, search: 'an', circle: 'Work', phoneCountry: 'FR', sort: 'firstname', order: 'asc', archived: true };
   const { result } = setup(params);
   expect(result.current.loading).toBe(true);
   await waitFor(() => expect(result.current.loading).toBe(false));

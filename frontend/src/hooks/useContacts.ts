@@ -21,7 +21,7 @@ interface UseContactsResult {
 export function useContacts(params: GetContactsParams = {}): UseContactsResult {
   // Destructure params to use primitive values as dependencies
   // This prevents re-fetches when callers pass new object references with identical values
-  const { page: paramPage, limit, search, circle, sort, order, includeArchived, archived } = params;
+  const { page: paramPage, limit, search, circle, phoneCountry, sort, order, includeArchived, archived } = params;
 
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [total, setTotal] = useState(0);
@@ -47,6 +47,7 @@ export function useContacts(params: GetContactsParams = {}): UseContactsResult {
         limit,
         search,
         circle,
+        phoneCountry,
         sort,
         order,
         includeArchived,
@@ -63,7 +64,7 @@ export function useContacts(params: GetContactsParams = {}): UseContactsResult {
     } finally {
       if (requestId === latestRequest.current) setLoading(false);
     }
-  }, [paramPage, limit, search, circle, sort, order, includeArchived, archived]);
+  }, [paramPage, limit, search, circle, phoneCountry, sort, order, includeArchived, archived]);
 
   useEffect(() => {
     fetchContacts();

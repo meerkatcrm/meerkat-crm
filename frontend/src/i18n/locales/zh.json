@@ -108,6 +108,8 @@
     "moreActions": "更多操作",
     "filterByCircle": "按圈子筛选",
     "allCircles": "所有圈子",
+    "filterByPhoneCountry": "电话国家/地区",
+    "allPhoneCountries": "所有国家/地区",
     "filteredMessage": "“{{circle}}”中共 {{total}} 位联系人，显示 {{count}} 位",
     "filteredBySearch": "{{count}} 位联系人匹配“{{search}}”",
     "filteredBySearchAndCircle": "“{{circle}}”中有 {{count}} 位联系人匹配“{{search}}”",

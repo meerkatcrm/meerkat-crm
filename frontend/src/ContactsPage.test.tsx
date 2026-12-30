@@ -11,7 +11,7 @@ import { useContacts } from './hooks/useContacts';
 vi.mock('./hooks/useContacts', () => ({
   useContacts: vi.fn(() => ({ contacts: [], total: 0, loading: false, error: null, refetch: vi.fn() })),
 }));
-vi.mock('./api/contacts', () => ({ getCircles: vi.fn(async () => []), getContacts: vi.fn() }));
+vi.mock('./api/contacts', () => ({ getCircles: vi.fn(async () => []), getPhoneCountries: vi.fn(async () => ['FR']), getContacts: vi.fn() }));
 vi.mock('./api/phoneReviews', () => ({ getPhoneReviews: vi.fn(async () => []) }));
 vi.mock('./api/admin', () => ({ getCurrentUser: vi.fn(async () => ({})) }));
 vi.mock('./components/AddContactDialog', () => ({ default: () => null }));
@@ -276,4 +276,12 @@ test('nothing is announced when the list cannot be loaded', async () => {
   await waitFor(() => expect(log).toHaveBeenCalled());
   expect(screen.queryByText(/phone numbers? to review/)).not.toBeInTheDocument();
   log.mockRestore();
+});
+
+test('the contacts can be filtered by phone country', async () => {
+  mockList([contact(1, 'Ann')], 25);
+  renderAt('/contacts?page=2');
+  fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Phone country' }));
+  fireEvent.click(within(screen.getByRole('listbox')).getByText(/France/));
+  expect(lastParams()).toMatchObject({ phoneCountry: 'FR', page: 1 });
 });

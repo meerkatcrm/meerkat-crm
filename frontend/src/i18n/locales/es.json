@@ -108,6 +108,8 @@
     "moreActions": "Más acciones",
     "filterByCircle": "Filtrar por Círculo",
     "allCircles": "Todos los Círculos",
+    "filterByPhoneCountry": "País del teléfono",
+    "allPhoneCountries": "Todos los países",
     "filteredMessage": "{{count}} de {{total}} contactos en '{{circle}}'",
     "filteredBySearch": "{{count}} contactos que coinciden con '{{search}}'",
     "filteredBySearchAndCircle": "{{count}} contactos que coinciden con '{{search}}' en '{{circle}}'",

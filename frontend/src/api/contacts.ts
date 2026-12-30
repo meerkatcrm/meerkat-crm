@@ -33,6 +33,7 @@ export interface GetContactsParams {
   limit?: number;
   search?: string;
   circle?: string;
+  phoneCountry?: string;
   sort?: string;
   order?: string;
   includeArchived?: boolean;
@@ -43,7 +44,7 @@ export interface GetContactsParams {
 export async function getContacts(
   params: GetContactsParams
 ): Promise<ContactsResponse> {
-  const { page = 1, limit = 25, search = '', circle = '', sort, order, includeArchived, archived } = params;
+  const { page = 1, limit = 25, search = '', circle = '', phoneCountry, sort, order, includeArchived, archived } = params;
 
   const queryParams = new URLSearchParams({
     page: page.toString(),
@@ -52,6 +53,7 @@ export async function getContacts(
 
   if (search) queryParams.append('search', search);
   if (circle) queryParams.append('circle', circle);
+  if (phoneCountry) queryParams.append('phone_country', phoneCountry);
   if (sort) queryParams.append('sort', sort);
   if (order) queryParams.append('order', order);
   if (includeArchived) queryParams.append('include_archived', 'true');
@@ -159,6 +161,11 @@ export async function removeProfilePicture(id: string | number): Promise<void> {
 // Get all circles
 export async function getCircles(): Promise<string[]> {
   return apiJson<string[]>('/contacts/circles');
+}
+
+// Countries of the phone numbers of the contacts in the list (archived ones excluded)
+export async function getPhoneCountries(): Promise<string[]> {
+  return apiJson<string[]>('/contacts/phone-countries');
 }
 
 // Get random contacts (returns 5 contacts)
