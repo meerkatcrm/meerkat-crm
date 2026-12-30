@@ -131,7 +131,7 @@ Every request and response carries an `X-Request-ID` header created by the middl
 | `PUT` | `/circles` | Set a circle's colour and description, and rename it with `new_name` |
 | `DELETE` | `/circles?name=` | Delete a circle and take every contact out of it |
 
-A circle is named in the body or the query, not the path, and names compare without regard to case. Which contacts are in a circle is the `circles` list of each contact: a circle exists when a contact is in it or when it was created here, and contacts join and leave through `PUT /contacts/:id` or `POST /contacts/bulk-update`. `contact_count` leaves out archived contacts and those in the trash.
+A circle is named in the body or the query, not the path. A name is looked up as written first and without regard to case otherwise; where contacts carry two spellings (`Family` and `family`), each is a circle of its own that shares the colour and description, and a rename or delete changes only the one named. Which contacts are in a circle is the `circles` list of each contact: a circle exists when a contact is in it or when it was created here, and contacts join and leave through `PUT /contacts/:id` or `POST /contacts/bulk-update`. `contact_count` leaves out archived contacts and those in the trash.
 
 `PUT /circles` replaces the colour (a hex colour such as `#1976d2`) and the description. With `new_name` the circle is renamed on every contact, those in the trash included, and in the circle filters of the CardDAV server and the birthdays; a name another circle has is refused with `409`. `DELETE /circles` keeps the contacts and leaves the circle filters as they are. Contacts changed by either send `contact.updated`.
 

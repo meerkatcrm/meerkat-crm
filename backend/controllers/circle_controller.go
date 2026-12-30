@@ -209,14 +209,19 @@ func updateCircle(ctx context.Context, in *circleUpdateInput) (*out[Circle], err
 		return nil, apperrors.ErrAlreadyExists("Circle")
 	}
 
+	// Contacts are in another spelling of the name too: a circle of its own, which a
+	// rename leaves as it is, with the colour and description the two share.
+	renamed := name != circle.Name
+	twin := otherSpelling(circles, circle.Name)
+
 	var changed []models.Contact
 	err = r.db.Transaction(func(tx *gorm.DB) error {
 		var err error
-		if name != circle.Name {
+		if renamed {
 			if changed, err = rewriteCircle(tx, r.userID, circle.Name, name); err != nil {
 				return err
 			}
-			if err := renameInCircleFilters(tx, r.userID, circle.Name, name); err != nil {
+			if err := renameInCircleFilters(tx, r.userID, circle.Name, name, twin); err != nil {
 				return err
 			}
 		}
@@ -226,7 +231,7 @@ func updateCircle(ctx context.Context, in *circleUpdateInput) (*out[Circle], err
 			return err
 		}
 		rows = slices.DeleteFunc(rows, func(row models.Circle) bool { return !strings.EqualFold(row.Name, circle.Name) })
-		if len(rows) == 0 {
+		if len(rows) == 0 || (renamed && twin) {
 			return tx.Create(&models.Circle{UserID: r.userID, Name: name, Color: in.Body.Color, Description: in.Body.Description}).Error
 		}
 		return tx.Model(&rows[0]).Select("name", "color", "description", "updated_at").
@@ -268,6 +273,10 @@ func deleteCircle(ctx context.Context, in *circleNameInput) (*out[MessageBody], 
 		if err := tx.Where("user_id = ?", r.userID).Find(&rows).Error; err != nil {
 			return err
 		}
+		// The colour and description stay with another spelling that is still in use.
+		if otherSpelling(circles, circle.Name) {
+			return nil
+		}
 		for i := range rows {
 			if strings.EqualFold(rows[i].Name, circle.Name) {
 				if err := tx.Delete(&rows[i]).Error; err != nil {
@@ -284,8 +293,15 @@ func deleteCircle(ctx context.Context, in *circleNameInput) (*out[MessageBody], 
 	return respond(MessageBody{Message: "Circle deleted"}), nil
 }
 
+// otherSpelling reports whether the list has a circle whose name differs from name
+// only in case.
+func otherSpelling(circles []Circle, name string) bool {
+	return slices.ContainsFunc(circles, func(c Circle) bool { return c.Name != name && strings.EqualFold(c.Name, name) })
+}
+
 // rewriteCircle renames the circle on every contact of the user that is in it, or
-// takes them out of it when to is empty. Names are compared without regard to case.
+// takes them out of it when to is empty. Only the exact spelling is changed: a
+// name that differs in case is another circle on the circles page.
 // Contacts in the trash are changed too, so that restoring one does not bring an old
 // name back. It returns the changed contacts that are not in the trash.
 func rewriteCircle(tx *gorm.DB, userID uint, from, to string) ([]models.Contact, error) {
@@ -298,15 +314,15 @@ func rewriteCircle(tx *gorm.DB, userID uint, from, to string) ([]models.Contact,
 	var changed []models.Contact
 	for i := range contacts {
 		contact := &contacts[i]
-		if !containsCircle(contact.Circles, from) {
+		if !slices.Contains(contact.Circles, from) {
 			continue
 		}
 		// A rename keeps the circle's place in the contact's list. The other names
-		// stay as they are, also two that differ only in case.
+		// stay as they are, also those that differ only in case.
 		circles := make([]string, 0, len(contact.Circles))
 		placed := false
 		for _, c := range contact.Circles {
-			if !strings.EqualFold(c, from) {
+			if c != from {
 				circles = append(circles, c)
 			} else if to != "" && !placed {
 				circles = append(circles, to)
@@ -326,8 +342,10 @@ func rewriteCircle(tx *gorm.DB, userID uint, from, to string) ([]models.Contact,
 }
 
 // renameInCircleFilters renames the circle in the user's circle filters, so the
-// CardDAV server and the birthdays keep the contacts they had.
-func renameInCircleFilters(tx *gorm.DB, userID uint, from, to string) error {
+// CardDAV server and the birthdays keep the contacts they had. A filter compares
+// without regard to case, so with keep (contacts are in another spelling of from)
+// the old name stays and the new one is added.
+func renameInCircleFilters(tx *gorm.DB, userID uint, from, to string, keep bool) error {
 	var user models.User
 	if err := tx.First(&user, userID).Error; err != nil {
 		return err
@@ -340,12 +358,15 @@ func renameInCircleFilters(tx *gorm.DB, userID uint, from, to string) error {
 		}
 		renamed := make([]string, 0, len(*circles))
 		for _, c := range *circles {
-			if strings.EqualFold(c, from) {
+			if strings.EqualFold(c, from) && !keep {
 				c = to
 			}
 			if !containsCircle(renamed, c) {
 				renamed = append(renamed, c)
 			}
+		}
+		if !containsCircle(renamed, to) {
+			renamed = append(renamed, to)
 		}
 		*circles = renamed
 		columns = append(columns, f.circlesField)

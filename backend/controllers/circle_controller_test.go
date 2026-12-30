@@ -108,23 +108,30 @@ func TestCircleUpdateSetsDetailsAndRenamesEverywhere(t *testing.T) {
 	w = doJSON(t, router, http.MethodPut, "/circles", map[string]any{"name": "Nobody", "color": "#000000"})
 	require.Equal(t, http.StatusNotFound, w.Code, w.Body.String())
 
-	// Renamed into a circle Ben is already in: he is in it once.
+	// "family" is another spelling, a circle of its own: Ben stays in it, and the
+	// filter, which compares without regard to case, keeps both names.
 	w = doJSON(t, router, http.MethodPut, "/circles", map[string]any{"name": "Family", "new_name": "Relatives", "color": "#00ff00"})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	require.Equal(t, []string{"Work", "Relatives"}, circlesOfContact(t, db, anna.ID))
-	require.Equal(t, []string{"Relatives", "Kin"}, circlesOfContact(t, db, ben.ID))
+	require.Equal(t, []string{"family", "Kin"}, circlesOfContact(t, db, ben.ID))
 	require.Equal(t, []string{"Relatives"}, circlesOfContact(t, db, trashed.ID))
 
 	var saved models.User
 	require.NoError(t, db.First(&saved, user.ID).Error)
-	require.Equal(t, []string{"Relatives", "Work"}, saved.CardDAVCircles)
+	require.Equal(t, []string{"Family", "Work", "Relatives"}, saved.CardDAVCircles)
 	require.Equal(t, models.CircleFilterInclude, saved.CardDAVCircleMode)
 
 	require.Equal(t, []Circle{
+		{Name: "family", ContactCount: 1},
 		{Name: "Kin", ContactCount: 1},
-		{Name: "Relatives", Color: "#00ff00", ContactCount: 2},
+		{Name: "Relatives", Color: "#00ff00", ContactCount: 1},
 		{Name: "Work", Color: "#ff0000", Description: "Colleagues", ContactCount: 1},
 	}, circlesFrom(t, router))
+
+	// With no other spelling left the filter's name is replaced.
+	w = doJSON(t, router, http.MethodPut, "/circles", map[string]any{"name": "Kin", "new_name": "Clan"})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Equal(t, []string{"family", "Clan"}, circlesOfContact(t, db, ben.ID))
 
 	// A change of case alone is a rename too, and keeps the details.
 	w = doJSON(t, router, http.MethodPut, "/circles", map[string]any{"name": "work", "new_name": "WORK", "color": "#ff0000", "description": "Colleagues"})
@@ -132,7 +139,7 @@ func TestCircleUpdateSetsDetailsAndRenamesEverywhere(t *testing.T) {
 	require.Equal(t, []string{"WORK", "Relatives"}, circlesOfContact(t, db, anna.ID))
 	var rows int64
 	require.NoError(t, db.Model(&models.Circle{}).Where("user_id = ?", user.ID).Count(&rows).Error)
-	require.EqualValues(t, 2, rows)
+	require.EqualValues(t, 3, rows)
 }
 
 func TestCircleDeleteTakesContactsOutAndKeepsThem(t *testing.T) {
@@ -196,4 +203,31 @@ func TestCircleSpelledTwoWaysCanBeEditedAndKeepsOtherSpellings(t *testing.T) {
 	w = doRequest(router, http.MethodDelete, "/circles?name=Work", nil, "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	require.Equal(t, []string{"Friends", "FRIENDS"}, circlesOfContact(t, db, cleo.ID))
+}
+
+func TestCircleDeleteAndRenameLeaveAnotherSpellingAlone(t *testing.T) {
+	db, router, user := circleRouter(t)
+	anna := contactInCircles(t, db, user.ID, "Anna", "Family")
+	ben := contactInCircles(t, db, user.ID, "Ben", "family")
+	cleo := contactInCircles(t, db, user.ID, "Cleo", "Team")
+	dan := contactInCircles(t, db, user.ID, "Dan", "team")
+	w := doJSON(t, router, http.MethodPut, "/circles", map[string]any{"name": "Family", "color": "#00ff00"})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+
+	w = doRequest(router, http.MethodDelete, "/circles?name=Family", nil, "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Empty(t, circlesOfContact(t, db, anna.ID))
+	require.Equal(t, []string{"family"}, circlesOfContact(t, db, ben.ID))
+
+	w = doJSON(t, router, http.MethodPut, "/circles", map[string]any{"name": "Team", "new_name": "Crew"})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Equal(t, []string{"Crew"}, circlesOfContact(t, db, cleo.ID))
+	require.Equal(t, []string{"team"}, circlesOfContact(t, db, dan.ID))
+
+	// The other spelling keeps the colour the two shared.
+	require.Equal(t, []Circle{
+		{Name: "Crew", ContactCount: 1},
+		{Name: "family", Color: "#00ff00", ContactCount: 1},
+		{Name: "team", ContactCount: 1},
+	}, circlesFrom(t, router))
 }
