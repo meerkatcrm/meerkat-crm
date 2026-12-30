@@ -1,4 +1,4 @@
-import { SubmitEvent, useState } from 'react';
+import { SubmitEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Box,
@@ -16,6 +16,7 @@ import {
   Alert
 } from '@mui/material';
 import { SelectChangeEvent } from '@mui/material/Select';
+import PhoneIcon from '@mui/icons-material/Phone';
 import LanguageIcon from '@mui/icons-material/Language';
 import LockResetIcon from '@mui/icons-material/LockReset';
 import DarkModeIcon from '@mui/icons-material/DarkMode';
@@ -25,7 +26,8 @@ import GitHubIcon from '@mui/icons-material/GitHub';
 import Link from '@mui/material/Link';
 import { changePassword } from './api/auth';
 import { isDemoMode } from './auth';
-import { updateLanguage, updateDateFormat } from './api/users';
+import { updateLanguage, updateDateFormat, getDefaultCountry, updateDefaultCountry } from './api/users';
+import DefaultCountrySelect from './components/DefaultCountrySelect';
 import { ThemePreference, useThemePreference } from './AppThemeProvider';
 import { DateFormat, useDateFormat } from './DateFormatProvider';
 
@@ -39,6 +41,24 @@ export default function SettingsPage() {
   const [passwordError, setPasswordError] = useState('');
   const [passwordSuccess, setPasswordSuccess] = useState('');
   const [changingPassword, setChangingPassword] = useState(false);
+
+  const [defaultCountry, setDefaultCountry] = useState('');
+
+  useEffect(() => {
+    getDefaultCountry().then((s) => setDefaultCountry(s?.default_country ?? '')).catch(console.error);
+  }, []);
+
+  const handleDefaultCountryChange = async (code: string) => {
+    const previous = defaultCountry;
+    setDefaultCountry(code);
+    try {
+      await updateDefaultCountry(code);
+    } catch (error) {
+      // Choosing it again retries.
+      setDefaultCountry(previous);
+      console.error('Failed to set the default country:', error);
+    }
+  };
 
   const handleLanguageChange = async (event: SelectChangeEvent) => {
     const newLang = event.target.value;
@@ -181,6 +201,30 @@ export default function SettingsPage() {
               display: 'block'
             }}>
             {t('settings.dateFormat.description')}
+          </Typography>
+        </CardContent>
+      </Card>
+
+      <Card sx={{ mb: 2 }}>
+        <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
+            <PhoneIcon sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} />
+            <Typography variant="subtitle1" sx={{ fontWeight: 500 }}>
+              {t('settings.defaultCountry.title')}
+            </Typography>
+          </Box>
+          <Divider sx={{ mb: 1.5 }} />
+
+          <DefaultCountrySelect value={defaultCountry} onChange={handleDefaultCountryChange} />
+
+          <Typography
+            variant="caption"
+            sx={{
+              color: "text.secondary",
+              mt: 1,
+              display: 'block'
+            }}>
+            {t('settings.defaultCountry.description')}
           </Typography>
         </CardContent>
       </Card>

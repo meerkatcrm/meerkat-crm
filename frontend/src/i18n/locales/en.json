@@ -658,7 +658,8 @@
     "close": "Close",
     "back": "Back",
     "continue": "Continue",
-    "add": "Add"
+    "add": "Add",
+    "confirm": "Confirm"
   },
   "profilePicture": {
     "title": "Upload Profile Picture",
@@ -1131,6 +1132,13 @@
     "integrations": {
       "sync": "Sync",
       "developer": "Developer"
+    },
+    "defaultCountry": {
+      "title": "Phone numbers",
+      "label": "Default country",
+      "description": "Used to read numbers written without \"+\". They change only when you accept them.",
+      "none": "None",
+      "prompt": "Which country are your numbers from?"
     }
   },
   "pages": {

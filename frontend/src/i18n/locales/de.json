@@ -658,7 +658,8 @@
     "close": "Schließen",
     "back": "Zurück",
     "continue": "Weiter",
-    "add": "Hinzufügen"
+    "add": "Hinzufügen",
+    "confirm": "Bestätigen"
   },
   "profilePicture": {
     "title": "Profilbild hochladen",
@@ -1131,6 +1132,13 @@
     "integrations": {
       "sync": "Synchronisierung",
       "developer": "Entwickler"
+    },
+    "defaultCountry": {
+      "title": "Telefonnummern",
+      "label": "Standardland",
+      "description": "Gilt für Nummern ohne „+“. Sie ändern sich erst, wenn du zustimmst.",
+      "none": "Keines",
+      "prompt": "Aus welchem Land sind deine Nummern?"
     }
   },
   "pages": {

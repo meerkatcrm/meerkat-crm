@@ -123,3 +123,19 @@ export async function updateCardDavHideDeceased(hide: boolean): Promise<boolean>
   });
   return data?.hide_deceased ?? hide;
 }
+
+export async function getDefaultCountry(): Promise<Schemas['DefaultCountrySettings']> {
+  return apiJson<Schemas['DefaultCountrySettings']>('/users/default-country', {
+    errorMessage: 'Unable to get the default country.',
+  });
+}
+
+// '' means none. The server saves before converting contacts, so after an error
+// the same value can be sent again.
+export async function updateDefaultCountry(country: string): Promise<void> {
+  await apiJson('/users/default-country', {
+    method: 'PATCH',
+    body: JSON.stringify({ default_country: country }),
+    errorMessage: 'Unable to update the default country.',
+  });
+}

@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
-import { setSelfContact } from './users';
+import { getDefaultCountry, setSelfContact, updateDefaultCountry } from './users';
 
 const fetchMock = vi.fn();
 
@@ -29,5 +29,33 @@ describe('setSelfContact', () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(String(url)).toMatch(/\/users\/self-contact$/);
     expect(init?.method).toBe('DELETE');
+  });
+});
+
+describe('default country', () => {
+  beforeEach(() => {
+    fetchMock.mockReset();
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(new Response('{"default_country":null,"countries":["FR"]}', { status: 200 }))
+    );
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  test('reads the setting', async () => {
+    await expect(getDefaultCountry()).resolves.toEqual({ default_country: null, countries: ['FR'] });
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/users\/default-country$/);
+  });
+
+  test('saves with a PATCH, the empty string meaning none', async () => {
+    await updateDefaultCountry('');
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toMatch(/\/users\/default-country$/);
+    expect(init?.method).toBe('PATCH');
+    expect(JSON.parse(String(init?.body))).toEqual({ default_country: '' });
   });
 });

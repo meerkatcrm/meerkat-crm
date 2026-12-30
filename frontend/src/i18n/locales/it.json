@@ -658,7 +658,8 @@
     "close": "Chiudi",
     "back": "Indietro",
     "continue": "Continua",
-    "add": "Aggiungi"
+    "add": "Aggiungi",
+    "confirm": "Conferma"
   },
   "profilePicture": {
     "title": "Carica Foto Profilo",
@@ -1131,6 +1132,13 @@
     "integrations": {
       "sync": "Sincronizzazione",
       "developer": "Sviluppatori"
+    },
+    "defaultCountry": {
+      "title": "Numeri di telefono",
+      "label": "Paese predefinito",
+      "description": "Serve a leggere i numeri senza \"+\". Cambiano solo se li accetti.",
+      "none": "Nessuno",
+      "prompt": "Di quale paese sono i tuoi numeri?"
     }
   },
   "pages": {

@@ -4,6 +4,8 @@ import './i18n/config';
 import App from './App';
 
 vi.mock('./DashboardPage', () => ({ default: () => <div>dashboard page</div> }));
+// It asks the server about the user; it has its own tests.
+vi.mock('./components/DefaultCountryPrompt', () => ({ default: () => null }));
 
 // Role queries over the whole shell are slow; a busy machine must not turn that into a failure.
 vi.setConfig({ testTimeout: 30000 });

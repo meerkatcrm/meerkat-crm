@@ -658,7 +658,8 @@
     "close": "关闭",
     "back": "返回",
     "continue": "继续",
-    "add": "添加"
+    "add": "添加",
+    "confirm": "确认"
   },
   "profilePicture": {
     "title": "上传头像",
@@ -1131,6 +1132,13 @@
     "integrations": {
       "sync": "同步",
       "developer": "开发者"
+    },
+    "defaultCountry": {
+      "title": "电话号码",
+      "label": "默认国家/地区",
+      "description": "用于识别不带“+”的号码。仅在您确认后才会更改。",
+      "none": "无",
+      "prompt": "您的号码属于哪个国家/地区？"
     }
   },
   "pages": {

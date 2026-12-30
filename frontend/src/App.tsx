@@ -29,6 +29,7 @@ import {
   Alert
 } from '@mui/material';
 import HeaderSearch from './components/HeaderSearch';
+import DefaultCountryPrompt from './components/DefaultCountryPrompt';
 import MenuIcon from '@mui/icons-material/Menu';
 import DashboardIcon from '@mui/icons-material/Dashboard';
 import ContactsIcon from '@mui/icons-material/Contacts';
@@ -457,6 +458,7 @@ function AppContent({ token, setToken }: { token: string | null; setToken: (toke
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Box>
+      {token && <DefaultCountryPrompt />}
       <Snackbar open={logoutFailed} autoHideDuration={8000} onClose={() => setLogoutFailed(false)}>
         <Alert severity="error" onClose={() => setLogoutFailed(false)}>{t('app.logoutFailed')}</Alert>
       </Snackbar>
