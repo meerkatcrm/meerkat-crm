@@ -24,7 +24,7 @@ type ContactPhone struct {
 	Typed  string `json:"typed,omitempty" required:"false" readOnly:"true"`
 	Region string `json:"region,omitempty" required:"false" readOnly:"true"` // set exactly when converted
 	Issue  string `json:"issue,omitempty" required:"false" readOnly:"true" enum:"invalid,no_country"`
-	// The country whose proposal was rejected, and "keep both" for a duplicate.
+	// The countries whose proposals were rejected (comma-separated), and "keep both" for a duplicate.
 	Rejected string `json:"rejected,omitempty" required:"false" readOnly:"true"`
 	Kept     bool   `json:"kept,omitempty" required:"false" readOnly:"true"`
 }

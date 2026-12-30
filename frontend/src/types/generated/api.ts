@@ -3433,8 +3433,8 @@ export interface components {
         PhoneReview: {
             /** Format: int64 */
             contact_id: number;
-            /** @description Label of another entry with the proposed number, if it differs or would merge */
-            duplicate_type: string;
+            /** @description Labels of the contact's other entries with the proposed number, "" for none */
+            duplicate_labels: string[];
             firstname: string;
             lastname: string;
             proposed: string;
@@ -3443,12 +3443,24 @@ export interface components {
             typed: string;
             value: string;
         };
+        PhoneReviewAcceptance: {
+            /** Format: int64 */
+            contact_id: number;
+            /** @description As listed */
+            duplicate_labels?: string[];
+            keep_both?: boolean;
+            /** @description Label after accepting; left out, the proposed one; "" for none */
+            new_type?: string | null;
+            proposed: string;
+            type?: string;
+            value: string;
+        } & {
+            [key: string]: unknown;
+        };
         PhoneReviewDecision: {
             /** Format: int64 */
             contact_id: number;
-            keep_both?: boolean;
-            /** @description Label after accepting; left out, the proposed one */
-            new_type?: string;
+            proposed: string;
             type?: string;
             value: string;
         } & {
@@ -5467,7 +5479,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PhoneReviewDecision"];
+                "application/json": components["schemas"]["PhoneReviewAcceptance"];
             };
         };
         responses: {

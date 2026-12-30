@@ -33,14 +33,16 @@ func registerPhoneReviewOperations(a huma.API, tags []string) {
 	}, rejectPhoneReview)
 }
 
-// PhoneReviewDecision names the entry a decision is about.
+// PhoneReviewDecision rejects the proposal for one entry.
 type PhoneReviewDecision struct {
 	api.AcceptUnknownFields
-	ContactID uint   `json:"contact_id" minimum:"1"`
-	Value     string `json:"value"`
-	Type      string `json:"type" required:"false"`
-	NewType   string `json:"new_type" required:"false" maxLength:"30" doc:"Label after accepting; left out, the proposed one"`
-	KeepBoth  bool   `json:"keep_both" required:"false"`
+	services.PhoneDecision
+}
+
+// PhoneReviewAcceptance accepts it.
+type PhoneReviewAcceptance struct {
+	api.AcceptUnknownFields
+	services.PhoneAcceptance
 }
 
 // PhoneReviewList is the numbers waiting for a decision. It describes itself, because
@@ -63,15 +65,16 @@ func listPhoneReviews(ctx context.Context, _ *struct{}) (*out[PhoneReviewList], 
 	return respond(PhoneReviewList(items)), nil
 }
 
-func acceptPhoneReview(ctx context.Context, in *struct{ Body PhoneReviewDecision }) (*out[MessageBody], error) {
+func acceptPhoneReview(ctx context.Context, in *struct{ Body PhoneReviewAcceptance }) (*out[MessageBody], error) {
 	r, err := requestOf(ctx)
 	if err != nil {
 		return nil, err
 	}
-	b := in.Body
-	if err := services.AcceptPhoneReview(r.db, r.userID, b.ContactID, b.Value, b.Type, b.NewType, b.KeepBoth); err != nil {
+	contact, err := services.AcceptPhoneReview(r.db, r.userID, in.Body.PhoneAcceptance)
+	if err != nil {
 		return nil, phoneReviewError(err, "Failed to accept phone review")
 	}
+	go services.TriggerWebhooks(r.db, r.cfg(), r.userID, "contact.updated", contact, r.clock())
 	return respond(MessageBody{Message: "Phone number updated"}), nil
 }
 
@@ -80,8 +83,7 @@ func rejectPhoneReview(ctx context.Context, in *struct{ Body PhoneReviewDecision
 	if err != nil {
 		return nil, err
 	}
-	b := in.Body
-	if err := services.RejectPhoneReview(r.db, r.userID, b.ContactID, b.Value, b.Type); err != nil {
+	if err := services.RejectPhoneReview(r.db, r.userID, in.Body.PhoneDecision); err != nil {
 		return nil, phoneReviewError(err, "Failed to reject phone review")
 	}
 	return respond(MessageBody{Message: "Phone number kept as typed"}), nil
@@ -90,6 +92,9 @@ func rejectPhoneReview(ctx context.Context, in *struct{ Body PhoneReviewDecision
 func phoneReviewError(err error, message string) error {
 	if errors.Is(err, gorm.ErrRecordNotFound) || errors.Is(err, services.ErrNoPhoneReview) {
 		return apperrors.ErrNotFound("Phone review")
+	}
+	if errors.Is(err, services.ErrPhoneReviewChanged) {
+		return apperrors.ErrConflict("The number has changed, reload the list")
 	}
 	return apperrors.ErrDatabase(message).WithError(err)
 }

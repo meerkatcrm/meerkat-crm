@@ -15,18 +15,62 @@ import (
 
 // PhoneReview is one number that waits for the user's decision.
 type PhoneReview struct {
-	ContactID     uint   `json:"contact_id"`
-	Firstname     string `json:"firstname"`
-	Lastname      string `json:"lastname"`
-	Typed         string `json:"typed"`
-	Value         string `json:"value"`
-	Type          string `json:"type"`
-	Proposed      string `json:"proposed"`
-	ProposedType  string `json:"proposed_type"`
-	DuplicateType string `json:"duplicate_type" doc:"Label of another entry with the proposed number, if it differs or would merge"`
+	ContactID       uint     `json:"contact_id"`
+	Firstname       string   `json:"firstname"`
+	Lastname        string   `json:"lastname"`
+	Typed           string   `json:"typed"`
+	Value           string   `json:"value"`
+	Type            string   `json:"type"`
+	Proposed        string   `json:"proposed"`
+	ProposedType    string   `json:"proposed_type"`
+	DuplicateLabels []string `json:"duplicate_labels" nullable:"false" doc:"Labels of the contact's other entries with the proposed number, \"\" for none"`
 }
 
-var ErrNoPhoneReview = errors.New("no such number to review")
+// PhoneDecision names the entry a decision is about and the proposal the user saw.
+type PhoneDecision struct {
+	ContactID uint   `json:"contact_id" minimum:"1"`
+	Value     string `json:"value"`
+	Type      string `json:"type" required:"false"`
+	Proposed  string `json:"proposed"`
+}
+
+// PhoneAcceptance is a decision to convert the entry, or to settle a duplicate.
+type PhoneAcceptance struct {
+	PhoneDecision
+	DuplicateLabels []string `json:"duplicate_labels" required:"false" nullable:"false" doc:"As listed"`
+	NewType         *string  `json:"new_type,omitempty" required:"false" nullable:"true" maxLength:"30" doc:"Label after accepting; left out, the proposed one; \"\" for none"`
+	KeepBoth        bool     `json:"keep_both" required:"false"`
+}
+
+var (
+	ErrNoPhoneReview      = errors.New("no such number to review")
+	ErrPhoneReviewChanged = errors.New("the number to review has changed since it was listed")
+)
+
+// underReview tells whether entry i waits for a decision, and what is offered for it.
+// country is that of a proposed conversion, "" when the entry is converted already.
+func underReview(phones []models.ContactPhone, i int, region string) (item PhoneReview, country string, ok bool) {
+	p := phones[i]
+	item = PhoneReview{Typed: p.Typed, Value: p.Value, Type: p.Type, DuplicateLabels: []string{}}
+	e164, label, country := models.Proposal(p, region)
+	switch {
+	case e164 != "":
+		item.Proposed, item.ProposedType = e164, cmp.Or(label, p.Type)
+	// Two converted entries, two labels: listed once, at the later one.
+	case p.Region != "" && !p.Kept && slices.ContainsFunc(phones[:i], func(o models.ContactPhone) bool {
+		return o.Value == p.Value && !o.Kept && !strings.EqualFold(o.Type, p.Type)
+	}):
+		item.Proposed, item.ProposedType = p.Value, p.Type
+	default:
+		return item, "", false
+	}
+	for j, o := range phones {
+		if j != i && o.Value == item.Proposed {
+			item.DuplicateLabels = append(item.DuplicateLabels, o.Type)
+		}
+	}
+	return item, country, true
+}
 
 // ponytail: reads every contact on each call; store a pending flag if lists get large.
 func PhoneReviews(db *gorm.DB, userID uint) ([]PhoneReview, error) {
@@ -41,76 +85,74 @@ func PhoneReviews(db *gorm.DB, userID uint) ([]PhoneReview, error) {
 	}
 	items := []PhoneReview{}
 	for _, c := range contacts {
-		for i, p := range c.Phones {
-			item := PhoneReview{ContactID: c.ID, Firstname: c.Firstname, Lastname: c.Lastname,
-				Typed: p.Typed, Value: p.Value, Type: p.Type}
-			if e164, label, _ := models.Proposal(p, region); e164 != "" {
-				item.Proposed, item.ProposedType = e164, cmp.Or(label, p.Type)
-				for j, o := range c.Phones {
-					if j != i && o.Value == e164 {
-						item.DuplicateType = o.Type
-					}
-				}
-			} else if p.Region != "" && !p.Kept {
-				// Two converted entries, two labels: listed once, at the later one.
-				j := slices.IndexFunc(c.Phones[:i], func(o models.ContactPhone) bool {
-					return o.Value == p.Value && !o.Kept && !strings.EqualFold(o.Type, p.Type)
-				})
-				if j < 0 {
-					continue
-				}
-				item.Proposed, item.ProposedType, item.DuplicateType = p.Value, p.Type, c.Phones[j].Type
-			} else {
-				continue
+		for i := range c.Phones {
+			if item, _, ok := underReview(c.Phones, i, region); ok {
+				item.ContactID, item.Firstname, item.Lastname = c.ID, c.Firstname, c.Lastname
+				items = append(items, item)
 			}
-			items = append(items, item)
 		}
 	}
 	return items, nil
 }
 
-// pending loads the contact and the index of the entry a decision is about.
-func pending(db *gorm.DB, userID, contactID uint, value, kind string) (models.Contact, int, error) {
-	var c models.Contact
-	if err := db.Where("user_id = ?", userID).First(&c, contactID).Error; err != nil {
-		return c, -1, err
-	}
-	// The last one, so that of two identical converted entries the listed one is taken.
-	for i := len(c.Phones) - 1; i >= 0; i-- {
-		if c.Phones[i].Value == value && c.Phones[i].Type == kind {
-			return c, i, nil
-		}
-	}
-	return c, -1, ErrNoPhoneReview
+// reviewed is a contact and the entry of it a decision is about.
+type reviewed struct {
+	contact models.Contact
+	index   int
+	item    PhoneReview
+	country string
 }
 
-// AcceptPhoneReview converts the entry. The proposal is computed again, never taken from
-// the request.
-func AcceptPhoneReview(db *gorm.DB, userID, contactID uint, value, kind, newKind string, keepBoth bool) error {
-	return db.Transaction(func(tx *gorm.DB) error {
-		c, i, err := pending(tx, userID, contactID, value, kind)
+// pending finds the entry under review a decision is about, and checks that what is
+// offered for it is still what the user saw.
+func pending(db *gorm.DB, userID uint, d PhoneDecision) (r reviewed, err error) {
+	if err := db.Where("user_id = ?", userID).First(&r.contact, d.ContactID).Error; err != nil {
+		return r, err
+	}
+	region, err := models.DefaultRegion(db, userID)
+	if err != nil {
+		return r, err
+	}
+	for i, p := range r.contact.Phones {
+		if p.Value != d.Value || p.Type != d.Type {
+			continue
+		}
+		if item, country, ok := underReview(r.contact.Phones, i, region); ok {
+			r.index, r.item, r.country = i, item, country
+			if item.Proposed != d.Proposed {
+				return r, ErrPhoneReviewChanged
+			}
+			return r, nil
+		}
+	}
+	return r, ErrNoPhoneReview
+}
+
+func sorted(labels []string) []string { return slices.Sorted(slices.Values(labels)) }
+
+// AcceptPhoneReview converts the entry and returns the saved contact. The number written
+// is computed again, never taken from the request, which only has to match it.
+func AcceptPhoneReview(db *gorm.DB, userID uint, a PhoneAcceptance) (models.Contact, error) {
+	var saved models.Contact
+	err := db.Transaction(func(tx *gorm.DB) error {
+		r, err := pending(tx, userID, a.PhoneDecision)
 		if err != nil {
 			return err
 		}
-		region, err := models.DefaultRegion(tx, userID)
-		if err != nil {
-			return err
+		// Without keep_both the other entries are removed: only ones the user was shown.
+		if !slices.Equal(sorted(r.item.DuplicateLabels), sorted(a.DuplicateLabels)) {
+			return ErrPhoneReviewChanged
 		}
+		c, i := r.contact, r.index
 		chosen := c.Phones[i]
-		e164, label, country := models.Proposal(chosen, region)
-		if e164 != "" {
-			chosen.Value, chosen.Region, chosen.Issue = e164, country, ""
+		if r.country != "" {
+			chosen.Value, chosen.Region, chosen.Issue = r.item.Proposed, r.country, ""
 		}
-		duplicate := false
-		for j, o := range c.Phones {
-			duplicate = duplicate || (j != i && o.Value == chosen.Value)
+		duplicate := len(r.item.DuplicateLabels) > 0
+		chosen.Type, chosen.Kept = r.item.ProposedType, a.KeepBoth && duplicate
+		if a.NewType != nil {
+			chosen.Type = *a.NewType
 		}
-		// A converted number is under review only as a duplicate.
-		if e164 == "" && (chosen.Region == "" || !duplicate) {
-			return ErrNoPhoneReview
-		}
-		// A label left out is not cleared: it may only be in the value being replaced.
-		chosen.Type, chosen.Kept = cmp.Or(newKind, label, chosen.Type), keepBoth && duplicate
 		next := make([]models.ContactPhone, 0, len(c.Phones))
 		at := -1 // the merged entry takes the first place, so the primary number stays
 		for j, o := range c.Phones {
@@ -118,7 +160,7 @@ func AcceptPhoneReview(db *gorm.DB, userID, contactID uint, value, kind, newKind
 			switch {
 			case !same:
 				next = append(next, o)
-			case keepBoth:
+			case a.KeepBoth:
 				if j == i {
 					o = chosen
 				}
@@ -138,30 +180,32 @@ func AcceptPhoneReview(db *gorm.DB, userID, contactID uint, value, kind, newKind
 			next[at] = chosen
 		}
 		c.Phones = next
-		return tx.Scopes(models.OmitImmichLink).Save(&c).Error
+		if err := tx.Scopes(models.OmitImmichLink).Save(&c).Error; err != nil {
+			return err
+		}
+		saved = c
+		return nil
 	})
+	return saved, err
 }
 
 // RejectPhoneReview remembers the country whose proposal was turned down.
-func RejectPhoneReview(db *gorm.DB, userID, contactID uint, value, kind string) error {
+func RejectPhoneReview(db *gorm.DB, userID uint, d PhoneDecision) error {
 	return db.Transaction(func(tx *gorm.DB) error {
-		c, i, err := pending(tx, userID, contactID, value, kind)
+		r, err := pending(tx, userID, d)
 		if err != nil {
 			return err
 		}
-		region, err := models.DefaultRegion(tx, userID)
-		if err != nil {
-			return err
-		}
-		_, _, country := models.Proposal(c.Phones[i], region)
-		if country == "" {
+		// A converted duplicate has no proposal to turn down.
+		if r.country == "" {
 			return ErrNoPhoneReview
 		}
-		c.Phones[i].Rejected = country
-		raw, err := json.Marshal(c.Phones)
+		p := &r.contact.Phones[r.index]
+		p.Rejected = models.JoinRejected(p.Rejected, r.country)
+		raw, err := json.Marshal(r.contact.Phones)
 		if err != nil {
 			return err
 		}
-		return tx.Model(&models.Contact{}).Where("id = ?", c.ID).UpdateColumn("phones", string(raw)).Error
+		return tx.Model(&models.Contact{}).Where("id = ?", r.contact.ID).UpdateColumn("phones", string(raw)).Error
 	})
 }

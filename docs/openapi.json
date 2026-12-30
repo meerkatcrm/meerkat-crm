@@ -4288,9 +4288,12 @@
             "minimum": 0,
             "type": "integer"
           },
-          "duplicate_type": {
-            "description": "Label of another entry with the proposed number, if it differs or would merge",
-            "type": "string"
+          "duplicate_labels": {
+            "description": "Labels of the contact's other entries with the proposed number, \"\" for none",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "firstname": {
             "type": "string"
@@ -4323,11 +4326,11 @@
           "type",
           "proposed",
           "proposed_type",
-          "duplicate_type"
+          "duplicate_labels"
         ],
         "type": "object"
       },
-      "PhoneReviewDecision": {
+      "PhoneReviewAcceptance": {
         "additionalProperties": true,
         "properties": {
           "contact_id": {
@@ -4335,12 +4338,25 @@
             "minimum": 1,
             "type": "integer"
           },
+          "duplicate_labels": {
+            "description": "As listed",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "keep_both": {
             "type": "boolean"
           },
           "new_type": {
-            "description": "Label after accepting; left out, the proposed one",
+            "description": "Label after accepting; left out, the proposed one; \"\" for none",
             "maxLength": 30,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "proposed": {
             "type": "string"
           },
           "type": {
@@ -4352,7 +4368,33 @@
         },
         "required": [
           "contact_id",
-          "value"
+          "value",
+          "proposed"
+        ],
+        "type": "object"
+      },
+      "PhoneReviewDecision": {
+        "additionalProperties": true,
+        "properties": {
+          "contact_id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "proposed": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contact_id",
+          "value",
+          "proposed"
         ],
         "type": "object"
       },
@@ -7867,7 +7909,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PhoneReviewDecision"
+                "$ref": "#/components/schemas/PhoneReviewAcceptance"
               }
             }
           },

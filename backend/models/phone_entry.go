@@ -2,6 +2,7 @@ package models
 
 import (
 	"cmp"
+	"slices"
 	"strings"
 
 	"meerkat/phone"
@@ -35,13 +36,23 @@ func Proposal(p ContactPhone, region string) (e164, label, country string) {
 	}
 	number, label := phone.Split(p.Value)
 	n := phone.Parse(number, region)
-	if n.E164 == "" || n.Extension != "" || n.Region == p.Rejected {
+	if n.E164 == "" || n.Extension != "" || slices.Contains(strings.Split(p.Rejected, ","), n.Region) {
 		return "", "", ""
 	}
 	if r := []rune(label); len(r) > 30 { // the limit of Type
 		label = string(r[:30])
 	}
 	return n.E164, label, n.Region
+}
+
+// JoinRejected adds the countries of more to list; both are comma-separated, as Rejected is.
+func JoinRejected(list, more string) string {
+	for _, country := range strings.Split(more, ",") {
+		if country != "" && !slices.Contains(strings.Split(list, ","), country) {
+			list = strings.TrimPrefix(list+","+country, ",")
+		}
+	}
+	return list
 }
 
 // sameNumber reports whether two spellings are one number. A converted one says which
@@ -104,7 +115,7 @@ func ReconcilePhones(incoming, stored []ContactPhone, region string) {
 		if in.Typed == s.Value && !IsConverted(s.Value) && !IsConverted(in.Value) {
 			in.Typed = in.Value
 		}
-		in.Rejected = cmp.Or(in.Rejected, s.Rejected)
+		in.Rejected = JoinRejected(s.Rejected, in.Rejected)
 		in.Kept = in.Kept || s.Kept
 		if !IsConverted(in.Value) && IsConverted(s.Value) {
 			in.Value = s.Value

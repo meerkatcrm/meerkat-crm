@@ -36,6 +36,25 @@ func reviews(t *testing.T, db *gorm.DB, userID uint) []PhoneReview {
 	return items
 }
 
+// decide echoes a listed item, as a client does.
+func decide(item PhoneReview) PhoneAcceptance {
+	return PhoneAcceptance{
+		PhoneDecision:   PhoneDecision{ContactID: item.ContactID, Value: item.Value, Type: item.Type, Proposed: item.Proposed},
+		DuplicateLabels: item.DuplicateLabels,
+	}
+}
+
+func accept(db *gorm.DB, userID uint, a PhoneAcceptance) error {
+	_, err := AcceptPhoneReview(db, userID, a)
+	return err
+}
+
+func labelled(item PhoneReview, label string, keepBoth bool) PhoneAcceptance {
+	a := decide(item)
+	a.NewType, a.KeepBoth = &label, keepBoth
+	return a
+}
+
 func TestPhoneReviewAccept(t *testing.T) {
 	db, userID, c := setupPhoneReview(t,
 		models.ContactPhone{Type: "cell", Value: "+33 6 12 34 56 78"},
@@ -45,9 +64,9 @@ func TestPhoneReviewAccept(t *testing.T) {
 	require.Len(t, items, 1)
 	assert.Equal(t, "+33612345678", items[0].Proposed)
 	assert.Equal(t, "mum", items[0].ProposedType)
-	assert.Equal(t, "cell", items[0].DuplicateType)
+	assert.Equal(t, []string{"cell"}, items[0].DuplicateLabels)
 
-	require.NoError(t, AcceptPhoneReview(db, userID, c.ID, items[0].Value, items[0].Type, "mum", false))
+	require.NoError(t, accept(db, userID, labelled(items[0], "mum", false)))
 	got := storedPhones(t, db, c.ID)
 	require.Len(t, got, 1)
 	assert.Equal(t, "mum", got[0].Type)
@@ -56,14 +75,20 @@ func TestPhoneReviewAccept(t *testing.T) {
 
 // Before acceptance typed is a copy of value: saving the proposal must not replace it.
 func TestPhoneReviewAcceptKeepsTypedAndLabel(t *testing.T) {
-	for _, newType := range []string{"mum", "cell", ""} {
+	mum, cell, none := "mum", "cell", ""
+	for _, tt := range []struct {
+		newType *string
+		want    string
+	}{{&mum, "mum"}, {&cell, "cell"}, {&none, ""}, {nil, "mum"}} { // nil: the proposed label
 		db, userID, c := setupPhoneReview(t, models.ContactPhone{Type: "cell", Value: "06 12 34 56 78 (mum)"})
-		require.NoError(t, AcceptPhoneReview(db, userID, c.ID, "06 12 34 56 78 (mum)", "cell", newType, false))
+		items := reviews(t, db, userID)
+		require.Len(t, items, 1)
+		assert.Equal(t, []string{}, items[0].DuplicateLabels)
+		a := decide(items[0])
+		a.NewType = tt.newType
+		require.NoError(t, accept(db, userID, a))
 
-		want := models.ContactPhone{Type: newType, Value: "+33612345678", Typed: "06 12 34 56 78 (mum)", Region: "FR"}
-		if newType == "" {
-			want.Type = "mum" // left out: the proposed label, so it is not lost
-		}
+		want := models.ContactPhone{Type: tt.want, Value: "+33612345678", Typed: "06 12 34 56 78 (mum)", Region: "FR"}
 		assert.Equal(t, []models.ContactPhone{want}, storedPhones(t, db, c.ID))
 		assert.Empty(t, reviews(t, db, userID))
 
@@ -82,7 +107,7 @@ func TestPhoneReviewKeepBoth(t *testing.T) {
 		models.ContactPhone{Type: "cell", Value: "+33 6 12 34 56 78"},
 		models.ContactPhone{Type: "work", Value: "06 12 34 56 78"})
 
-	require.NoError(t, AcceptPhoneReview(db, userID, c.ID, "06 12 34 56 78", "work", "work", true))
+	require.NoError(t, accept(db, userID, labelled(reviews(t, db, userID)[0], "work", true)))
 	got := storedPhones(t, db, c.ID)
 	require.Len(t, got, 2)
 	assert.Equal(t, "06 12 34 56 78", got[1].Typed)
@@ -99,12 +124,12 @@ func TestPhoneReviewConvertedDuplicate(t *testing.T) {
 	require.Len(t, items, 1)
 	assert.Equal(t, items[0].Value, items[0].Proposed)
 	assert.Equal(t, "work", items[0].Type)
-	assert.Equal(t, "cell", items[0].DuplicateType)
-	assert.ErrorIs(t, RejectPhoneReview(db, userID, c.ID, items[0].Value, items[0].Type), ErrNoPhoneReview)
-	assert.ErrorIs(t, AcceptPhoneReview(db, userID, c.ID, "+33123456789", "cell", "home", false),
-		ErrNoPhoneReview, "a converted number without a duplicate is not under review")
+	assert.Equal(t, []string{"cell"}, items[0].DuplicateLabels)
+	assert.ErrorIs(t, RejectPhoneReview(db, userID, decide(items[0]).PhoneDecision), ErrNoPhoneReview)
+	lone := PhoneAcceptance{PhoneDecision: PhoneDecision{ContactID: c.ID, Value: "+33123456789", Type: "cell", Proposed: "+33123456789"}}
+	assert.ErrorIs(t, accept(db, userID, lone), ErrNoPhoneReview, "a converted number without a duplicate is not under review")
 
-	require.NoError(t, AcceptPhoneReview(db, userID, c.ID, items[0].Value, "work", "work", false))
+	require.NoError(t, accept(db, userID, decide(items[0])))
 	got := storedPhones(t, db, c.ID)
 	require.Len(t, got, 2)
 	assert.Equal(t, "work", got[0].Type, "the kept entry takes the first place: the primary number stays")
@@ -113,16 +138,84 @@ func TestPhoneReviewConvertedDuplicate(t *testing.T) {
 }
 
 func TestPhoneReviewReject(t *testing.T) {
-	db, userID, c := setupPhoneReview(t, models.ContactPhone{Type: "cell", Value: "06 12 34 56 78"})
+	db, userID, _ := setupPhoneReview(t, models.ContactPhone{Type: "cell", Value: "06 12 34 56 78"})
+	fr := reviews(t, db, userID)[0]
 
-	require.NoError(t, RejectPhoneReview(db, userID, c.ID, "06 12 34 56 78", "cell"))
+	require.NoError(t, RejectPhoneReview(db, userID, decide(fr).PhoneDecision))
 	assert.Empty(t, reviews(t, db, userID))
-	assert.ErrorIs(t, AcceptPhoneReview(db, userID, c.ID, "06 12 34 56 78", "cell", "cell", false), ErrNoPhoneReview)
+	assert.ErrorIs(t, accept(db, userID, decide(fr)), ErrNoPhoneReview)
 
 	setCountry(t, db, userID, "CH")
 	items := reviews(t, db, userID)
 	require.Len(t, items, 1)
 	assert.Equal(t, "+41612345678", items[0].Proposed)
+
+	// Each rejected country is remembered, also through a save of the contact.
+	require.NoError(t, RejectPhoneReview(db, userID, decide(items[0]).PhoneDecision))
+	var c models.Contact
+	require.NoError(t, db.First(&c, fr.ContactID).Error)
+	c.Phones[0].Rejected = ""
+	require.NoError(t, db.Save(&c).Error)
+	for _, country := range []string{"FR", "CH"} {
+		setCountry(t, db, userID, country)
+		assert.Empty(t, reviews(t, db, userID), country)
+	}
+}
+
+func TestPhoneReviewIdenticalEntries(t *testing.T) {
+	entry := models.ContactPhone{Type: "cell", Value: "06 12 34 56 78"}
+	db, userID, c := setupPhoneReview(t, entry, entry)
+	items := reviews(t, db, userID)
+	require.Len(t, items, 2)
+
+	require.NoError(t, RejectPhoneReview(db, userID, decide(items[0]).PhoneDecision))
+	require.Len(t, reviews(t, db, userID), 1)
+	require.NoError(t, accept(db, userID, decide(items[1])), "the rejected twin is not picked")
+	got := storedPhones(t, db, c.ID)
+	require.Len(t, got, 2)
+	assert.ElementsMatch(t, []string{"06 12 34 56 78", "+33612345678"}, []string{got[0].Value, got[1].Value})
+}
+
+func TestPhoneReviewSettledPairIsNotAccepted(t *testing.T) {
+	db, userID, _ := setupPhoneReview(t,
+		models.ContactPhone{Type: "cell", Value: "+33612345678"},
+		models.ContactPhone{Type: "work", Value: "+33612345678"})
+	item := reviews(t, db, userID)[0]
+	require.NoError(t, accept(db, userID, labelled(item, "work", true)))
+	assert.ErrorIs(t, accept(db, userID, decide(item)), ErrNoPhoneReview)
+}
+
+func TestPhoneReviewChangedSinceListed(t *testing.T) {
+	db, userID, c := setupPhoneReview(t,
+		models.ContactPhone{Type: "cell", Value: "+33612345678"},
+		models.ContactPhone{Type: "work", Value: "06 12 34 56 78"})
+	item := reviews(t, db, userID)[0]
+
+	var got models.Contact
+	require.NoError(t, db.First(&got, c.ID).Error)
+	got.Phones = append(got.Phones, models.ContactPhone{Type: "home", Value: "+33612345678"})
+	require.NoError(t, db.Save(&got).Error)
+	before := storedPhones(t, db, c.ID)
+	require.Len(t, before, 3)
+	assert.ErrorIs(t, accept(db, userID, decide(item)), ErrPhoneReviewChanged, "a duplicate the user was not shown")
+	assert.Equal(t, before, storedPhones(t, db, c.ID))
+
+	var fresh PhoneReview
+	for _, i := range reviews(t, db, userID) {
+		if i.Value == item.Value {
+			fresh = i
+		}
+	}
+	assert.ElementsMatch(t, []string{"cell", "home"}, fresh.DuplicateLabels)
+
+	setCountry(t, db, userID, "CH")
+	assert.ErrorIs(t, accept(db, userID, decide(fresh)), ErrPhoneReviewChanged)
+	assert.ErrorIs(t, RejectPhoneReview(db, userID, decide(fresh).PhoneDecision), ErrPhoneReviewChanged)
+	assert.Equal(t, before, storedPhones(t, db, c.ID))
+
+	setCountry(t, db, userID, "FR")
+	require.NoError(t, accept(db, userID, decide(fresh)))
+	assert.Len(t, storedPhones(t, db, c.ID), 1)
 }
 
 func TestPhoneReviewOnlyOwnValidNumbers(t *testing.T) {
@@ -134,9 +227,11 @@ func TestPhoneReviewOnlyOwnValidNumbers(t *testing.T) {
 	require.NoError(t, db.Create(&other).Error)
 	setCountry(t, db, other.ID, "FR")
 
-	assert.Len(t, reviews(t, db, userID), 1, "neither the extension nor the invalid number")
+	items := reviews(t, db, userID)
+	require.Len(t, items, 1, "neither the extension nor the invalid number")
 	assert.Empty(t, reviews(t, db, other.ID))
-	assert.ErrorIs(t, AcceptPhoneReview(db, other.ID, c.ID, "06 12 34 56 78", "cell", "cell", false), gorm.ErrRecordNotFound)
-	assert.ErrorIs(t, RejectPhoneReview(db, other.ID, c.ID, "06 12 34 56 78", "cell"), gorm.ErrRecordNotFound)
-	assert.ErrorIs(t, AcceptPhoneReview(db, userID, c.ID, "12345", "home", "home", false), ErrNoPhoneReview)
+	assert.ErrorIs(t, accept(db, other.ID, decide(items[0])), gorm.ErrRecordNotFound)
+	assert.ErrorIs(t, RejectPhoneReview(db, other.ID, decide(items[0]).PhoneDecision), gorm.ErrRecordNotFound)
+	invalid := PhoneDecision{ContactID: c.ID, Value: "12345", Type: "home"}
+	assert.ErrorIs(t, accept(db, userID, PhoneAcceptance{PhoneDecision: invalid}), ErrNoPhoneReview)
 }

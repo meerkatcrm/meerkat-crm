@@ -133,3 +133,16 @@ func TestReconcilePhonesFollowsARespelledUnconvertedNumber(t *testing.T) {
 	got = reconciled([]ContactPhone{plus}, []ContactPhone{{Type: "cell", Value: "+33 6 12 34 56 78"}}, "FR")
 	assert.Equal(t, []ContactPhone{plus}, got)
 }
+
+func TestRejectedCountries(t *testing.T) {
+	both := JoinRejected(JoinRejected("", "FR"), "CH")
+	assert.Equal(t, "FR,CH", both)
+	assert.Equal(t, both, JoinRejected(both, "FR"))
+	for _, region := range []string{"FR", "CH"} {
+		e164, _, _ := Proposal(ContactPhone{Value: "06 12 34 56 78", Rejected: both}, region)
+		assert.Empty(t, e164, region)
+	}
+	in := []ContactPhone{{Value: "06 12 34 56 78", Rejected: "CH"}}
+	ReconcilePhones(in, []ContactPhone{{Value: "06 12 34 56 78", Typed: "06 12 34 56 78", Rejected: "FR"}}, "FR")
+	assert.Equal(t, "FR,CH", in[0].Rejected)
+}
