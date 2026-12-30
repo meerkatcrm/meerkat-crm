@@ -26,7 +26,7 @@ func RegisterCircleOperations(a huma.API) {
 		Description: "A circle exists when a contact is in it, or when it was created here. GET /contacts/circles lists the names only.",
 	}, listCircleDetails)
 	api.Register(a, huma.Operation{
-		OperationID: "create-circle", Method: http.MethodPost, Path: "/circles",
+		OperationID: "create-circle", Method: http.MethodPost, Path: "/circles", DefaultStatus: http.StatusCreated,
 		Summary: "Create a circle that no contact is in yet", Tags: tags,
 	}, createCircle)
 	api.Register(a, huma.Operation{
@@ -180,7 +180,7 @@ func createCircle(ctx context.Context, in *circleBodyInput) (*out[Circle], error
 	}
 	row := models.Circle{UserID: r.userID, Name: in.Body.Name, Color: in.Body.Color, Description: in.Body.Description}
 	if err := r.db.Create(&row).Error; err != nil {
-		return nil, apperrors.ErrDatabase("Failed to save circle").WithError(err)
+		return nil, circleWriteError(err)
 	}
 	return respond(Circle{Name: row.Name, Color: row.Color, Description: row.Description}), nil
 }
@@ -307,7 +307,7 @@ func otherSpelling(circles []Circle, name string) bool {
 func rewriteCircle(tx *gorm.DB, userID uint, from, to string) ([]models.Contact, error) {
 	var contacts []models.Contact
 	if err := tx.Unscoped().Omit(legacyThumbnailColumn).
-		Where("user_id = ? AND circles IS NOT NULL AND circles NOT IN ('', '[]', 'null')", userID).
+		Where("user_id = ? AND EXISTS (SELECT 1 FROM json_each(contacts.circles) WHERE json_each.value = ?)", userID, from).
 		Find(&contacts).Error; err != nil {
 		return nil, err
 	}
@@ -394,6 +394,10 @@ func circleWriteError(err error) error {
 	var ae *apperrors.AppError
 	if errors.As(err, &ae) {
 		return ae
+	}
+	// Another request took the name between the check and the write.
+	if strings.Contains(err.Error(), "UNIQUE constraint failed") {
+		return apperrors.ErrAlreadyExists("Circle")
 	}
 	return apperrors.ErrDatabase("Failed to save circle").WithError(err)
 }

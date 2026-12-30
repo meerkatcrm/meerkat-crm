@@ -151,3 +151,22 @@ test('stays on the circle when deleting it fails', async () => {
   // Found once the confirmation has closed and no longer hides the page.
   expect(await screen.findByRole('heading', { name: 'Family' })).toBeInTheDocument();
 });
+
+test('moves the colour choice with the arrow keys', async () => {
+  renderPage();
+  await screen.findByRole('heading', { name: 'Book club' });
+  fireEvent.click(screen.getByRole('button', { name: 'New circle' }));
+  const dialog = await screen.findByRole('dialog');
+
+  const none = within(dialog).getByRole('radio', { name: 'No color' });
+  expect(none).toHaveAttribute('tabindex', '0');
+  fireEvent.keyDown(none, { key: 'ArrowRight' });
+
+  const first = within(dialog).getByRole('radio', { name: '#d32f2f' });
+  expect(first).toBeChecked();
+  expect(first).toHaveFocus();
+  expect(none).toHaveAttribute('tabindex', '-1');
+  fireEvent.keyDown(first, { key: 'ArrowLeft' });
+  fireEvent.keyDown(none, { key: 'ArrowLeft' });
+  expect(within(dialog).getByRole('radio', { name: '#546e7a' })).toBeChecked();
+});

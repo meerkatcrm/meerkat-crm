@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { KeyboardEvent } from 'react';
 import { Box, Button, ButtonBase, DialogActions, DialogContent, DialogTitle, TextField, Typography } from '@mui/material';
 import CheckIcon from '@mui/icons-material/Check';
 import { useTranslation } from 'react-i18next';
@@ -45,6 +46,17 @@ export default function CircleDialog({ open, onClose, onSave, circle }: CircleDi
   // A colour set elsewhere (the API) that is not in the palette stays selectable.
   const colors = CIRCLE_COLORS.includes(color.toLowerCase()) ? CIRCLE_COLORS : [...CIRCLE_COLORS, color];
 
+  const selectedIndex = Math.max(0, colors.findIndex((option) => option.toLowerCase() === color.toLowerCase()));
+  const swatches = useRef<(HTMLButtonElement | null)[]>([]);
+  const handleColorKey = (event: KeyboardEvent) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const next = (selectedIndex + step + colors.length) % colors.length;
+    setColor(colors[next]);
+    swatches.current[next]?.focus();
+  };
+
   const handleSave = async () => {
     if (!name.trim()) {
       setError(t('circles.nameRequired'));
@@ -78,15 +90,23 @@ export default function CircleDialog({ open, onClose, onSave, circle }: CircleDi
             <Typography variant="body2" id="circle-color-label" sx={{ color: 'text.secondary', mb: 0.5 }}>
               {t('circles.color')}
             </Typography>
-            <Box role="radiogroup" aria-labelledby="circle-color-label" sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-              {colors.map((option) => {
-                const selected = option.toLowerCase() === color.toLowerCase();
+            {/* A radio group: Tab reaches the chosen colour, the arrow keys move the choice. */}
+            <Box
+              role="radiogroup"
+              aria-labelledby="circle-color-label"
+              onKeyDown={handleColorKey}
+              sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}
+            >
+              {colors.map((option, index) => {
+                const selected = index === selectedIndex;
                 return (
                   <ButtonBase
                     key={option || 'none'}
+                    ref={(el: HTMLButtonElement | null) => { swatches.current[index] = el; }}
                     role="radio"
                     aria-checked={selected}
                     aria-label={option || t('circles.noColor')}
+                    tabIndex={selected ? 0 : -1}
                     onClick={() => setColor(option)}
                     sx={{
                       width: 28,

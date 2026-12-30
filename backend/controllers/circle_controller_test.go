@@ -2,6 +2,8 @@ package controllers
 
 import (
 	"encoding/json"
+	"errors"
+	apperrors "meerkat/errors"
 	"meerkat/models"
 	"net/http"
 	"net/url"
@@ -54,7 +56,7 @@ func TestCirclesListCountsContactsAndIncludesEmptyCircles(t *testing.T) {
 	require.NoError(t, db.Delete(&trashed).Error)
 
 	w := doJSON(t, router, http.MethodPost, "/circles", map[string]any{"name": " Book club ", "color": "#1976d2", "description": "Monthly"})
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 
 	require.Equal(t, []Circle{
 		{Name: "Book club", Color: "#1976d2", Description: "Monthly"},
@@ -80,7 +82,7 @@ func TestCircleIsRefusedWhenItExistsOrIsInvalid(t *testing.T) {
 		"no colour":                      {"name": "New", "color": "blue"},
 	} {
 		w := doJSON(t, router, http.MethodPost, "/circles", body)
-		require.NotEqual(t, http.StatusOK, w.Code, name)
+		require.NotEqual(t, http.StatusCreated, w.Code, name)
 	}
 	require.Len(t, circlesFrom(t, router), 1)
 }
@@ -174,7 +176,7 @@ func TestCirclesOfAnotherUserAreNotSeenOrChanged(t *testing.T) {
 
 	// The same name is free for this user.
 	w = doJSON(t, router, http.MethodPost, "/circles", map[string]any{"name": "Hidden"})
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 }
 
 func TestCircleRenameToAnotherSpellingInUseIsRefused(t *testing.T) {
@@ -230,4 +232,8 @@ func TestCircleDeleteAndRenameLeaveAnotherSpellingAlone(t *testing.T) {
 		{Name: "family", Color: "#00ff00", ContactCount: 1},
 		{Name: "team", ContactCount: 1},
 	}, circlesFrom(t, router))
+}
+
+func TestCircleNameTakenBetweenCheckAndWriteIsAConflict(t *testing.T) {
+	require.Equal(t, http.StatusConflict, circleWriteError(errors.New("UNIQUE constraint failed: circles.user_id, circles.name")).(*apperrors.AppError).HTTPStatus)
 }

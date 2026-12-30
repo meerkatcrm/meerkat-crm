@@ -127,7 +127,7 @@ Every request and response carries an `X-Request-ID` header created by the middl
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/circles` | List the circles with their `color`, `description` and `contact_count` |
-| `POST` | `/circles` | Create a circle that no contact is in yet |
+| `POST` | `/circles` | Create a circle that no contact is in yet (`201`) |
 | `PUT` | `/circles` | Set a circle's colour and description, and rename it with `new_name` |
 | `DELETE` | `/circles?name=` | Delete a circle and take every contact out of it |
 
