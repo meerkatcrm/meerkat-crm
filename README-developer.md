@@ -20,6 +20,7 @@
 
 **Workflows**
 - Root `Makefile` runs both apps: `make install`, `make precommit` (gofmt on changed Go files, go vet, ESLint, tsc, unit tests). `make help` lists all targets.
+- CI works in a fork without any setup: lint, unit and E2E tests run on pushes to `main` and on pull requests. The docs site, releases and Docker images, CodeQL, AI review and `@claude` jobs run only in `meerkatcrm/meerkat-crm`. To use one of them in a fork, change the repository name in the job's `if`; give a new job that needs upstream's secrets or settings the same `if`.
 - Source backend/my_environment.env to `.env` before running the server
 - Start the backend with `go run main.go` (or `make dev`) from backend/ after `go mod tidy`; migrations are embedded in the binary and auto-run on boot. Use `make migrate-up` or cmd/migrate for manual control during development.
 - Frontend uses Yarn: `yarn install` then `yarn start` from frontend/; the dev server does not proxy, so `.env` must set `REACT_APP_API_URL` to the backend URL.
