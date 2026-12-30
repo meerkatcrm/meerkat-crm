@@ -17,6 +17,7 @@ import (
 	"meerkat/metrics"
 	"meerkat/models"
 	"meerkat/netguard"
+	"meerkat/phone"
 	"net"
 	"net/http"
 	"net/url"
@@ -1215,7 +1216,7 @@ func keepMissingValues(dst, src *models.Contact) bool {
 
 	lower := func(v string) string { return strings.ToLower(strings.TrimSpace(v)) }
 	emails := unionBy(contactEmails(dst), contactEmails(src), func(e models.ContactEmail) string { return lower(e.Value) })
-	phones := unionBy(contactPhones(dst), contactPhones(src), func(p models.ContactPhone) string { return normalizePhoneForComparison(p.Value) })
+	phones := unionBy(contactPhones(dst), contactPhones(src), func(p models.ContactPhone) string { return phone.Digits(p.Value) })
 	addresses := unionBy(contactAddresses(dst), contactAddresses(src), func(a models.ContactAddress) string { return lower(models.FormatAddress(a)) })
 	urls := unionBy(dst.URLs, src.URLs, func(u models.ContactURL) string { return strings.TrimSpace(u.Value) })
 	impps := unionBy(dst.IMPPs, src.IMPPs, func(i models.ContactIMPP) string { return lower(i.Type + ":" + i.Value) })

@@ -6,6 +6,7 @@ import (
 	"maps"
 	"meerkat/carddav"
 	"meerkat/models"
+	"meerkat/phone"
 	"slices"
 	"sort"
 	"strconv"
@@ -382,7 +383,7 @@ func applyMergedFields(target, source *models.Contact, resolutions map[string]st
 	}
 
 	target.Emails = unionBy(contactEmails(target), contactEmails(source), func(e models.ContactEmail) string { return emailKey(e.Value) })
-	target.Phones = unionBy(contactPhones(target), contactPhones(source), func(p models.ContactPhone) string { return normalizePhoneForComparison(p.Value) })
+	target.Phones = unionBy(contactPhones(target), contactPhones(source), func(p models.ContactPhone) string { return phone.Digits(p.Value) })
 	target.Addresses = unionBy(contactAddresses(target), contactAddresses(source), func(a models.ContactAddress) string {
 		return strings.ToLower(models.FormatAddress(a))
 	})
@@ -704,8 +705,8 @@ func emailKey(email string) string {
 	return strings.ToLower(strings.TrimSpace(email))
 }
 
-func phoneKey(phone string) string {
-	digits := normalizePhoneForComparison(phone)
+func phoneKey(number string) string {
+	digits := phone.Digits(number)
 	if len(digits) < minPhoneMatchDigits {
 		return ""
 	}

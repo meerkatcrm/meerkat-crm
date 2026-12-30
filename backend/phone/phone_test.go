@@ -1,0 +1,53 @@
+package phone
+
+import "testing"
+
+func TestParse(t *testing.T) {
+	for _, tt := range []struct {
+		value, region string
+		want          Number
+	}{
+		{"06 12 34 56 78", "FR", Number{E164: "+33612345678", Region: "FR"}},
+		{"06 12 34 56 78", "", Number{Issue: "no_country"}},
+		{"+33 (0)6 12 34 56 78", "", Number{E164: "+33612345678", Region: "FR"}},
+		{"+33 1 23 45 67 89 ext. 12", "", Number{E164: "+33123456789", Region: "FR", Extension: "12"}},
+		{"112", "FR", Number{Issue: "invalid"}},
+		{"+33 00", "", Number{Issue: "invalid"}},
+	} {
+		if got := Parse(tt.value, tt.region); got != tt.want {
+			t.Errorf("Parse(%q, %q) = %+v, want %+v", tt.value, tt.region, got, tt.want)
+		}
+	}
+}
+
+func TestSplit(t *testing.T) {
+	for value, want := range map[string][2]string{
+		"06 12 34 56 78 (mum)":    {"06 12 34 56 78", "mum"},
+		"06 12 34 56 78 mum":      {"06 12 34 56 78", "mum"},
+		"+33 (0)6 12 34 56 78":    {"+33 (0)6 12 34 56 78", ""},
+		"01 23 45 67 89 ext. 12":  {"01 23 45 67 89 ext. 12", ""},
+		"01 23 45 67 89 (ext 12)": {"01 23 45 67 89 (ext 12)", ""},
+		"1-800-FLOWERS":           {"1-800-FLOWERS", ""},
+		"mum":                     {"mum", ""},
+	} {
+		number, label := Split(value)
+		if number != want[0] || label != want[1] {
+			t.Errorf("Split(%q) = %q, %q", value, number, label)
+		}
+	}
+}
+
+func TestKey(t *testing.T) {
+	if a, b := Key("06 12 34 56 78 (mum)", "FR"), Key("+33612345678", "FR"); a != b {
+		t.Errorf("%q != %q", a, b)
+	}
+	if a, b := Key("+33 1 23 45 67 89 ext. 12", ""), Key("+33 1 23 45 67 89 ext. 13", ""); a == b {
+		t.Errorf("extensions ignored: %q", a)
+	}
+}
+
+func TestRegions(t *testing.T) {
+	if !IsRegion("FR") || IsRegion("XX") || IsRegion("") {
+		t.Error("IsRegion")
+	}
+}

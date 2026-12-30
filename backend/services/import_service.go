@@ -10,6 +10,7 @@ import (
 	"meerkat/carddav"
 	"meerkat/middleware"
 	"meerkat/models"
+	"meerkat/phone"
 	"regexp"
 	"slices"
 	"strconv"
@@ -577,7 +578,7 @@ func NormalizeGender(input string) string {
 }
 
 // DetectDuplicate checks for existing contacts matching the given fields
-func DetectDuplicate(db *gorm.DB, userID uint, firstname, lastname, email, phone string) *models.DuplicateMatch {
+func DetectDuplicate(db *gorm.DB, userID uint, firstname, lastname, email, number string) *models.DuplicateMatch {
 	var existing models.Contact
 
 	// Priority 1: Email match (if email provided)
@@ -611,13 +612,13 @@ func DetectDuplicate(db *gorm.DB, userID uint, firstname, lastname, email, phone
 
 	// Priority 3: Phone match (if phone provided)
 	// Normalize phone numbers for comparison (strip non-digits)
-	if phone != "" {
-		normalizedPhone := normalizePhoneForComparison(phone)
+	if number != "" {
+		normalizedPhone := phone.Digits(number)
 		if len(normalizedPhone) >= 5 { // Only match if we have enough digits
 			var contacts []models.Contact
 			if err := db.Where("user_id = ? AND phone != ''", userID).Find(&contacts).Error; err == nil {
 				for _, c := range contacts {
-					if normalizePhoneForComparison(c.Phone) == normalizedPhone {
+					if phone.Digits(c.Phone) == normalizedPhone {
 						return &models.DuplicateMatch{
 							ExistingContactID: c.ID,
 							ExistingFirstname: c.Firstname,
@@ -688,7 +689,7 @@ func NewDuplicateIndex(db *gorm.DB, userID uint) (*DuplicateIndex, error) {
 			put(idx.byName, nameKey(c.Firstname, c.Lastname), c)
 		}
 		if c.Phone != "" {
-			if normalized := normalizePhoneForComparison(c.Phone); len(normalized) >= 5 {
+			if normalized := phone.Digits(c.Phone); len(normalized) >= 5 {
 				put(idx.byPhone, normalized, c)
 			}
 		}
@@ -697,7 +698,7 @@ func NewDuplicateIndex(db *gorm.DB, userID uint) (*DuplicateIndex, error) {
 }
 
 // Detect returns the best duplicate match for the given fields, or nil.
-func (idx *DuplicateIndex) Detect(firstname, lastname, email, phone string) *models.DuplicateMatch {
+func (idx *DuplicateIndex) Detect(firstname, lastname, email, number string) *models.DuplicateMatch {
 	if email != "" {
 		if c, found := idx.byEmail[strings.ToLower(email)]; found {
 			return newDuplicateMatch(c, "email")
@@ -708,8 +709,8 @@ func (idx *DuplicateIndex) Detect(firstname, lastname, email, phone string) *mod
 			return newDuplicateMatch(c, "name")
 		}
 	}
-	if phone != "" {
-		normalized := normalizePhoneForComparison(phone)
+	if number != "" {
+		normalized := phone.Digits(number)
 		if len(normalized) >= 5 {
 			if c, found := idx.byPhone[normalized]; found {
 				return newDuplicateMatch(c, "phone")
@@ -1128,7 +1129,7 @@ func KeepUnlistedValues(existing, incoming *models.Contact) {
 		incoming.Emails = unionBy(incoming.Emails, contactEmails(existing), func(e models.ContactEmail) string { return lower(e.Value) })
 	}
 	if len(incoming.Phones) > 0 {
-		incoming.Phones = unionBy(incoming.Phones, contactPhones(existing), func(p models.ContactPhone) string { return normalizePhoneForComparison(p.Value) })
+		incoming.Phones = unionBy(incoming.Phones, contactPhones(existing), func(p models.ContactPhone) string { return phone.Digits(p.Value) })
 	}
 	if len(incoming.Addresses) > 0 {
 		incoming.Addresses = unionBy(incoming.Addresses, contactAddresses(existing), func(a models.ContactAddress) string { return lower(models.FormatAddress(a)) })
@@ -1156,7 +1157,7 @@ func KeepCSVUnlistedValues(existing, incoming *models.Contact, labels csvRowLabe
 	lower := func(s string) string { return strings.ToLower(value(s)) }
 	incoming.Emails = withUnlisted(incoming.Emails, existing.Emails, func(e models.ContactEmail) string { return lower(e.Value) },
 		labels.emails, keepType[models.ContactEmail](func(v *models.ContactEmail) *string { return &v.Type }))
-	incoming.Phones = withUnlisted(incoming.Phones, existing.Phones, func(p models.ContactPhone) string { return normalizePhoneForComparison(p.Value) },
+	incoming.Phones = withUnlisted(incoming.Phones, existing.Phones, func(p models.ContactPhone) string { return phone.Digits(p.Value) },
 		labels.phones, keepType[models.ContactPhone](func(v *models.ContactPhone) *string { return &v.Type }))
 	// A URL's path is case-sensitive, and a handle is another one on another service (its type).
 	incoming.URLs = withUnlisted(incoming.URLs, existing.URLs, func(u models.ContactURL) string { return value(u.Value) },
