@@ -169,3 +169,15 @@ func TestCirclesOfAnotherUserAreNotSeenOrChanged(t *testing.T) {
 	w = doJSON(t, router, http.MethodPost, "/circles", map[string]any{"name": "Hidden"})
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 }
+
+func TestCircleRenameToAnotherSpellingInUseIsRefused(t *testing.T) {
+	db, router, user := circleRouter(t)
+	anna := contactInCircles(t, db, user.ID, "Anna", "Family")
+	ben := contactInCircles(t, db, user.ID, "Ben", "FAMILY")
+
+	// "FAMILY" is a circle of its own here: renaming "Family" to it would merge them.
+	w := doJSON(t, router, http.MethodPut, "/circles", map[string]any{"name": "Family", "new_name": "FAMILY"})
+	require.Equal(t, http.StatusConflict, w.Code, w.Body.String())
+	require.Equal(t, []string{"Family"}, circlesOfContact(t, db, anna.ID))
+	require.Equal(t, []string{"FAMILY"}, circlesOfContact(t, db, ben.ID))
+}

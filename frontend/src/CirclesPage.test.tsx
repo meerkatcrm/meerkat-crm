@@ -137,3 +137,17 @@ test('deletes a circle after asking, and says the contacts are kept', async () =
 
   await waitFor(() => expect(circlesApi.deleteCircle).toHaveBeenCalledWith('Family'));
 });
+
+test('stays on the circle when deleting it fails', async () => {
+  circlesApi.deleteCircle.mockRejectedValue(new Error('gone wrong'));
+  renderPage('/circles?circle=Family');
+  await screen.findByRole('heading', { name: 'Family' });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
+
+  await waitFor(() => expect(circlesApi.deleteCircle).toHaveBeenCalled());
+  expect(await screen.findByText('gone wrong')).toBeInTheDocument();
+  // Found once the confirmation has closed and no longer hides the page.
+  expect(await screen.findByRole('heading', { name: 'Family' })).toBeInTheDocument();
+});

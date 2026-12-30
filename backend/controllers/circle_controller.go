@@ -202,11 +202,11 @@ func updateCircle(ctx context.Context, in *circleUpdateInput) (*out[Circle], err
 	if in.Body.NewName != "" {
 		name = in.Body.NewName
 	}
-	// Another circle already has the new name. A change of case alone is no clash.
-	if !strings.EqualFold(name, circle.Name) {
-		if _, taken := findCircle(circles, name); taken {
-			return nil, apperrors.ErrAlreadyExists("Circle")
-		}
+	// Another circle already has the new name. A change of case alone is no clash,
+	// unless contacts are in a circle of that other spelling: the rename would
+	// merge the two.
+	if slices.ContainsFunc(circles, func(c Circle) bool { return c.Name != circle.Name && strings.EqualFold(c.Name, name) }) {
+		return nil, apperrors.ErrAlreadyExists("Circle")
 	}
 
 	var changed []models.Contact

@@ -127,8 +127,11 @@ export default function CirclesPage() {
   const handleDelete = async (circle: Circle) => {
     const message = t('circles.deleteConfirm', { name: circle.name, count: circle.contact_count });
     if (await confirm({ message, confirmLabel: t('common.delete'), destructive: true })) {
-      select('');
-      await run(() => deleteCircle(circle.name), t('circles.deleted', { name: circle.name }));
+      // The address keeps naming the circle until it is gone: a failed delete stays on it.
+      await run(async () => {
+        await deleteCircle(circle.name);
+        select('');
+      }, t('circles.deleted', { name: circle.name }));
     }
   };
 
