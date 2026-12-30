@@ -1138,7 +1138,8 @@
       "label": "Default country",
       "description": "Used to read numbers written without \"+\". They change only when you accept them.",
       "none": "None",
-      "prompt": "Which country are your numbers from?"
+      "prompt": "Which country are your numbers from?",
+      "saveError": "The default country could not be saved completely. Choose the country again; if it is already selected, choose another one first."
     }
   },
   "pages": {

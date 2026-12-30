@@ -1138,7 +1138,8 @@
       "label": "Standardland",
       "description": "Gilt für Nummern ohne „+“. Sie ändern sich erst, wenn du zustimmst.",
       "none": "Keines",
-      "prompt": "Aus welchem Land sind deine Nummern?"
+      "prompt": "Aus welchem Land sind deine Nummern?",
+      "saveError": "Das Standardland konnte nicht vollständig gespeichert werden. Wähle das Land erneut aus; ist es schon ausgewählt, wähle zuerst ein anderes."
     }
   },
   "pages": {

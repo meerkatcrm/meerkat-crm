@@ -1138,7 +1138,8 @@
       "label": "País predeterminado",
       "description": "Sirve para leer los números sin \"+\". Solo cambian cuando los aceptas.",
       "none": "Ninguno",
-      "prompt": "¿De qué país son tus números?"
+      "prompt": "¿De qué país son tus números?",
+      "saveError": "No se ha podido guardar del todo el país predeterminado. Vuelve a elegir el país; si ya está seleccionado, elige antes otro."
     }
   },
   "pages": {

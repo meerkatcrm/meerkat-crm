@@ -3,6 +3,7 @@ import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-li
 import { I18nextProvider } from 'react-i18next';
 import i18n from './i18n/config';
 import SettingsPage from './SettingsPage';
+import { SnackbarProvider } from './context/SnackbarContext';
 
 const api = vi.hoisted(() => ({ getDefaultCountry: vi.fn(), updateDefaultCountry: vi.fn() }));
 vi.mock('./api/users', () => ({ ...api, updateLanguage: vi.fn(), updateDateFormat: vi.fn() }));
@@ -23,7 +24,9 @@ test('shows the default country and restores it when saving fails', async () => 
   api.updateDefaultCountry.mockRejectedValue(new Error('500'));
   render(
     <I18nextProvider i18n={i18n}>
-      <SettingsPage />
+      <SnackbarProvider>
+        <SettingsPage />
+      </SnackbarProvider>
     </I18nextProvider>
   );
 
@@ -36,5 +39,6 @@ test('shows the default country and restores it when saving fails', async () => 
   await waitFor(() => expect(log).toHaveBeenCalled());
   expect(api.updateDefaultCountry).toHaveBeenCalledWith('DE');
   expect(select).toHaveTextContent('France');
+  expect(screen.getByText(/Choose the country again/)).toBeInTheDocument();
   log.mockRestore();
 });

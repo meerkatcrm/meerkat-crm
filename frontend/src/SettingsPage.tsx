@@ -28,6 +28,7 @@ import { changePassword } from './api/auth';
 import { isDemoMode } from './auth';
 import { updateLanguage, updateDateFormat, getDefaultCountry, updateDefaultCountry } from './api/users';
 import DefaultCountrySelect from './components/DefaultCountrySelect';
+import { useSnackbar } from './context/SnackbarContext';
 import { ThemePreference, useThemePreference } from './AppThemeProvider';
 import { DateFormat, useDateFormat } from './DateFormatProvider';
 
@@ -43,6 +44,7 @@ export default function SettingsPage() {
   const [changingPassword, setChangingPassword] = useState(false);
 
   const [defaultCountry, setDefaultCountry] = useState('');
+  const { showError } = useSnackbar();
 
   useEffect(() => {
     getDefaultCountry().then((s) => setDefaultCountry(s?.default_country ?? '')).catch(console.error);
@@ -57,6 +59,7 @@ export default function SettingsPage() {
       // Choosing it again retries.
       setDefaultCountry(previous);
       console.error('Failed to set the default country:', error);
+      showError(t('settings.defaultCountry.saveError'));
     }
   };
 

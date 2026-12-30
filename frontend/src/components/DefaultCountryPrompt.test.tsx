@@ -2,6 +2,7 @@ import { test, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import i18n from '../i18n/config';
+import { SnackbarProvider } from '../context/SnackbarContext';
 import DefaultCountryPrompt from './DefaultCountryPrompt';
 
 const api = vi.hoisted(() => ({
@@ -36,7 +37,9 @@ afterEach(() => {
 function renderPrompt() {
   return render(
     <I18nextProvider i18n={i18n}>
-      <DefaultCountryPrompt />
+      <SnackbarProvider>
+        <DefaultCountryPrompt />
+      </SnackbarProvider>
     </I18nextProvider>
   );
 }
@@ -66,14 +69,41 @@ test('a browser region the server does not know is not proposed', async () => {
   expect(await screen.findByRole('button', { name: 'Confirm' })).toBeDisabled();
 });
 
-test('a failed save keeps the prompt open to try again', async () => {
+test('a failed save says so, and the prompt can then be retried or closed', async () => {
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   api.updateDefaultCountry.mockRejectedValue(new Error('500'));
   renderPrompt();
-  fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
-  await waitFor(() => expect(log).toHaveBeenCalled());
+  const confirm = await screen.findByRole('button', { name: 'Confirm' });
+  expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
   expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+  fireEvent.click(confirm);
+  expect(await screen.findByText(/Choose the country again/)).toBeInTheDocument();
+  expect(confirm).toBeEnabled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  await closed();
   log.mockRestore();
+});
+
+test('Escape closes the prompt after a failed save', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  api.updateDefaultCountry.mockRejectedValue(new Error('500'));
+  renderPrompt();
+  fireEvent.click(await screen.findByRole('button', { name: 'None' }));
+  await screen.findByRole('button', { name: 'Close' });
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+  await closed();
+  log.mockRestore();
+});
+
+test('the buttons are disabled while a save is in flight', async () => {
+  api.updateDefaultCountry.mockReturnValue(new Promise(() => {}));
+  renderPrompt();
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
+  expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'None' })).toBeDisabled();
 });
 
 test.each(['', 'FR'])('asks nothing once the user has chosen %j', async (chosen) => {

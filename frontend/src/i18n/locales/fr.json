@@ -1138,7 +1138,8 @@
       "label": "Pays par défaut",
       "description": "Sert à lire les numéros sans « + ». Ils ne changent que si vous l’acceptez.",
       "none": "Aucun",
-      "prompt": "De quel pays sont vos numéros ?"
+      "prompt": "De quel pays sont vos numéros ?",
+      "saveError": "Le pays par défaut n’a pas pu être entièrement enregistré. Choisissez à nouveau le pays ; s’il est déjà sélectionné, choisissez-en d’abord un autre."
     }
   },
   "pages": {
