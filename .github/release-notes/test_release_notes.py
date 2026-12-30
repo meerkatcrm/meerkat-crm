@@ -70,6 +70,26 @@ class ReleaseNotesTest(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "no entries for 1.2.0"):
                 main(["release_notes.py", "v1.2.0", str(path)])
 
+    def run_main(self, version, changelog=CHANGELOG):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "CHANGELOG.md")
+            path.write_text(changelog, encoding="utf-8")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                main(["release_notes.py", version, str(path)])
+            return out.getvalue()
+
+    def test_pre_release_without_a_section_gets_the_unreleased_entries(self):
+        self.assertEqual(self.run_main("v1.2.0-rc.1"), "### Added\n\n- **Not yet**: released.\n")
+
+    def test_pre_release_with_a_section_gets_its_own_entries(self):
+        changelog = CHANGELOG.replace("## [1.1.0]", "## [1.2.0-rc.1]\n\n- **Candidate**.\n\n## [1.1.0]")
+        self.assertEqual(self.run_main("v1.2.0-rc.1", changelog), "- **Candidate**.\n")
+
+    def test_release_does_not_fall_back_to_unreleased(self):
+        with self.assertRaisesRegex(SystemExit, "no entries for 1.2.0"):
+            self.run_main("v1.2.0")
+
     def test_wrapped_lines_are_joined(self):
         self.assertEqual(
             unwrap(section(CHANGELOG, "1.1.0")),

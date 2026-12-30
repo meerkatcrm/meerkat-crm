@@ -3,7 +3,9 @@
 
 Usage: release_notes.py VERSION [CHANGELOG]    (VERSION with or without the "v")
 
-Exits with status 1 if the changelog has no entries for the version.
+A pre-release such as 2.1.0-rc.1 without a section of its own gets the entries
+below "Unreleased". Exits with status 1 if the changelog has no entries for the
+version.
 """
 
 import re
@@ -57,7 +59,12 @@ def main(argv):
         sys.exit(__doc__)
     version = argv[1].removeprefix("v")
     path = Path(argv[2] if len(argv) == 3 else "CHANGELOG.md")
-    notes = unwrap(section(path.read_text(encoding="utf-8"), version))
+    changelog = path.read_text(encoding="utf-8")
+    notes = section(changelog, version)
+    if not notes and "-" in version:
+        # A pre-release is cut from what is not released yet.
+        notes = section(changelog, "Unreleased")
+    notes = unwrap(notes)
     if not notes:
         sys.exit(f"{path} has no entries for {version}")
     print(notes)

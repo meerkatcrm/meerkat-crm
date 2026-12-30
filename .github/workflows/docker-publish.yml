@@ -8,8 +8,9 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
 
-# Pushing a tag is the whole release: check the changelog, publish the image, then
-# publish the GitHub release, so that a release never points to a missing image.
+# Pushing a tag prepares the whole release: check the changelog, publish the image,
+# then draft the GitHub release, so that a release never points to a missing image.
+# The draft is published by hand.
 jobs:
   check-changelog:
     if: github.repository == 'meerkatcrm/meerkat-crm'
@@ -64,6 +65,8 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          # A draft, so the notes can be edited before publishing.
+          draft: true
           body_path: release-notes.md
           # A tag such as v2.1.0-rc.1 must not become the latest release.
           prerelease: ${{ contains(github.ref_name, '-') }}
