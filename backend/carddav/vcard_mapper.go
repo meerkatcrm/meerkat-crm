@@ -334,6 +334,7 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 		}
 	}
 
+	QuoteParams(card)
 	return card
 }
 
