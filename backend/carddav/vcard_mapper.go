@@ -14,6 +14,7 @@ import (
 	"meerkat/httputil"
 	"meerkat/logger"
 	"meerkat/models"
+	"meerkat/phone"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -166,7 +167,11 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 		if p.Value == "" {
 			continue
 		}
-		addValueField(card, vcard.FieldTelephone, p.Value, p.Type, nextGroup, originals)
+		// The card may hold the number as typed, before it was converted to E.164.
+		original := originals.take(vcard.FieldTelephone, func(f vcard.Field) bool {
+			return phone.Key(f.Value, p.Region) == phone.Key(p.Value, p.Region) && sameType(typeFromField(&f), p.Type)
+		})
+		addWithOriginal(card, vcard.FieldTelephone, &vcard.Field{Value: p.Value}, p.Type, nextGroup, original)
 	}
 
 	// ADR (address) - structured: POBox;Extended;Street;Locality;Region;Postal;Country

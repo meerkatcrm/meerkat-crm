@@ -1,0 +1,94 @@
+package models
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func settled(value, region string) ContactPhone {
+	p := ContactPhone{Type: "cell", Value: value}
+	SettlePhone(&p, region)
+	return p
+}
+
+func TestSettlePhone(t *testing.T) {
+	for in, want := range map[string]string{
+		"+33 6 12 34 56 78":         "+33612345678",
+		"+33 (0)6 12 34 56 78":      "+33612345678",
+		"06 12 34 56 78":            "06 12 34 56 78",
+		"0033 6 12 34 56 78":        "0033 6 12 34 56 78",
+		"112":                       "112",
+		"+33 1 23 45 67 89 ext. 12": "+33 1 23 45 67 89 ext. 12",
+		"+33 6 12 34 56 78 (mum)":   "+33 6 12 34 56 78 (mum)",
+	} {
+		p := settled(in, "FR")
+		assert.Equal(t, want, p.Value, in)
+		assert.Equal(t, in, p.Typed, in)
+		assert.Equal(t, p.Value == "+33612345678", p.Region == "FR", in)
+	}
+}
+
+func TestProposal(t *testing.T) {
+	e164, label, country := Proposal(settled("06 12 34 56 78 (mum)", "FR"), "FR")
+	assert.Equal(t, []string{"+33612345678", "mum", "FR"}, []string{e164, label, country})
+
+	rejected := settled("06 12 34 56 78", "FR")
+	rejected.Rejected = "FR"
+	e164, _, _ = Proposal(rejected, "FR")
+	assert.Empty(t, e164)
+	e164, _, _ = Proposal(rejected, "CH")
+	assert.Equal(t, "+41612345678", e164)
+
+	e164, _, _ = Proposal(settled("+33612345678", "FR"), "CH")
+	assert.Empty(t, e164, "a converted number is final")
+}
+
+func TestReconcilePhones(t *testing.T) {
+	stored := []ContactPhone{{Type: "cell", Value: "+33612345678", Typed: "06 12 34 56 78", Region: "FR"}}
+	for in, want := range map[string][2]string{ // value, typed
+		"+33612345678":      {"+33612345678", "06 12 34 56 78"},
+		"+33 6 12-34-56-78": {"+33612345678", "06 12 34 56 78"},
+		"06 12 34 56 78":    {"+33612345678", "06 12 34 56 78"},
+		"+33 7 98 76 54 32": {"+33798765432", "+33 7 98 76 54 32"},
+		"07 98 76 54 32":    {"07 98 76 54 32", "07 98 76 54 32"},
+	} {
+		incoming := []ContactPhone{{Type: "cell", Value: in}}
+		ReconcilePhones(incoming, stored, "CH")
+		SettlePhone(&incoming[0], "CH")
+		assert.Equal(t, want, [2]string{incoming[0].Value, incoming[0].Typed}, in)
+	}
+}
+
+func TestDedupePhones(t *testing.T) {
+	a := ContactPhone{Type: "cell", Value: "+33612345678", Typed: "06 12 34 56 78", Region: "FR"}
+	b := ContactPhone{Type: "cell", Value: "+33612345678", Typed: "+33 6 12 34 56 78", Region: "FR"}
+	work := a
+	work.Type = "work"
+	assert.Equal(t, []ContactPhone{b, work}, DedupePhones([]ContactPhone{a, b, work}))
+}
+
+func TestContactSaveConvertsPhones(t *testing.T) {
+	db := setupTestDB(t)
+	country := "FR"
+	user := User{Username: "u", Email: "u@example.com", DefaultCountry: &country}
+	require.NoError(t, db.Create(&user).Error)
+	region, err := DefaultRegion(db, user.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "FR", region)
+
+	contact := Contact{UserID: user.ID, Firstname: "Jane", Phones: []ContactPhone{{Type: "cell", Value: "+33 6 12 34 56 78"}}}
+	require.NoError(t, db.Create(&contact).Error)
+	want := []ContactPhone{{Type: "cell", Value: "+33612345678", Typed: "+33 6 12 34 56 78", Region: "FR"}}
+	var got Contact
+	require.NoError(t, db.First(&got, contact.ID).Error)
+	assert.Equal(t, want, got.Phones)
+	assert.Equal(t, "+33612345678", got.Phone)
+
+	got.Phones = []ContactPhone{{Type: "cell", Value: "+33612345678"}}
+	require.NoError(t, db.Save(&got).Error)
+	var again Contact
+	require.NoError(t, db.First(&again, contact.ID).Error)
+	assert.Equal(t, want, again.Phones)
+}

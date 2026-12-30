@@ -157,7 +157,7 @@ func TestImportData_RoundTripIntoAnotherUser(t *testing.T) {
 	assert.Equal(t, []string{"Friends", "Work"}, alice.Circles)
 	assert.Equal(t, []models.ContactEmail{{Type: "work", Value: "alice@example.com"}, {Value: "alice@home.example"}}, alice.Emails)
 	assert.Equal(t, "alice@example.com", alice.Email)
-	assert.Equal(t, []models.ContactPhone{{Type: "cell", Value: "+49 170 1234567"}}, alice.Phones)
+	assert.Equal(t, []models.ContactPhone{{Type: "cell", Value: "+491701234567", Typed: "+491701234567", Region: "DE"}}, alice.Phones)
 	assert.Equal(t, []models.ContactAddress{{Type: "home", Street: "1 Main St, Berlin"}}, alice.Addresses)
 	assert.Equal(t, "1 Main St, Berlin", alice.Address)
 	assert.Equal(t, []models.ContactURL{{Type: "blog", Value: "https://alice.example"}}, alice.URLs)

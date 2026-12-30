@@ -2542,7 +2542,13 @@ export interface components {
             total: number;
         };
         ContactPhone: {
+            /** @enum {string} */
+            readonly issue?: "invalid" | "no_country";
+            readonly kept?: boolean;
+            readonly region?: string;
+            readonly rejected?: string;
             type?: string;
+            readonly typed?: string;
             value: string;
         };
         ContactSaved: {

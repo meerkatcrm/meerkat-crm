@@ -37,9 +37,11 @@ type User struct {
 	// Whether the MCP endpoint answers this user's API tokens. See controllers.MCPHandler.
 	MCPEnabled bool `gorm:"column:mcp_enabled;default:false" json:"mcp_enabled"`
 	// The contact that represents this user ("me"), if they marked one. See SetSelfContact.
-	SelfContactID *uint   `gorm:"column:self_contact_id" json:"self_contact_id"`
-	OIDCSubject   *string `gorm:"column:oidc_subject"`
-	OIDCProvider  *string `gorm:"column:oidc_provider"`
+	SelfContactID *uint `gorm:"column:self_contact_id" json:"self_contact_id"`
+	// The country a phone number without "+" is read in: nil = never chosen, "" = none.
+	DefaultCountry *string `gorm:"column:default_country" json:"default_country"`
+	OIDCSubject    *string `gorm:"column:oidc_subject"`
+	OIDCProvider   *string `gorm:"column:oidc_provider"`
 }
 
 // dummyPasswordHash lets a failed login for an account without a password hash cost the same

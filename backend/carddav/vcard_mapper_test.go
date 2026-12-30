@@ -687,3 +687,18 @@ func TestDeathDateIsExported(t *testing.T) {
 	// A DEATHDATE a client sent is not kept a second time among the unmapped properties.
 	assert.True(t, mappedVCardFields()[fieldDeathDate])
 }
+
+// The stored card property is found again after the number was converted to E.164,
+// so the parameters no column holds are not lost.
+func TestContactToVCard_ConvertedPhoneKeepsOriginalTypes(t *testing.T) {
+	card, err := vcard.NewDecoder(strings.NewReader("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Frank\r\nTEL;TYPE=WORK,FAX:+49 30 2222222\r\nEND:VCARD\r\n")).Decode()
+	require.NoError(t, err)
+	contact, _, _, _ := VCardToContact(card, nil)
+	contact.Phones[0] = models.ContactPhone{Type: contact.Phones[0].Type, Value: "+49302222222", Typed: "+49 30 2222222", Region: "DE"}
+
+	tel := ContactToVCard(contact, "").Get(vcard.FieldTelephone)
+
+	require.NotNil(t, tel)
+	assert.Equal(t, "+49302222222", tel.Value)
+	assert.ElementsMatch(t, []string{"WORK", "FAX"}, typeParamTokens(tel))
+}

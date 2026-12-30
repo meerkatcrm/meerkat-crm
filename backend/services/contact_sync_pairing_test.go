@@ -48,7 +48,7 @@ func TestContactSyncNameAloneDoesNotPair(t *testing.T) {
 				assert.Equal(t, "1980-05-17", kept.Birthday)
 				assert.Equal(t, "Met at the conference", kept.Note)
 				require.Len(t, kept.Phones, 1)
-				assert.Equal(t, "+49 170 1111111", kept.Phones[0].Value)
+				assert.Equal(t, "+491701111111", kept.Phones[0].Value)
 				require.Len(t, kept.Addresses, 1)
 			})
 		})
@@ -87,8 +87,8 @@ func TestContactSyncFirstPairingKeepsLocalOnlyValues(t *testing.T) {
 				require.Len(t, merged.Emails, 1)
 				require.Len(t, merged.Phones, 2)
 				// The winning side's value stays the primary one.
-				assert.Equal(t, "+49 30 2222222", merged.Phones[0].Value)
-				assert.Equal(t, "+49 170 1111111", merged.Phones[1].Value)
+				assert.Equal(t, "+49302222222", merged.Phones[0].Value)
+				assert.Equal(t, "+491701111111", merged.Phones[1].Value)
 				require.Len(t, merged.Addresses, 1)
 				assert.Equal(t, []string{"Family", "Friends"}, []string(merged.Circles))
 
@@ -181,7 +181,7 @@ func TestContactSyncFirstPairingLocalWinsKeepsRemoteOnlyValues(t *testing.T) {
 		contacts := env.localContacts(t)
 		require.Len(t, contacts, 1)
 		require.Len(t, contacts[0].Phones, 2)
-		assert.Equal(t, "+49 170 1111111", contacts[0].Phones[0].Value, "the newer side's value stays first")
+		assert.Equal(t, "+491701111111", contacts[0].Phones[0].Value, "the newer side's value stays first")
 		assert.Equal(t, []string{"Friends", "Family"}, []string(contacts[0].Circles))
 		assert.Equal(t, "male", contacts[0].Gender)
 		assert.Equal(t, "he/him", contacts[0].Pronouns)
@@ -194,7 +194,7 @@ func TestContactSyncFirstPairingLocalWinsKeepsRemoteOnlyValues(t *testing.T) {
 		require.Len(t, card[vcard.FieldTelephone], 2)
 		var faxTypes []string
 		for _, tel := range card[vcard.FieldTelephone] {
-			if tel.Value == "+49 30 2222222" {
+			if tel.Value == "+49302222222" {
 				faxTypes = tel.Params[vcard.ParamType]
 			}
 		}

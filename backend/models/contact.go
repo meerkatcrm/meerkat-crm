@@ -16,10 +16,17 @@ type ContactEmail struct {
 	Value string `json:"value" validate:"required,email"`
 }
 
-// ContactPhone is a single typed phone number (vCard TEL).
+// ContactPhone is a single typed phone number (vCard TEL). Value is the number in use:
+// E.164 once converted, else what was typed. The rest is kept by the server.
 type ContactPhone struct {
-	Type  string `json:"type" required:"false" validate:"max=30"`
-	Value string `json:"value" validate:"required,phone"`
+	Type   string `json:"type" required:"false" validate:"max=30"`
+	Value  string `json:"value" validate:"required,phone"`
+	Typed  string `json:"typed,omitempty" required:"false" readOnly:"true"`
+	Region string `json:"region,omitempty" required:"false" readOnly:"true"` // set exactly when converted
+	Issue  string `json:"issue,omitempty" required:"false" readOnly:"true" enum:"invalid,no_country"`
+	// The country whose proposal was rejected, and "keep both" for a duplicate.
+	Rejected string `json:"rejected,omitempty" required:"false" readOnly:"true"`
+	Kept     bool   `json:"kept,omitempty" required:"false" readOnly:"true"`
 }
 
 // ContactURL is a single typed website URL (vCard URL).
@@ -188,6 +195,9 @@ func (c *Contact) BeforeSave(tx *gorm.DB) error {
 		c.Email = c.Emails[0].Value
 	}
 	if len(c.Phones) > 0 {
+		if err := c.settlePhones(tx); err != nil {
+			return err
+		}
 		c.Phone = c.Phones[0].Value
 	}
 	if len(c.Addresses) > 0 {

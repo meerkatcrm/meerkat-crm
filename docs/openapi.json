@@ -1701,7 +1701,31 @@
       "ContactPhone": {
         "additionalProperties": false,
         "properties": {
+          "issue": {
+            "enum": [
+              "invalid",
+              "no_country"
+            ],
+            "readOnly": true,
+            "type": "string"
+          },
+          "kept": {
+            "readOnly": true,
+            "type": "boolean"
+          },
+          "region": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "rejected": {
+            "readOnly": true,
+            "type": "string"
+          },
           "type": {
+            "type": "string"
+          },
+          "typed": {
+            "readOnly": true,
             "type": "string"
           },
           "value": {
