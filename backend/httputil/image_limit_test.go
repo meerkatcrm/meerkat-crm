@@ -68,22 +68,26 @@ func TestCheckImageDimensions(t *testing.T) {
 }
 
 // Real HEIC files pass the size check and decode: an 8-bit still, a grayscale
-// one and a sequence, also under the generic brand "mif1" that some cameras and
-// converters write for an ordinary still.
+// one and a sequence, under every brand the upload and the vCard photo take for
+// HEIC. "mif1" is the generic one that some cameras and converters write for an
+// ordinary still. The size check finds a decoder by the brand, so one the decoder
+// stopped registering would refuse such a file as unreadable.
 func TestCheckImageDimensionsReadsHEIC(t *testing.T) {
 	for _, name := range []string{"test8.heic", "gray.heic", "anim.heic"} {
 		data, err := os.ReadFile(filepath.Join("testdata", name))
 		if err != nil {
 			t.Fatal(err)
 		}
-		mif1 := bytes.Clone(data)
-		copy(mif1[8:12], "mif1")
-		for brand, file := range map[string][]byte{"its own brand": data, "mif1": mif1} {
+		for _, brand := range []string{"", "heic", "heix", "hevc", "hevx", "mif1"} {
+			file := bytes.Clone(data)
+			if brand != "" {
+				copy(file[8:12], brand)
+			}
 			if err := CheckImageDimensions(bytes.NewReader(file)); err != nil {
-				t.Errorf("%s under %s: size check: %v", name, brand, err)
+				t.Errorf("%s under brand %q: size check: %v", name, brand, err)
 			}
 			if _, err := DecodeHEIC(bytes.NewReader(file)); err != nil {
-				t.Errorf("%s under %s: decode: %v", name, brand, err)
+				t.Errorf("%s under brand %q: decode: %v", name, brand, err)
 			}
 		}
 	}
