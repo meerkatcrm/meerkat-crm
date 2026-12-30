@@ -40,6 +40,10 @@ func RegisterContactOperations(a huma.API) {
 		Summary: "List the names of all circles contacts are in", Tags: tags,
 	}, listCircles)
 	api.Register(a, huma.Operation{
+		OperationID: "list-phone-countries", Method: http.MethodGet, Path: "/contacts/phone-countries",
+		Summary: "List the countries of the converted phone numbers of contacts that are not archived", Tags: tags,
+	}, listPhoneCountries)
+	api.Register(a, huma.Operation{
 		OperationID: "list-random-contacts", Method: http.MethodGet, Path: "/contacts/random",
 		Summary: "Pick up to five random contacts to get back in touch with", Tags: tags,
 	}, listRandomContacts)
@@ -478,6 +482,7 @@ type listContactsInput struct {
 	Limit           string `query:"limit" doc:"Page size, 1 to 100 (default 25)"`
 	Search          string `query:"search" doc:"Text in a name, e-mail address or phone number, or the name of a related person who is not a contact. Best match first, unless sort is given"`
 	Circle          string `query:"circle" doc:"Only contacts in this circle"`
+	PhoneCountry    string `query:"phone_country" doc:"Only contacts with a converted number of this country, as a two-letter code such as FR"`
 	Archived        string `query:"archived" doc:"true lists the archived contacts instead of the others"`
 	IncludeArchived string `query:"include_archived" doc:"true lists archived contacts along with the others"`
 	Sort            string `query:"sort" doc:"firstname, lastname, id (default) or random"`
@@ -485,6 +490,14 @@ type listContactsInput struct {
 	Fields          string `query:"fields" doc:"Comma-separated fields to return, such as ID,firstname,photo_thumbnail. The others come back empty. Default: all"`
 	Includes        string `query:"includes" doc:"Comma-separated associations to load: notes, activities, relationships, reminders, employment_history"`
 }
+
+// phoneRows and phoneRegion read the region of each phone of a contact. A legacy
+// row may hold something else than a list of objects, on which SQLite's JSON
+// functions would fail the whole query.
+const (
+	phoneRows   = "json_each(CASE WHEN json_valid(contacts.phones) THEN contacts.phones ELSE '[]' END)"
+	phoneRegion = "CASE WHEN json_each.type = 'object' THEN json_extract(json_each.value, '$.region') END"
+)
 
 func listContacts(ctx context.Context, in *listContactsInput) (*out[ContactPage], error) {
 	r, err := requestOf(ctx)
@@ -521,6 +534,9 @@ func listContacts(ctx context.Context, in *listContactsInput) (*out[ContactPage]
 		}
 		if in.Circle != "" {
 			query = query.Where("EXISTS (SELECT 1 FROM json_each(contacts.circles) WHERE json_each.value = ?)", in.Circle)
+		}
+		if in.PhoneCountry != "" {
+			query = query.Where("EXISTS (SELECT 1 FROM "+phoneRows+" WHERE "+phoneRegion+" = ?)", in.PhoneCountry)
 		}
 		return query
 	}
@@ -753,20 +769,20 @@ func thumbnailColumns(fields []string) []string {
 	return out
 }
 
-// CircleNames is a list of circle names. It describes itself, because huma would
+// NameList is a list of names. It describes itself, because huma would
 // call a list that is the whole response body nullable.
-type CircleNames []string
+type NameList []string
 
-func (CircleNames) Schema(huma.Registry) *huma.Schema {
+func (NameList) Schema(huma.Registry) *huma.Schema {
 	return &huma.Schema{Type: huma.TypeArray, Items: &huma.Schema{Type: huma.TypeString}}
 }
 
-func listCircles(ctx context.Context, _ *struct{}) (*out[CircleNames], error) {
+func listCircles(ctx context.Context, _ *struct{}) (*out[NameList], error) {
 	r, err := requestOf(ctx)
 	if err != nil {
 		return nil, err
 	}
-	circles := CircleNames{}
+	circles := NameList{}
 	err = r.db.Raw(`SELECT DISTINCT json_each.value AS circle
 	               FROM contacts, json_each(contacts.circles)
 	               WHERE contacts.user_id = ?`, r.userID).Scan(&circles).Error
@@ -774,6 +790,23 @@ func listCircles(ctx context.Context, _ *struct{}) (*out[CircleNames], error) {
 		return nil, apperrors.ErrDatabase("Failed to retrieve circles").WithError(err)
 	}
 	return respond(circles), nil
+}
+
+// listPhoneCountries leaves archived contacts out, as the contact list does by default.
+func listPhoneCountries(ctx context.Context, _ *struct{}) (*out[NameList], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	countries := NameList{}
+	err = r.db.Raw("SELECT DISTINCT "+phoneRegion+" AS region FROM contacts, "+phoneRows+
+		" WHERE contacts.user_id = ? AND contacts.deleted_at IS NULL AND contacts.archived = ?"+
+		" AND "+phoneRegion+" <> '' ORDER BY region", r.userID, false).
+		Scan(&countries).Error
+	if err != nil {
+		return nil, apperrors.ErrDatabase("Failed to retrieve phone countries").WithError(err)
+	}
+	return respond(countries), nil
 }
 
 func archiveContact(ctx context.Context, in *idInput) (*out[Contact], error) {

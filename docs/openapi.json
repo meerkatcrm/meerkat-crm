@@ -7059,6 +7059,16 @@
             }
           },
           {
+            "description": "Only contacts with a converted number of this country, as a two-letter code such as FR",
+            "explode": false,
+            "in": "query",
+            "name": "phone_country",
+            "schema": {
+              "description": "Only contacts with a converted number of this country, as a two-letter code such as FR",
+              "type": "string"
+            }
+          },
+          {
             "description": "true lists the archived contacts instead of the others",
             "explode": false,
             "in": "query",
@@ -7863,6 +7873,40 @@
         "summary": "Upload a vCard file and get its contacts with duplicates marked",
         "tags": [
           "contact import"
+        ]
+      }
+    },
+    "/contacts/phone-countries": {
+      "get": {
+        "operationId": "list-phone-countries",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List the countries of the converted phone numbers of contacts that are not archived",
+        "tags": [
+          "contacts"
         ]
       }
     },

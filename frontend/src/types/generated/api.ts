@@ -683,6 +683,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/contacts/phone-countries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the countries of the converted phone numbers of contacts that are not archived */
+        get: operations["list-phone-countries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/contacts/phone-reviews": {
         parameters: {
             query?: never;
@@ -4844,6 +4861,8 @@ export interface operations {
                 search?: string;
                 /** @description Only contacts in this circle */
                 circle?: string;
+                /** @description Only contacts with a converted number of this country, as a two-letter code such as FR */
+                phone_country?: string;
                 /** @description true lists the archived contacts instead of the others */
                 archived?: string;
                 /** @description true lists archived contacts along with the others */
@@ -5428,6 +5447,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportPreviewResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-phone-countries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
                 };
             };
             /** @description Error */
