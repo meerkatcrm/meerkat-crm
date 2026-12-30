@@ -66,11 +66,15 @@ RUN if [ -f yarn.lock ]; then yarn build; else npm run build; fi
 # =============================================================================
 # Stage 3: Runtime - the one process, listening on PORT
 # =============================================================================
-FROM alpine:3.24
+FROM alpine:3.24 AS runtime
 
+# The upgrade installs security fixes that are newer than the base image. The
+# release build never takes this stage from its cache, so it always gets them.
+# A local build does: add `--no-cache-filter runtime` to get the current ones.
+#
 # su-exec lets the entrypoint drop from root to PUID:PGID.
 # No sqlite package needed - the backend uses a pure-Go SQLite driver.
-RUN apk add --no-cache \
+RUN apk upgrade --no-cache && apk add --no-cache \
     ca-certificates \
     tzdata \
     su-exec
