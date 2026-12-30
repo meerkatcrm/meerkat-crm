@@ -333,6 +333,11 @@ func applyContactInput(contact *models.Contact, in *models.ContactInput) {
 	contact.CustomFields = in.CustomFields
 	contact.Emails = in.Emails
 	contact.Phones = in.Phones
+	// The server's own, restored from the stored entries on save (models.ReconcilePhones).
+	for i := range contact.Phones {
+		p := &contact.Phones[i]
+		p.Typed, p.Rejected, p.Kept = "", "", false
+	}
 	contact.Addresses = in.Addresses
 	contact.URLs = in.URLs
 	contact.IMPPs = in.IMPPs

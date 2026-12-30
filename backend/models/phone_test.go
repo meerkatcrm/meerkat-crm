@@ -92,3 +92,44 @@ func TestContactSaveConvertsPhones(t *testing.T) {
 	require.NoError(t, db.First(&again, contact.ID).Error)
 	assert.Equal(t, want, again.Phones)
 }
+
+// reconciled runs a save: stored entries, then the incoming ones, settled.
+func reconciled(stored, incoming []ContactPhone, region string) []ContactPhone {
+	ReconcilePhones(incoming, stored, region)
+	for i := range incoming {
+		SettlePhone(&incoming[i], region)
+	}
+	return incoming
+}
+
+func TestReconcilePhonesKeepsACorrection(t *testing.T) {
+	// Read in Switzerland, the old typed text is the very number of the correction.
+	got := reconciled(
+		[]ContactPhone{{Type: "cell", Value: "+33612345678", Typed: "06 12 34 56 78", Region: "FR"}},
+		[]ContactPhone{{Type: "cell", Value: "+41 61 234 56 78"}}, "CH")
+	assert.Equal(t, []ContactPhone{{Type: "cell", Value: "+41612345678", Typed: "+41 61 234 56 78", Region: "CH"}}, got)
+}
+
+func TestReconcilePhonesTakesExactMatchesFirst(t *testing.T) {
+	fr := ContactPhone{Type: "cell", Value: "+33612345678", Typed: "06 12 34 56 78", Region: "FR"}
+	got := reconciled([]ContactPhone{fr},
+		[]ContactPhone{{Type: "work", Value: "06 12 34 56 78"}, {Type: "cell", Value: "+33612345678"}}, "FR")
+	assert.Equal(t, []ContactPhone{{Type: "work", Value: "06 12 34 56 78", Typed: "06 12 34 56 78"}, fr}, got)
+
+	ch := ContactPhone{Type: "cell", Value: "+41612345678", Typed: "+41 61 234 56 78", Region: "CH"}
+	got = reconciled([]ContactPhone{fr, ch},
+		[]ContactPhone{{Type: "cell", Value: "+41612345678"}, {Type: "cell", Value: "+33612345678"}}, "CH")
+	assert.Equal(t, []ContactPhone{ch, fr}, got)
+}
+
+func TestReconcilePhonesFollowsARespelledUnconvertedNumber(t *testing.T) {
+	got := reconciled(
+		[]ContactPhone{{Type: "cell", Value: "06 12 34 56 78", Typed: "06 12 34 56 78", Rejected: "FR"}},
+		[]ContactPhone{{Type: "cell", Value: "06.12.34.56.78"}}, "FR")
+	assert.Equal(t, []ContactPhone{{Type: "cell", Value: "06.12.34.56.78", Typed: "06.12.34.56.78", Rejected: "FR"}}, got)
+
+	// A converted number typed as E.164 keeps its typed text however it is written.
+	plus := ContactPhone{Type: "cell", Value: "+33612345678", Typed: "+33612345678", Region: "FR"}
+	got = reconciled([]ContactPhone{plus}, []ContactPhone{{Type: "cell", Value: "+33 6 12 34 56 78"}}, "FR")
+	assert.Equal(t, []ContactPhone{plus}, got)
+}

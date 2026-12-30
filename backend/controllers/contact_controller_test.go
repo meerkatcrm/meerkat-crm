@@ -1301,3 +1301,37 @@ func TestContact_SocialProfilesAreSavedAndReturned(t *testing.T) {
 	})
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
+
+// typed, rejected and kept are the server's: a request cannot set them, and an echo of
+// the old typed text does not undo a correction.
+func TestUpdateContact_IgnoresServerPhoneFields(t *testing.T) {
+	db, router := setupRouter()
+
+	var user models.User
+	db.First(&user)
+	require.NoError(t, db.Model(&user).UpdateColumn("default_country", "CH").Error)
+
+	mountContacts(router)
+
+	contact := models.Contact{UserID: user.ID, Firstname: "John", Phones: []models.ContactPhone{
+		{Type: "cell", Value: "+33612345678", Typed: "06 12 34 56 78", Region: "FR"},
+		{Type: "work", Value: "044 668 18 00"},
+	}}
+	require.NoError(t, db.Create(&contact).Error)
+
+	body := `{"firstname":"John","phones":[
+		{"type":"cell","value":"+41 61 234 56 78","typed":"06 12 34 56 78"},
+		{"type":"work","value":"044 668 18 00","typed":"x","rejected":"CH","kept":true}]}`
+	req, _ := http.NewRequest("PUT", "/contacts/"+strconv.Itoa(int(contact.ID)), bytes.NewBufferString(body))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+
+	var updated models.Contact
+	require.NoError(t, db.First(&updated, contact.ID).Error)
+	assert.Equal(t, []models.ContactPhone{
+		{Type: "cell", Value: "+41612345678", Typed: "+41 61 234 56 78", Region: "CH"},
+		{Type: "work", Value: "044 668 18 00", Typed: "044 668 18 00"},
+	}, updated.Phones)
+}

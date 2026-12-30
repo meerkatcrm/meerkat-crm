@@ -62,37 +62,48 @@ func sameNumber(a, b, region string) bool {
 // ReconcilePhones carries what only the server keeps from the stored entries to the
 // incoming ones: a card or a request holds the value alone.
 func ReconcilePhones(incoming, stored []ContactPhone, region string) {
-	used := make([]bool, len(stored))
-	// Closest first: the very same entry, then the same label, then only the number.
+	// A typed text without "+" is read in the default country, so it says nothing about
+	// a number that states its own: "+41 …" corrects a stored "+33 …" typed as "06 …".
+	sameStored := func(in, s ContactPhone) bool {
+		return sameNumber(in.Value, s.Value, region) ||
+			(!phone.HasPlus(in.Value) && sameNumber(in.Value, s.Typed, region))
+	}
+	sameLabel := func(in, s ContactPhone) bool { return strings.EqualFold(in.Type, s.Type) }
+	// Closest first, over all entries before the next: a looser match never takes the
+	// stored entry that another one matches exactly.
 	passes := []func(in, s ContactPhone) bool{
 		func(in, s ContactPhone) bool { return in.Value == s.Value && in.Typed == s.Typed },
-		func(in, s ContactPhone) bool { return strings.EqualFold(in.Type, s.Type) },
-		func(ContactPhone, ContactPhone) bool { return true },
+		func(in, s ContactPhone) bool { return in.Value == s.Value && sameLabel(in, s) },
+		func(in, s ContactPhone) bool { return in.Value == s.Value },
+		func(in, s ContactPhone) bool { return sameLabel(in, s) && sameStored(in, s) },
+		sameStored,
 	}
-	find := func(in ContactPhone) int {
-		for _, pass := range passes {
-			for j, s := range stored {
-				if !used[j] && pass(in, s) &&
-					(sameNumber(in.Value, s.Value, region) || sameNumber(in.Value, s.Typed, region)) {
-					return j
+	used := make([]bool, len(stored))
+	match := make([]int, len(incoming)) // 1 + the index in stored, 0 for none
+	for _, pass := range passes {
+		for i, in := range incoming {
+			for j := 0; match[i] == 0 && j < len(stored); j++ {
+				if !used[j] && pass(in, stored[j]) {
+					match[i], used[j] = j+1, true
 				}
 			}
 		}
-		return -1
 	}
 	for i := range incoming {
 		in := &incoming[i]
-		j := find(*in)
-		if j < 0 {
+		if match[i] == 0 {
 			// A new number. What came along belongs to it only if typed is the same number.
 			if in.Typed != "" && !sameNumber(in.Value, in.Typed, region) {
 				in.Typed, in.Rejected, in.Kept = "", "", false
 			}
 			continue
 		}
-		used[j] = true
-		s := stored[j]
+		s := stored[match[i]-1]
 		in.Typed = cmp.Or(s.Typed, s.Value)
+		// An unconverted entry that was only the value follows its new spelling.
+		if in.Typed == s.Value && !IsConverted(s.Value) && !IsConverted(in.Value) {
+			in.Typed = in.Value
+		}
 		in.Rejected = cmp.Or(in.Rejected, s.Rejected)
 		in.Kept = in.Kept || s.Kept
 		if !IsConverted(in.Value) && IsConverted(s.Value) {
