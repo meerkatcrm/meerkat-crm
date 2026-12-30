@@ -123,14 +123,15 @@ export default function PhoneReviewPage() {
         !error && <Alert severity="success">{t('phoneReview.empty')}</Alert>
       ) : (
         <Stack spacing={1.5}>
-          {items.map((item) => {
+          {items.map((item, index) => {
             const label = labelOf(item);
             const setLabel = (value: string) => setLabels((old) => ({ ...old, [keyOf(item)]: value }));
             const duplicates = item.duplicate_labels;
+            const nameId = `phone-review-${index}`;
             return (
-              <Card key={cardKey(item)} variant="outlined">
+              <Card key={cardKey(item)} variant="outlined" role="group" aria-labelledby={nameId}>
                 <CardContent sx={{ pb: 1 }}>
-                  <Link component={RouterLink} to={`/contacts/${item.contact_id}`} underline="hover">
+                  <Link id={nameId} component={RouterLink} to={`/contacts/${item.contact_id}`} underline="hover">
                     {contactDisplayName(item)}
                   </Link>
                   <Typography sx={{ my: 1, overflowWrap: 'anywhere' }}>

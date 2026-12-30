@@ -1,5 +1,5 @@
 import { test, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { I18nextProvider } from 'react-i18next';
 import i18n from './i18n/config';
@@ -198,4 +198,13 @@ test('no stale card stays when the reload after a 409 fails', async () => {
   fireEvent.click(await button('Accept'));
   expect(await screen.findByText('offline')).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'Ann Lee' })).not.toBeInTheDocument();
+});
+
+test('each card is a group named after its contact', async () => {
+  api.getPhoneReviews.mockResolvedValue([item(), item({ contact_id: 9, firstname: 'Bob' })]);
+  renderPage();
+  const bob = await screen.findByRole('group', { name: 'Bob Lee' });
+  fireEvent.click(within(bob).getByRole('button', { name: 'Accept' }));
+  expect(api.acceptPhoneReview).toHaveBeenCalledWith(expect.objectContaining({ contact_id: 9 }));
+  await reloaded();
 });
