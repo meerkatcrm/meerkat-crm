@@ -39,9 +39,6 @@ func Proposal(p ContactPhone, region string) (e164, label, country string) {
 	if n.E164 == "" || n.Extension != "" || slices.Contains(strings.Split(p.Rejected, ","), n.Region) {
 		return "", "", ""
 	}
-	if r := []rune(label); len(r) > 30 { // the limit of Type
-		label = string(r[:30])
-	}
 	return n.E164, label, n.Region
 }
 

@@ -1,6 +1,7 @@
 package services
 
 import (
+	"strings"
 	"testing"
 
 	"meerkat/models"
@@ -234,4 +235,13 @@ func TestPhoneReviewOnlyOwnValidNumbers(t *testing.T) {
 	assert.ErrorIs(t, RejectPhoneReview(db, other.ID, decide(items[0]).PhoneDecision), gorm.ErrRecordNotFound)
 	invalid := PhoneDecision{ContactID: c.ID, Value: "12345", Type: "home"}
 	assert.ErrorIs(t, accept(db, userID, PhoneAcceptance{PhoneDecision: invalid}), ErrNoPhoneReview)
+}
+
+func TestPhoneReviewCutsALongLabel(t *testing.T) {
+	long := strings.Repeat("é", 40)
+	db, userID, contact := setupPhoneReview(t, models.ContactPhone{Type: long, Value: "06 12 34 56 78"})
+	item := reviews(t, db, userID)[0]
+	assert.Equal(t, long[:60], item.ProposedType, "30 runes, what accept takes")
+	require.NoError(t, accept(db, userID, labelled(item, item.ProposedType, false)))
+	assert.Equal(t, "+33612345678", storedPhones(t, db, contact.ID)[0].Value)
 }

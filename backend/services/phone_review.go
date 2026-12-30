@@ -64,6 +64,10 @@ func underReview(phones []models.ContactPhone, i int, region string) (item Phone
 	default:
 		return item, "", false
 	}
+	// The limit of new_type; labels read from cards or files can be longer.
+	if r := []rune(item.ProposedType); len(r) > 30 {
+		item.ProposedType = string(r[:30])
+	}
 	for j, o := range phones {
 		if j != i && o.Value == item.Proposed {
 			item.DuplicateLabels = append(item.DuplicateLabels, o.Type)
