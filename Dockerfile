@@ -23,14 +23,7 @@ RUN go mod download
 COPY backend/ .
 
 # Build the application (glebarez/sqlite is pure Go: no CGO, i.e. without QEMU).
-#
-# -tags nodynamic: gen2brain/heic would otherwise link purego to dlopen a system
-# libheif, which makes the binary dynamically linked even with CGO disabled. A
-# cross-compiled one (the arm64 image is built on amd64) then asks for the glibc
-# loader, which Alpine does not have, and the container dies with
-# "su-exec: /app/meerkat: No such file or directory". With the tag, HEIC is
-# decoded by the embedded WASM build alone and the binary is static.
-RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -tags nodynamic -o meerkat .
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -o meerkat .
 
 # Fail the build if the binary names an ELF interpreter, i.e. is not static.
 # The image is only ever run for the build host's platform in CI, so nothing

@@ -23,7 +23,6 @@ import (
 	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/gen2brain/heic"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/nfnt/resize"
@@ -356,7 +355,7 @@ func decodeUploadedImage(file *multipart.FileHeader) (image.Image, error) {
 	case "image/png":
 		img, err = png.Decode(src)
 	case "image/heic", "image/heif":
-		img, err = heic.Decode(src)
+		img, err = httputil.DecodeHEIC(src)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", errInvalidPhoto, err)
