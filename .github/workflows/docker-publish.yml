@@ -115,5 +115,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # Rebuilt each time, so that the image gets the current Alpine fixes.
+          no-cache-filters: runtime
           cache-from: type=gha
           cache-to: type=gha,mode=max
