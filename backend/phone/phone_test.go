@@ -1,6 +1,9 @@
 package phone
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestParse(t *testing.T) {
 	for _, tt := range []struct {
@@ -29,6 +32,8 @@ func TestSplit(t *testing.T) {
 		"01 23 45 67 89 (ext 12)": {"01 23 45 67 89 (ext 12)", ""},
 		"1-800-FLOWERS":           {"1-800-FLOWERS", ""},
 		"mum":                     {"mum", ""},
+		"1 800 FLOWERS":           {"1 800 FLOWERS", ""},
+		"0800 00 FLOWERS":         {"0800 00 FLOWERS", ""},
 	} {
 		number, label := Split(value)
 		if number != want[0] || label != want[1] {
@@ -49,5 +54,11 @@ func TestKey(t *testing.T) {
 func TestRegions(t *testing.T) {
 	if !IsRegion("FR") || IsRegion("XX") || IsRegion("") {
 		t.Error("IsRegion")
+	}
+}
+
+func TestParserVersion(t *testing.T) {
+	if v := ParserVersion(); strings.HasSuffix(v, "unknown") {
+		t.Errorf("ParserVersion() = %q", v)
 	}
 }

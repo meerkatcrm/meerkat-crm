@@ -43,10 +43,12 @@ var (
 	wordLabel  = regexp.MustCompile(`^(.*\d\)?)\s+(\p{L}[\p{L}'’ .\-]*?)\s*$`)
 )
 
-// Split separates a number from a label written after it.
+// Split separates a number from a label written after it. The number part needs at least
+// 7 digits: in "1 800 FLOWERS" the words are part of the number, and splitting them off
+// would make every such number compare equal to "1800".
 func Split(value string) (number, label string) {
 	for _, re := range []*regexp.Regexp{parenLabel, wordLabel} {
-		if m := re.FindStringSubmatch(value); m != nil {
+		if m := re.FindStringSubmatch(value); m != nil && len(Digits(m[1])) >= 7 {
 			return strings.TrimSpace(m[1]), strings.TrimSpace(m[2])
 		}
 	}
