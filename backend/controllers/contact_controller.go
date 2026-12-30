@@ -10,6 +10,7 @@ import (
 	"meerkat/logger"
 	"meerkat/middleware"
 	"meerkat/models"
+	"meerkat/phone"
 	"meerkat/services"
 	"net/http"
 	"os"
@@ -17,6 +18,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/gin-gonic/gin"
@@ -450,15 +452,58 @@ func applyContactSearch(query *gorm.DB, userID uint, searchTerm, match string, a
 		// The other text is only in the index, in one column
 		relationshipMatch += " OR contacts.id IN (SELECT rowid FROM contacts_fts WHERE " + likeAny("details") + ")"
 	}
+	phones := ""
+	if phoneLike.MatchString(searchTerm) {
+		phones, args = phoneDigitsMatch(query, userID, searchTerm, args)
+	}
 	return query.Where(
 		likeAny("firstname", "lastname", "nickname",
 			"(firstname || ' ' || lastname)", "(nickname || ' ' || lastname)",
 			"email", "phone")+
 			" OR (json_valid(emails) AND EXISTS (SELECT 1 FROM json_each(contacts.emails) WHERE "+likeAny(jsonValue)+"))"+
 			" OR (json_valid(phones) AND EXISTS (SELECT 1 FROM json_each(contacts.phones) WHERE "+likeAny(jsonValue, "json_extract(json_each.value, '$.typed')")+"))"+
+			phones+
 			" OR "+relationshipMatch,
 		args...,
 	)
+}
+
+// phoneDigitsMatch finds a number however it is spaced or punctuated, and a complete
+// national one also in the E.164 form it has in the user's default country. It returns the
+// condition to add, starting with " OR", and args with what it binds.
+func phoneDigitsMatch(query *gorm.DB, userID uint, term string, args []any) (string, []any) {
+	const punctuation = " -./()"
+	digits := strings.Map(func(r rune) rune {
+		if strings.ContainsRune(punctuation, r) || unicode.IsSpace(r) {
+			return -1
+		}
+		return r
+	}, term)
+	// Fewer digits are in too many numbers for their spacing to mean nothing.
+	if len(phone.Digits(digits)) < 4 {
+		return "", args
+	}
+	compact := func(expr string) string {
+		for _, c := range punctuation {
+			expr = "replace(" + expr + ", '" + string(c) + "', '')"
+		}
+		return expr
+	}
+	conds := []string{compact("phone") + " LIKE @digits",
+		"EXISTS (SELECT 1 FROM " + phoneRows + " WHERE " +
+			compact("json_extract(json_each.value, '$.value')") + " LIKE @digits OR " +
+			compact("json_extract(json_each.value, '$.typed')") + " LIKE @digits)"}
+	args = append(args, sql.Named("digits", "%"+digits+"%"))
+	region, err := models.DefaultRegion(query.Session(&gorm.Session{NewDB: true}), userID)
+	if err != nil {
+		_ = query.AddError(err)
+		return "", args
+	}
+	if e164 := phone.Parse(term, region).E164; e164 != "" {
+		conds = append(conds, "EXISTS (SELECT 1 FROM "+phoneRows+" WHERE json_extract(json_each.value, '$.value') = @e164)")
+		args = append(args, sql.Named("e164", e164))
+	}
+	return " OR " + strings.Join(conds, " OR "), args
 }
 
 // orderContactHits orders a query filtered by applyContactSearch: contacts that are not
