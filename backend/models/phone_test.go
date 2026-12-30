@@ -62,6 +62,21 @@ func TestReconcilePhones(t *testing.T) {
 	}
 }
 
+func TestReconcilePhonesReviewsANewLabel(t *testing.T) {
+	stored := []ContactPhone{{Type: "cell", Value: "+33612345678", Typed: "06 12 34 56 78", Region: "FR"}}
+	for in, want := range map[string]string{
+		"06 12 34 56 78 (mum)":  "06 12 34 56 78 (mum)",
+		"+33612345678 (mum)":    "+33612345678 (mum)",
+		"06 12 34 56 78 (Cell)": "+33612345678", // the label the entry has already
+	} {
+		got := reconciled(stored, []ContactPhone{{Type: "cell", Value: in}}, "FR")
+		assert.Equal(t, want, got[0].Value, in)
+		if want == in {
+			assert.Equal(t, in, got[0].Typed, in)
+		}
+	}
+}
+
 func TestDedupePhones(t *testing.T) {
 	a := ContactPhone{Type: "cell", Value: "+33612345678", Typed: "06 12 34 56 78", Region: "FR"}
 	b := ContactPhone{Type: "cell", Value: "+33612345678", Typed: "+33 6 12 34 56 78", Region: "FR"}

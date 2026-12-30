@@ -115,14 +115,22 @@ func ReconcilePhones(incoming, stored []ContactPhone, region string) {
 			continue
 		}
 		s := stored[match[i]-1]
+		// A label written into the text of a converted number is new: the entry goes back
+		// to review, which proposes it.
+		_, label := phone.Split(in.Value)
+		relabelled := IsConverted(s.Value) && !IsConverted(in.Value) &&
+			label != "" && !strings.EqualFold(label, in.Type)
 		in.Typed = cmp.Or(s.Typed, s.Value)
+		if relabelled {
+			in.Typed = in.Value
+		}
 		// An unconverted entry that was only the value follows its new spelling.
 		if in.Typed == s.Value && !IsConverted(s.Value) && !IsConverted(in.Value) {
 			in.Typed = in.Value
 		}
 		in.Rejected = JoinRejected(s.Rejected, in.Rejected)
 		in.Kept = in.Kept || s.Kept
-		if !IsConverted(in.Value) && IsConverted(s.Value) {
+		if !relabelled && !IsConverted(in.Value) && IsConverted(s.Value) {
 			in.Value = s.Value
 		}
 	}
