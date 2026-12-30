@@ -9,8 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/gen2brain/h265/heic"
 )
 
 // pngHeader builds a PNG that declares the given size and carries no pixels.
@@ -93,14 +91,43 @@ func TestCheckImageDimensionsReadsHEIC(t *testing.T) {
 	}
 }
 
-// A HEIC frame larger than the decoder is allowed to code is refused, whatever
-// the header says.
+// A HEIC file under a brand the registry does not know is refused by the size
+// check only if the decoder does not read it either: the check loses no file that
+// would decode.
+func TestCheckImageDimensionsRefusesNoHEICThatDecodes(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("testdata", "test8.heic"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, brand := range []string{"heim", "heis", "hevm", "hevs", "msf1", "avci", "jpeg", "isom", "xxxx"} {
+		file := bytes.Clone(data)
+		copy(file[8:12], brand)
+		if CheckImageDimensions(bytes.NewReader(file)) == nil {
+			continue
+		}
+		if _, err := DecodeHEIC(bytes.NewReader(file)); err == nil {
+			t.Errorf("brand %q is refused by the size check but decodes", brand)
+		}
+	}
+}
+
+// DecodeHEIC refuses a frame larger than its limit, whatever the header says.
 func TestDecodeHEICHasAFrameLimit(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("testdata", "test8.heic"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := heic.Decode(bytes.NewReader(data), heic.Options{FrameSizeLimit: 16}); err == nil {
+	if heicFrameLimit != 2*MaxImagePixels {
+		t.Errorf("the frame limit is %d pixels, want twice MaxImagePixels", heicFrameLimit)
+	}
+	defer func(limit int) { heicFrameLimit = limit }(heicFrameLimit)
+	// The sample is 512x512.
+	heicFrameLimit = 512 * 512
+	if _, err := DecodeHEIC(bytes.NewReader(data)); err != nil {
+		t.Errorf("a frame at the limit: %v", err)
+	}
+	heicFrameLimit = 512*512 - 1
+	if _, err := DecodeHEIC(bytes.NewReader(data)); err == nil {
 		t.Error("a frame over the limit decoded")
 	}
 }

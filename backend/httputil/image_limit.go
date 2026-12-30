@@ -35,13 +35,18 @@ var (
 // frame is then decoded), so an unknown size is not a small one.
 //
 // HEIC is read through the registry too: importing the decoder registers its
-// brands, the generic "mif1" and "msf1" included.
+// brands, the generic "mif1" and "msf1" included. A HEIF file under a brand the
+// registry does not know goes to the decoder's own header reader, so the check
+// refuses no file that DecodeHEIC would decode.
 func CheckImageDimensions(r io.Reader) error {
 	data, err := io.ReadAll(r)
 	if err != nil {
 		return ErrImageUnreadable
 	}
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil && len(data) >= 12 && string(data[4:8]) == "ftyp" {
+		cfg, err = heic.DecodeConfig(bytes.NewReader(data))
+	}
 	if err != nil {
 		return ErrImageUnreadable
 	}
@@ -58,8 +63,12 @@ func CheckImageDimensions(r io.Reader) error {
 // bitstream itself codes: twice MaxImagePixels, since a coded frame is padded and
 // can be cropped to the size the header declares.
 func DecodeHEIC(r io.Reader) (image.Image, error) {
-	return heic.Decode(r, heic.Options{AutoRotate: true, FrameSizeLimit: 2 * MaxImagePixels})
+	return heic.Decode(r, heic.Options{AutoRotate: true, FrameSizeLimit: heicFrameLimit})
 }
+
+// heicFrameLimit is the coded frame size DecodeHEIC accepts, in pixels. A variable
+// so that a test can lower it to the size of its samples.
+var heicFrameLimit = 2 * MaxImagePixels
 
 // imageDecodes holds a slot for each image being decoded. An image within
 // MaxImagePixels can still take several hundred megabytes while it is decoded and
