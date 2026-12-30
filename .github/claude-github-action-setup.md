@@ -14,6 +14,9 @@ same vendor as the author tends to share its blind spots.
 | [`claude.yml`](workflows/claude.yml) | an issue opened or assigned whose title or body contains `@claude`; an issue comment, PR review comment, or submitted PR review containing `@claude` | Claude reads the thread, implements the change, pushes a `claude/**` branch and opens a PR against `main` |
 | [`ai-review.yml`](workflows/ai-review.yml) | `pull_request_target` — `opened`, `synchronize`, `ready_for_review`, and `labeled` with the `ai-review` label | A non-Anthropic model reviews the diff, posts one summary comment plus inline comments, and sets the `ai-review` commit status. A daily `schedule` run also resumes reviews postponed by the budget |
 
+Both run only in `meerkatcrm/meerkat-crm`, because forks do not have the secrets. To use them in
+a fork, change the repository name in the job's `if`.
+
 Neither workflow merges anything, and auto-merge is not enabled anywhere.
 
 ### Guards worth knowing

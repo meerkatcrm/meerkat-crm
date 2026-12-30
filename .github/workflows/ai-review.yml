@@ -48,10 +48,13 @@ permissions: {}
 jobs:
   review:
     name: Review pull request
+    # Upstream only: a fork has no API key. Pull requests from forks still run here,
+    # because pull_request_target runs in the repository they are opened against.
     if: >-
-      github.event_name != 'pull_request_target' ||
+      github.repository == 'meerkatcrm/meerkat-crm' &&
+      (github.event_name != 'pull_request_target' ||
       (github.event.pull_request.draft == false &&
-      (github.event.action != 'labeled' || github.event.label.name == 'ai-review'))
+      (github.event.action != 'labeled' || github.event.label.name == 'ai-review')))
     permissions:
       contents: read
       pull-requests: write
