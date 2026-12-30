@@ -1,0 +1,33 @@
+name: Docs build
+
+# Shows that the documentation site still builds, above all with the dependency
+# updates from Dependabot. docs.yml deploys it, but only after the merge.
+on:
+  pull_request:
+    paths:
+      - "docs/**"
+      - ".github/workflows/docs-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Docs (Jekyll)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+          working-directory: docs
+
+      - name: Build
+        run: bundle exec jekyll build
+        working-directory: docs

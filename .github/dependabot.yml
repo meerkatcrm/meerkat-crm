@@ -1,6 +1,61 @@
+# Version updates: one grouped pull request a week per ecosystem, and only for
+# releases that are at least 7 days old, because a compromised release is usually
+# found and withdrawn within days. Security updates ignore both and arrive at once.
 version: 2
 updates:
   - package-ecosystem: "gomod"
     directory: "/backend"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      go:
+        patterns: ["*"]
+
+  # A new major version often needs code changes, so it gets a pull request of its
+  # own and does not hold up the others.
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      npm:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  # The documentation site.
+  - package-ecosystem: "bundler"
+    directory: "/docs"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      bundler:
+        patterns: ["*"]
+
+  # The workflows pin actions to a commit, because a tag can be moved to other code.
+  # This updates the commit and the version in the comment behind it.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Base images in the Dockerfile.
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      docker:
+        patterns: ["*"]
