@@ -76,6 +76,14 @@ func ReconcilePhones(incoming, stored []ContactPhone, region string) {
 	// A typed text without "+" is read in the default country, so it says nothing about
 	// a number that states its own: "+41 …" corrects a stored "+33 …" typed as "06 …".
 	sameStored := func(in, s ContactPhone) bool {
+		// A national number that is another one in the default country of today replaces
+		// the converted one: it was typed over it.
+		if IsConverted(s.Value) && !phone.HasPlus(in.Value) {
+			number, _ := phone.Split(in.Value)
+			if n := phone.Parse(number, region); n.E164 != "" && n.E164 != s.Value {
+				return false
+			}
+		}
 		return sameNumber(in.Value, s.Value, region) ||
 			(!phone.HasPlus(in.Value) && sameNumber(in.Value, s.Typed, region))
 	}

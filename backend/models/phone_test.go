@@ -50,7 +50,8 @@ func TestReconcilePhones(t *testing.T) {
 	for in, want := range map[string][2]string{ // value, typed
 		"+33612345678":      {"+33612345678", "06 12 34 56 78"},
 		"+33 6 12-34-56-78": {"+33612345678", "06 12 34 56 78"},
-		"06 12 34 56 78":    {"+33612345678", "06 12 34 56 78"},
+		// Read in Switzerland now, it is another number than the French one.
+		"06 12 34 56 78":    {"06 12 34 56 78", "06 12 34 56 78"},
 		"+33 7 98 76 54 32": {"+33798765432", "+33 7 98 76 54 32"},
 		"07 98 76 54 32":    {"07 98 76 54 32", "07 98 76 54 32"},
 	} {
@@ -145,4 +146,23 @@ func TestRejectedCountries(t *testing.T) {
 	in := []ContactPhone{{Value: "06 12 34 56 78", Rejected: "CH"}}
 	ReconcilePhones(in, []ContactPhone{{Value: "06 12 34 56 78", Typed: "06 12 34 56 78", Rejected: "FR"}}, "FR")
 	assert.Equal(t, "FR,CH", in[0].Rejected)
+}
+
+func TestReconcilePhonesNationalNumberOverAConvertedOne(t *testing.T) {
+	swiss := ContactPhone{Type: "cell", Value: "+41612345678", Typed: "06 12 34 56 78", Region: "CH"}
+	edited := ContactPhone{Type: "cell", Value: "06 12 34 56 78", Typed: "06 12 34 56 78"}
+	for region, want := range map[string]ContactPhone{
+		"FR": edited, // another number: waits for review
+		"CH": swiss,  // the same number
+		"US": swiss,  // not a number there
+		"":   swiss,  // no country to read it in
+	} {
+		got := reconciled([]ContactPhone{swiss}, []ContactPhone{{Type: "cell", Value: "06 12 34 56 78"}}, region)
+		assert.Equal(t, []ContactPhone{want}, got, region)
+	}
+	e164, _, _ := Proposal(edited, "FR")
+	assert.Equal(t, "+33612345678", e164)
+
+	unchanged := reconciled([]ContactPhone{swiss}, []ContactPhone{{Type: "cell", Value: swiss.Value}}, "FR")
+	assert.Equal(t, []ContactPhone{swiss}, unchanged, "the default country alone changes nothing")
 }
