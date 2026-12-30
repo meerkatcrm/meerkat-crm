@@ -44,8 +44,8 @@ var (
 )
 
 // Split separates a number from a label written after it. The number part needs at least
-// 7 digits: in "1 800 FLOWERS" the words are part of the number, and splitting them off
-// would make every such number compare equal to "1800".
+// 7 digits: in "1 800 FLOWERS" the words are part of the number, not a label. Words after
+// 7 or more digits are always read as a label, even if they spell the end of a number.
 func Split(value string) (number, label string) {
 	for _, re := range []*regexp.Regexp{parenLabel, wordLabel} {
 		if m := re.FindStringSubmatch(value); m != nil && len(Digits(m[1])) >= 7 {
@@ -79,11 +79,21 @@ func digitValue(r rune) int {
 }
 
 // Key identifies a number for comparison, its label left out: the digits of its E.164 form
-// (and the extension) when it has one, else the digits as typed.
+// (and the extension) when it has one, else the digits as typed, followed by its letters
+// if any, so that "1 800 FLOWERS" and "1 800 CONTACTS" differ.
 func Key(value, defaultRegion string) string {
 	number, _ := Split(value)
 	n := Parse(number, defaultRegion)
 	if n.E164 == "" {
+		letters := strings.Map(func(r rune) rune {
+			if unicode.IsLetter(r) {
+				return unicode.ToLower(r)
+			}
+			return -1
+		}, number)
+		if letters != "" {
+			return Digits(number) + ";" + letters
+		}
 		return Digits(number)
 	}
 	if n.Extension != "" {

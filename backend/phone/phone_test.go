@@ -49,6 +49,15 @@ func TestKey(t *testing.T) {
 	if a, b := Key("+33 1 23 45 67 89 ext. 12", ""), Key("+33 1 23 45 67 89 ext. 13", ""); a == b {
 		t.Errorf("extensions ignored: %q", a)
 	}
+	if a, b := Key("1 800 FLOWERS", ""), Key("1 800 CONTACTS", ""); a == b {
+		t.Errorf("vanity words ignored: %q", a)
+	}
+	if a, b := Key("1-800-FLOWERS", ""), Key("1 800 flowers", ""); a != b {
+		t.Errorf("%q != %q", a, b)
+	}
+	if got := Key("06 12 34 56 78", ""); got != "0612345678" {
+		t.Errorf("Key = %q", got)
+	}
 }
 
 func TestRegions(t *testing.T) {
