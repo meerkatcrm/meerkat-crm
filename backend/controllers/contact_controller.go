@@ -450,7 +450,7 @@ func applyContactSearch(query *gorm.DB, userID uint, searchTerm, match string, a
 			"(firstname || ' ' || lastname)", "(nickname || ' ' || lastname)",
 			"email", "phone")+
 			" OR (json_valid(emails) AND EXISTS (SELECT 1 FROM json_each(contacts.emails) WHERE "+likeAny(jsonValue)+"))"+
-			" OR (json_valid(phones) AND EXISTS (SELECT 1 FROM json_each(contacts.phones) WHERE "+likeAny(jsonValue)+"))"+
+			" OR (json_valid(phones) AND EXISTS (SELECT 1 FROM json_each(contacts.phones) WHERE "+likeAny(jsonValue, "json_extract(json_each.value, '$.typed')")+"))"+
 			" OR "+relationshipMatch,
 		args...,
 	)
