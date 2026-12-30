@@ -32,6 +32,7 @@ import HeaderSearch from './components/HeaderSearch';
 import MenuIcon from '@mui/icons-material/Menu';
 import DashboardIcon from '@mui/icons-material/Dashboard';
 import ContactsIcon from '@mui/icons-material/Contacts';
+import WorkspacesIcon from '@mui/icons-material/Workspaces';
 import EventNoteIcon from '@mui/icons-material/EventNote';
 import NoteIcon from '@mui/icons-material/Note';
 import HubIcon from '@mui/icons-material/Hub';
@@ -43,6 +44,7 @@ import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 
 const ContactsPage = lazy(() => import('./ContactsPage'));
+const CirclesPage = lazy(() => import('./CirclesPage'));
 const DuplicatesPage = lazy(() => import('./DuplicatesPage'));
 const TrashPage = lazy(() => import('./TrashPage'));
 const BackupsPage = lazy(() => import('./BackupsPage'));
@@ -154,6 +156,7 @@ function AppContent({ token, setToken }: { token: string | null; setToken: (toke
   const mainNavItems = useMemo(() => [
     { text: t('nav.dashboard'), icon: <DashboardIcon />, path: '/' },
     { text: t('nav.contacts'), icon: <ContactsIcon />, path: '/contacts' },
+    { text: t('nav.circles'), icon: <WorkspacesIcon />, path: '/circles' },
     { text: t('nav.activities'), icon: <EventNoteIcon />, path: '/activities' },
     { text: t('nav.notes'), icon: <NoteIcon />, path: '/notes' },
     { text: t('nav.network'), icon: <HubIcon />, path: '/network' },
@@ -437,6 +440,7 @@ function AppContent({ token, setToken }: { token: string | null; setToken: (toke
           <Route path="/contacts/duplicates" element={<LazyPage><DuplicatesPage /></LazyPage>} />
           <Route path="/contacts/trash" element={<LazyPage><TrashPage /></LazyPage>} />
           <Route path="/contacts/:id" element={<LazyPage><ContactDetailPage /></LazyPage>} />
+          <Route path="/circles" element={<LazyPage><CirclesPage /></LazyPage>} />
           <Route path="/notes" element={<LazyPage><NotesPage /></LazyPage>} />
           <Route path="/activities" element={<LazyPage><ActivitiesPage /></LazyPage>} />
           <Route path="/search" element={<LazyPage><SearchPage /></LazyPage>} />

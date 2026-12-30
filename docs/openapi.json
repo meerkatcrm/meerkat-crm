@@ -963,6 +963,55 @@
         ],
         "type": "object"
       },
+      "Circle": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "description": "A hex colour such as #1976d2; empty when the circle has none",
+            "type": "string"
+          },
+          "contact_count": {
+            "description": "The contacts in the circle; archived ones and those in the trash are not counted",
+            "format": "int64",
+            "type": "integer"
+          },
+          "description": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "color",
+          "description",
+          "contact_count"
+        ],
+        "type": "object"
+      },
+      "CircleBody": {
+        "additionalProperties": true,
+        "properties": {
+          "color": {
+            "description": "A hex colour such as #1976d2",
+            "maxLength": 9,
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "CircleFilter": {
         "additionalProperties": false,
         "properties": {
@@ -1013,6 +1062,49 @@
         },
         "required": [
           "mode"
+        ],
+        "type": "object"
+      },
+      "CircleList": {
+        "additionalProperties": false,
+        "properties": {
+          "circles": {
+            "items": {
+              "$ref": "#/components/schemas/Circle"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "circles"
+        ],
+        "type": "object"
+      },
+      "CircleUpdateBody": {
+        "additionalProperties": true,
+        "properties": {
+          "color": {
+            "description": "A hex colour such as #1976d2; left out, the circle has none",
+            "maxLength": 9,
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "name": {
+            "description": "The circle to change. Compared without regard to case",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "new_name": {
+            "description": "Renames the circle; left out, it keeps its name",
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
         ],
         "type": "object"
       },
@@ -6812,6 +6904,162 @@
         ]
       }
     },
+    "/circles": {
+      "delete": {
+        "description": "The contacts themselves are kept.",
+        "operationId": "delete-circle",
+        "parameters": [
+          {
+            "description": "The circle to delete. Compared without regard to case",
+            "explode": false,
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "description": "The circle to delete. Compared without regard to case",
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Delete a circle and take every contact out of it",
+        "tags": [
+          "circles"
+        ]
+      },
+      "get": {
+        "description": "A circle exists when a contact is in it, or when it was created here. GET /contacts/circles lists the names only.",
+        "operationId": "list-circle-details",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CircleList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List the circles with their colour, description and number of contacts",
+        "tags": [
+          "circles"
+        ]
+      },
+      "post": {
+        "operationId": "create-circle",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CircleBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Circle"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Create a circle that no contact is in yet",
+        "tags": [
+          "circles"
+        ]
+      },
+      "put": {
+        "description": "The colour and the description are replaced. With new_name the circle is renamed on every contact and in the circle filters of the CardDAV server and the birthdays.",
+        "operationId": "update-circle",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CircleUpdateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Circle"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Set a circle's colour and description, and rename it",
+        "tags": [
+          "circles"
+        ]
+      }
+    },
     "/contacts": {
       "get": {
         "operationId": "list-contacts",
@@ -7085,7 +7333,7 @@
             "description": "Error"
           }
         },
-        "summary": "List the names of all circles contacts are in",
+        "summary": "List the names of all circles, those without contacts included",
         "tags": [
           "contacts"
         ]

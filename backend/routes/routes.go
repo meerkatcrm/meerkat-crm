@@ -165,6 +165,7 @@ func RegisterOperations(open, public, protected, admin huma.API) {
 	controllers.RegisterReminderOperations(protected)
 	controllers.RegisterActivityOperations(protected)
 	controllers.RegisterGiftOperations(protected)
+	controllers.RegisterCircleOperations(protected)
 	controllers.RegisterItemImageOperations(protected)
 	controllers.RegisterApiTokenOperations(protected)
 	controllers.RegisterWebhookOperations(protected)

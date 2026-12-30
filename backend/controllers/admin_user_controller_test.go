@@ -30,6 +30,7 @@ func seedUserData(t *testing.T, db *gorm.DB, user models.User) {
 	require.NoError(t, db.Create(&activity).Error)
 	require.NoError(t, db.Exec("INSERT INTO activity_contacts (activity_id, contact_id) VALUES (?, ?)", activity.ID, contact.ID).Error)
 	require.NoError(t, db.Create(&models.Gift{UserID: user.ID, Title: "g", Status: models.GiftIdea, Contacts: []models.Contact{contact}}).Error)
+	require.NoError(t, db.Create(&models.Circle{UserID: user.ID, Name: "circle"}).Error)
 	require.NoError(t, db.Create(&models.CardDAVGroup{UserID: user.ID, Name: "list", Card: "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:l\r\nEND:VCARD\r\n"}).Error)
 	require.NoError(t, db.Create(&models.CardDAVSyncState{UserID: user.ID, Token: "t", State: "{}", UsedAt: time.Now()}).Error)
 	reminder := models.Reminder{UserID: user.ID, Message: "m", RemindAt: time.Now(), Recurrence: "once", ContactID: &contact.ID}
