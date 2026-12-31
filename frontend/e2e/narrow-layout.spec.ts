@@ -54,3 +54,12 @@ test('the import dialog does not scroll sideways at phone width', async ({ page 
   const overflow = await content.evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(overflow).toBe(0);
 });
+
+test('the sort order is not cut off at phone width', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('i18nextLng', 'de'));
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/contacts');
+  const sort = page.getByRole('combobox', { name: 'Sortieren nach' });
+  await expect(sort).toBeVisible();
+  expect(await sort.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+});
