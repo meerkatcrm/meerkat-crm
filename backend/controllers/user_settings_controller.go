@@ -484,7 +484,7 @@ func updatePhoneSettings(ctx context.Context, in *struct{ Body PhoneSettingsBody
 		}
 		// The cards change without the contacts changing, so their ETags must.
 		if err := tx.Model(&models.Contact{}).Where("user_id = ? AND phone != ''", r.userID).
-			UpdateColumn("etag", gorm.Expr("'e-' || id || '-' || ?", time.Now().UnixNano())).Error; err != nil {
+			UpdateColumn("etag", gorm.Expr("'e-' || id || '-' || ?", middleware.RequestNow(r.c).UnixNano())).Error; err != nil {
 			return apperrors.ErrDatabase("update contacts").WithError(err)
 		}
 		return nil
