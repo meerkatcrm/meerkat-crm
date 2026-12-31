@@ -471,7 +471,16 @@
     "save": "Guardar",
     "required": "El título y la fecha son obligatorios",
     "dateError": "Formato de fecha inválido. Verifica tu configuración de formato de fecha.",
-    "saveError": "No se pudo guardar la actividad"
+    "saveError": "No se pudo guardar la actividad",
+    "newOrExisting": "Actividad nueva o existente",
+    "newActivity": "Nueva actividad",
+    "existingActivities": "Actividades existentes",
+    "activities": "Actividades",
+    "existingHint": "El contacto se agrega a cada actividad que elijas.",
+    "alreadyInActivity": "Ya agregado",
+    "addToExisting": "Agregar",
+    "addToExistingError": "No se pudo agregar el contacto a las actividades",
+    "loadExistingError": "No se pudieron cargar las actividades"
   },
   "activities": {
     "title": "Actividades",
@@ -596,12 +605,13 @@
     },
     "photos": {
       "pick": "Elegir de Immich",
-      "title": "Elegir una foto de Immich",
+      "title": "Elegir fotos de Immich",
       "contact": "De este contacto",
       "latest": "Más recientes",
       "none": "No se encontraron fotos.",
       "unlinked": "Este contacto no está vinculado a ninguna persona de Immich. Vincúlalo primero en la página del contacto.",
-      "more": "Cargar más"
+      "more": "Cargar más",
+      "add": "Agregar ({{number}})"
     }
   },
   "search": {
@@ -698,6 +708,7 @@
   },
   "profilePicture": {
     "title": "Subir Foto de Perfil",
+    "cropTitle": "Elegir el encuadre",
     "selectImage": "Seleccionar una imagen",
     "dragOrClick": "Haz clic para explorar o arrastra y suelta",
     "pasteHint": "También puedes pegar una imagen o captura de pantalla (Ctrl+V / ⌘V)",
@@ -716,12 +727,39 @@
     "confirmRemove": "¿Quitar la foto de perfil de este contacto?",
     "removeError": "No se pudo quitar la foto de perfil"
   },
+  "contactPhotos": {
+    "tab": "Fotos",
+    "add": "Agregar fotos",
+    "none": "Todavía no hay fotos.",
+    "empty": "Todavía no hay fotos. Agrégalas, suéltalas o pégalas aquí.",
+    "shared": "De notas y actividades",
+    "current": "Foto de perfil actual",
+    "currentHint": "Procede de una sincronización, una importación o una versión anterior. Se unirá a las fotos cuando elijas otra.",
+    "isProfile": "Foto de perfil: cambiar el encuadre",
+    "useAsProfile": "Usar como foto de perfil",
+    "full": "Este contacto ya tiene {{max}} fotos. Elimina una en la pestaña Fotos o usa allí una de ellas como foto de perfil.",
+    "confirmDelete": "¿Eliminar esta foto?",
+    "confirmDeleteProfile": "¿Eliminar esta foto? Es la foto de perfil, que también se quitará.",
+    "missing": "Falta el archivo de esta foto.",
+    "loadError": "No se pudieron cargar las fotos.",
+    "saveError": "No se pudieron guardar todas las fotos."
+  },
   "itemImage": {
     "alt": "Imagen adjunta",
-    "attach": "Adjuntar imagen",
-    "replace": "Reemplazar imagen",
+    "attach": "Agregar imágenes",
     "remove": "Quitar imagen",
-    "noPreview": "{{name}} (sin vista previa en este navegador, se convierte al guardar)"
+    "noPreview": "{{name}} (sin vista previa en este navegador, se convierte al guardar)",
+    "loadError": "No se pudo cargar esta imagen.",
+    "altNumber": "Imagen {{number}}",
+    "viewer": "Visor de imágenes",
+    "previous": "Imagen anterior",
+    "next": "Imagen siguiente",
+    "list": "Imágenes adjuntas",
+    "removeNumber": "Quitar imagen {{number}}",
+    "moveEarlier": "Mover imagen {{number}} hacia delante",
+    "moveLater": "Mover imagen {{number}} hacia atrás",
+    "limit": "Se permiten {{max}} imágenes como máximo.",
+    "dropHint": "También puedes soltar o pegar imágenes aquí."
   },
   "settings": {
     "title": "Configuración",

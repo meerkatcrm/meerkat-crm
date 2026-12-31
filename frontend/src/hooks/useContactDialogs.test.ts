@@ -3,13 +3,13 @@ import { renderHook, act } from '@testing-library/react';
 import { useContactDialogs } from './useContactDialogs';
 import * as notesApi from '../api/notes';
 import * as activitiesApi from '../api/activities';
-import * as itemImagesApi from '../api/itemImages';
+import * as imagesApi from '../api/images';
 import type { Note } from '../api/notes';
 import type { Activity } from '../api/activities';
 
 vi.mock('../api/notes');
 vi.mock('../api/activities');
-vi.mock('../api/itemImages');
+vi.mock('../api/images');
 
 const notes = vi.mocked(notesApi);
 const activities = vi.mocked(activitiesApi);
@@ -105,17 +105,17 @@ test('a failed activity save rethrows the error for the dialog to show', async (
 
 test('an image chosen in the add dialogs is uploaded to the created note or activity', async () => {
   const { result, onRefresh } = setup();
-  const itemImages = vi.mocked(itemImagesApi);
+  const images = vi.mocked(imagesApi);
   const file = new File(['x'], 'card.jpg', { type: 'image/jpeg' });
   notes.createNote.mockResolvedValue({ ID: 7 } as Note);
   activities.createActivity.mockResolvedValue({ ID: 8 } as Activity);
-  itemImages.uploadItemImage.mockResolvedValue(undefined);
+  images.saveImages.mockResolvedValue(undefined);
 
-  await act(() => result.current.handleSaveNote('Hello', '2026-03-15', file));
-  await act(() => result.current.handleSaveActivity(activity, file));
+  await act(() => result.current.handleSaveNote('Hello', '2026-03-15', [file]));
+  await act(() => result.current.handleSaveActivity(activity, [file]));
 
-  expect(itemImages.uploadItemImage).toHaveBeenCalledWith('notes', 7, file);
-  expect(itemImages.uploadItemImage).toHaveBeenCalledWith('activities', 8, file);
+  expect(images.saveImages).toHaveBeenCalledWith('notes', 7, [file]);
+  expect(images.saveImages).toHaveBeenCalledWith('activities', 8, [file]);
   expect(onRefresh).toHaveBeenCalledTimes(2);
 });
 
@@ -123,18 +123,33 @@ test('without an image nothing is uploaded', async () => {
   const { result } = setup();
   notes.createNote.mockResolvedValue({ ID: 7 } as Note);
   await act(() => result.current.handleSaveNote('Hello', '2026-03-15'));
-  expect(vi.mocked(itemImagesApi).uploadItemImage).not.toHaveBeenCalled();
+  expect(vi.mocked(imagesApi).saveImages).not.toHaveBeenCalled();
 });
 
 test('a failed image upload is reported but does not fail the save, so the dialog does not retry the create', async () => {
   const { result, onRefresh, showError } = setup();
   quietLogs();
   notes.createNote.mockResolvedValue({ ID: 7 } as Note);
-  vi.mocked(itemImagesApi).uploadItemImage.mockRejectedValue(new Error('too large'));
+  vi.mocked(imagesApi).saveImages.mockRejectedValue(new Error('too large'));
 
-  await act(() => result.current.handleSaveNote('Hello', '2026-03-15', new File(['x'], 'a.jpg')));
+  await act(() => result.current.handleSaveNote('Hello', '2026-03-15', [new File(['x'], 'a.jpg')]));
 
   expect(showError).toHaveBeenCalled();
   expect(onRefresh).toHaveBeenCalledTimes(1);
   expect(notes.createNote).toHaveBeenCalledTimes(1);
+});
+
+test('adding the contact to existing activities refreshes; a failure is left to the dialog', async () => {
+  quietLogs();
+  const { result, onRefresh, showError } = setup();
+  await act(() => result.current.handleAddToActivities([3, 4]));
+  expect(activities.addContactToActivities).toHaveBeenCalledWith('12', [3, 4]);
+  expect(onRefresh).toHaveBeenCalledTimes(1);
+
+  activities.addContactToActivities.mockRejectedValue(new Error('boom'));
+  await act(async () => {
+    await expect(result.current.handleAddToActivities([3])).rejects.toThrow('boom');
+  });
+  expect(showError).not.toHaveBeenCalled();
+  expect(onRefresh).toHaveBeenCalledTimes(1);
 });

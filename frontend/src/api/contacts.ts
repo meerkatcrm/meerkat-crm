@@ -129,27 +129,15 @@ export async function getContactProfilePicture(
   const url = thumbnail
     ? `${API_BASE_URL}/contacts/${id}/profile_picture?thumbnail=true`
     : `${API_BASE_URL}/contacts/${id}/profile_picture`;
-  const response = await apiFetch(url);
+  // The URL stays the same when the picture changes. 'no-cache' makes the browser ask the
+  // server each time, also for a copy it kept from a release that sent no Cache-Control.
+  const response = await apiFetch(url, { cache: 'no-cache' });
 
   if (!response.ok) {
     return null;
   }
 
   return response.blob();
-}
-
-// Upload contact profile picture
-export async function uploadProfilePicture(
-  id: string | number,
-  imageBlob: Blob
-): Promise<void> {
-  const formData = new FormData();
-  formData.append('photo', imageBlob, 'profile.jpg');
-
-  await apiJson(`/contacts/${id}/profile_picture`, {
-    method: 'POST',
-    body: formData,
-  });
 }
 
 // Remove contact profile picture

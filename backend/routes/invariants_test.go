@@ -141,6 +141,8 @@ func (e *isolationEnv) seed(t *testing.T) {
 	create(&models.CardDAVSyncState{UserID: b, Token: "b-token", State: `{"b-list":"g-b"}`, UsedAt: now})
 	note := models.Note{UserID: b, Content: "BSecretNote", Date: now, ContactID: &contact.ID}
 	create(&note)
+	image := models.Image{UserID: b, NoteID: &note.ID, File: "b-secret.jpg"}
+	create(&image)
 	relationship := models.Relationship{UserID: b, ContactID: contact.ID, Name: "BSecretRelation", Type: "Sibling", RelatedContactID: &other.ID}
 	create(&relationship)
 	job := models.EmploymentHistory{UserID: b, ContactID: contact.ID, Organization: "BSecretOrg"}
@@ -169,7 +171,7 @@ func (e *isolationEnv) seed(t *testing.T) {
 	create(&models.ImmichConnection{UserID: b, BaseURL: "https://immich.example.com", APIKeyEncrypted: "enc"})
 
 	e.ids = map[string]uint{
-		"contacts": contact.ID, "activities": activity.ID, "gifts": gift.ID, "notes": note.ID,
+		"contacts": contact.ID, "activities": activity.ID, "gifts": gift.ID, "notes": note.ID, "images": image.ID,
 		"relationships": relationship.ID, "employment-history": job.ID, "life-events": lifeEvent.ID,
 		"reminders": reminder.ID, "reminder-completions": completion.ID,
 		"api-tokens": token.ID, "webhooks": webhook.ID, "calendars": calendar.ID, "users": b,
@@ -402,7 +404,7 @@ func (e *isolationEnv) body(path string) []byte {
 		"firstname": "Mine", "title": "Mine", "name": "Mine", "message": "Mine", "content": "Mine",
 		"type": "Friend", "organization": "Mine", "date": time.Now().UTC().Format(time.RFC3339),
 		"remind_at": time.Now().UTC().Add(24 * time.Hour).Format(time.RFC3339), "recurrence": "once",
-		"contact_ids": []uint{c1, c2}, "url": "https://127.0.0.1:1/x", "base_url": "https://127.0.0.1:1/",
+		"contact_ids": []uint{c1, c2}, "activity_ids": []uint{e.ids["activities"]}, "image_ids": []uint{e.ids["images"]}, "image_id": e.ids["images"], "url": "https://127.0.0.1:1/x", "base_url": "https://127.0.0.1:1/",
 		"address_book_path": "/ab/", "events": []string{"contact.created"}, "language": "de",
 		"date_format": "iso", "mode": "all", "circles": []string{"x"}, "hide_empty_contact_fields": true,
 		"names": []string{"x"}, "fields": []string{"email"}, "session_id": "b-session", "user_code": bUserCode, "api_token": "t", "mappings": []any{}, "actions": []any{},

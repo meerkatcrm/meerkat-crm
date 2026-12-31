@@ -59,6 +59,7 @@ func registerPhotoOperations(a huma.API, tags []string) {
 		Summary: "Remove a contact's profile picture", Tags: tags,
 		Description: "Refused in demo mode.",
 	}, deleteContactPhoto)
+	registerContactImageOperations(a, tags)
 }
 
 type getContactPhotoInput struct {
@@ -67,7 +68,7 @@ type getContactPhotoInput struct {
 }
 
 // getContactPhoto serves the picture file, or the thumbnail. The file is written by
-// Gin, so that ranges, ETag and If-Modified-Since work as for any file.
+// Gin, so that ranges and conditional requests work as for any file.
 func getContactPhoto(ctx context.Context, in *getContactPhotoInput) (*huma.StreamResponse, error) {
 	r, err := requestOf(ctx)
 	if err != nil {
@@ -95,7 +96,13 @@ func getContactPhoto(ctx context.Context, in *getContactPhotoInput) (*huma.Strea
 	if _, err := os.Stat(filePath); os.IsNotExist(err) {
 		return nil, apperrors.ErrNotFound("Image")
 	}
-	return &huma.StreamResponse{Body: func(huma.Context) { r.c.File(filePath) }}, nil
+	return &huma.StreamResponse{Body: func(huma.Context) {
+		// The URL stays the same when the picture changes, so the browser has to ask each
+		// time. The file name is unique per picture, which makes it the ETag.
+		r.c.Header("ETag", `"`+strings.TrimSuffix(contact.Photo, ".jpg")+`"`)
+		r.c.Header("Cache-Control", "private, no-cache")
+		r.c.File(filePath)
+	}}, nil
 }
 
 // uploadContactPhoto reads the multipart form from the request itself, after the
@@ -150,12 +157,7 @@ func uploadContactPhoto(ctx context.Context, in *idInput) (*out[Contact], error)
 	swap := carddav.NewPhotoSwap(&contact)
 	swap.Apply(&contact, photoPath, thumbnailPath)
 
-	// Only the photo columns: a full Save would write back every other field as read
-	// above and undo an edit made in the meantime. UpdatedAt still moves, so AfterSave
-	// gives the contact a new CardDAV ETag.
-	if err := r.db.Model(&contact).Select("photo", "photo_thumbnail_file", "photo_thumbnail").Updates(map[string]any{
-		"photo": contact.Photo, "photo_thumbnail_file": contact.PhotoThumbnailFile, "photo_thumbnail": contact.LegacyThumbnail,
-	}).Error; err != nil {
+	if err := updatePhotoColumns(r.db, &contact, photoPath, thumbnailPath); err != nil {
 		// Clean up the newly saved files since the DB update failed
 		swap.Rollback(cfg.ProfilePhotoDir, &contact)
 		return nil, apperrors.ErrDatabase("update").WithError(err)
@@ -190,11 +192,7 @@ func deleteContactPhoto(ctx context.Context, in *idInput) (*out[Contact], error)
 	}
 
 	old := contact
-	// Only the photo columns: a full Save would write back every other field as read
-	// above and undo an edit made in the meantime. UpdatedAt still moves, so AfterSave
-	// gives the contact a new CardDAV ETag.
-	if err := r.db.Model(&contact).Select("photo", "photo_thumbnail_file", "photo_thumbnail").
-		Updates(map[string]any{"photo": "", "photo_thumbnail_file": "", "photo_thumbnail": ""}).Error; err != nil {
+	if err := updatePhotoColumns(r.db, &contact, "", ""); err != nil {
 		return nil, apperrors.ErrDatabase("update").WithError(err)
 	}
 
@@ -268,8 +266,12 @@ func processAndSavePhoto(file *multipart.FileHeader, uploadDir string) (string, 
 	}
 
 	// Crop to centered square if rectangular
-	img = cropToSquare(img)
+	return saveProfilePhoto(cropToSquare(img), uploadDir)
+}
 
+// saveProfilePhoto stores a square picture as profile photo and thumbnail, and returns
+// their file names.
+func saveProfilePhoto(img image.Image, uploadDir string) (string, string, error) {
 	// Generate unique filename for full photo
 	baseFilename := uuid.New().String()
 	photoPath := baseFilename + "_photo.jpg" // Always save as JPG

@@ -1,4 +1,4 @@
-.PHONY: help install format format-check lint typecheck test precommit build openapi stage-doctor stage-up stage-https stage-seed stage-logs stage-down stage-reset
+.PHONY: help install format format-check lint typecheck test vulncheck precommit build openapi stage-doctor stage-up stage-https stage-seed stage-logs stage-down stage-reset
 
 YARN ?= corepack yarn
 # Base for format-check: only files changed since it are checked, so legacy
@@ -35,6 +35,9 @@ test: ## Backend and frontend unit tests
 openapi: ## Regenerate docs/openapi.json and the frontend's API types from the huma operations
 	cd backend && go run ./cmd/openapi ../docs/openapi.json
 	cd frontend && $(YARN) openapi
+
+vulncheck: ## Known vulnerabilities in the Go code that is really called
+	cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
 precommit: format-check lint typecheck test ## All checks except E2E
 

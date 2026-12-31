@@ -56,6 +56,7 @@ func seedUserData(t *testing.T, db *gorm.DB, user models.User) {
 	} {
 		require.NoError(t, db.Create(row).Error)
 	}
+	require.NoError(t, db.Create(&models.Image{UserID: user.ID, ActivityID: &activity.ID, File: "a_image.jpg"}).Error)
 	require.NoError(t, db.Create(&models.WebhookDelivery{WebhookID: webhook.ID, EventType: "e", Payload: "p"}).Error)
 	require.NoError(t, db.Create(&models.WebhookDelivery{WebhookID: softDeletedWebhook.ID, EventType: "e", Payload: "p"}).Error)
 	require.NoError(t, db.Delete(&softDeletedWebhook).Error)

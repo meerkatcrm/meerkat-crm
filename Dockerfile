@@ -8,7 +8,7 @@
 # =============================================================================
 # Stage 1: Build the Go backend (cross-compiled, CGO disabled - pure-Go SQLite)
 # =============================================================================
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS backend-builder
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS backend-builder
 
 ARG TARGETOS
 ARG TARGETARCH
@@ -35,9 +35,13 @@ RUN if strings meerkat | grep -qE '/ld-(linux|musl)-[a-z0-9_-]+\.so'; then \
 # =============================================================================
 # Stage 2: Build the React frontend (same-origin API, served by the Go binary)
 # =============================================================================
-FROM --platform=$BUILDPLATFORM node:22-alpine AS frontend-builder
+FROM --platform=$BUILDPLATFORM node:26-alpine AS frontend-builder
 
 WORKDIR /app
+
+# The node image ships neither yarn nor corepack since Node 26. The lockfile is yarn
+# classic (v1), so install that; 1.22.22 is what the node:22 image had.
+RUN npm install -g yarn@1.22.22
 
 # Copy package files first for better caching
 COPY frontend/package.json frontend/yarn.lock* frontend/package-lock.json* ./
@@ -59,11 +63,15 @@ RUN if [ -f yarn.lock ]; then yarn build; else npm run build; fi
 # =============================================================================
 # Stage 3: Runtime - the one process, listening on PORT
 # =============================================================================
-FROM alpine:3.24
+FROM alpine:3.25 AS runtime
 
+# The upgrade installs security fixes that are newer than the base image. The
+# release build never takes this stage from its cache, so it always gets them.
+# A local build does: add `--no-cache-filter runtime` to get the current ones.
+#
 # su-exec lets the entrypoint drop from root to PUID:PGID.
 # No sqlite package needed - the backend uses a pure-Go SQLite driver.
-RUN apk add --no-cache \
+RUN apk upgrade --no-cache && apk add --no-cache \
     ca-certificates \
     tzdata \
     su-exec

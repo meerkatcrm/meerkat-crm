@@ -1,0 +1,53 @@
+name: Go vulnerabilities
+
+# Fails on known vulnerabilities in code that the backend really calls, in its
+# dependencies and in the Go standard library. New ones are published without any
+# change here, so it also runs every day.
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - "Dockerfile"
+      - "Makefile"
+      - ".github/workflows/govulncheck.yml"
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  govulncheck:
+    name: Backend (govulncheck)
+    # A fork gets the check on its pull requests, but no daily run.
+    if: github.event_name != 'schedule' || github.repository == 'meerkatcrm/meerkat-crm'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The image is built with the newest patch release of the Go version in the
+      # Dockerfile, not with the minimum in go.mod, so that is what to check.
+      - name: Read the Go version of the image
+        id: go
+        run: |
+          version=$(sed -nE 's/^FROM .*golang:([0-9.]+).*/\1/p' Dockerfile)
+          # Without a version, setup-go would silently use the Go of the runner.
+          if [ -z "$version" ]; then
+            echo "::error file=Dockerfile::No golang base image with a version found."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ steps.go.outputs.version }}
+          check-latest: true
+          cache-dependency-path: backend/go.sum
+
+      - name: Run govulncheck
+        run: make vulncheck

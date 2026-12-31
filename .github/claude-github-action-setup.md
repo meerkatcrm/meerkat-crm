@@ -2,7 +2,7 @@
 
 Two workflows. Development runs on Claude through
 [`anthropics/claude-code-action`](https://github.com/anthropics/claude-code-action),
-pinned to the `v1` major tag (currently resolving to `v1.0.252`). Review deliberately
+pinned to a commit that Dependabot updates. Review deliberately
 runs on a different vendor's model through OpenRouter (GLM-5.4, with GLM-5.3
 as fallback), because a reviewer from the
 same vendor as the author tends to share its blind spots.

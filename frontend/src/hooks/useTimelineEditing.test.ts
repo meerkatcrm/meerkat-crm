@@ -6,20 +6,20 @@ import { useTimelineEditing } from './useTimelineEditing';
 import * as contactsApi from '../api/contacts';
 import * as notesApi from '../api/notes';
 import * as activitiesApi from '../api/activities';
-import * as itemImagesApi from '../api/itemImages';
+import * as imagesApi from '../api/images';
 import type { Note } from '../api/notes';
 import type { Activity } from '../api/activities';
 
 vi.mock('../api/contacts');
 vi.mock('../api/notes');
 vi.mock('../api/activities');
-vi.mock('../api/itemImages');
+vi.mock('../api/images');
 
 const contacts = vi.mocked(contactsApi);
 const notes = vi.mocked(notesApi);
 const activities = vi.mocked(activitiesApi);
 
-const note: Note = { ID: 1, content: 'Hello', date: '2026-03-15T00:00:00Z', CreatedAt: '', UpdatedAt: '', contact_id: null, image: '' };
+const note: Note = { ID: 1, content: 'Hello', date: '2026-03-15T00:00:00Z', CreatedAt: '', UpdatedAt: '', contact_id: null, image: '', image_ids: [] };
 const person = { ID: 9, firstname: 'Anna', lastname: 'Schmidt', nickname: '', circles: [] };
 const activity: Activity = {
   ID: 2,
@@ -29,6 +29,7 @@ const activity: Activity = {
   date: '2026-04-01T00:00:00Z',
   end_date: null,
   image: '',
+  image_ids: [],
   CreatedAt: '',
   UpdatedAt: '',
   contacts: [person],
@@ -58,7 +59,7 @@ test('editing a note fills the form with its content and its date in the display
   const { result } = setup();
   await act(() => result.current.handleStartEditTimelineItem('note', note));
   expect(result.current.editingTimelineItem).toEqual({ type: 'note', id: 1 });
-  expect(result.current.editTimelineValues).toEqual({ noteContent: 'Hello', noteDate: '15.03.2026', itemId: 1, image: '' });
+  expect(result.current.editTimelineValues).toEqual({ noteContent: 'Hello', noteDate: '15.03.2026', images: [], savedImages: [] });
   expect(contacts.getContacts).not.toHaveBeenCalled();
 });
 
@@ -79,8 +80,8 @@ test('editing an activity fills the form; the participant picker searches on its
     activityDate: '01.04.2026',
     activityEndDate: '',
     activityContacts: [person],
-    itemId: 2,
-    image: '',
+    images: [],
+    savedImages: [],
   });
   // No bulk contact fetch: the backend caps a page at 100, so it could never be complete.
   expect(contacts.getContacts).not.toHaveBeenCalled();
@@ -244,19 +245,19 @@ test('a failed delete notifies and keeps the edit open', async () => {
   expect(result.current.editingTimelineItem).toEqual({ type: 'note', id: 1 });
 });
 
-test('saving an edited note applies the staged image change before refreshing', async () => {
+test('saving an edited note saves its images before refreshing', async () => {
   const { result, onRefresh } = setup();
-  const itemImages = vi.mocked(itemImagesApi);
+  const images = vi.mocked(imagesApi);
   const file = new File(['x'], 'card.jpg', { type: 'image/jpeg' });
   const order: string[] = [];
-  itemImages.applyImageChange.mockImplementation(async () => { order.push('image'); });
+  images.saveImages.mockImplementation(async () => { order.push('image'); });
   onRefresh.mockImplementation(async () => { order.push('refresh'); });
 
-  await act(() => result.current.handleStartEditTimelineItem('note', { ...note, image: 'old_image.jpg' }));
-  expect(result.current.editTimelineValues.image).toBe('old_image.jpg');
-  act(() => result.current.setEditTimelineValues({ ...result.current.editTimelineValues, imageChange: file }));
+  await act(() => result.current.handleStartEditTimelineItem('note', { ...note, image_ids: [5] }));
+  expect(result.current.editTimelineValues.images).toEqual([5]);
+  act(() => result.current.setEditTimelineValues({ ...result.current.editTimelineValues, images: [file, 5] }));
   await act(() => result.current.handleUpdateNote(1));
 
-  expect(itemImages.applyImageChange).toHaveBeenCalledWith('notes', 1, file);
+  expect(images.saveImages).toHaveBeenCalledWith('notes', 1, [file, 5], [5]);
   expect(order).toEqual(['image', 'refresh']);
 });

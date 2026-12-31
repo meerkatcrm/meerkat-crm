@@ -16,6 +16,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Social profiles** ([#443](https://github.com/meerkatcrm/meerkat-crm/issues/443)): LinkedIn,
   GitHub and other profiles are a contact field of their own. You can edit, search and export them,
   and they sync with your phone and CardDAV server.
+- **Add a contact to an existing activity** ([#459](https://github.com/meerkatcrm/meerkat-crm/issues/459)):
+  pick it on the contact's page instead of entering it again.
+- **Several images per note and activity** ([#452](https://github.com/meerkatcrm/meerkat-crm/issues/452)):
+  add up to 20, put them in order and view them full screen.
+- **Photo gallery** ([#452](https://github.com/meerkatcrm/meerkat-crm/issues/452)): keep up to 50 photos
+  per contact and use any of them as the profile picture.
 
 ### Changed
 
@@ -24,10 +30,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   30 days, once an upgrade has succeeded. They used to keep deleted contacts and accounts for much
   longer.
 
+### Deprecated
+
+- **The single `image` field in the API** ([#452](https://github.com/meerkatcrm/meerkat-crm/issues/452)):
+  it and its endpoints only reach the first image of a note or activity.
+
 ### Fixed
 
 - **Failed upgrades keep the copy you need**: a container that restarted again and again during a
   failed upgrade deleted the copy from before the upgrade, the only one the old version can open.
+- **Today's date of death was refused** ([#455](https://github.com/meerkatcrm/meerkat-crm/issues/455)):
+  this happened in time zones ahead of UTC.
 - **Contacts deleted in Meerkat stayed in Apple Contacts**: they now disappear there with the next
   sync.
 - **Lists in Apple Contacts no longer become contacts**: they are kept for your devices, but not
@@ -36,6 +49,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   job details and special characters now come back unchanged from phones and CardDAV servers.
 - **Outdated deletions are refused**: a device can no longer delete a contact that has changed since
   its last sync.
+
+### Security
+
+- **Docker image with current security fixes**: the 2.0.1 image contains system packages with known
+  vulnerabilities that already have a fix.
 
 ### Internal
 

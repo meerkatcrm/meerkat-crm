@@ -7,12 +7,12 @@ import {
   updateContact,
   getContactProfilePicture,
   deleteContact,
-  uploadProfilePicture,
   removeProfilePicture,
   getCircles,
   archiveContact,
   unarchiveContact
 } from './api/contacts';
+import { ContactImagesFullError, ImageCrop, MAX_CONTACT_IMAGES, uploadProfileImage } from './api/images';
 import { exportContactAsVcf } from './api/export';
 import { getCurrentUser } from './api/admin';
 import { resolveEnabledFields, ContactFieldKey } from './contactFields';
@@ -57,6 +57,7 @@ import EditTimelineItemDialog from './components/EditTimelineItemDialog';
 import ContactHeader from './components/ContactHeader';
 import ContactInformation from './components/ContactInformation';
 import ContactTimeline, { sortTimeline, TimelineEntry } from './components/ContactTimeline';
+import ContactPhotos from './components/ContactPhotos';
 import LifeEventDialog from './components/LifeEventDialog';
 import { getLifeEvents, LifeEvent } from './api/lifeEvents';
 import ProfilePictureUploadDialog from './components/ProfilePictureUploadDialog';
@@ -199,7 +200,8 @@ function ContactDetail() {
     setNoteDialogOpen,
     setActivityDialogOpen,
     handleSaveNote,
-    handleSaveActivity
+    handleSaveActivity,
+    handleAddToActivities
   } = useContactDialogs(id, refreshNotesAndActivities, { showError });
 
   const {
@@ -762,39 +764,32 @@ function ContactDetail() {
     setReminderDialogOpen(true);
   };
 
-  const handleUploadProfilePicture = async (croppedImageBlob: Blob) => {
+  // Shows the profile picture the contact has now; '' when it has none.
+  const handlePhotoChange = async (photo: string) => {
     if (!id) return;
+    const blob = photo ? await getContactProfilePicture(id) : null;
+    if (profilePic) URL.revokeObjectURL(profilePic);
+    setProfilePic(blob ? URL.createObjectURL(blob) : '');
+    setContact(prev => (prev ? { ...prev, photo } : prev));
+  };
 
-    await uploadProfilePicture(id, croppedImageBlob);
-
-    // Refresh the profile picture
-    const blob = await getContactProfilePicture(id);
-    if (blob) {
-      // Revoke old URL to prevent memory leaks
-      if (profilePic) {
-        URL.revokeObjectURL(profilePic);
-      }
-      setProfilePic(URL.createObjectURL(blob));
-    }
+  const handleUploadProfilePicture = async ({ file, crop }: { file?: File; crop: ImageCrop }) => {
+    if (!contact || !file) return;
+    const updated = await uploadProfileImage(contact.ID, file, crop).catch((err) => {
+      // The dialog shows the message.
+      throw err instanceof ContactImagesFullError ? new Error(t('contactPhotos.full', { max: MAX_CONTACT_IMAGES })) : err;
+    });
+    await handlePhotoChange(updated.photo);
   };
 
   // Takes over what linking an Immich person may have changed: the link, the photo
   // and the birthday.
   const handleImmichChanged = async (updated: { immich_person_id: string; photo: string; birthday: string }) => {
-    if (!id || !contact) return;
-    const photoChanged = updated.photo !== (contact.photo ?? '');
+    if (!contact) return;
     setContact(prev =>
-      prev ? { ...prev, immich_person_id: updated.immich_person_id, photo: updated.photo, birthday: updated.birthday } : prev
+      prev ? { ...prev, immich_person_id: updated.immich_person_id, birthday: updated.birthday } : prev
     );
-    if (photoChanged && updated.photo) {
-      const blob = await getContactProfilePicture(id);
-      if (blob) {
-        if (profilePic) {
-          URL.revokeObjectURL(profilePic);
-        }
-        setProfilePic(URL.createObjectURL(blob));
-      }
-    }
+    if (updated.photo && updated.photo !== (contact.photo ?? '')) await handlePhotoChange(updated.photo);
   };
 
   // Resolves to false when the user cancels the confirmation; throws when the request fails.
@@ -809,12 +804,7 @@ function ContactDetail() {
     if (!confirmed) return false;
 
     await removeProfilePicture(id);
-
-    if (profilePic) {
-      URL.revokeObjectURL(profilePic);
-    }
-    setProfilePic('');
-    setContact(prev => (prev ? { ...prev, photo: '' } : prev));
+    await handlePhotoChange('');
     return true;
   };
 
@@ -939,6 +929,7 @@ function ContactDetail() {
             >
               <Tab label={t('contactDetail.timeline')} />
               <Tab label={t('reminders.title')} />
+              <Tab label={t('contactPhotos.tab')} />
             </Tabs>
           </Box>
 
@@ -1004,6 +995,19 @@ function ContactDetail() {
               />
             </CardContent>
           )}
+
+          {/* Tab Panel 2: Photos */}
+          {activeTab === 2 && (
+            <CardContent sx={{ py: 2 }}>
+              <ContactPhotos
+                key={reloadKey}
+                contactId={contact.ID}
+                photo={contact.photo ?? ''}
+                photoSrc={profilePic}
+                onPhotoChange={handlePhotoChange}
+              />
+            </CardContent>
+          )}
         </Card>
       </Box>
 
@@ -1019,6 +1023,7 @@ function ContactDetail() {
         open={activityDialogOpen}
         onClose={() => setActivityDialogOpen(false)}
         onSave={handleSaveActivity}
+        onAddToExisting={handleAddToActivities}
         preselectedContactId={contact?.ID}
       />
 
@@ -1048,13 +1053,11 @@ function ContactDetail() {
         <EditTimelineItemDialog
           open={!!editingTimelineItem}
           onClose={handleCancelEditTimelineItem}
-          onSave={() => {
-            if (editingTimelineItem.type === 'note') {
-              handleUpdateNote(editingTimelineItem.id);
-            } else {
-              handleUpdateActivity(editingTimelineItem.id);
-            }
-          }}
+          onSave={() =>
+            editingTimelineItem.type === 'note'
+              ? handleUpdateNote(editingTimelineItem.id)
+              : handleUpdateActivity(editingTimelineItem.id)
+          }
           onDelete={() => {
             if (editingTimelineItem.type === 'note') {
               handleDeleteNote(editingTimelineItem.id);

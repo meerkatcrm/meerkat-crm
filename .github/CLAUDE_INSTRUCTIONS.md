@@ -27,7 +27,7 @@ CI=true yarn test
 ```
 
 The workflow has already run `yarn install --frozen-lockfile` and set up Go and
-Node 22, so these run without further setup.
+Node 26, so these run without further setup.
 
 ## Definition of done
 

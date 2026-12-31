@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"meerkat/api"
-	"meerkat/carddav"
 	apperrors "meerkat/errors"
 	"meerkat/logger"
 	"meerkat/models"
@@ -26,6 +25,12 @@ func RegisterActivityOperations(a huma.API) {
 		OperationID: "list-contact-activities", Method: http.MethodGet, Path: "/contacts/{id}/activities",
 		Summary: "List the activities a contact took part in", Tags: tags,
 	}, listContactActivities)
+	api.Register(a, huma.Operation{
+		OperationID: "add-contact-to-activities", Method: http.MethodPost, Path: "/contacts/{id}/activities",
+		Summary: "Add a contact to existing activities", Tags: tags,
+		Description: "The contact joins those who already took part; of the activities themselves only UpdatedAt changes. " +
+			"An activity the contact is already in stays as it is. All of them are changed or, on an error, none.",
+	}, addContactToActivities)
 	api.Register(a, huma.Operation{
 		OperationID: "create-activity", Method: http.MethodPost, Path: "/activities",
 		Summary: "Add an activity", Tags: tags,
@@ -84,7 +89,8 @@ type Activity struct {
 	Location    string            `json:"location"`
 	Date        time.Time         `json:"date"`
 	EndDate     *time.Time        `json:"end_date" nullable:"true" doc:"Last day of an activity that spans several days"`
-	Image       string            `json:"image" doc:"File name of the activity's image, empty when it has none. Served by GET /activities/{id}/image."`
+	Image       string            `json:"image" deprecated:"true" doc:"File name of the activity's first image, empty when it has none. Served by GET /activities/{id}/image. Use image_ids."`
+	ImageIDs    []uint            `json:"image_ids" nullable:"false" doc:"The activity's images, in order. Served by GET /images/{id}."`
 	Contacts    []ActivityContact `json:"contacts,omitempty" nullable:"false" doc:"The contacts who took part. Left out when there are none, and where the list was not asked for."`
 }
 
@@ -92,7 +98,7 @@ func toActivity(a models.Activity) Activity {
 	activity := Activity{
 		ID: a.ID, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt,
 		Title: a.Title, Description: a.Description, Location: a.Location,
-		Date: a.Date, EndDate: a.EndDate, Image: a.Image,
+		Date: a.Date, EndDate: a.EndDate, Image: a.Image, ImageIDs: mapSlice(a.ImageIDs, same),
 	}
 	for _, c := range a.Contacts {
 		activity.Contacts = append(activity.Contacts, toActivityContact(c))
@@ -193,7 +199,7 @@ func createActivity(ctx context.Context, in *activityBodyInput) (*out[ActivitySa
 
 	activity := models.Activity{
 		UserID: r.userID, Title: in.Body.Title, Date: in.Body.Date, EndDate: endDate,
-		Description: in.Body.Description, Location: in.Body.Location,
+		Description: in.Body.Description, Location: in.Body.Location, ImageIDs: []uint{},
 	}
 	// The activity and its participants are saved together or not at all.
 	if txErr := r.db.Transaction(func(tx *gorm.DB) error {
@@ -222,7 +228,11 @@ func getActivity(ctx context.Context, in *idInput) (*out[Activity], error) {
 	if appErr != nil {
 		return nil, appErr
 	}
-	return respond(toActivity(activity)), nil
+	activities := []models.Activity{activity}
+	if err := loadActivityImages(r, activities); err != nil {
+		return nil, err
+	}
+	return respond(toActivity(activities[0])), nil
 }
 
 func listActivities(ctx context.Context, in *listActivitiesInput) (*out[ActivityPage], error) {
@@ -280,6 +290,9 @@ func listActivities(ctx context.Context, in *listActivitiesInput) (*out[Activity
 	var activities []models.Activity
 	if err := query.Find(&activities).Error; err != nil {
 		return nil, apperrors.ErrDatabase("Failed to retrieve activities").WithError(err)
+	}
+	if err := loadActivityImages(r, activities); err != nil {
+		return nil, err
 	}
 	return respond(ActivityPage{
 		Activities: mapSlice(activities, toActivity), Total: total, Page: pagination.Page, Limit: pagination.Limit,
@@ -339,6 +352,11 @@ func updateActivity(ctx context.Context, in *idActivityBodyInput) (*out[Activity
 	if err := r.db.Preload("Contacts", "contacts.user_id = ?", r.userID).Where("user_id = ?", r.userID).First(&activity, "id = ?", in.ID).Error; err != nil {
 		return nil, apperrors.ErrDatabase("Failed to reload activity").WithError(err)
 	}
+	activities := []models.Activity{activity}
+	if err := loadActivityImages(r, activities); err != nil {
+		return nil, err
+	}
+	activity = activities[0]
 
 	go services.TriggerWebhooks(r.db, r.cfg(), r.userID, "activity.updated", activity, r.clock())
 	return respond(toActivity(activity)), nil
@@ -353,10 +371,9 @@ func deleteActivity(ctx context.Context, in *idInput) (*out[MessageBody], error)
 	if appErr != nil {
 		return nil, appErr
 	}
-	if err := r.db.Delete(&activity).Error; err != nil {
+	if err := deleteWithImages(r, &activity, models.ImageOfActivity, activity.ID); err != nil {
 		return nil, apperrors.ErrDatabase("Failed to delete activity").WithError(err)
 	}
-	carddav.RemoveContactPhotoFile(r.cfg().ProfilePhotoDir, activity.Image)
 
 	go services.TriggerWebhooks(r.db, r.cfg(), r.userID, "activity.deleted", gin.H{"id": activity.ID}, r.clock())
 	return respond(MessageBody{Message: "Activity deleted"}), nil
@@ -380,6 +397,77 @@ func listContactActivities(ctx context.Context, in *idInput) (*out[ActivityList]
 		Where("activity_contacts.contact_id = ?", contact.ID).
 		Find(&activities).Error; err != nil {
 		return nil, apperrors.ErrDatabase("Failed to retrieve activities for contact").WithError(err)
+	}
+	if err := loadActivityImages(r, activities); err != nil {
+		return nil, err
+	}
+	return respond(ActivityList{Activities: mapSlice(activities, toActivity)}), nil
+}
+
+type contactActivitiesInput struct {
+	ID   uint `path:"id" minimum:"1"`
+	Body struct {
+		api.AcceptUnknownFields
+		ActivityIDs []uint `json:"activity_ids" nullable:"false" minItems:"1" maxItems:"100" doc:"The activities the contact took part in too"`
+	}
+}
+
+// addContactToActivities only adds links. Sending each activity back with a longer
+// contact list would undo whatever was changed in it since the caller loaded it.
+func addContactToActivities(ctx context.Context, in *contactActivitiesInput) (*out[ActivityList], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids := slices.Compact(slices.Sorted(slices.Values(in.Body.ActivityIDs)))
+
+	var activities []models.Activity
+	var joined []uint
+	if err := r.db.Transaction(func(tx *gorm.DB) error {
+		contact, appErr := loadOwned[models.Contact](tx, r.userID, in.ID, "Contact")
+		if appErr != nil {
+			return appErr
+		}
+		var found int64
+		if err := tx.Model(&models.Activity{}).Where("user_id = ? AND id IN ?", r.userID, ids).Count(&found).Error; err != nil {
+			return err
+		}
+		if found != int64(len(ids)) {
+			return apperrors.ErrNotFound("One or more activities")
+		}
+		for _, id := range ids {
+			result := tx.Exec("INSERT INTO activity_contacts (activity_id, contact_id) VALUES (?, ?) ON CONFLICT DO NOTHING", id, contact.ID)
+			if result.Error != nil {
+				return result.Error
+			}
+			if result.RowsAffected > 0 {
+				joined = append(joined, id)
+			}
+		}
+		if len(joined) > 0 {
+			if err := tx.Model(&models.Activity{}).Where("user_id = ? AND id IN ?", r.userID, joined).
+				Update("updated_at", r.clock().Now()).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Preload("Contacts", "contacts.user_id = ?", r.userID).
+			Where("user_id = ? AND id IN ?", r.userID, ids).Order("date DESC, id DESC").Find(&activities).Error
+	}); err != nil {
+		var appErr *apperrors.AppError
+		if errors.As(err, &appErr) {
+			return nil, appErr
+		}
+		logger.FromContext(r.c).Error().Err(err).Msg("Error adding contact to activities")
+		return nil, apperrors.ErrDatabase("Failed to add the contact to the activities").WithError(err)
+	}
+	if err := loadActivityImages(r, activities); err != nil {
+		return nil, err
+	}
+
+	for _, activity := range activities {
+		if slices.Contains(joined, activity.ID) {
+			go services.TriggerWebhooks(r.db, r.cfg(), r.userID, "activity.updated", activity, r.clock())
+		}
 	}
 	return respond(ActivityList{Activities: mapSlice(activities, toActivity)}), nil
 }

@@ -18,7 +18,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import ActivityDateFields from './ActivityDateFields';
 import DateField from './DateField';
 import { contactDisplayName } from '../utils/contactName';
-import { ImageChange } from '../api/itemImages';
+import { StagedImage } from '../api/images';
 import ImageAttachmentField from './ImageAttachmentField';
 import AddCircleButton, { addContacts } from './AddCircleButton';
 
@@ -33,18 +33,17 @@ export interface TimelineItemValues {
   activityDate?: string;
   activityEndDate?: string;
   activityContacts?: TimelineContact[];
-  /** The edited note or activity, and its current image. */
-  itemId?: number;
   /** The contact an edited note is about. */
   contactId?: number;
-  image?: string;
-  imageChange?: ImageChange;
+  /** The images as edited, and as they are saved. */
+  images?: StagedImage[];
+  savedImages?: number[];
 }
 
 interface EditTimelineItemDialogProps {
   open: boolean;
   onClose: () => void;
-  onSave: () => void;
+  onSave: () => void | Promise<void>;
   onDelete: () => void;
   type: 'note' | 'activity';
   values: TimelineItemValues;
@@ -67,6 +66,8 @@ export default function EditTimelineItemDialog({
   const participantSearch = useContactSearch(open && type === 'activity');
   // Saving while a circle's contacts are on their way would store the activity without them.
   const [loadingCircle, setLoadingCircle] = useState(false);
+  // Uploading images takes a while; saving twice would send them twice.
+  const [saving, setSaving] = useState(false);
   // Selected participants stay in the list even when the current search does not match them.
   const selectedContacts = values.activityContacts || [];
   const participantOptions: TimelineContact[] = [
@@ -74,8 +75,13 @@ export default function EditTimelineItemDialog({
     ...participantSearch.options.filter((option) => !selectedContacts.some((c) => c.ID === option.ID)),
   ];
 
-  const handleSave = () => {
-    onSave();
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await onSave();
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleDelete = async () => {
@@ -85,7 +91,7 @@ export default function EditTimelineItemDialog({
   };
 
   return (
-    <AppDialog open={open} onClose={onClose} maxWidth="md" fullWidth>
+    <AppDialog open={open} onClose={onClose} busy={saving} maxWidth="md" fullWidth>
       <DialogTitle>
         {type === 'note' ? t('contactDetail.editNote') : t('contactDetail.editActivity')}
       </DialogTitle>
@@ -105,11 +111,8 @@ export default function EditTimelineItemDialog({
             />
             <DateField fullWidth value={values.noteDate || ''} onChange={(v) => onChange({ ...values, noteDate: v })} label={t('noteDialog.date')} error={!!dateError} helperText={dateError} />
             <ImageAttachmentField
-              type="notes"
-              id={values.itemId}
-              image={values.image}
-              value={values.imageChange}
-              onChange={(imageChange) => onChange({ ...values, imageChange })}
+              value={values.images ?? []}
+              onChange={(images) => onChange({ ...values, images })}
               date={values.noteDate}
               contactId={values.contactId}
             />
@@ -178,11 +181,8 @@ export default function EditTimelineItemDialog({
               onLoadingChange={setLoadingCircle}
             />
             <ImageAttachmentField
-              type="activities"
-              id={values.itemId}
-              image={values.image}
-              value={values.imageChange}
-              onChange={(imageChange) => onChange({ ...values, imageChange })}
+              value={values.images ?? []}
+              onChange={(images) => onChange({ ...values, images })}
               date={values.activityDate}
               endDate={values.activityEndDate}
             />
@@ -193,16 +193,17 @@ export default function EditTimelineItemDialog({
         <IconButton 
           color="error"
           onClick={handleDelete}
+          disabled={saving}
           title={t('contactDetail.delete')}
         >
           <DeleteIcon />
         </IconButton>
         <Box>
-          <Button onClick={onClose} sx={{ mr: 1 }}>
+          <Button onClick={onClose} disabled={saving} sx={{ mr: 1 }}>
             {t('contactDetail.cancel')}
           </Button>
-          <Button onClick={handleSave} variant="contained" disabled={loadingCircle}>
-            {t('contactDetail.save')}
+          <Button onClick={handleSave} variant="contained" disabled={loadingCircle || saving}>
+            {saving ? t('common.saving') : t('contactDetail.save')}
           </Button>
         </Box>
       </DialogActions>

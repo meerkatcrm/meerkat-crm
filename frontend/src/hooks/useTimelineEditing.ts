@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useDateFormat } from '../DateFormatProvider';
 import { updateNote, deleteNote, Note } from '../api/notes';
 import { updateActivity, deleteActivity, Activity } from '../api/activities';
-import { applyImageChange } from '../api/itemImages';
+import { saveImages } from '../api/images';
 import { handleError, ErrorNotifier } from '../utils/errorHandler';
 import type { TimelineItemValues } from '../components/EditTimelineItemDialog';
 import { now } from '../utils/now';
@@ -29,9 +29,9 @@ export function useTimelineEditing(
       setEditTimelineValues({
         noteContent: note.content || '',
         noteDate: note.date ? formatDate(note.date) : '',
-        itemId: note.ID,
         contactId: note.contact_id ?? undefined,
-        image: note.image
+        images: note.image_ids,
+        savedImages: note.image_ids
       });
     } else {
       const activity = item as Activity;
@@ -43,8 +43,8 @@ export function useTimelineEditing(
         activityDate: activity.date ? formatDate(activity.date) : '',
         activityEndDate: activity.end_date ? formatDate(activity.end_date) : '',
         activityContacts: activity.contacts || [],
-        itemId: activity.ID,
-        image: activity.image
+        images: activity.image_ids,
+        savedImages: activity.image_ids
       });
     }
   };
@@ -79,7 +79,7 @@ export function useTimelineEditing(
         date,
         contact_id: contactId
       });
-      await applyImageChange('notes', noteId, editTimelineValues.imageChange);
+      await saveImages('notes', noteId, editTimelineValues.images ?? [], editTimelineValues.savedImages);
       await onRefresh();
       handleCancelEditTimelineItem();
     } catch (err) {
@@ -107,7 +107,7 @@ export function useTimelineEditing(
         end_date: endDate,
         contact_ids: editTimelineValues.activityContacts?.map(c => c.ID) || []
       });
-      await applyImageChange('activities', activityId, editTimelineValues.imageChange);
+      await saveImages('activities', activityId, editTimelineValues.images ?? [], editTimelineValues.savedImages);
       await onRefresh();
       handleCancelEditTimelineItem();
     } catch (err) {

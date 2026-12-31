@@ -307,6 +307,17 @@ func MergeContacts(db *gorm.DB, userID, targetID, sourceID uint, resolutions map
 		if err := moveContactData(tx, userID, targetID, sourceID); err != nil {
 			return err
 		}
+		if err := moveContactImages(tx, userID, targetID, sourceID); err != nil {
+			return err
+		}
+		// The photo that lost out joins the images; only its small copy is of no use then.
+		kept, err := models.KeepReplacedPhoto(tx, userID, targetID, result.DiscardedPhoto.Photo)
+		if err != nil {
+			return err
+		}
+		if kept {
+			result.DiscardedPhoto.Photo = ""
+		}
 		if err := RecomputeContactEmploymentScalars(tx, userID, targetID); err != nil {
 			return err
 		}
@@ -469,6 +480,18 @@ const duplicateLifeEvent = `EXISTS (
 	SELECT 1 FROM life_events t WHERE t.contact_id = ? AND t.user_id = ? AND t.deleted_at IS NULL
 	AND t.type = life_events.type AND t.date = life_events.date
 	AND (life_events.note = '' OR life_events.note = t.note))`
+
+// moveContactImages puts the source's images after the target's. There may be more of them
+// than an upload would allow: a merge does not drop pictures.
+func moveContactImages(tx *gorm.DB, userID, targetID, sourceID uint) error {
+	var next int
+	if err := tx.Model(&models.Image{}).Where("user_id = ? AND contact_id = ?", userID, targetID).
+		Select("COALESCE(MAX(position) + 1, 0)").Scan(&next).Error; err != nil {
+		return err
+	}
+	return tx.Model(&models.Image{}).Where("user_id = ? AND contact_id = ?", userID, sourceID).
+		Updates(map[string]any{"contact_id": targetID, "position": gorm.Expr("position + ?", next)}).Error
+}
 
 // moveContactData re-points everything attached to source at target.
 func moveContactData(tx *gorm.DB, userID, targetID, sourceID uint) error {

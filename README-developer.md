@@ -60,6 +60,10 @@
 - The stack also runs Mailpit, which captures outgoing mail, and a static `fixtures` server standing in for a remote calendar feed, a Monica API and an Immich server. Its files are in [frontend/e2e/fixture-server](frontend/e2e/fixture-server).
 - Tests run automatically in CI on push/PR to main via [.github/workflows/e2e-tests.yml](.github/workflows/e2e-tests.yml).
 
+**Vulnerability checks**
+- [govulncheck.yml](.github/workflows/govulncheck.yml) checks the Go code (`make vulncheck` locally) on pull requests and every day. [image-scan.yml](.github/workflows/image-scan.yml) scans the Docker image with Trivy: a fresh build on pull requests that change it, the published `latest` every week.
+- A scheduled run can fail without any change here, because a new vulnerability became known. If the fix is a newer Go patch release or Alpine package, a new release is enough: its build picks them up.
+
 **CardDAV client sync tests**
 - The contact sync scenarios in [backend/services/contact_sync_service_test.go](backend/services/contact_sync_service_test.go) run against every backend listed in `contactSyncBackends()`; the harness lives in [backend/services/contact_sync_remote_test.go](backend/services/contact_sync_remote_test.go).
 - By default they run against Meerkat's own CardDAV server in-process. It has no sync-collection REPORT, so that pass only covers the full-listing fallback.

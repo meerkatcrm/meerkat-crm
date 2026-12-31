@@ -46,9 +46,11 @@ func setupTrashFixture(t *testing.T) trashFixture {
 	f.contact = models.Contact{UserID: f.owner.ID, Firstname: "Ada", Lastname: "Lovelace", Photo: "photo.jpg", PhotoThumbnailFile: "thumb.jpg"}
 	require.NoError(t, db.Create(&f.contact).Error)
 	seedContactData(t, db, f.owner.ID, f.contact, f.friend)
-	require.NoError(t, db.Model(&models.Note{}).Where("contact_id = ?", f.contact.ID).Update("image", "note.jpg").Error)
+	var note models.Note
+	require.NoError(t, db.Where("contact_id = ?", f.contact.ID).First(&note).Error)
+	require.NoError(t, db.Create(&models.Image{UserID: f.owner.ID, NoteID: &note.ID, File: "note.jpg"}).Error)
 	seedCardDAVLink(t, db, f.owner.ID, f.contact.ID)
-	for _, name := range []string{"photo.jpg", "thumb.jpg", "note.jpg", "unrelated.jpg"} {
+	for _, name := range []string{"photo.jpg", "thumb.jpg", "note.jpg", "note_thumb.jpg", "unrelated.jpg"} {
 		require.NoError(t, os.WriteFile(filepath.Join(f.dir, name), []byte("x"), 0o644))
 	}
 	f.router = f.routerFor(f.owner.ID)
@@ -146,7 +148,7 @@ func TestTrash_DeletedContactIsListedAndKeepsItsFiles(t *testing.T) {
 	assert.Equal(t, 30, trash.RetentionDays)
 	require.NotNil(t, listed.PurgeAt)
 	assert.Equal(t, listed.DeletedAt.AddDate(0, 0, 30), *listed.PurgeAt)
-	assert.Len(t, f.files(t), 4, "files stay until the contact is purged")
+	assert.Len(t, f.files(t), 5, "files stay until the contact is purged")
 
 	// The activity no longer shows the deleted contact, though the link is kept.
 	var activity models.Activity
@@ -177,7 +179,7 @@ func TestTrash_RestoreBringsBackTheContactAndItsData(t *testing.T) {
 
 	assert.Equal(t, before, f.rowsOf(t, false))
 	assert.Empty(t, f.trash(t, f.router).Contacts)
-	assert.Len(t, f.files(t), 4)
+	assert.Len(t, f.files(t), 5)
 	var activity models.Activity
 	require.NoError(t, f.db.Preload("Contacts").First(&activity).Error)
 	assert.Len(t, activity.Contacts, 2, "the restored contact is on its activity again")
@@ -245,7 +247,7 @@ func TestTrash_AnotherUsersTrashIsOutOfReach(t *testing.T) {
 	assert.JSONEq(t, `{"purged":0}`, w.Body.String())
 
 	require.Len(t, f.trash(t, f.router).Contacts, 1)
-	assert.Len(t, f.files(t), 4)
+	assert.Len(t, f.files(t), 5)
 }
 
 func TestPurgeExpiredTrash(t *testing.T) {

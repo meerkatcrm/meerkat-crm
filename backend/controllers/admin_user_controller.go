@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"meerkat/api"
+	"meerkat/carddav"
 	apperrors "meerkat/errors"
 	"meerkat/middleware"
 	"meerkat/models"
@@ -252,8 +253,15 @@ func deleteUser(ctx context.Context, in *idInput) (*out[MessageBody], error) {
 	}
 
 	// Delete user's data in a transaction
+	var imageFiles []string
 	err = r.db.Transaction(func(tx *gorm.DB) error {
 		userID := in.ID
+
+		// Delete the images, before what they belong to
+		var err error
+		if imageFiles, err = models.DeleteImages(tx, userID, "1 = 1"); err != nil {
+			return err
+		}
 
 		// Delete reminders
 		if err := tx.Where("user_id = ?", userID).Delete(&models.Reminder{}).Error; err != nil {
@@ -363,5 +371,6 @@ func deleteUser(ctx context.Context, in *idInput) (*out[MessageBody], error) {
 	if err != nil {
 		return nil, apperrors.ErrDatabase("delete user").WithError(err)
 	}
+	carddav.RemoveContactPhotoFile(r.cfg().ProfilePhotoDir, imageFiles...)
 	return respond(MessageBody{Message: "User deleted successfully"}), nil
 }

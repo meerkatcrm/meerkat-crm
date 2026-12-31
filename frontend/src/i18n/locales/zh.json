@@ -471,7 +471,16 @@
     "save": "保存",
     "required": "标题和日期为必填项",
     "dateError": "日期格式无效。请检查您的日期格式设置。",
-    "saveError": "保存活动失败"
+    "saveError": "保存活动失败",
+    "newOrExisting": "新活动或已有活动",
+    "newActivity": "新活动",
+    "existingActivities": "已有活动",
+    "activities": "活动",
+    "existingHint": "该联系人将被添加到您选择的每个活动中。",
+    "alreadyInActivity": "已添加",
+    "addToExisting": "添加",
+    "addToExistingError": "无法将联系人添加到活动",
+    "loadExistingError": "无法加载活动"
   },
   "activities": {
     "title": "活动",
@@ -601,7 +610,8 @@
       "latest": "最新",
       "none": "未找到照片。",
       "unlinked": "此联系人尚未关联 Immich 人物。请先在联系人页面进行关联。",
-      "more": "加载更多"
+      "more": "加载更多",
+      "add": "添加（{{number}}）"
     }
   },
   "search": {
@@ -698,6 +708,7 @@
   },
   "profilePicture": {
     "title": "上传头像",
+    "cropTitle": "选择显示区域",
     "selectImage": "选择图片",
     "dragOrClick": "点击浏览或拖放文件",
     "pasteHint": "也可以粘贴图片或截图（Ctrl+V / ⌘V）",
@@ -716,12 +727,39 @@
     "confirmRemove": "要移除此联系人的头像吗？",
     "removeError": "移除头像失败"
   },
+  "contactPhotos": {
+    "tab": "照片",
+    "add": "添加照片",
+    "none": "还没有照片。",
+    "empty": "还没有照片。您可以添加、拖放或粘贴照片到此处。",
+    "shared": "来自笔记和活动",
+    "current": "当前头像",
+    "currentHint": "它来自同步、导入或早期版本。当您选择其他头像时，它会加入照片。",
+    "isProfile": "头像：更改显示区域",
+    "useAsProfile": "用作头像",
+    "full": "此联系人已有 {{max}} 张照片。请在“照片”标签页中删除一张，或在那里选择一张用作头像。",
+    "confirmDelete": "删除这张照片？",
+    "confirmDeleteProfile": "删除这张照片？它是当前头像，头像也会一并移除。",
+    "missing": "这张照片的文件缺失。",
+    "loadError": "无法加载照片。",
+    "saveError": "部分照片未能保存。"
+  },
   "itemImage": {
     "alt": "附加的图片",
-    "attach": "附加图片",
-    "replace": "替换图片",
+    "attach": "添加图片",
     "remove": "移除图片",
-    "noPreview": "{{name}}（此浏览器无法预览，保存时会自动转换）"
+    "noPreview": "{{name}}（此浏览器无法预览，保存时会自动转换）",
+    "loadError": "无法加载此图片。",
+    "altNumber": "图片 {{number}}",
+    "viewer": "图片查看器",
+    "previous": "上一张图片",
+    "next": "下一张图片",
+    "list": "附加的图片",
+    "removeNumber": "移除图片 {{number}}",
+    "moveEarlier": "将图片 {{number}} 前移",
+    "moveLater": "将图片 {{number}} 后移",
+    "limit": "最多可添加 {{max}} 张图片。",
+    "dropHint": "您也可以将图片拖放或粘贴到此处。"
   },
   "settings": {
     "title": "设置",

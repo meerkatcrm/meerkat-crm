@@ -171,3 +171,16 @@ export function itemWithButton(page: Page, text: string, buttonName: string): Lo
     .filter({ has: page.getByRole('button', { name: buttonName, exact: true }) })
     .last();
 }
+
+/** A real image of one colour, 400 pixels square: large enough for the cropper to work with. */
+export async function solidPng(page: Page, color = '#666'): Promise<Buffer> {
+  const dataUrl = await page.evaluate((fill) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 400;
+    const context = canvas.getContext('2d') as CanvasRenderingContext2D;
+    context.fillStyle = fill;
+    context.fillRect(0, 0, 400, 400);
+    return canvas.toDataURL('image/png');
+  }, color);
+  return Buffer.from(dataUrl.split(',')[1], 'base64');
+}

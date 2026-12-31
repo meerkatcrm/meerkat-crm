@@ -471,7 +471,16 @@
     "save": "Speichern",
     "required": "Titel und Datum sind erforderlich",
     "dateError": "Ungültiges Datumsformat. Überprüfen Sie Ihre Datumsformat-Einstellung.",
-    "saveError": "Aktivität konnte nicht gespeichert werden"
+    "saveError": "Aktivität konnte nicht gespeichert werden",
+    "newOrExisting": "Neue oder bestehende Aktivität",
+    "newActivity": "Neue Aktivität",
+    "existingActivities": "Bestehende Aktivitäten",
+    "activities": "Aktivitäten",
+    "existingHint": "Der Kontakt wird zu jeder ausgewählten Aktivität hinzugefügt.",
+    "alreadyInActivity": "Bereits hinzugefügt",
+    "addToExisting": "Hinzufügen",
+    "addToExistingError": "Der Kontakt konnte nicht zu den Aktivitäten hinzugefügt werden",
+    "loadExistingError": "Aktivitäten konnten nicht geladen werden"
   },
   "activities": {
     "title": "Aktivitäten",
@@ -596,12 +605,13 @@
     },
     "photos": {
       "pick": "Aus Immich wählen",
-      "title": "Foto aus Immich wählen",
+      "title": "Fotos aus Immich wählen",
       "contact": "Von diesem Kontakt",
       "latest": "Neueste",
       "none": "Keine Fotos gefunden.",
       "unlinked": "Dieser Kontakt ist mit keiner Immich-Person verknüpft. Verknüpfe ihn zuerst auf der Kontaktseite.",
-      "more": "Mehr laden"
+      "more": "Mehr laden",
+      "add": "Hinzufügen ({{number}})"
     }
   },
   "search": {
@@ -698,6 +708,7 @@
   },
   "profilePicture": {
     "title": "Profilbild hochladen",
+    "cropTitle": "Ausschnitt wählen",
     "selectImage": "Bild auswählen",
     "dragOrClick": "Klicken zum Durchsuchen oder per Drag & Drop",
     "pasteHint": "Sie können auch ein Bild oder einen Screenshot einfügen (Strg+V / ⌘V)",
@@ -716,12 +727,39 @@
     "confirmRemove": "Profilbild dieses Kontakts entfernen?",
     "removeError": "Profilbild konnte nicht entfernt werden"
   },
+  "contactPhotos": {
+    "tab": "Fotos",
+    "add": "Fotos hinzufügen",
+    "none": "Noch keine Fotos.",
+    "empty": "Noch keine Fotos. Fügen Sie welche hinzu, auch durch Ziehen oder Einfügen.",
+    "shared": "Aus Notizen und Aktivitäten",
+    "current": "Aktuelles Profilbild",
+    "currentHint": "Es stammt aus einer Synchronisierung, einem Import oder einer früheren Version. Es kommt zu den Fotos, sobald Sie ein anderes wählen.",
+    "isProfile": "Profilbild: Ausschnitt ändern",
+    "useAsProfile": "Als Profilbild verwenden",
+    "full": "Dieser Kontakt hat bereits {{max}} Fotos. Löschen Sie eines im Tab „Fotos“ oder verwenden Sie dort eines davon als Profilbild.",
+    "confirmDelete": "Dieses Foto löschen?",
+    "confirmDeleteProfile": "Dieses Foto löschen? Es ist das Profilbild, das damit ebenfalls entfernt wird.",
+    "missing": "Die Datei dieses Fotos fehlt.",
+    "loadError": "Die Fotos konnten nicht geladen werden.",
+    "saveError": "Die Fotos konnten nicht vollständig gespeichert werden."
+  },
   "itemImage": {
     "alt": "Angehängtes Bild",
-    "attach": "Bild anhängen",
-    "replace": "Bild ersetzen",
+    "attach": "Bilder hinzufügen",
     "remove": "Bild entfernen",
-    "noPreview": "{{name}} (keine Vorschau in diesem Browser, wird beim Speichern umgewandelt)"
+    "noPreview": "{{name}} (keine Vorschau in diesem Browser, wird beim Speichern umgewandelt)",
+    "loadError": "Dieses Bild konnte nicht geladen werden.",
+    "altNumber": "Bild {{number}}",
+    "viewer": "Bildanzeige",
+    "previous": "Vorheriges Bild",
+    "next": "Nächstes Bild",
+    "list": "Angehängte Bilder",
+    "removeNumber": "Bild {{number}} entfernen",
+    "moveEarlier": "Bild {{number}} nach vorne verschieben",
+    "moveLater": "Bild {{number}} nach hinten verschieben",
+    "limit": "Hier sind höchstens {{max}} Bilder möglich.",
+    "dropHint": "Sie können Bilder auch hierher ziehen oder einfügen."
   },
   "settings": {
     "title": "Einstellungen",

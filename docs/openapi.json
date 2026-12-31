@@ -40,8 +40,18 @@
             ]
           },
           "image": {
-            "description": "File name of the activity's image, empty when it has none. Served by GET /activities/{id}/image.",
+            "deprecated": true,
+            "description": "File name of the activity's first image, empty when it has none. Served by GET /activities/{id}/image. Use image_ids.",
             "type": "string"
+          },
+          "image_ids": {
+            "description": "The activity's images, in order. Served by GET /images/{id}.",
+            "items": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
           },
           "location": {
             "type": "string"
@@ -59,7 +69,8 @@
           "location",
           "date",
           "end_date",
-          "image"
+          "image",
+          "image_ids"
         ],
         "type": "object"
       },
@@ -1358,6 +1369,26 @@
         ],
         "type": "object"
       },
+      "ContactActivitiesInputBody": {
+        "additionalProperties": true,
+        "properties": {
+          "activity_ids": {
+            "description": "The activities the contact took part in too",
+            "items": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "activity_ids"
+        ],
+        "type": "object"
+      },
       "ContactAddress": {
         "additionalProperties": false,
         "properties": {
@@ -1703,6 +1734,42 @@
         },
         "required": [
           "value"
+        ],
+        "type": "object"
+      },
+      "ContactImages": {
+        "additionalProperties": false,
+        "properties": {
+          "image_ids": {
+            "description": "The contact's own images, in order. Served by GET /images/{id}.",
+            "items": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "profile_image_id": {
+            "description": "The one of image_ids that is the profile picture. null when there is no profile picture or it came from elsewhere, such as a sync",
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "shared": {
+            "description": "Images of the contact's notes and activities, newest first",
+            "items": {
+              "$ref": "#/components/schemas/SharedImage"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "image_ids",
+          "profile_image_id",
+          "shared"
         ],
         "type": "object"
       },
@@ -2990,6 +3057,101 @@
         ],
         "type": "object"
       },
+      "ImageAdded": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The new image",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "image_ids": {
+            "description": "All images, in order",
+            "items": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "image_ids"
+        ],
+        "type": "object"
+      },
+      "ImageCrop": {
+        "additionalProperties": false,
+        "properties": {
+          "width": {
+            "description": "Side of the square, as a fraction of the image's width",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "maximum": 1,
+            "type": "number"
+          },
+          "x": {
+            "description": "Left edge, as a fraction of the image's width",
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "y": {
+            "description": "Top edge, as a fraction of the image's height",
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "width"
+        ],
+        "type": "object"
+      },
+      "ImageOrder": {
+        "additionalProperties": false,
+        "properties": {
+          "image_ids": {
+            "description": "All images, in order",
+            "items": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "image_ids"
+        ],
+        "type": "object"
+      },
+      "ImageOrderInputBody": {
+        "additionalProperties": true,
+        "properties": {
+          "image_ids": {
+            "description": "All images, in order",
+            "items": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "image_ids"
+        ],
+        "type": "object"
+      },
       "ImmichConnection": {
         "additionalProperties": false,
         "properties": {
@@ -3436,7 +3598,7 @@
         "additionalProperties": false,
         "properties": {
           "image": {
-            "description": "File name of the image, empty when it was removed",
+            "description": "File name of the first image, empty when there is none",
             "type": "string"
           }
         },
@@ -4184,8 +4346,18 @@
             "type": "string"
           },
           "image": {
-            "description": "File name of the note's image, empty when it has none. Served by GET /notes/{id}/image.",
+            "deprecated": true,
+            "description": "File name of the note's first image, empty when it has none. Served by GET /notes/{id}/image. Use image_ids.",
             "type": "string"
+          },
+          "image_ids": {
+            "description": "The note's images, in order. Served by GET /images/{id}.",
+            "items": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -4195,7 +4367,8 @@
           "content",
           "date",
           "contact_id",
-          "image"
+          "image",
+          "image_ids"
         ],
         "type": "object"
       },
@@ -4285,6 +4458,25 @@
         },
         "required": [
           "enabled"
+        ],
+        "type": "object"
+      },
+      "ProfileImageInputBody": {
+        "additionalProperties": true,
+        "properties": {
+          "crop": {
+            "$ref": "#/components/schemas/ImageCrop",
+            "description": "The part to use; the centre of the image when missing"
+          },
+          "image_id": {
+            "description": "One of the contact's own images",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "image_id"
         ],
         "type": "object"
       },
@@ -5123,6 +5315,45 @@
         ],
         "type": "object"
       },
+      "SharedImage": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "description": "The note or activity",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "image_id": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": {
+            "description": "The title of the activity, or the beginning of the note",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "note",
+              "activity"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "image_id",
+          "type",
+          "id",
+          "title",
+          "date"
+        ],
+        "type": "object"
+      },
       "SkippedRow": {
         "additionalProperties": false,
         "properties": {
@@ -5803,7 +6034,8 @@
     },
     "/activities/{id}/image": {
       "delete": {
-        "description": "Answers 404 when there is no image. Refused in demo mode.",
+        "deprecated": true,
+        "description": "The next image, if any, becomes the first. Answers 404 when there is no image. Refused in demo mode.",
         "operationId": "delete-activity-image",
         "parameters": [
           {
@@ -5839,12 +6071,13 @@
             "description": "Error"
           }
         },
-        "summary": "Remove the image of an activity",
+        "summary": "Remove the first image of an activity",
         "tags": [
           "activities"
         ]
       },
       "get": {
+        "deprecated": true,
         "operationId": "get-activity-image",
         "parameters": [
           {
@@ -5882,13 +6115,14 @@
             "description": "Error"
           }
         },
-        "summary": "Download the image of an activity",
+        "summary": "Download the first image of an activity",
         "tags": [
           "activities"
         ]
       },
       "post": {
-        "description": "Takes a JPEG, PNG or HEIC file of at most 10 MB. It is scaled down to at most 1600 pixels on its longer side and stored as JPEG. Refused in demo mode.",
+        "deprecated": true,
+        "description": "Any other images stay. Takes a JPEG, PNG or HEIC file of at most 10 MB. It is scaled down to at most 1600 pixels on its longer side and stored as JPEG. Refused in demo mode.",
         "operationId": "upload-activity-image",
         "parameters": [
           {
@@ -5945,7 +6179,124 @@
             "description": "Error"
           }
         },
-        "summary": "Set or replace the image of an activity",
+        "summary": "Set or replace the first image of an activity",
+        "tags": [
+          "activities"
+        ]
+      }
+    },
+    "/activities/{id}/images": {
+      "post": {
+        "description": "It goes after the images already there; an activity takes at most 20. Takes a JPEG, PNG or HEIC file of at most 10 MB. It is scaled down to at most 1600 pixels on its longer side and stored as JPEG. Refused in demo mode.",
+        "operationId": "add-activity-image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "image": {
+                    "contentMediaType": "application/octet-stream",
+                    "description": "The image",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "image"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageAdded"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Add an image to an activity",
+        "tags": [
+          "activities"
+        ]
+      },
+      "put": {
+        "description": "Names every image once. Answers 409 when the images are not the ones named, because one was added or deleted meanwhile. Refused in demo mode.",
+        "operationId": "order-activity-images",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImageOrderInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageOrder"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Put the images of an activity in order",
         "tags": [
           "activities"
         ]
@@ -8147,6 +8498,58 @@
         "tags": [
           "activities"
         ]
+      },
+      "post": {
+        "description": "The contact joins those who already took part; of the activities themselves only UpdatedAt changes. An activity the contact is already in stays as it is. All of them are changed or, on an error, none.",
+        "operationId": "add-contact-to-activities",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactActivitiesInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Add a contact to existing activities",
+        "tags": [
+          "activities"
+        ]
       }
     },
     "/contacts/{id}/archive": {
@@ -8518,6 +8921,165 @@
         "summary": "List a contact's gift ideas and the gifts given to and received from them",
         "tags": [
           "gifts"
+        ]
+      }
+    },
+    "/contacts/{id}/images": {
+      "get": {
+        "description": "The contact's own images, and those of its notes and activities.",
+        "operationId": "list-contact-images",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactImages"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List a contact's images",
+        "tags": [
+          "contacts"
+        ]
+      },
+      "post": {
+        "description": "It goes after the images already there; a contact takes at most 50. Takes a JPEG, PNG or HEIC file of at most 10 MB. It is scaled down to at most 1600 pixels on its longer side and stored as JPEG. Refused in demo mode.",
+        "operationId": "add-contact-image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "image": {
+                    "contentMediaType": "application/octet-stream",
+                    "description": "The image",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "image"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageAdded"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Add an image to a contact",
+        "tags": [
+          "contacts"
+        ]
+      },
+      "put": {
+        "description": "Names every image once. Answers 409 when the images are not the ones named, because one was added or deleted meanwhile. Refused in demo mode.",
+        "operationId": "order-contact-images",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImageOrderInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageOrder"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Put the images of a contact in order",
+        "tags": [
+          "contacts"
         ]
       }
     },
@@ -9084,6 +9646,60 @@
         "summary": "Add a note about a contact",
         "tags": [
           "notes"
+        ]
+      }
+    },
+    "/contacts/{id}/profile_image": {
+      "put": {
+        "description": "The profile picture is cut from the image, which stays as it is. A profile picture from elsewhere, such as a sync, joins the images when it is replaced, even beyond the limit. Refused in demo mode.",
+        "operationId": "set-contact-profile-image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileImageInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contact"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Use one of a contact's images as profile picture",
+        "tags": [
+          "contacts"
         ]
       }
     },
@@ -10257,6 +10873,104 @@
         ]
       }
     },
+    "/images/{id}": {
+      "delete": {
+        "description": "Refused in demo mode.",
+        "operationId": "delete-image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Delete an image",
+        "tags": [
+          "images"
+        ]
+      },
+      "get": {
+        "description": "An id always stands for the same picture, so the answer may be cached for good.",
+        "operationId": "get-image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "true for a copy of at most 480 pixels on its longer side",
+            "explode": false,
+            "in": "query",
+            "name": "thumbnail",
+            "schema": {
+              "description": "true for a copy of at most 480 pixels on its longer side",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The image, a JPEG file"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Download an image",
+        "tags": [
+          "images"
+        ]
+      }
+    },
     "/immich/connection": {
       "delete": {
         "description": "Contacts keep their photos and birthdays and lose their link to an Immich person. Answers 409 while a sync runs.",
@@ -10937,7 +11651,8 @@
     },
     "/notes/{id}/image": {
       "delete": {
-        "description": "Answers 404 when there is no image. Refused in demo mode.",
+        "deprecated": true,
+        "description": "The next image, if any, becomes the first. Answers 404 when there is no image. Refused in demo mode.",
         "operationId": "delete-note-image",
         "parameters": [
           {
@@ -10973,12 +11688,13 @@
             "description": "Error"
           }
         },
-        "summary": "Remove the image of a note",
+        "summary": "Remove the first image of a note",
         "tags": [
           "notes"
         ]
       },
       "get": {
+        "deprecated": true,
         "operationId": "get-note-image",
         "parameters": [
           {
@@ -11016,13 +11732,14 @@
             "description": "Error"
           }
         },
-        "summary": "Download the image of a note",
+        "summary": "Download the first image of a note",
         "tags": [
           "notes"
         ]
       },
       "post": {
-        "description": "Takes a JPEG, PNG or HEIC file of at most 10 MB. It is scaled down to at most 1600 pixels on its longer side and stored as JPEG. Refused in demo mode.",
+        "deprecated": true,
+        "description": "Any other images stay. Takes a JPEG, PNG or HEIC file of at most 10 MB. It is scaled down to at most 1600 pixels on its longer side and stored as JPEG. Refused in demo mode.",
         "operationId": "upload-note-image",
         "parameters": [
           {
@@ -11079,7 +11796,124 @@
             "description": "Error"
           }
         },
-        "summary": "Set or replace the image of a note",
+        "summary": "Set or replace the first image of a note",
+        "tags": [
+          "notes"
+        ]
+      }
+    },
+    "/notes/{id}/images": {
+      "post": {
+        "description": "It goes after the images already there; a note takes at most 20. Takes a JPEG, PNG or HEIC file of at most 10 MB. It is scaled down to at most 1600 pixels on its longer side and stored as JPEG. Refused in demo mode.",
+        "operationId": "add-note-image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "image": {
+                    "contentMediaType": "application/octet-stream",
+                    "description": "The image",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "image"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageAdded"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Add an image to a note",
+        "tags": [
+          "notes"
+        ]
+      },
+      "put": {
+        "description": "Names every image once. Answers 409 when the images are not the ones named, because one was added or deleted meanwhile. Refused in demo mode.",
+        "operationId": "order-note-images",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImageOrderInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageOrder"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Put the images of a note in order",
         "tags": [
           "notes"
         ]

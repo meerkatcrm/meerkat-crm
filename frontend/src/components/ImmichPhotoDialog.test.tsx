@@ -29,7 +29,7 @@ function dialog(props: { open: boolean; from?: string; to?: string; contactId?: 
   return (
     <I18nextProvider i18n={i18n}>
       <DateFormatProvider>
-        <ImmichPhotoDialog onClose={onClose} onPick={onPick} {...props} />
+        <ImmichPhotoDialog onClose={onClose} onPick={onPick} max={2} {...props} />
       </DateFormatProvider>
     </I18nextProvider>
   );
@@ -39,16 +39,19 @@ function renderDialog(props: { from?: string; to?: string; contactId?: number })
   render(dialog({ open: true, ...props }));
 }
 
-test('lists the photos of the day first, and a chosen one is handed over as a file', async () => {
-  api.getImmichPhotos.mockResolvedValue({ photos: [photo('a')], next_page: 0, unlinked: false });
-  const file = new File(['x'], 'a.jpg');
-  api.fetchImmichPhoto.mockResolvedValue(file);
+test('lists the photos of the day first, and the chosen ones are handed over as files', async () => {
+  api.getImmichPhotos.mockResolvedValue({ photos: [photo('a'), photo('b'), photo('c')], next_page: 0, unlinked: false });
+  api.fetchImmichPhoto.mockImplementation(async (p: { file_name: string }) => new File(['x'], p.file_name));
   renderDialog({ from: '2024-05-02', contactId: 7 });
 
   fireEvent.click(await screen.findByRole('button', { name: 'a.jpg' }));
   expect(api.getImmichPhotos).toHaveBeenCalledWith({ from: '2024-05-02', to: undefined }, 1);
-  await waitFor(() => expect(onPick).toHaveBeenCalledWith(file));
-  expect(api.fetchImmichPhoto).toHaveBeenCalledWith(photo('a'));
+  fireEvent.click(screen.getByRole('button', { name: 'c.jpg' }));
+  expect(screen.getByRole('button', { name: 'c.jpg' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'b.jpg' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Add (2)' }));
+  await waitFor(() => expect(onPick).toHaveBeenCalled());
+  expect(onPick.mock.calls[0][0].map((f: File) => f.name)).toEqual(['a.jpg', 'c.jpg']);
   expect(onClose).toHaveBeenCalled();
 });
 
@@ -105,6 +108,7 @@ test('a photo that arrives after the dialog was closed is not attached', async (
   api.fetchImmichPhoto.mockReturnValue(new Promise((resolve) => (answer = resolve)));
   const { rerender } = render(dialog({ open: true }));
   fireEvent.click(await screen.findByRole('button', { name: 'a.jpg' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add (1)' }));
 
   rerender(dialog({ open: false }));
   answer(new File(['x'], 'a.jpg'));

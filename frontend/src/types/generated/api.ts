@@ -51,19 +51,48 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download the image of an activity */
+        /**
+         * Download the first image of an activity
+         * @deprecated
+         */
         get: operations["get-activity-image"];
         put?: never;
         /**
-         * Set or replace the image of an activity
-         * @description Takes a JPEG, PNG or HEIC file of at most 10 MB. It is scaled down to at most 1600 pixels on its longer side and stored as JPEG. Refused in demo mode.
+         * Set or replace the first image of an activity
+         * @deprecated
+         * @description Any other images stay. Takes a JPEG, PNG or HEIC file of at most 10 MB. It is scaled down to at most 1600 pixels on its longer side and stored as JPEG. Refused in demo mode.
          */
         post: operations["upload-activity-image"];
         /**
-         * Remove the image of an activity
-         * @description Answers 404 when there is no image. Refused in demo mode.
+         * Remove the first image of an activity
+         * @deprecated
+         * @description The next image, if any, becomes the first. Answers 404 when there is no image. Refused in demo mode.
          */
         delete: operations["delete-activity-image"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activities/{id}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put the images of an activity in order
+         * @description Names every image once. Answers 409 when the images are not the ones named, because one was added or deleted meanwhile. Refused in demo mode.
+         */
+        put: operations["order-activity-images"];
+        /**
+         * Add an image to an activity
+         * @description It goes after the images already there; an activity takes at most 20. Takes a JPEG, PNG or HEIC file of at most 10 MB. It is scaled down to at most 1600 pixels on its longer side and stored as JPEG. Refused in demo mode.
+         */
+        post: operations["add-activity-image"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -764,7 +793,11 @@ export interface paths {
         /** List the activities a contact took part in */
         get: operations["list-contact-activities"];
         put?: never;
-        post?: never;
+        /**
+         * Add a contact to existing activities
+         * @description The contact joins those who already took part; of the activities themselves only UpdatedAt changes. An activity the contact is already in stays as it is. All of them are changed or, on an error, none.
+         */
+        post: operations["add-contact-to-activities"];
         delete?: never;
         options?: never;
         head?: never;
@@ -855,6 +888,34 @@ export interface paths {
         get: operations["list-contact-gifts"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/{id}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a contact's images
+         * @description The contact's own images, and those of its notes and activities.
+         */
+        get: operations["list-contact-images"];
+        /**
+         * Put the images of a contact in order
+         * @description Names every image once. Answers 409 when the images are not the ones named, because one was added or deleted meanwhile. Refused in demo mode.
+         */
+        put: operations["order-contact-images"];
+        /**
+         * Add an image to a contact
+         * @description It goes after the images already there; a contact takes at most 50. Takes a JPEG, PNG or HEIC file of at most 10 MB. It is scaled down to at most 1600 pixels on its longer side and stored as JPEG. Refused in demo mode.
+         */
+        post: operations["add-contact-image"];
         delete?: never;
         options?: never;
         head?: never;
@@ -990,6 +1051,26 @@ export interface paths {
         put?: never;
         /** Add a note about a contact */
         post: operations["create-contact-note"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/{id}/profile_image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Use one of a contact's images as profile picture
+         * @description The profile picture is cut from the image, which stays as it is. A profile picture from elsewhere, such as a sync, joins the images when it is replaced, even beyond the limit. Refused in demo mode.
+         */
+        put: operations["set-contact-profile-image"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1335,6 +1416,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/images/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download an image
+         * @description An id always stands for the same picture, so the answer may be cached for good.
+         */
+        get: operations["get-image"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete an image
+         * @description Refused in demo mode.
+         */
+        delete: operations["delete-image"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/immich/connection": {
         parameters: {
             query?: never;
@@ -1521,19 +1626,48 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download the image of a note */
+        /**
+         * Download the first image of a note
+         * @deprecated
+         */
         get: operations["get-note-image"];
         put?: never;
         /**
-         * Set or replace the image of a note
-         * @description Takes a JPEG, PNG or HEIC file of at most 10 MB. It is scaled down to at most 1600 pixels on its longer side and stored as JPEG. Refused in demo mode.
+         * Set or replace the first image of a note
+         * @deprecated
+         * @description Any other images stay. Takes a JPEG, PNG or HEIC file of at most 10 MB. It is scaled down to at most 1600 pixels on its longer side and stored as JPEG. Refused in demo mode.
          */
         post: operations["upload-note-image"];
         /**
-         * Remove the image of a note
-         * @description Answers 404 when there is no image. Refused in demo mode.
+         * Remove the first image of a note
+         * @deprecated
+         * @description The next image, if any, becomes the first. Answers 404 when there is no image. Refused in demo mode.
          */
         delete: operations["delete-note-image"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notes/{id}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put the images of a note in order
+         * @description Names every image once. Answers 409 when the images are not the ones named, because one was added or deleted meanwhile. Refused in demo mode.
+         */
+        put: operations["order-note-images"];
+        /**
+         * Add an image to a note
+         * @description It goes after the images already there; a note takes at most 20. Takes a JPEG, PNG or HEIC file of at most 10 MB. It is scaled down to at most 1600 pixels on its longer side and stored as JPEG. Refused in demo mode.
+         */
+        post: operations["add-note-image"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2055,8 +2189,13 @@ export interface components {
              * @description Last day of an activity that spans several days
              */
             end_date: string | null;
-            /** @description File name of the activity's image, empty when it has none. Served by GET /activities/{id}/image. */
+            /**
+             * @deprecated
+             * @description File name of the activity's first image, empty when it has none. Served by GET /activities/{id}/image. Use image_ids.
+             */
             image: string;
+            /** @description The activity's images, in order. Served by GET /images/{id}. */
+            image_ids: number[];
             location: string;
             title: string;
         };
@@ -2486,6 +2625,12 @@ export interface components {
             urls: components["schemas"]["ContactURL"][];
             work_information: string;
         };
+        ContactActivitiesInputBody: {
+            /** @description The activities the contact took part in too */
+            activity_ids: number[];
+        } & {
+            [key: string]: unknown;
+        };
         ContactAddress: {
             city?: string;
             country?: string;
@@ -2577,6 +2722,17 @@ export interface components {
         ContactIMPP: {
             type?: string;
             value: string;
+        };
+        ContactImages: {
+            /** @description The contact's own images, in order. Served by GET /images/{id}. */
+            image_ids: number[];
+            /**
+             * Format: int64
+             * @description The one of image_ids that is the profile picture. null when there is no profile picture or it came from elsewhere, such as a sync
+             */
+            profile_image_id: number | null;
+            /** @description Images of the contact's notes and activities, newest first */
+            shared: components["schemas"]["SharedImage"][];
         };
         ContactList: {
             contacts: components["schemas"]["Contact"][];
@@ -2971,6 +3127,42 @@ export interface components {
             /** @description Path of the feed on this server. It holds the secret token. */
             path: string;
         };
+        ImageAdded: {
+            /**
+             * Format: int64
+             * @description The new image
+             */
+            id: number;
+            /** @description All images, in order */
+            image_ids: number[];
+        };
+        ImageCrop: {
+            /**
+             * Format: double
+             * @description Side of the square, as a fraction of the image's width
+             */
+            width: number;
+            /**
+             * Format: double
+             * @description Left edge, as a fraction of the image's width
+             */
+            x: number;
+            /**
+             * Format: double
+             * @description Top edge, as a fraction of the image's height
+             */
+            y: number;
+        };
+        ImageOrder: {
+            /** @description All images, in order */
+            image_ids: number[];
+        };
+        ImageOrderInputBody: {
+            /** @description All images, in order */
+            image_ids: number[];
+        } & {
+            [key: string]: unknown;
+        };
         ImmichConnection: {
             base_url: string;
             /** @description False when none is set up; the other fields are empty then */
@@ -3120,7 +3312,7 @@ export interface components {
             incoming_relationships: components["schemas"]["Relationship"][];
         };
         ItemImage: {
-            /** @description File name of the image, empty when it was removed */
+            /** @description File name of the first image, empty when there is none */
             image: string;
         };
         LanguageBody: {
@@ -3355,8 +3547,13 @@ export interface components {
             content: string;
             /** Format: date-time */
             date: string;
-            /** @description File name of the note's image, empty when it has none. Served by GET /notes/{id}/image. */
+            /**
+             * @deprecated
+             * @description File name of the note's first image, empty when it has none. Served by GET /notes/{id}/image. Use image_ids.
+             */
             image: string;
+            /** @description The note's images, in order. Served by GET /images/{id}. */
+            image_ids: number[];
         };
         NoteBody: {
             /**
@@ -3387,6 +3584,17 @@ export interface components {
             enabled: boolean;
             /** @description Only with enabled */
             provider_name?: string;
+        };
+        ProfileImageInputBody: {
+            /** @description The part to use; the centre of the image when missing */
+            crop?: components["schemas"]["ImageCrop"];
+            /**
+             * Format: int64
+             * @description One of the contact's own images
+             */
+            image_id: number;
+        } & {
+            [key: string]: unknown;
         };
         RelatedContact: {
             /** Format: int64 */
@@ -3636,6 +3844,21 @@ export interface components {
             contact_id: number;
         } & {
             [key: string]: unknown;
+        };
+        SharedImage: {
+            /** Format: date-time */
+            date: string;
+            /**
+             * Format: int64
+             * @description The note or activity
+             */
+            id: number;
+            /** Format: int64 */
+            image_id: number;
+            /** @description The title of the activity, or the beginning of the note */
+            title: string;
+            /** @enum {string} */
+            type: "note" | "activity";
         };
         SkippedRow: {
             detail?: string;
@@ -4018,6 +4241,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemImage"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "order-activity-images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageOrderInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageOrder"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "add-activity-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description The image
+                     */
+                    image: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageAdded"];
                 };
             };
             /** @description Error */
@@ -5652,6 +5951,41 @@ export interface operations {
             };
         };
     };
+    "add-contact-to-activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactActivitiesInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityList"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "archive-contact": {
         parameters: {
             query?: never;
@@ -5877,6 +6211,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GiftList"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "list-contact-images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactImages"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "order-contact-images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageOrderInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageOrder"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "add-contact-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description The image
+                     */
+                    image: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageAdded"];
                 };
             };
             /** @description Error */
@@ -6250,6 +6691,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NoteSaved"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "set-contact-profile-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileImageInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contact"];
                 };
             };
             /** @description Error */
@@ -7134,6 +7610,71 @@ export interface operations {
             };
         };
     };
+    "get-image": {
+        parameters: {
+            query?: {
+                /** @description true for a copy of at most 480 pixels on its longer side */
+                thumbnail?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image, a JPEG file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "delete-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "get-immich-connection": {
         parameters: {
             query?: never;
@@ -7686,6 +8227,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemImage"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "order-note-images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageOrderInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageOrder"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "add-note-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description The image
+                     */
+                    image: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageAdded"];
                 };
             };
             /** @description Error */
