@@ -25,7 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
-- Select contacts by their avatar; the list shows 25 per page.
+- **Select contacts by their avatar**: the list shows 25 per page.
 - **Copies made before an upgrade expire**: the database copies in `pre-upgrade/` are deleted after
   30 days, once an upgrade has succeeded. They used to keep deleted contacts and accounts for much
   longer.
@@ -37,6 +37,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- **Sync no longer marks unchanged contacts as updated**: a phone that writes a contact back
+  unchanged no longer moves its last-update date.
 - **Failed upgrades keep the copy you need**: a container that restarted again and again during a
   failed upgrade deleted the copy from before the upgrade, the only one the old version can open.
 - **Today's date of death was refused** ([#455](https://github.com/meerkatcrm/meerkat-crm/issues/455)):

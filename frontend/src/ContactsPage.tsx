@@ -36,7 +36,7 @@ export default function ContactsPage() {
   const searchQuery = searchParams.get('search') || '';
   const page = parseInt(searchParams.get('page') || '1', 10);
   // The filters live in the URL, so they survive a reload, going back and sharing
-  const selectedCircles = searchParams.getAll('circle').filter(Boolean);
+  const selectedCircles = [...new Set(searchParams.getAll('circle').filter(Boolean))];
   const showArchived = searchParams.get('archived') === '1';
   const [circles, setCircles] = useState<string[]>([]);
   // Only for the colours of the chips: the names above also come from the bulk dialogs.
