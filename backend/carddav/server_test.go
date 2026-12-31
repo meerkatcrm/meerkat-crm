@@ -26,6 +26,7 @@ type server struct {
 	db     *gorm.DB
 	router *gin.Engine
 	alice  models.User
+	photos string
 }
 
 const alicePassword = "Correct-horse-1!"
@@ -57,12 +58,13 @@ func newServer(t *testing.T) *server {
 	g := r.Group("/carddav")
 	g.Use(func(c *gin.Context) { c.Set("db", db); c.Next() })
 	g.Use(BasicAuthMiddleware())
-	handle := NewHandler(db, t.TempDir()).GinHandler()
+	photos := t.TempDir()
+	handle := NewHandler(db, photos).GinHandler()
 	g.Any("/*path", handle)
 	for _, m := range []string{"PROPFIND", "REPORT", "MKCOL", "COPY", "MOVE"} {
 		g.Handle(m, "/*path", handle)
 	}
-	return &server{db: db, router: r, alice: alice}
+	return &server{db: db, router: r, alice: alice, photos: photos}
 }
 
 const allProps = `<?xml version="1.0"?><propfind xmlns="DAV:"><allprop/></propfind>`

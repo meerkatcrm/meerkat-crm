@@ -1,14 +1,19 @@
 package carddav
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"meerkat/logger"
 	"meerkat/middleware"
 	"meerkat/models"
 	"net/http"
+	"os"
 	"path"
+	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 
@@ -424,6 +429,7 @@ func (b *Backend) PutAddressObject(ctx context.Context, urlPath string, card vca
 	}
 
 	// Convert vCard to contact
+	before := contact
 	updatedContact, photoData, photoMediaType, photoURL := VCardToContact(card, &contact)
 	updatedContact.UserID = userID
 	if isNew && name != "" && cardUID != "" && name != cardUID {
@@ -444,7 +450,12 @@ func (b *Backend) PutAddressObject(ctx context.Context, urlPath string, card vca
 
 	// Handle photo if provided (embedded base64)
 	oldPhoto, oldThumbnail := updatedContact.Photo, updatedContact.PhotoThumbnailFile
+	served := ""
 	if len(photoData) > 0 {
+		served, _ = readContactPhoto(&before, b.getPhotoDir(ctx))
+	}
+	// A picture sent back byte for byte as served is kept, not encoded again.
+	if len(photoData) > 0 && base64.StdEncoding.EncodeToString(photoData) != served {
 		photoPath, thumbnailPath, err := SaveContactPhoto(photoData, photoMediaType, b.getPhotoDir(ctx))
 		if err != nil {
 			logger.Warn().
@@ -460,7 +471,7 @@ func (b *Backend) PutAddressObject(ctx context.Context, urlPath string, card vca
 		}
 	} else if photoURL != "" {
 		// Handle URL-based photo - fetch and save
-		fetchedData, fetchedMediaType, err := FetchPhotoFromURL(ctx, photoURL)
+		fetchedData, fetchedMediaType, err := fetchPhoto(ctx, photoURL)
 		if err != nil {
 			logger.Warn().
 				Err(err).
@@ -475,11 +486,30 @@ func (b *Backend) PutAddressObject(ctx context.Context, urlPath string, card vca
 					Str("vcard_uid", updatedContact.VCardUID).
 					Str("photo_url", photoURL).
 					Msg("CardDAV: failed to save fetched photo")
+			} else if samePhotoFile(b.getPhotoDir(ctx), oldPhoto, photoPath) {
+				// The linked picture is the one already stored.
+				RemoveContactPhotoFile(b.getPhotoDir(ctx), photoPath, thumbnailPath)
 			} else {
 				updatedContact.Photo = photoPath
 				updatedContact.PhotoThumbnailFile = thumbnailPath
 				updatedContact.LegacyThumbnail = ""
 			}
+		}
+	}
+
+	// A device writing back what it was given is no change: saving it would move
+	// updated_at and the ETag. A new picture is a change: nothing to compare, and a
+	// failing compare would leave its files behind.
+	if !isNew && contact.ETag != "" && updatedContact.Photo == oldPhoto {
+		same, err := sameContact(db, before, *updatedContact)
+		if err != nil {
+			return nil, err
+		}
+		if same {
+			if replaced, ok := ctx.Value(putReplacedKey).(*bool); ok {
+				*replaced = true
+			}
+			return b.contactToAddressObject(ctx, &before), nil
 		}
 	}
 
@@ -505,6 +535,46 @@ func (b *Backend) PutAddressObject(ctx context.Context, urlPath string, card vca
 		*replaced = !isNew
 	}
 	return b.contactToAddressObject(ctx, updatedContact), nil
+}
+
+// fetchPhoto is replaced by tests, which cannot reach a local server past the guard.
+var fetchPhoto = FetchPhotoFromURL
+
+// samePhotoFile reports whether two stored pictures hold the same bytes.
+func samePhotoFile(dir, a, b string) bool {
+	if a == "" {
+		return false
+	}
+	first, errFirst := os.ReadFile(filepath.Join(dir, a))
+	second, errSecond := os.ReadFile(filepath.Join(dir, b))
+	return errFirst == nil && errSecond == nil && bytes.Equal(first, second)
+}
+
+// sameContact reports whether saving after would store what before already holds.
+// Any difference it cannot rule out counts as a change.
+func sameContact(db *gorm.DB, before, after models.Contact) (bool, error) {
+	// What a save derives (the primary scalars).
+	if err := after.BeforeSave(db); err != nil {
+		return false, err
+	}
+	// The card says nothing about the difference between no list and an empty one.
+	for _, c := range []*models.Contact{&before, &after} {
+		c.Emails = nilIfEmpty(c.Emails)
+		c.Phones = nilIfEmpty(c.Phones)
+		c.Addresses = nilIfEmpty(c.Addresses)
+		c.URLs = nilIfEmpty(c.URLs)
+		c.IMPPs = nilIfEmpty(c.IMPPs)
+		c.SocialProfiles = nilIfEmpty(c.SocialProfiles)
+		c.Circles = nilIfEmpty(c.Circles)
+	}
+	return reflect.DeepEqual(before, after), nil
+}
+
+func nilIfEmpty[T any](s []T) []T {
+	if len(s) == 0 {
+		return nil
+	}
+	return s
 }
 
 // DeleteAddressObject deletes an address object (soft delete)
