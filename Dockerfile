@@ -8,7 +8,7 @@
 # =============================================================================
 # Stage 1: Build the Go backend (cross-compiled, CGO disabled - pure-Go SQLite)
 # =============================================================================
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS backend-builder
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS backend-builder
 
 ARG TARGETOS
 ARG TARGETARCH
@@ -35,7 +35,7 @@ RUN if strings meerkat | grep -qE '/ld-(linux|musl)-[a-z0-9_-]+\.so'; then \
 # =============================================================================
 # Stage 2: Build the React frontend (same-origin API, served by the Go binary)
 # =============================================================================
-FROM --platform=$BUILDPLATFORM node:22-alpine AS frontend-builder
+FROM --platform=$BUILDPLATFORM node:26-alpine AS frontend-builder
 
 WORKDIR /app
 
@@ -59,7 +59,7 @@ RUN if [ -f yarn.lock ]; then yarn build; else npm run build; fi
 # =============================================================================
 # Stage 3: Runtime - the one process, listening on PORT
 # =============================================================================
-FROM alpine:3.24 AS runtime
+FROM alpine:3.25 AS runtime
 
 # The upgrade installs security fixes that are newer than the base image. The
 # release build never takes this stage from its cache, so it always gets them.
