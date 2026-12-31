@@ -5190,13 +5190,15 @@ export interface operations {
                 limit?: string;
                 /** @description Text in a name, e-mail address or phone number, or the name of a related person who is not a contact. Best match first, unless sort is given */
                 search?: string;
-                /** @description Only contacts in this circle */
-                circle?: string;
+                /** @description Only contacts in these circles; repeat for several */
+                circle?: string[] | null;
+                /** @description any (default) or all */
+                circle_match?: string;
                 /** @description true lists the archived contacts instead of the others */
                 archived?: string;
                 /** @description true lists archived contacts along with the others */
                 include_archived?: string;
-                /** @description firstname, lastname, id (default) or random */
+                /** @description firstname, lastname, updated_at, id (default) or random */
                 sort?: string;
                 /** @description asc or desc (default) */
                 order?: string;

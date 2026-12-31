@@ -103,8 +103,7 @@
     "title": "Contacts",
     "moreActions": "Plus d'actions",
     "filterByCircle": "Filtrer par cercle",
-    "allCircles": "Tous les cercles",
-    "filteredMessage": "{{count}} sur {{total}} contacts dans '{{circle}}'",
+    "filteredMessage": "{{count}} contacts dans '{{circle}}'",
     "filteredBySearch": "{{count}} contacts correspondant à '{{search}}'",
     "filteredBySearchAndCircle": "{{count}} contacts correspondant à '{{search}}' dans '{{circle}}'",
     "totalContacts": "{{count}} contacts",
@@ -150,10 +149,13 @@
     "sort": {
       "recentlyAdded": "Récemment ajoutés",
       "oldestFirst": "Les plus anciens",
-      "nameAZ": "Nom A-Z",
-      "nameZA": "Nom Z-A",
+      "nameAZ": "Prénom A-Z",
+      "nameZA": "Prénom Z-A",
       "random": "Aléatoire",
-      "relevance": "Meilleure correspondance"
+      "relevance": "Meilleure correspondance",
+      "recentlyUpdated": "Récemment modifiés",
+      "lastNameAZ": "Nom de famille A-Z",
+      "lastNameZA": "Nom de famille Z-A"
     },
     "showArchived": "Afficher les archivés",
     "archived": "Archivé",
@@ -317,8 +319,6 @@
       "archivedRemovesReminders": "Archivé (ses rappels sont supprimés)"
     },
     "select": {
-      "button": "Sélectionner",
-      "done": "Terminé",
       "page": "Tout sélectionner sur cette page",
       "count_one": "{{count}} sélectionné",
       "count_other": "{{count}} sélectionnés",
@@ -352,7 +352,18 @@
       "kept_one": "{{count}} a conservé sa propre valeur",
       "kept_other": "{{count}} ont conservé leur propre valeur",
       "noneChanged": "Rien n'a été modifié : les contacts sélectionnés ont déjà ces valeurs, ou ont conservé leur propre valeur"
-    }
+    },
+    "circleMatch": {
+      "label": "Correspondance des cercles",
+      "any": "Au moins un",
+      "all": "Tous"
+    },
+    "density": {
+      "label": "Densité",
+      "comfortable": "Confortable",
+      "compact": "Compacte"
+    },
+    "updated": "Modifié le {{date}}"
   },
   "timeline": {
     "noDate": "Pas de date",

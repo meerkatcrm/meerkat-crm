@@ -299,6 +299,7 @@ var contactSelectableFields = []string{
 	"emails", "phones", "addresses", "urls", "impps", "social_profiles",
 	"prefix", "middle_name", "suffix", "organization", "department",
 	"job_title", "role", "is_deceased", "deceased_date", "immich_person_id",
+	"updated_at",
 }
 
 // contactIncludes maps a value of ?includes= to the association it preloads and
@@ -468,16 +469,17 @@ func orderContactHits(query *gorm.DB, searchTerm, match string) *gorm.DB {
 
 type listContactsInput struct {
 	// Strings, so a value that is not allowed falls back to its default instead of failing.
-	Page            string `query:"page" doc:"Page number, from 1 (default 1)"`
-	Limit           string `query:"limit" doc:"Page size, 1 to 100 (default 25)"`
-	Search          string `query:"search" doc:"Text in a name, e-mail address or phone number, or the name of a related person who is not a contact. Best match first, unless sort is given"`
-	Circle          string `query:"circle" doc:"Only contacts in this circle"`
-	Archived        string `query:"archived" doc:"true lists the archived contacts instead of the others"`
-	IncludeArchived string `query:"include_archived" doc:"true lists archived contacts along with the others"`
-	Sort            string `query:"sort" doc:"firstname, lastname, id (default) or random"`
-	Order           string `query:"order" doc:"asc or desc (default)"`
-	Fields          string `query:"fields" doc:"Comma-separated fields to return, such as ID,firstname,photo_thumbnail. The others come back empty. Default: all"`
-	Includes        string `query:"includes" doc:"Comma-separated associations to load: notes, activities, relationships, reminders, employment_history"`
+	Page            string   `query:"page" doc:"Page number, from 1 (default 1)"`
+	Limit           string   `query:"limit" doc:"Page size, 1 to 100 (default 25)"`
+	Search          string   `query:"search" doc:"Text in a name, e-mail address or phone number, or the name of a related person who is not a contact. Best match first, unless sort is given"`
+	Circles         []string `query:"circle,explode" doc:"Only contacts in these circles; repeat for several"`
+	CircleMatch     string   `query:"circle_match" doc:"any (default) or all"`
+	Archived        string   `query:"archived" doc:"true lists the archived contacts instead of the others"`
+	IncludeArchived string   `query:"include_archived" doc:"true lists archived contacts along with the others"`
+	Sort            string   `query:"sort" doc:"firstname, lastname, updated_at, id (default) or random"`
+	Order           string   `query:"order" doc:"asc or desc (default)"`
+	Fields          string   `query:"fields" doc:"Comma-separated fields to return, such as ID,firstname,photo_thumbnail. The others come back empty. Default: all"`
+	Includes        string   `query:"includes" doc:"Comma-separated associations to load: notes, activities, relationships, reminders, employment_history"`
 }
 
 func listContacts(ctx context.Context, in *listContactsInput) (*out[ContactPage], error) {
@@ -493,7 +495,7 @@ func listContacts(ctx context.Context, in *listContactsInput) (*out[ContactPage]
 	}
 
 	sortField, sortOrder := in.Sort, in.Order
-	if !slices.Contains([]string{"firstname", "lastname", "id", "random"}, sortField) {
+	if !slices.Contains([]string{"firstname", "lastname", "updated_at", "id", "random"}, sortField) {
 		sortField = "id"
 	}
 	if sortOrder != "asc" && sortOrder != "desc" {
@@ -504,6 +506,10 @@ func listContacts(ctx context.Context, in *listContactsInput) (*out[ContactPage]
 	archivedOnly := in.Archived == "true"
 	match, _ := ftsMatch(in.Search)
 
+	circles := slices.DeleteFunc(slices.Clone(in.Circles), func(c string) bool { return c == "" })
+	slices.Sort(circles)
+	circles = slices.Compact(circles)
+
 	// The page query and the count query must apply exactly the same filters.
 	filtered := func() *gorm.DB {
 		query := r.db.Model(&models.Contact{}).Where("user_id = ?", r.userID)
@@ -513,8 +519,15 @@ func listContacts(ctx context.Context, in *listContactsInput) (*out[ContactPage]
 		if in.Search != "" {
 			query = applyContactSearch(query, r.userID, in.Search, match, false)
 		}
-		if in.Circle != "" {
-			query = query.Where("EXISTS (SELECT 1 FROM json_each(contacts.circles) WHERE json_each.value = ?)", in.Circle)
+		if len(circles) > 0 {
+			const has = "EXISTS (SELECT 1 FROM json_each(contacts.circles) WHERE json_each.value IN ?)"
+			if in.CircleMatch == "all" {
+				for _, c := range circles {
+					query = query.Where(has, []string{c})
+				}
+			} else {
+				query = query.Where(has, circles)
+			}
 		}
 		return query
 	}

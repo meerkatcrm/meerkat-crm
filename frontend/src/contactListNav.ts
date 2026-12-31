@@ -19,6 +19,8 @@ export function readContactListNav(state: unknown): ContactListNav | null {
 }
 
 // A random order is drawn anew on every request, so it has no next contact.
+// Saving the open contact moves it to the top of the last-updated order, so its
+// place in that list does not hold either.
 export function isNavigableSort(sort: string | undefined): boolean {
-  return sort !== 'random';
+  return sort !== 'random' && sort !== 'updated_at';
 }

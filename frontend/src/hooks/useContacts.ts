@@ -14,6 +14,8 @@ interface UseContactsResult {
   total: number;
   page: number;
   loading: boolean;
+  // The contacts and total answer the current params
+  settled: boolean;
   error: string | null;
   refetch: () => Promise<void>;
 }
@@ -21,7 +23,12 @@ interface UseContactsResult {
 export function useContacts(params: GetContactsParams = {}): UseContactsResult {
   // Destructure params to use primitive values as dependencies
   // This prevents re-fetches when callers pass new object references with identical values
-  const { page: paramPage, limit, search, circle, sort, order, includeArchived, archived } = params;
+  const { page: paramPage, limit, search, circles, circleMatch, sort, order, includeArchived, archived } = params;
+  // An array is a new reference on every render, so depend on its content
+  const circleKey = circles?.join('\u0000');
+  const paramsKey = JSON.stringify([paramPage, limit, search, circleKey, circleMatch, sort, order, includeArchived, archived]);
+  // The params the held contacts and total were fetched with
+  const [dataKey, setDataKey] = useState<string | null>(null);
 
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [total, setTotal] = useState(0);
@@ -46,7 +53,8 @@ export function useContacts(params: GetContactsParams = {}): UseContactsResult {
         page: paramPage,
         limit,
         search,
-        circle,
+        circles: circleKey ? circleKey.split('\u0000') : undefined,
+        circleMatch,
         sort,
         order,
         includeArchived,
@@ -57,13 +65,14 @@ export function useContacts(params: GetContactsParams = {}): UseContactsResult {
       setContacts(data.contacts || []);
       setTotal(data.total || 0);
       setPage(data.page || 1);
+      setDataKey(paramsKey);
     } catch (err) {
       const message = handleFetchError(err, 'fetching contacts');
       if (requestId === latestRequest.current) setError(message);
     } finally {
       if (requestId === latestRequest.current) setLoading(false);
     }
-  }, [paramPage, limit, search, circle, sort, order, includeArchived, archived]);
+  }, [paramsKey, paramPage, limit, search, circleKey, circleMatch, sort, order, includeArchived, archived]);
 
   useEffect(() => {
     fetchContacts();
@@ -74,6 +83,8 @@ export function useContacts(params: GetContactsParams = {}): UseContactsResult {
     total,
     page,
     loading,
+    // loading is still false in the first render after the params change
+    settled: !loading && !error && dataKey === paramsKey,
     error,
     refetch: fetchContacts,
   };

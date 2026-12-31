@@ -154,4 +154,62 @@ test.describe('Contacts', () => {
     const lookup = await page.request.get(`${API_BASE_URL}/contacts/${contact.ID}`);
     expect(lookup.status()).toBe(404);
   });
+
+  test('should keep circle filters on reload and bulk edit the matches', async ({ page }) => {
+    // Circles of its own, so the parallel tests' contacts stay out of the results.
+    const run = Date.now();
+    const [first, second, added] = ['A', 'B', 'C'].map((letter) => `E2E ${letter} ${run}`);
+    const make = (suffix: string, circles: string[]) =>
+      createTestContact(page.request, { firstname: `E2EFixture${run}${suffix}`, circles });
+    const contacts = [
+      await make('Both1', [first, second]),
+      await make('Both2', [first, second]),
+      await make('One', [first]),
+    ];
+    const name = (i: number) => page.getByRole('link', { name: `${contacts[i].firstname} Temp` });
+
+    try {
+      await page.goto('/contacts');
+      const filter = page.getByRole('combobox', { name: 'Filter by Circle' });
+      await filter.click();
+      for (const circle of [first, second]) {
+        await page.getByRole('option', { name: circle }).click();
+      }
+      await filter.press('Escape');
+      await expect(name(2)).toBeVisible();
+
+      const all = page.getByRole('button', { name: 'All', exact: true });
+      await all.click();
+      await expect(name(2)).toBeHidden();
+
+      const expectFilters = async () => {
+        await expect(all).toHaveAttribute('aria-pressed', 'true');
+        await expect(name(0)).toBeVisible();
+        await expect(name(1)).toBeVisible();
+        await expect(name(2)).toBeHidden();
+        const params = new URL(page.url()).searchParams;
+        expect(params.getAll('circle')).toEqual([first, second]);
+        expect(params.get('match')).toBe('all');
+      };
+      await page.reload();
+      await expectFilters();
+
+      await page.getByRole('checkbox', { name: `${contacts[0].firstname} Temp` }).check();
+      await page.getByRole('button', { name: 'Select all 2' }).click();
+      await page.getByRole('button', { name: 'Edit selected' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('combobox', { name: 'Add to circles' }).fill(added);
+      await dialog.getByRole('button', { name: /apply/i }).click();
+      await expect(dialog).toBeHidden();
+
+      for (const [i, contact] of contacts.entries()) {
+        const stored = await (await page.request.get(`${API_BASE_URL}/contacts/${contact.ID}`)).json();
+        expect(stored.circles.includes(added), contact.firstname).toBe(i < 2);
+      }
+      await page.reload();
+      await expectFilters();
+    } finally {
+      for (const contact of contacts) await deleteTestContact(page.request, contact.ID);
+    }
+  });
 });

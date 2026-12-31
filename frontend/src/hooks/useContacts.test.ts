@@ -36,7 +36,7 @@ afterEach(() => {
 
 test('loads on mount, forwarding every filter', async () => {
   mocked.getContacts.mockResolvedValue(response([anna], { total: 40, page: 2 }));
-  const params: GetContactsParams = { page: 2, limit: 10, search: 'an', circle: 'Work', sort: 'firstname', order: 'asc', archived: true };
+  const params: GetContactsParams = { page: 2, limit: 10, search: 'an', circles: ['Work', 'Family'], circleMatch: 'all', sort: 'firstname', order: 'asc', archived: true };
   const { result } = setup(params);
   expect(result.current.loading).toBe(true);
   await waitFor(() => expect(result.current.loading).toBe(false));
@@ -53,6 +53,17 @@ test('a new params object with the same values does not refetch', async () => {
   rerender({ params: { search: 'an' } });
   expect(mocked.getContacts).toHaveBeenCalledTimes(1);
   expect(result.current.loading).toBe(false);
+});
+
+test('equal circles in a new array do not refetch, other circles do', async () => {
+  const { result, rerender } = setup({ circles: ['Work'] });
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  rerender({ params: { circles: ['Work'] } });
+  expect(mocked.getContacts).toHaveBeenCalledTimes(1);
+  rerender({ params: { circles: ['Work', 'Family'] } });
+  await waitFor(() => expect(mocked.getContacts).toHaveBeenCalledTimes(2));
+  rerender({ params: { circles: ['Work', 'Family'], circleMatch: 'all' } });
+  await waitFor(() => expect(mocked.getContacts).toHaveBeenCalledTimes(3));
 });
 
 test('a changed filter refetches', async () => {
@@ -103,4 +114,15 @@ test('a slow response for an old search does not overwrite newer results', async
 
   await act(async () => resolveOld(response([anna])));
   expect(result.current.contacts).toEqual([ben]);
+});
+
+test('the data is settled only once it answers the current params', async () => {
+  const { result, rerender } = setup({ page: 1 });
+  await waitFor(() => expect(result.current.settled).toBe(true));
+  let resolve!: (value: ContactsResponse) => void;
+  mocked.getContacts.mockReturnValue(new Promise((r) => { resolve = r; }));
+  rerender({ params: { page: 2 } });
+  expect(result.current.settled).toBe(false);
+  await act(async () => resolve(response([ben])));
+  expect(result.current.settled).toBe(true);
 });
