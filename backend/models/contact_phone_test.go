@@ -38,3 +38,15 @@ func TestSettlePhones(t *testing.T) {
 		}
 	}
 }
+
+// Two entries of one number each keep their own typed text, whatever their order.
+func TestSettlePhonesPrefersTheSameLabel(t *testing.T) {
+	stored := []ContactPhone{
+		{Type: "home", Value: "+33612345678", Typed: "06 12 34 56 78"},
+		{Type: "work", Value: "+33612345678", Typed: "0612345678"},
+	}
+	got := settlePhones([]ContactPhone{{Type: "work", Value: "+33612345678"}, {Type: "home", Value: "+33612345678"}}, stored, "FR")
+	if got[0].Typed != "0612345678" || got[1].Typed != "06 12 34 56 78" {
+		t.Errorf("%+v", got)
+	}
+}

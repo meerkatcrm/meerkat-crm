@@ -30,7 +30,12 @@ func settlePhones(phones, stored []ContactPhone, region string) []ContactPhone {
 			p.Typed = ""
 		}
 		if p.Typed == "" {
-			if i := slices.IndexFunc(stored, func(s ContactPhone) bool { return s.Value == p.Value }); i >= 0 {
+			// The entry under the same label first: two may hold one number.
+			i := slices.IndexFunc(stored, func(s ContactPhone) bool { return s.Value == p.Value && strings.EqualFold(s.Type, p.Type) })
+			if i < 0 {
+				i = slices.IndexFunc(stored, func(s ContactPhone) bool { return s.Value == p.Value })
+			}
+			if i >= 0 {
 				p.Typed = stored[i].Typed
 			}
 		}
@@ -49,7 +54,8 @@ func settlePhones(phones, stored []ContactPhone, region string) []ContactPhone {
 }
 
 func (c *Contact) settlePhones(tx *gorm.DB) error {
-	if len(c.Phones) == 0 {
+	// A write of single columns (archiving) does not save the phones: leave them as stored.
+	if _, columns := tx.Statement.Dest.(map[string]interface{}); columns || len(c.Phones) == 0 {
 		return nil
 	}
 	region, err := DefaultRegion(tx, c.UserID)

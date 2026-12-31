@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"fmt"
 	"net/http"
 	"testing"
 
@@ -73,4 +74,21 @@ func TestPhoneListsUniteSpellings(t *testing.T) {
 	incoming := models.Contact{UserID: user.ID, Phones: []models.ContactPhone{{Type: "cell", Value: "06 12 34 56 78"}}}
 	services.KeepUnlistedValues(&existing, &incoming, "FR")
 	assert.Len(t, incoming.Phones, 1)
+}
+
+// A write of one column does not normalize the numbers in memory: it would not save them.
+func TestArchiveAnswersTheStoredNumbers(t *testing.T) {
+	db, router := setupRouter()
+	mountContacts(router)
+	var user models.User
+	require.NoError(t, db.First(&user).Error)
+	c := models.Contact{UserID: user.ID, Firstname: "Old", Phones: []models.ContactPhone{{Value: "06 98 76 54 32"}}}
+	require.NoError(t, db.Create(&c).Error)
+	require.NoError(t, db.Model(&user).Update("default_country", "FR").Error)
+
+	for _, action := range []string{"archive", "unarchive"} {
+		w := doJSON(t, router, http.MethodPost, fmt.Sprintf("/contacts/%d/%s", c.ID, action), nil)
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		assert.Contains(t, w.Body.String(), `"value":"06 98 76 54 32"`, action)
+	}
 }

@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - **Richer contacts list**: filter by several circles, sort by last update or last name, and pick
   a compact view.
+- **Phone numbers in a standard form**: a number is stored in the international format (E.164) when
+  its contact is saved, so one number written two ways is found, merged and imported as one. Choose a
+  default country in the settings for numbers without "+", and whether CardDAV sends numbers in the
+  standard form or as you typed them. Numbers already stored change when their contact is next saved.
 - **Circles page** ([#186](https://github.com/meerkatcrm/meerkat-crm/issues/186)): see all your
   circles and their contacts in one place, give a circle a colour and a description, rename or
   delete it, and create one before it has any contacts.
