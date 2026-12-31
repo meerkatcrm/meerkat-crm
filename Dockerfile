@@ -39,6 +39,10 @@ FROM --platform=$BUILDPLATFORM node:26-alpine AS frontend-builder
 
 WORKDIR /app
 
+# The node image ships neither yarn nor corepack since Node 26. The lockfile is yarn
+# classic (v1), so install that; 1.22.22 is what the node:22 image had.
+RUN npm install -g yarn@1.22.22
+
 # Copy package files first for better caching
 COPY frontend/package.json frontend/yarn.lock* frontend/package-lock.json* ./
 
