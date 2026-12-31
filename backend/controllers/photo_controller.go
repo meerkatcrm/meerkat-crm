@@ -68,7 +68,7 @@ type getContactPhotoInput struct {
 }
 
 // getContactPhoto serves the picture file, or the thumbnail. The file is written by
-// Gin, so that ranges, ETag and If-Modified-Since work as for any file.
+// Gin, so that ranges and conditional requests work as for any file.
 func getContactPhoto(ctx context.Context, in *getContactPhotoInput) (*huma.StreamResponse, error) {
 	r, err := requestOf(ctx)
 	if err != nil {
@@ -96,7 +96,13 @@ func getContactPhoto(ctx context.Context, in *getContactPhotoInput) (*huma.Strea
 	if _, err := os.Stat(filePath); os.IsNotExist(err) {
 		return nil, apperrors.ErrNotFound("Image")
 	}
-	return &huma.StreamResponse{Body: func(huma.Context) { r.c.File(filePath) }}, nil
+	return &huma.StreamResponse{Body: func(huma.Context) {
+		// The URL stays the same when the picture changes, so the browser has to ask each
+		// time. The file name is unique per picture, which makes it the ETag.
+		r.c.Header("ETag", `"`+strings.TrimSuffix(contact.Photo, ".jpg")+`"`)
+		r.c.Header("Cache-Control", "private, no-cache")
+		r.c.File(filePath)
+	}}, nil
 }
 
 // uploadContactPhoto reads the multipart form from the request itself, after the

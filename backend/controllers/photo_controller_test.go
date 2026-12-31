@@ -465,6 +465,38 @@ func TestGetProfilePicture_Thumbnail(t *testing.T) {
 	}
 }
 
+// The picture's URL does not change with the picture, so a browser must not show its
+// cached copy without asking, and must get the new picture once there is one.
+func TestGetProfilePicture_IsRevalidated(t *testing.T) {
+	f := setupPhotoFixture(t)
+	get := func(etag string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, f.picturePath(f.contact.ID), nil)
+		if etag != "" {
+			req.Header.Set("If-None-Match", etag)
+		}
+		w := httptest.NewRecorder()
+		f.router.ServeHTTP(w, req)
+		return w
+	}
+	upload := func() {
+		w := doUpload(t, f.router, f.picturePath(f.contact.ID), "photo", "me.png", encodePNG(t, sidesAndCenterImage(50, 50)))
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	}
+
+	upload()
+	first := get("")
+	require.Equal(t, http.StatusOK, first.Code)
+	assert.Equal(t, "private, no-cache", first.Header().Get("Cache-Control"))
+	etag := first.Header().Get("ETag")
+	require.NotEmpty(t, etag)
+	assert.Equal(t, http.StatusNotModified, get(etag).Code, "same picture")
+
+	upload()
+	second := get(etag)
+	assert.Equal(t, http.StatusOK, second.Code, "new picture")
+	assert.NotEqual(t, etag, second.Header().Get("ETag"))
+}
+
 func TestGetProfilePicture_NotFoundCases(t *testing.T) {
 	f := setupPhotoFixture(t)
 
