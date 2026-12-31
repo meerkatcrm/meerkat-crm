@@ -200,7 +200,7 @@ describe('calculateAgeFromBirthday', () => {
   });
 
   test('returns null for future birth years', () => {
-    expect(calculateAgeFromBirthday('2030-01-01')).toBeNull();
+    expect(calculateAgeFromBirthday('9999-01-01')).toBeNull();
   });
 });
 
