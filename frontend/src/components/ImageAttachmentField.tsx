@@ -1,21 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { Box, Button, ButtonBase, IconButton, Typography } from '@mui/material';
+import { Box, Button, Typography } from '@mui/material';
 import AddPhotoAlternateIcon from '@mui/icons-material/AddPhotoAlternate';
-import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
-import ChevronRightIcon from '@mui/icons-material/ChevronRight';
-import CloseIcon from '@mui/icons-material/Close';
 import PhotoLibraryIcon from '@mui/icons-material/PhotoLibrary';
 import { useTranslation } from 'react-i18next';
 import { imageUrl, MAX_ITEM_IMAGES, StagedImage } from '../api/images';
 import { isDemoMode } from '../auth';
+import ImageGrid from './ImageGrid';
 import ImageLightbox from './ImageLightbox';
 import ItemImages from './ItemImages';
 import ImmichPhotoDialog from './ImmichPhotoDialog';
 import { useImageFiles } from '../hooks/useImageFiles';
 import { useImmichConnection } from '../hooks/useImmichConnection';
 import { useDateFormat } from '../DateFormatProvider';
-
-const TILE = 112;
 
 interface ImageAttachmentFieldProps {
   value: StagedImage[];
@@ -109,82 +105,22 @@ export default function ImageAttachmentField({ value, onChange, date, endDate, c
       }}
     >
       {value.length > 0 && (
-        <Box component="ul" aria-label={t('itemImage.list')} sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, m: 0, mb: 1, p: 0, listStyle: 'none' }}>
-          {value.map((image, index) => {
-            const number = index + 1;
-            const url = src(image, 'thumbnail');
-            return (
-              <Box
-                component="li"
-                key={image instanceof File ? (url ?? `${image.name}-${index}`) : image}
-                sx={{ width: TILE, borderRadius: 1, overflow: 'hidden', border: 1, borderColor: 'divider' }}
-              >
-                <Box sx={{ position: 'relative', height: TILE, bgcolor: 'action.hover' }}>
-                  {noPreview.includes(image) ? (
-                    <Typography variant="caption" component="p" sx={{ p: 1, pr: 4, color: 'text.secondary', overflowWrap: 'anywhere' }}>
-                      {image instanceof File ? t('itemImage.noPreview', { name: image.name }) : t('itemImage.loadError')}
-                    </Typography>
-                  ) : (
-                    url && (
-                      <ButtonBase
-                        aria-label={t('itemImage.altNumber', { number })}
-                        onClick={() => setViewed(viewable.indexOf(image))}
-                        sx={{ width: '100%', height: '100%', cursor: 'zoom-in' }}
-                      >
-                        <Box
-                          component="img"
-                          src={url}
-                          alt=""
-                          onError={() => setNoPreview((prev) => [...prev, image])}
-                          sx={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                        />
-                      </ButtonBase>
-                    )
-                  )}
-                  <IconButton
-                    size="small"
-                    aria-label={t('itemImage.removeNumber', { number })}
-                    title={t('itemImage.remove')}
-                    onClick={() => remove(index)}
-                    sx={{
-                      position: 'absolute',
-                      top: 2,
-                      right: 2,
-                      color: 'common.white',
-                      bgcolor: 'rgba(0, 0, 0, 0.55)',
-                      '&:hover': { bgcolor: 'error.main' },
-                    }}
-                  >
-                    <CloseIcon fontSize="small" />
-                  </IconButton>
-                </Box>
-                {value.length > 1 && (
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <IconButton
-                      size="small"
-                      disabled={index === 0}
-                      aria-label={t('itemImage.moveEarlier', { number })}
-                      onClick={() => swap(index, index - 1)}
-                    >
-                      <ChevronLeftIcon fontSize="small" />
-                    </IconButton>
-                    <Typography variant="caption" color="text.secondary">
-                      {number}
-                    </Typography>
-                    <IconButton
-                      size="small"
-                      disabled={index === value.length - 1}
-                      aria-label={t('itemImage.moveLater', { number })}
-                      onClick={() => swap(index, index + 1)}
-                    >
-                      <ChevronRightIcon fontSize="small" />
-                    </IconButton>
-                  </Box>
-                )}
-              </Box>
-            );
-          })}
-        </Box>
+        <ImageGrid
+          label={t('itemImage.list')}
+          images={value.map((image, index) => ({
+            key: image instanceof File ? (urls.get(image) ?? `${image.name}-${index}`) : image,
+            src: src(image, 'thumbnail'),
+            placeholder: !noPreview.includes(image)
+              ? undefined
+              : image instanceof File
+                ? t('itemImage.noPreview', { name: image.name })
+                : t('itemImage.loadError'),
+          }))}
+          onView={(index) => setViewed(viewable.indexOf(value[index]))}
+          onRemove={remove}
+          onMove={swap}
+          onLoadError={(index) => setNoPreview((prev) => [...prev, value[index]])}
+        />
       )}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
         <Button component="label" size="small" startIcon={<AddPhotoAlternateIcon />} disabled={room <= 0}>

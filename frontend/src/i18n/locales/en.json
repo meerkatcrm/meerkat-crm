@@ -697,6 +697,7 @@
   },
   "profilePicture": {
     "title": "Upload Profile Picture",
+    "cropTitle": "Choose the visible part",
     "selectImage": "Select an image",
     "dragOrClick": "Click to browse or drag and drop",
     "pasteHint": "You can also paste an image or screenshot (Ctrl+V / ⌘V)",
@@ -714,6 +715,23 @@
     "remove": "Remove photo",
     "confirmRemove": "Remove this contact's profile picture?",
     "removeError": "Failed to remove profile picture"
+  },
+  "contactPhotos": {
+    "tab": "Photos",
+    "add": "Add photos",
+    "none": "No photos yet.",
+    "empty": "No photos yet. Add some, drop them here or paste them.",
+    "shared": "From notes and activities",
+    "current": "Current profile picture",
+    "currentHint": "It came from a sync, an import or an earlier version. It joins the photos when you choose another one.",
+    "isProfile": "Profile picture: change the visible part",
+    "useAsProfile": "Use as profile picture",
+    "full": "This contact already has {{max}} photos. Delete one on the Photos tab, or use one of them as profile picture there.",
+    "confirmDelete": "Delete this photo?",
+    "confirmDeleteProfile": "Delete this photo? It is the profile picture, which will be removed as well.",
+    "missing": "The file of this photo is missing.",
+    "loadError": "The photos could not be loaded.",
+    "saveError": "The photos could not be saved completely."
   },
   "itemImage": {
     "alt": "Attached image",

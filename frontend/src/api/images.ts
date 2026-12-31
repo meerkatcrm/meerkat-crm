@@ -1,13 +1,15 @@
-// The images of notes and activities
+// The images of notes, activities and contacts
 import { API_BASE_URL, ApiError, apiJson } from './client';
 import type { components } from '../types/generated/api';
 
 type Schemas = components['schemas'];
 
-export type ImageOwnerType = 'notes' | 'activities';
+export type ImageOwnerType = 'notes' | 'activities' | 'contacts';
 
 /** How many images a note or an activity takes; the server refuses more. */
 export const MAX_ITEM_IMAGES = 20;
+/** How many images a contact takes. */
+export const MAX_CONTACT_IMAGES = 50;
 
 /** An image in an edit form: the id of a saved one, or a file still to be uploaded. */
 export type StagedImage = number | File;
@@ -75,7 +77,7 @@ const uploaded = new WeakMap<File, { owner: string; id: number }>();
 const sameOrder = (a: number[], b: number[]) => a.length === b.length && a.every((id, i) => id === b[i]);
 
 /**
- * Makes `images` the images of a saved note or activity, which had `before`. An image
+ * Makes `images` the images of a saved note, activity or contact, which had `before`. An image
  * that cannot be uploaded does not keep the others from being saved; the first error
  * is thrown at the end.
  */
@@ -112,4 +114,46 @@ export async function saveImages(
     .map((image) => image!.id);
   if (!sameOrder(wanted, stored)) await orderImages(type, ownerId, wanted);
   if (errors.length > 0) throw errors[0];
+}
+
+export type ContactImages = Schemas['ContactImages'];
+/** The square part of an image to use, in fractions of the image's size. */
+export type ImageCrop = Schemas['ImageCrop'];
+
+export async function getContactImages(contactId: string | number): Promise<ContactImages> {
+  return apiJson(`/contacts/${contactId}/images`);
+}
+
+/** Makes one of the contact's images its profile picture; returns the changed contact. */
+export async function setProfileImage(contactId: string | number, imageId: number, crop: ImageCrop): Promise<Schemas['Contact']> {
+  return apiJson(`/contacts/${contactId}/profile_image`, {
+    method: 'PUT',
+    body: JSON.stringify({ image_id: imageId, crop }),
+  });
+}
+
+/** The contact has no room for another image. */
+export class ContactImagesFullError extends Error {}
+
+/**
+ * Adds a picture to the contact's images and makes it the profile picture. Throws a
+ * ContactImagesFullError when it does not fit.
+ */
+export async function uploadProfileImage(contactId: number, file: File, crop: ImageCrop): Promise<Schemas['Contact']> {
+  const owner = `contacts/${contactId}`;
+  let image = uploaded.get(file);
+  if (image?.owner !== owner) {
+    try {
+      image = { owner, id: (await uploadImage('contacts', contactId, file)).id };
+    } catch (err) {
+      // The server answers 400 to a file it cannot read as well.
+      const refused = err instanceof ApiError && err.status === 400;
+      // When this fails too, the refusal is still what the user needs to know.
+      const images = refused ? await getContactImages(contactId).catch(() => null) : null;
+      if (images && images.image_ids.length >= MAX_CONTACT_IMAGES) throw new ContactImagesFullError();
+      throw err;
+    }
+    uploaded.set(file, image);
+  }
+  return setProfileImage(contactId, image.id, crop);
 }

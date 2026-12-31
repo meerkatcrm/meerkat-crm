@@ -7,6 +7,8 @@ import { useTranslation } from 'react-i18next';
 
 interface ImageLightboxProps {
   srcs: string[];
+  /** A line of text below each image. */
+  captions?: string[];
   /** The image shown; null closes the lightbox. */
   index: number | null;
   onChange: (index: number | null) => void;
@@ -20,7 +22,7 @@ const buttonSx = {
 } as const;
 
 /** Shows images full size, one at a time: arrow keys, buttons or a swipe go to the next. */
-export default function ImageLightbox({ srcs, index, onChange }: ImageLightboxProps) {
+export default function ImageLightbox({ srcs, captions, index, onChange }: ImageLightboxProps) {
   const { t } = useTranslation();
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const open = index !== null && index < srcs.length;
@@ -88,14 +90,21 @@ export default function ImageLightbox({ srcs, index, onChange }: ImageLightboxPr
               >
                 <ChevronRightIcon />
               </IconButton>
-              <Typography
-                variant="body2"
-                aria-live="polite"
-                sx={{ ...buttonSx, position: 'absolute', bottom: 12, px: 1, borderRadius: 1 }}
-              >
-                {index + 1} / {srcs.length}
-              </Typography>
             </>
+          )}
+          {(several || captions) && (
+            <Typography
+              variant="body2"
+              aria-live="polite"
+              sx={{ ...buttonSx, position: 'absolute', bottom: 12, maxWidth: '90%', px: 1, borderRadius: 1, textAlign: 'center' }}
+            >
+              {several && `${index + 1} / ${srcs.length}`}
+              {captions && (
+                <Box component="span" sx={{ display: 'block' }}>
+                  {captions[index]}
+                </Box>
+              )}
+            </Typography>
           )}
         </Box>
       )}

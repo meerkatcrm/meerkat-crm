@@ -20,12 +20,16 @@ import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import LinkIcon from '@mui/icons-material/Link';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { handleError, getErrorMessage } from '../utils/errorHandler';
+import type { ImageCrop } from '../api/images';
 import { API_BASE_URL, ApiError, apiFetch, parseErrorResponse } from '../api/client';
 
 interface ProfilePictureUploadDialogProps {
   open: boolean;
   onClose: () => void;
-  onUpload: (croppedImageBlob: Blob) => Promise<void>;
+  /** The picked file (none when `source` is set) and the part of it to use. */
+  onUpload: (picked: { file?: File; crop: ImageCrop }) => Promise<void>;
+  /** The address of an image to cut the profile picture from, instead of picking a file. */
+  source?: string;
   /**
    * Shown as a "Remove photo" button when the contact has a photo. Resolves to true when
    * the photo was removed (the dialog then closes), false when the user backed out.
@@ -35,74 +39,20 @@ interface ProfilePictureUploadDialogProps {
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
-// Helper function to create a cropped image blob
-async function getCroppedImg(
-  imageSrc: string,
-  pixelCrop: Area,
-  outputSize: number = 400
-): Promise<Blob> {
-  const image = await createImage(imageSrc);
-  const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d');
-
-  if (!ctx) {
-    throw new Error('Could not get canvas context');
-  }
-
-  // Set canvas size to desired output size
-  canvas.width = outputSize;
-  canvas.height = outputSize;
-
-  // Draw the cropped image
-  ctx.drawImage(
-    image,
-    pixelCrop.x,
-    pixelCrop.y,
-    pixelCrop.width,
-    pixelCrop.height,
-    0,
-    0,
-    outputSize,
-    outputSize
-  );
-
-  // Return as blob
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => {
-        if (blob) {
-          resolve(blob);
-        } else {
-          reject(new Error('Canvas is empty'));
-        }
-      },
-      'image/jpeg',
-      0.9
-    );
-  });
-}
-
-// Helper function to load an image
-function createImage(url: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    image.addEventListener('load', () => resolve(image));
-    image.addEventListener('error', (error) => reject(error));
-    image.src = url;
-  });
-}
-
 export default function ProfilePictureUploadDialog({
   open,
   onClose,
   onUpload,
+  source,
   onRemove
 }: ProfilePictureUploadDialogProps) {
   const { t } = useTranslation();
-  const [imageSrc, setImageSrc] = useState<string | null>(null);
+  const [picked, setPicked] = useState<{ file: File; src: string } | null>(null);
+  const imageSrc = source ?? picked?.src ?? null;
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
-  const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
+  // In percent of the image.
+  const [croppedArea, setCroppedArea] = useState<Area | null>(null);
   const [uploading, setUploading] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,8 +60,8 @@ export default function ProfilePictureUploadDialog({
   const [fetchingUrl, setFetchingUrl] = useState(false);
   const busy = uploading || removing;
 
-  const onCropComplete = useCallback((_croppedArea: Area, croppedAreaPixels: Area) => {
-    setCroppedAreaPixels(croppedAreaPixels);
+  const onCropComplete = useCallback((area: Area) => {
+    setCroppedArea(area);
   }, []);
 
   // Picker, drop, paste and URL fetch all load through loadFile; FileReader is async, so
@@ -137,7 +87,7 @@ export default function ProfilePictureUploadDialog({
     const reader = new FileReader();
     reader.addEventListener('load', () => {
       if (generation !== loadGeneration.current) return;
-      setImageSrc(reader.result as string);
+      setPicked({ file, src: reader.result as string });
       setCrop({ x: 0, y: 0 });
       setZoom(1);
     });
@@ -166,7 +116,7 @@ export default function ProfilePictureUploadDialog({
   // copied in a browser) goes through the same checks and cropper as a picked file.
   // Pastes without an image are left alone, so text still pastes into the URL field.
   // A URL fetch in flight would replace the pasted image when it finishes.
-  const pasteBlocked = uploading || removing || fetchingUrl;
+  const pasteBlocked = !!source || uploading || removing || fetchingUrl;
   useEffect(() => {
     if (!open || pasteBlocked) return;
     const handlePaste = (event: ClipboardEvent) => {
@@ -233,14 +183,15 @@ export default function ProfilePictureUploadDialog({
   };
 
   const handleUpload = async () => {
-    if (!imageSrc || !croppedAreaPixels) return;
+    if (!imageSrc || !croppedArea) return;
 
     setUploading(true);
     setError(null);
 
     try {
-      const croppedImage = await getCroppedImg(imageSrc, croppedAreaPixels);
-      await onUpload(croppedImage);
+      const fraction = (percent: number) => Math.min(1, Math.max(0, percent / 100));
+      const crop = { x: fraction(croppedArea.x), y: fraction(croppedArea.y), width: fraction(croppedArea.width) };
+      await onUpload({ file: picked?.file, crop });
       handleClose();
     } catch (err) {
       handleError(err, { operation: 'uploading profile picture' });
@@ -275,10 +226,10 @@ export default function ProfilePictureUploadDialog({
     fetchAbort.current?.abort();
     fetchAbort.current = null;
     loadGeneration.current++;
-    setImageSrc(null);
+    setPicked(null);
     setCrop({ x: 0, y: 0 });
     setZoom(1);
-    setCroppedAreaPixels(null);
+    setCroppedArea(null);
     setError(null);
     setImageUrl('');
     setFetchingUrl(false);
@@ -287,7 +238,7 @@ export default function ProfilePictureUploadDialog({
 
   return (
     <AppDialog open={open} onClose={handleClose} busy={busy} maxWidth="sm" fullWidth>
-      <DialogTitle>{t('profilePicture.title')}</DialogTitle>
+      <DialogTitle>{source ? t('profilePicture.cropTitle') : t('profilePicture.title')}</DialogTitle>
       <DialogContent>
         {error && (
           <Alert severity="error" sx={{ mb: 2 }}>
@@ -422,7 +373,7 @@ export default function ProfilePictureUploadDialog({
             </Box>
 
             {/* Change image button */}
-            <Box sx={{ display: 'flex', justifyContent: 'center', mt: 1 }}>
+            {!source && <Box sx={{ display: 'flex', justifyContent: 'center', mt: 1 }}>
               <Button
                 component="label"
                 size="small"
@@ -436,7 +387,7 @@ export default function ProfilePictureUploadDialog({
                   style={{ display: 'none' }}
                 />
               </Button>
-            </Box>
+            </Box>}
           </Box>
         )}
       </DialogContent>

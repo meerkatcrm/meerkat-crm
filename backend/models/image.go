@@ -16,8 +16,11 @@ type Image struct {
 	ActivityID *uint `gorm:"index"`
 	ContactID  *uint `gorm:"index"`
 	// Position orders the images of one owner; gaps are fine, ties go by id.
-	Position  int    `gorm:"not null;default:0"`
-	File      string `gorm:"not null"` // name of a JPEG in the profile photo directory
+	Position int    `gorm:"not null;default:0"`
+	File     string `gorm:"not null"` // name of a JPEG in the profile photo directory
+	// Avatar is the file the contact's profile picture was cut to from this image. The
+	// image is the profile picture while Contact.Photo names that file.
+	Avatar    string `gorm:"not null;default:''"`
 	CreatedAt time.Time
 }
 
@@ -67,4 +70,23 @@ func DeleteImages(tx *gorm.DB, userID uint, query string, args ...any) (files []
 		files = append(files, image.File, ImageThumbnailFile(image.File))
 	}
 	return files, tx.Delete(&images).Error
+}
+
+// KeepReplacedPhoto adds a contact's profile picture to its images before another takes
+// its place, unless it was cut from one of them. A picture that came from a sync or an
+// import would be lost otherwise. It reports whether an image now uses the file.
+func KeepReplacedPhoto(tx *gorm.DB, userID, contactID uint, photo string) (bool, error) {
+	if photo == "" {
+		return false, nil
+	}
+	images := tx.Model(&Image{}).Where("user_id = ? AND contact_id = ?", userID, contactID).Session(&gorm.Session{})
+	var known int64
+	if err := images.Where("avatar = ?", photo).Count(&known).Error; err != nil || known > 0 {
+		return false, err
+	}
+	var position int
+	if err := images.Select("COALESCE(MAX(position) + 1, 0)").Scan(&position).Error; err != nil {
+		return false, err
+	}
+	return true, tx.Create(&Image{UserID: userID, ContactID: &contactID, Position: position, File: photo}).Error
 }

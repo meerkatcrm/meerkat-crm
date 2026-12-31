@@ -404,7 +404,7 @@ func (e *isolationEnv) body(path string) []byte {
 		"firstname": "Mine", "title": "Mine", "name": "Mine", "message": "Mine", "content": "Mine",
 		"type": "Friend", "organization": "Mine", "date": time.Now().UTC().Format(time.RFC3339),
 		"remind_at": time.Now().UTC().Add(24 * time.Hour).Format(time.RFC3339), "recurrence": "once",
-		"contact_ids": []uint{c1, c2}, "activity_ids": []uint{e.ids["activities"]}, "image_ids": []uint{e.ids["images"]}, "url": "https://127.0.0.1:1/x", "base_url": "https://127.0.0.1:1/",
+		"contact_ids": []uint{c1, c2}, "activity_ids": []uint{e.ids["activities"]}, "image_ids": []uint{e.ids["images"]}, "image_id": e.ids["images"], "url": "https://127.0.0.1:1/x", "base_url": "https://127.0.0.1:1/",
 		"address_book_path": "/ab/", "events": []string{"contact.created"}, "language": "de",
 		"date_format": "iso", "mode": "all", "circles": []string{"x"}, "hide_empty_contact_fields": true,
 		"names": []string{"x"}, "fields": []string{"email"}, "session_id": "b-session", "user_code": bUserCode, "api_token": "t", "mappings": []any{}, "actions": []any{},

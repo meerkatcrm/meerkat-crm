@@ -1,6 +1,6 @@
 import { test, expect, vi, beforeEach } from 'vitest';
 import * as client from './client';
-import { saveImages } from './images';
+import { ContactImagesFullError, saveImages, uploadProfileImage } from './images';
 
 vi.mock('./client', async (original) => ({ ...(await original<typeof client>()), apiJson: vi.fn() }));
 const apiJson = vi.mocked(client.apiJson);
@@ -61,4 +61,26 @@ test('one refused image does not hold back the others, and saving again adds not
 test('an image that is gone already does not fail the save', async () => {
   apiJson.mockRejectedValueOnce(new client.ApiError('gone', 'NOT_FOUND', 404));
   await saveImages('notes', 7, [1, 2], [1, 2, 3]);
+});
+
+test.each([
+  { count: 50, full: true },
+  { count: 49, full: false },
+])('a refused profile picture with $count photos: full = $full', async ({ count, full }) => {
+  const refusal = new client.ApiError('refused', 'VALIDATION_ERROR', 400);
+  apiJson.mockImplementation(async (_, init) => {
+    if (init?.method === 'POST') throw refusal;
+    return { image_ids: Array.from({ length: count }, (_, i) => i + 1), profile_image_id: null, shared: [] } as never;
+  });
+  const err = await uploadProfileImage(7, file('a'), { x: 0, y: 0, width: 1 }).catch((e) => e);
+  if (full) expect(err).toBeInstanceOf(ContactImagesFullError);
+  else expect(err).toBe(refusal);
+});
+
+test('a refused profile picture is reported as such when the photos cannot be counted', async () => {
+  const refusal = new client.ApiError('refused', 'VALIDATION_ERROR', 400);
+  apiJson.mockImplementation(async (_, init) => {
+    throw init?.method === 'POST' ? refusal : new TypeError('Failed to fetch');
+  });
+  await expect(uploadProfileImage(7, file('a'), { x: 0, y: 0, width: 1 })).rejects.toBe(refusal);
 });

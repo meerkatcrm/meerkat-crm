@@ -18,6 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   pick it on the contact's page instead of entering it again.
 - **Several images per note and activity** ([#452](https://github.com/meerkatcrm/meerkat-crm/issues/452)):
   add up to 20, put them in order and view them full screen.
+- **Photo gallery** ([#452](https://github.com/meerkatcrm/meerkat-crm/issues/452)): keep up to 50 photos
+  per contact and use any of them as the profile picture.
 
 ### Changed
 

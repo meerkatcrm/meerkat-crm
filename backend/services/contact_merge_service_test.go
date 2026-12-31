@@ -16,7 +16,7 @@ import (
 func setupMergeDB(t *testing.T) (*gorm.DB, uint) {
 	t.Helper()
 	db, _ := setupRouter()
-	require.NoError(t, db.AutoMigrate(&models.ReminderCompletion{}, &models.ContactDuplicateDismissal{}, &models.Gift{}))
+	require.NoError(t, db.AutoMigrate(&models.ReminderCompletion{}, &models.ContactDuplicateDismissal{}, &models.Gift{}, &models.Image{}))
 	user := models.User{Username: "merger", Password: "password123", Email: "merger@example.com"}
 	require.NoError(t, db.Create(&user).Error)
 	return db, user.ID
@@ -177,6 +177,11 @@ func TestMergeContacts(t *testing.T) {
 	} {
 		require.NoError(t, db.Omit("Contact").Create(&event).Error)
 	}
+	require.NoError(t, db.Create(&[]models.Image{
+		{UserID: userID, ContactID: &target.ID, Position: 3, File: "t1.jpg"},
+		{UserID: userID, ContactID: &source.ID, Position: 0, File: "s1.jpg", Avatar: "source.jpg"},
+		{UserID: userID, ContactID: &source.ID, Position: 1, File: "s2.jpg"},
+	}).Error)
 	result, err := MergeContacts(db, userID, target.ID, source.ID, map[string]string{
 		"lastname":                "source",
 		"photo":                   "source",
@@ -193,7 +198,14 @@ func TestMergeContacts(t *testing.T) {
 	assert.Equal(t, "1990-01-02", merged.Birthday)
 	assert.Equal(t, "source.jpg", merged.Photo)
 	assert.Equal(t, "source_thumb.jpg", merged.PhotoThumbnailFile)
-	assert.Equal(t, models.Contact{Photo: "target.jpg", PhotoThumbnailFile: "target_thumb.jpg"}, result.DiscardedPhoto)
+	assert.Equal(t, models.Contact{PhotoThumbnailFile: "target_thumb.jpg"}, result.DiscardedPhoto)
+	var images []models.Image
+	require.NoError(t, db.Order("position").Find(&images, "contact_id = ?", target.ID).Error)
+	files := []string{}
+	for _, image := range images {
+		files = append(files, image.File)
+	}
+	assert.Equal(t, []string{"t1.jpg", "s1.jpg", "s2.jpg", "target.jpg"}, files, "no picture is lost")
 	assert.Equal(t, []string{"Friends", "Work"}, merged.Circles)
 	assert.Equal(t, map[string]string{"Shoe size": "38", "Team": "Blue"}, merged.CustomFields)
 	assert.Equal(t, []models.ContactEmail{

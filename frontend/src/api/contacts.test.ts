@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
-import { getCircleContacts, updateContact, type Contact } from './contacts';
+import { getCircleContacts, getContactProfilePicture, updateContact, type Contact } from './contacts';
 
 const fetchMock = vi.fn();
 
@@ -59,5 +59,25 @@ describe('getCircleContacts', () => {
 
     expect(await getCircleContacts('Crowd')).toHaveLength(100);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('getContactProfilePicture', () => {
+  beforeEach(() => {
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue(new Response('picture', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  test('asks the server each time: the URL does not change with the picture', async () => {
+    await getContactProfilePicture(7);
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toMatch(/\/contacts\/7\/profile_picture$/);
+    expect(init?.cache).toBe('no-cache');
   });
 });

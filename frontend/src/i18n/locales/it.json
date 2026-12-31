@@ -697,6 +697,7 @@
   },
   "profilePicture": {
     "title": "Carica Foto Profilo",
+    "cropTitle": "Scegli l'inquadratura",
     "selectImage": "Seleziona un'immagine",
     "dragOrClick": "Clicca per sfogliare o trascina e rilascia",
     "pasteHint": "Puoi anche incollare un'immagine o uno screenshot (Ctrl+V / ⌘V)",
@@ -714,6 +715,23 @@
     "remove": "Rimuovi foto",
     "confirmRemove": "Rimuovere l'immagine del profilo di questo contatto?",
     "removeError": "Impossibile rimuovere l'immagine del profilo"
+  },
+  "contactPhotos": {
+    "tab": "Foto",
+    "add": "Aggiungi foto",
+    "none": "Ancora nessuna foto.",
+    "empty": "Ancora nessuna foto. Aggiungile, trascinale o incollale qui.",
+    "shared": "Da note e attività",
+    "current": "Foto del profilo attuale",
+    "currentHint": "Proviene da una sincronizzazione, un'importazione o una versione precedente. Si aggiungerà alle foto quando ne sceglierai un'altra.",
+    "isProfile": "Foto del profilo: cambia l'inquadratura",
+    "useAsProfile": "Usa come foto del profilo",
+    "full": "Questo contatto ha già {{max}} foto. Eliminane una nella scheda Foto, oppure usane lì una come foto del profilo.",
+    "confirmDelete": "Eliminare questa foto?",
+    "confirmDeleteProfile": "Eliminare questa foto? È la foto del profilo, che verrà rimossa anch'essa.",
+    "missing": "Il file di questa foto non è presente.",
+    "loadError": "Impossibile caricare le foto.",
+    "saveError": "Non è stato possibile salvare tutte le foto."
   },
   "itemImage": {
     "alt": "Immagine allegata",
