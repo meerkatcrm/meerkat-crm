@@ -16,7 +16,7 @@ type Associations = 'relationships' | 'activities' | 'notes' | 'reminders' | 'em
 // A contact as the app holds it. Most are loaded with ?fields= or sit half-filled in
 // a form, so only the identity is certain; the rest takes its names and types from the API.
 export type Contact = Pick<ApiContact, Identity> &
-  Partial<Omit<ApiContact, Identity | ValueLists | Associations | 'CreatedAt' | 'UpdatedAt'>> & {
+  Partial<Omit<ApiContact, Identity | ValueLists | Associations | 'CreatedAt'>> & {
     emails?: ContactValue[];
     phones?: ContactValue[];
     urls?: ContactValue[];
@@ -32,7 +32,9 @@ export interface GetContactsParams {
   page?: number;
   limit?: number;
   search?: string;
-  circle?: string;
+  circles?: string[];
+  // The server matches any of the circles unless told otherwise
+  circleMatch?: 'all';
   sort?: string;
   order?: string;
   includeArchived?: boolean;
@@ -43,7 +45,7 @@ export interface GetContactsParams {
 export async function getContacts(
   params: GetContactsParams
 ): Promise<ContactsResponse> {
-  const { page = 1, limit = 25, search = '', circle = '', sort, order, includeArchived, archived } = params;
+  const { page = 1, limit = 25, search = '', circles = [], circleMatch, sort, order, includeArchived, archived } = params;
 
   const queryParams = new URLSearchParams({
     page: page.toString(),
@@ -51,13 +53,14 @@ export async function getContacts(
   });
 
   if (search) queryParams.append('search', search);
-  if (circle) queryParams.append('circle', circle);
+  circles.filter(Boolean).forEach(circle => queryParams.append('circle', circle));
+  if (circleMatch) queryParams.append('circle_match', circleMatch);
   if (sort) queryParams.append('sort', sort);
   if (order) queryParams.append('order', order);
   if (includeArchived) queryParams.append('include_archived', 'true');
   if (archived !== undefined) queryParams.append('archived', archived.toString());
 
-  queryParams.append('fields', 'ID,firstname,lastname,nickname,circles,photo_thumbnail,archived,organization,email');
+  queryParams.append('fields', 'ID,firstname,lastname,nickname,circles,photo_thumbnail,archived,organization,email,phones,emails,updated_at');
 
   return apiJson(`/contacts?${queryParams.toString()}`);
 }
@@ -67,7 +70,7 @@ export async function getContacts(
 export async function getCircleContacts(circle: string): Promise<Contact[]> {
   const contacts: Contact[] = [];
   for (let page = 1; ; page++) {
-    const response = await getContacts({ circle, page, limit: 100 });
+    const response = await getContacts({ circles: [circle], page, limit: 100 });
     const batch = response.contacts || [];
     contacts.push(...batch);
     if (batch.length === 0 || contacts.length >= response.total) return contacts;

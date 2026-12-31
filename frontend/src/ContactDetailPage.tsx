@@ -94,7 +94,8 @@ export const CONTACT_DETAIL_COLUMNS = [
   'circles', 'photo', 'custom_fields', 'archived',
   'emails', 'phones', 'addresses', 'urls', 'impps', 'social_profiles',
   'prefix', 'middle_name', 'suffix', 'organization', 'department',
-  'job_title', 'role', 'is_deceased', 'deceased_date', 'immich_person_id'
+  'job_title', 'role', 'is_deceased', 'deceased_date', 'immich_person_id',
+  'updated_at'
 ];
 
 // The route reuses one component instance for every contact. Keying by id resets

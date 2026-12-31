@@ -103,8 +103,7 @@
     "title": "Contactos",
     "moreActions": "Más acciones",
     "filterByCircle": "Filtrar por Círculo",
-    "allCircles": "Todos los Círculos",
-    "filteredMessage": "{{count}} de {{total}} contactos en '{{circle}}'",
+    "filteredMessage": "{{count}} contactos en '{{circle}}'",
     "filteredBySearch": "{{count}} contactos que coinciden con '{{search}}'",
     "filteredBySearchAndCircle": "{{count}} contactos que coinciden con '{{search}}' en '{{circle}}'",
     "totalContacts": "{{count}} contactos",
@@ -153,7 +152,10 @@
       "nameAZ": "Nombre A-Z",
       "nameZA": "Nombre Z-A",
       "random": "Aleatorio",
-      "relevance": "Mejor coincidencia"
+      "relevance": "Mejor coincidencia",
+      "recentlyUpdated": "Actualizados recientemente",
+      "lastNameAZ": "Apellido A-Z",
+      "lastNameZA": "Apellido Z-A"
     },
     "showArchived": "Mostrar archivados",
     "archived": "Archivado",
@@ -317,8 +319,6 @@
       "archivedRemovesReminders": "Archivado (se eliminan sus recordatorios)"
     },
     "select": {
-      "button": "Seleccionar",
-      "done": "Listo",
       "page": "Seleccionar todos en esta página",
       "count_one": "{{count}} seleccionado",
       "count_other": "{{count}} seleccionados",
@@ -352,7 +352,18 @@
       "kept_one": "{{count}} conservó su propio valor",
       "kept_other": "{{count}} conservaron su propio valor",
       "noneChanged": "No se cambió nada: los contactos seleccionados ya tienen estos valores o conservaron su propio valor"
-    }
+    },
+    "circleMatch": {
+      "label": "Coincidencia de círculos",
+      "any": "Cualquiera",
+      "all": "Todos"
+    },
+    "density": {
+      "label": "Densidad",
+      "comfortable": "Cómoda",
+      "compact": "Compacta"
+    },
+    "updated": "Actualizado el {{date}}"
   },
   "timeline": {
     "noDate": "Sin fecha",

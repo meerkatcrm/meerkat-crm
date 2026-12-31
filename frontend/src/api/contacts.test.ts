@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
-import { getCircleContacts, updateContact, type Contact } from './contacts';
+import { getCircleContacts, getContacts, updateContact, type Contact } from './contacts';
 
 const fetchMock = vi.fn();
 
@@ -33,6 +33,41 @@ describe('updateContact', () => {
   });
 });
 
+describe('getContacts', () => {
+  beforeEach(() => {
+    fetchMock.mockReset();
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ contacts: [], total: 0 }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const query = () => new URL(String(fetchMock.mock.calls[0][0]), 'http://x').searchParams;
+
+  test('sends one circle parameter per circle, the match mode and the row fields', async () => {
+    await getContacts({ circles: ['Work', 'A, B'], circleMatch: 'all' });
+
+    expect(query().getAll('circle')).toEqual(['Work', 'A, B']);
+    expect(query().get('circle_match')).toBe('all');
+    expect(query().get('fields')?.split(',')).toEqual(expect.arrayContaining(['phones', 'emails', 'updated_at']));
+  });
+
+  test('sends neither circle parameter without circles', async () => {
+    await getContacts({ circles: [] });
+
+    expect(query().has('circle')).toBe(false);
+    expect(query().has('circle_match')).toBe(false);
+  });
+
+  test('leaves out an empty circle', async () => {
+    await getContacts({ circles: ['', 'Work'] });
+
+    expect(query().getAll('circle')).toEqual(['Work']);
+  });
+});
+
 describe('getCircleContacts', () => {
   const page = (count: number, total: number) =>
     new Response(JSON.stringify({ contacts: Array.from({ length: count }, (_, i) => ({ ID: i })), total }), { status: 200 });
@@ -52,6 +87,7 @@ describe('getCircleContacts', () => {
     expect(await getCircleContacts('Crowd')).toHaveLength(120);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(String(fetchMock.mock.calls[1][0])).toContain('page=2');
+    expect(String(fetchMock.mock.calls[1][0])).toContain('circle=Crowd');
   });
 
   test('stops at an empty page when the total promises more than the server returns', async () => {

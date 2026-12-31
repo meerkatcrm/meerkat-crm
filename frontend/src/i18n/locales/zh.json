@@ -103,8 +103,7 @@
     "title": "联系人",
     "moreActions": "更多操作",
     "filterByCircle": "按圈子筛选",
-    "allCircles": "所有圈子",
-    "filteredMessage": "“{{circle}}”中共 {{total}} 位联系人，显示 {{count}} 位",
+    "filteredMessage": "“{{circle}}”中有 {{count}} 位联系人",
     "filteredBySearch": "{{count}} 位联系人匹配“{{search}}”",
     "filteredBySearchAndCircle": "“{{circle}}”中有 {{count}} 位联系人匹配“{{search}}”",
     "totalContacts": "{{count}} 位联系人",
@@ -150,10 +149,13 @@
     "sort": {
       "recentlyAdded": "最近添加",
       "oldestFirst": "最早添加",
-      "nameAZ": "姓名 A-Z",
-      "nameZA": "姓名 Z-A",
+      "nameAZ": "名 A-Z",
+      "nameZA": "名 Z-A",
       "random": "随机",
-      "relevance": "最佳匹配"
+      "relevance": "最佳匹配",
+      "recentlyUpdated": "最近更新",
+      "lastNameAZ": "姓 A-Z",
+      "lastNameZA": "姓 Z-A"
     },
     "showArchived": "显示已归档",
     "archived": "已归档",
@@ -317,8 +319,6 @@
       "archivedRemovesReminders": "已归档（其提醒将被删除）"
     },
     "select": {
-      "button": "选择",
-      "done": "完成",
       "page": "全选本页",
       "count_one": "已选择 {{count}} 个",
       "count_other": "已选择 {{count}} 个",
@@ -352,7 +352,18 @@
       "kept_one": "{{count}} 个保留了自己的值",
       "kept_other": "{{count}} 个保留了自己的值",
       "noneChanged": "没有任何更改：所选联系人已有这些值，或保留了自己的值"
-    }
+    },
+    "circleMatch": {
+      "label": "圈子匹配方式",
+      "any": "任一",
+      "all": "全部"
+    },
+    "density": {
+      "label": "密度",
+      "comfortable": "宽松",
+      "compact": "紧凑"
+    },
+    "updated": "更新于 {{date}}"
   },
   "timeline": {
     "noDate": "无日期",

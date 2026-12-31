@@ -3,13 +3,14 @@ import { Box, Card, Stack, Skeleton, Paper } from '@mui/material';
 /**
  * Skeleton loader for contact cards in the contacts list
  */
-export const ContactCardSkeleton = () => {
+export const ContactCardSkeleton = ({ compact = false }: { compact?: boolean }) => {
+  const size = compact ? 32 : 56;
   return (
-    <Card sx={{ display: 'flex', alignItems: 'center', p: 1 }}>
-      <Skeleton animation="wave" variant="circular" width={56} height={56} sx={{ mr: 2 }} />
+    <Card sx={{ display: 'flex', alignItems: 'center', p: compact ? 0.5 : 1 }}>
+      <Skeleton animation="wave" variant="circular" width={size} height={size} sx={{ mr: 2 }} />
       <Box sx={{ flex: 1 }}>
         <Skeleton animation="wave" variant="text" width="60%" height={28} />
-        <Skeleton animation="wave" variant="text" width="40%" height={20} />
+        {!compact && <Skeleton animation="wave" variant="text" width="40%" height={20} />}
       </Box>
     </Card>
   );
@@ -18,11 +19,11 @@ export const ContactCardSkeleton = () => {
 /**
  * Renders multiple contact card skeletons
  */
-export const ContactListSkeleton = ({ count = 5 }: { count?: number }) => {
+export const ContactListSkeleton = ({ count = 5, compact = false }: { count?: number; compact?: boolean }) => {
   return (
-    <Stack spacing={2}>
+    <Stack spacing={compact ? 1 : 2}>
       {Array.from({ length: count }).map((_, index) => (
-        <ContactCardSkeleton key={index} />
+        <ContactCardSkeleton key={index} compact={compact} />
       ))}
     </Stack>
   );

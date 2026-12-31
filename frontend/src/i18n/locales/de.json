@@ -103,8 +103,7 @@
     "title": "Kontakte",
     "moreActions": "Weitere Aktionen",
     "filterByCircle": "Nach Kreis filtern",
-    "allCircles": "Alle Kreise",
-    "filteredMessage": "{{count}} von {{total}} Kontakten in '{{circle}}'",
+    "filteredMessage": "{{count}} Kontakte in '{{circle}}'",
     "filteredBySearch": "{{count}} Kontakte für '{{search}}'",
     "filteredBySearchAndCircle": "{{count}} Kontakte für '{{search}}' in '{{circle}}'",
     "totalContacts": "{{count}} Kontakte",
@@ -150,10 +149,13 @@
     "sort": {
       "recentlyAdded": "Zuletzt hinzugefügt",
       "oldestFirst": "Älteste zuerst",
-      "nameAZ": "Name A-Z",
-      "nameZA": "Name Z-A",
+      "nameAZ": "Vorname A-Z",
+      "nameZA": "Vorname Z-A",
       "random": "Zufällig",
-      "relevance": "Beste Treffer"
+      "relevance": "Beste Treffer",
+      "recentlyUpdated": "Zuletzt geändert",
+      "lastNameAZ": "Nachname A-Z",
+      "lastNameZA": "Nachname Z-A"
     },
     "showArchived": "Archivierte anzeigen",
     "archived": "Archiviert",
@@ -317,8 +319,6 @@
       "archivedRemovesReminders": "Archiviert (Erinnerungen werden gelöscht)"
     },
     "select": {
-      "button": "Auswählen",
-      "done": "Fertig",
       "page": "Alle auf dieser Seite auswählen",
       "count_one": "{{count}} ausgewählt",
       "count_other": "{{count}} ausgewählt",
@@ -352,7 +352,18 @@
       "kept_one": "{{count}} hat den eigenen Wert behalten",
       "kept_other": "{{count}} haben den eigenen Wert behalten",
       "noneChanged": "Nichts wurde geändert: Die ausgewählten Kontakte haben diese Werte bereits oder haben ihren eigenen Wert behalten"
-    }
+    },
+    "circleMatch": {
+      "label": "Kreis-Übereinstimmung",
+      "any": "Beliebige",
+      "all": "Alle"
+    },
+    "density": {
+      "label": "Dichte",
+      "comfortable": "Komfortabel",
+      "compact": "Kompakt"
+    },
+    "updated": "Geändert am {{date}}"
   },
   "timeline": {
     "noDate": "Kein Datum",
