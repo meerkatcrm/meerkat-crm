@@ -595,6 +595,47 @@ func TestSendRemindersWithRateLimit_SecondRunOfTheDaySkipsDailyEvents(t *testing
 	assert.Equal(t, 2, mailed)
 }
 
+// A birthday on 29 February, of a contact or of a relative without a contact, is mailed and
+// sent to webhooks on 28 February in a year without a 29th, and only on that day.
+func TestSendReminders_LeapDayBirthdayInANonLeapYear(t *testing.T) {
+	db, _ := setupRouter()
+
+	user := models.User{Username: "leap-day", Password: "password123", Email: "leap-day@example.com"}
+	require.NoError(t, db.Create(&user).Error)
+	contact := models.Contact{UserID: user.ID, Firstname: "Leapling", Birthday: "1996-02-29"}
+	require.NoError(t, db.Create(&contact).Error)
+	require.NoError(t, db.Create(&models.Relationship{UserID: user.ID, ContactID: contact.ID, Name: "Kid", Type: "Child", Birthday: "--02-29"}).Error)
+	require.NoError(t, db.Create(&models.Webhook{UserID: user.ID, Name: "hook", URL: "http://127.0.0.1:1", IsActive: true, Events: []string{"birthday.occurred"}}).Error)
+
+	originalDelivery := startDelivery
+	startDelivery = func(func()) {} // only the queued rows matter
+	defer func() { startDelivery = originalDelivery }()
+
+	mailed := 0
+	originalSender := sendReminderEmailFn
+	sendReminderEmailFn = func(models.User, []models.Reminder, config.Config, *gorm.DB, clock.Clock) error {
+		mailed++
+		return nil
+	}
+	defer func() { sendReminderEmailFn = originalSender }()
+
+	cfg := config.Config{UseResend: true, ResendAPIKey: "test_api_key", ResendFromEmail: "noreply@example.com", ReminderTimezone: "UTC"}
+	queued := func() int64 {
+		var n int64
+		require.NoError(t, db.Model(&models.WebhookDelivery{}).Count(&n).Error)
+		return n
+	}
+
+	for _, day := range []int{27, 28, 29} { // the 29th is 1 March
+		require.NoError(t, SendReminders(db, cfg, clock.NewFake(time.Date(2027, time.February, day, 12, 0, 0, 0, time.UTC))))
+		if day == 28 {
+			assert.Equal(t, 1, mailed)
+			assert.Eventually(t, func() bool { return queued() == 2 }, 2*time.Second, 5*time.Millisecond, "one webhook each")
+		}
+	}
+	assert.Equal(t, 1, mailed)
+}
+
 func TestNextOccurrenceAfterToday_UsesTheGivenTimezone(t *testing.T) {
 	// Far east of UTC the local date is ahead of the UTC date for part of every day;
 	// the result must be after the local date whichever half of the day this runs in.

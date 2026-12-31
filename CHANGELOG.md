@@ -37,6 +37,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- **Birthdays on 29 February in other years**: they now count as 28 February in upcoming birthdays,
+  emails and webhooks, as in the calendar feed. Before, the day itself was never announced.
 - **Sync no longer marks unchanged contacts as updated**: a phone that writes a contact back
   unchanged no longer moves its last-update date.
 - **Failed upgrades keep the copy you need**: a container that restarted again and again during a
