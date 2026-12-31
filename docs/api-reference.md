@@ -234,6 +234,18 @@ Creating a contact with these fields, `PUT /contacts/:id`, importing, or a CardD
 | `GET` | `/contacts/:id/activities` | List activities for a contact |
 | `POST` | `/contacts/:id/activities` | Add the contact to existing activities, `{"activity_ids": [1, 2]}` (at most 100). Those who already took part stay, and so does everything else about the activities, except `UpdatedAt` of those the contact joins. Changes all of them or, on an error, none |
 
+### Images
+
+A note or an activity takes up to 20 images, in an order you set. `image_ids` of a note or an activity lists them.
+
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/notes/:id/images`, `/activities/:id/images` | Add an image (multipart field `image`; JPEG, PNG or HEIC, at most 10 MB) after the ones already there. Answers its `id` and all `image_ids` |
+| `PUT` | `/notes/:id/images`, `/activities/:id/images` | Set the order, `{"image_ids": [3, 1, 2]}`. Name every image once; `409` when the images have changed meanwhile |
+| `GET` | `/images/:id` | Download an image. `?thumbnail=true` gives a copy of at most 480 pixels. An id always stands for the same picture, so it can be cached for good |
+| `DELETE` | `/images/:id` | Delete an image |
+| `GET`, `POST`, `DELETE` | `/notes/:id/image`, `/activities/:id/image` | **Deprecated**, use the endpoints above. Download, replace or remove the first image, for clients that know one image only. The field `image` of a note or an activity, also deprecated, is the name of that file |
+
 ### Reminders
 
 | Method | Path | Description |

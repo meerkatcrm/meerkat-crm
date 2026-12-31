@@ -594,12 +594,13 @@
     },
     "photos": {
       "pick": "Elegir de Immich",
-      "title": "Elegir una foto de Immich",
+      "title": "Elegir fotos de Immich",
       "contact": "De este contacto",
       "latest": "Más recientes",
       "none": "No se encontraron fotos.",
       "unlinked": "Este contacto no está vinculado a ninguna persona de Immich. Vincúlalo primero en la página del contacto.",
-      "more": "Cargar más"
+      "more": "Cargar más",
+      "add": "Agregar ({{number}})"
     }
   },
   "search": {
@@ -716,10 +717,20 @@
   },
   "itemImage": {
     "alt": "Imagen adjunta",
-    "attach": "Adjuntar imagen",
-    "replace": "Reemplazar imagen",
+    "attach": "Agregar imágenes",
     "remove": "Quitar imagen",
-    "noPreview": "{{name}} (sin vista previa en este navegador, se convierte al guardar)"
+    "noPreview": "{{name}} (sin vista previa en este navegador, se convierte al guardar)",
+    "loadError": "No se pudo cargar esta imagen.",
+    "altNumber": "Imagen {{number}}",
+    "viewer": "Visor de imágenes",
+    "previous": "Imagen anterior",
+    "next": "Imagen siguiente",
+    "list": "Imágenes adjuntas",
+    "removeNumber": "Quitar imagen {{number}}",
+    "moveEarlier": "Mover imagen {{number}} hacia delante",
+    "moveLater": "Mover imagen {{number}} hacia atrás",
+    "limit": "Se permiten {{max}} imágenes como máximo.",
+    "dropHint": "También puedes soltar o pegar imágenes aquí."
   },
   "settings": {
     "title": "Configuración",

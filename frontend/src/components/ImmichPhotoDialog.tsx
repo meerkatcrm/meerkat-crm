@@ -13,6 +13,7 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import AppDialog from './AppDialog';
 import { fetchImmichPhoto, getImmichPhotos, ImmichPhoto, ImmichPhotoQuery, immichPhotoUrl } from '../api/immich';
 import { useDateFormat } from '../DateFormatProvider';
@@ -23,8 +24,10 @@ type Filter = 'date' | 'contact' | 'latest';
 interface ImmichPhotoDialogProps {
   open: boolean;
   onClose: () => void;
-  /** Called with the chosen photo as a file. */
-  onPick: (file: File) => void;
+  /** Called with the chosen photos as files. */
+  onPick: (files: File[]) => void;
+  /** How many photos may be chosen. */
+  max: number;
   /** The day of the note or activity (YYYY-MM-DD), and the last day of an activity that spans several. */
   from?: string;
   to?: string;
@@ -52,15 +55,17 @@ function Thumbnail({ photo }: { photo: ImmichPhoto }) {
   );
 }
 
-// Picks a photo from the user's Immich server: of the day of the note or activity,
-// of the note's contact, or one of the latest.
-export default function ImmichPhotoDialog({ open, onClose, onPick, from, to, contactId }: ImmichPhotoDialogProps) {
+// Picks photos from the user's Immich server: of the day of the note or activity,
+// of the note's contact, or the latest.
+export default function ImmichPhotoDialog({ open, onClose, onPick, max, from, to, contactId }: ImmichPhotoDialogProps) {
   const { t } = useTranslation();
   const { formatDate } = useDateFormat();
   const filters: Filter[] = [...(from ? ['date' as const] : []), ...(contactId ? ['contact' as const] : []), 'latest'];
   const [chosen, setChosen] = useState<Filter>('date');
   const filter = filters.includes(chosen) ? chosen : filters[0];
   const [photos, setPhotos] = useState<ImmichPhoto[]>([]);
+  // Kept when the filter changes, so photos of several can be taken together.
+  const [picked, setPicked] = useState<ImmichPhoto[]>([]);
   const [nextPage, setNextPage] = useState(0);
   const [unlinked, setUnlinked] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -104,16 +109,26 @@ export default function ImmichPhotoDialog({ open, onClose, onPick, from, to, con
     return drop;
   }, [open, load, drop]);
 
+  useEffect(() => {
+    if (open) setPicked([]);
+  }, [open]);
+
+  const toggle = (photo: ImmichPhoto) =>
+    setPicked((prev) => (prev.some((p) => p.id === photo.id) ? prev.filter((p) => p.id !== photo.id) : [...prev, photo]));
+
   // Counted like a page: a photo that arrives after the dialog was closed or the
   // filter changed is not attached.
-  const pick = async (photo: ImmichPhoto) => {
+  const pick = async () => {
     const request = ++latest.current;
     setLoading(true);
     setError('');
     try {
-      const file = await fetchImmichPhoto(photo);
-      if (request !== latest.current) return;
-      onPick(file);
+      const files: File[] = [];
+      for (const photo of picked) {
+        files.push(await fetchImmichPhoto(photo));
+        if (request !== latest.current) return;
+      }
+      onPick(files);
       onClose();
     } catch (err) {
       if (request === latest.current) setError(getErrorMessage(err));
@@ -154,17 +169,36 @@ export default function ImmichPhotoDialog({ open, onClose, onPick, from, to, con
           </Alert>
         )}
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 1 }}>
-          {photos.map((photo) => (
-            <ButtonBase
-              key={photo.id}
-              disabled={loading}
-              onClick={() => pick(photo)}
-              title={photo.taken_on ? formatDate(photo.taken_on) : undefined}
-              sx={{ aspectRatio: '1', borderRadius: 1, overflow: 'hidden', bgcolor: 'action.hover' }}
-            >
-              <Thumbnail photo={photo} />
-            </ButtonBase>
-          ))}
+          {photos.map((photo) => {
+            const chosen = picked.some((p) => p.id === photo.id);
+            return (
+              <ButtonBase
+                key={photo.id}
+                aria-pressed={chosen}
+                disabled={loading || (!chosen && picked.length >= max)}
+                onClick={() => toggle(photo)}
+                title={photo.taken_on ? formatDate(photo.taken_on) : undefined}
+                sx={{
+                  position: 'relative',
+                  aspectRatio: '1',
+                  borderRadius: 1,
+                  overflow: 'hidden',
+                  bgcolor: 'action.hover',
+                  outline: chosen ? '3px solid' : 'none',
+                  outlineColor: 'primary.main',
+                  '&.Mui-disabled': { opacity: 0.5 },
+                }}
+              >
+                <Thumbnail photo={photo} />
+                {chosen && (
+                  <CheckCircleIcon
+                    color="primary"
+                    sx={{ position: 'absolute', top: 4, right: 4, bgcolor: 'common.white', borderRadius: '50%' }}
+                  />
+                )}
+              </ButtonBase>
+            );
+          })}
         </Box>
         {loading && <CircularProgress size={24} sx={{ display: 'block', mt: 1.5 }} />}
         {!loading && !error && photos.length === 0 && nextPage === 0 && (
@@ -179,7 +213,10 @@ export default function ImmichPhotoDialog({ open, onClose, onPick, from, to, con
         )}
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>{t('common.close')}</Button>
+        <Button onClick={onClose}>{t('common.cancel')}</Button>
+        <Button variant="contained" onClick={pick} disabled={loading || picked.length === 0}>
+          {t('immich.photos.add', { number: picked.length })}
+        </Button>
       </DialogActions>
     </AppDialog>
   );

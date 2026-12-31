@@ -27,8 +27,8 @@ import { ListSkeleton } from './components/LoadingSkeletons';
 import { useNotes } from './hooks/useNotes';
 import { useDebouncedValue } from './hooks/useDebounce';
 import { createUnassignedNote, updateNote, deleteNote, Note } from './api/notes';
-import { applyImageChange, uploadItemImage } from './api/itemImages';
-import ItemImage from './components/ItemImage';
+import { saveImages } from './api/images';
+import ItemImages from './components/ItemImages';
 import type { TimelineItemValues } from './components/EditTimelineItemDialog';
 import AddNoteDialog from './components/AddNoteDialog';
 import EditTimelineItemDialog from './components/EditTimelineItemDialog';
@@ -114,11 +114,11 @@ const NotesPage: React.FC = () => {
     setAddDialogOpen(true);
   };
 
-  const handleNoteSave = async (content: string, date: string, image?: File) => {
+  const handleNoteSave = async (content: string, date: string, images: File[]) => {
     try {
       const note = await createUnassignedNote({ content, date: new Date(date).toISOString() });
       // The note exists either way: a failed upload must not make Save create it again.
-      if (image) await uploadItemImage('notes', note.ID, image).catch((err) => handleError(err, { operation: 'uploading image' }, { showError }));
+      if (images.length > 0) await saveImages('notes', note.ID, images).catch((err) => handleError(err, { operation: 'uploading image' }, { showError }));
       setAddDialogOpen(false);
       refetch();
     } catch (err) {
@@ -133,9 +133,9 @@ const NotesPage: React.FC = () => {
     setEditValues({
       noteContent: note.content || '',
       noteDate: note.date ? formatDate(note.date) : '',
-      itemId: note.ID,
       contactId: note.contact_id ?? undefined,
-      image: note.image,
+      images: note.image_ids,
+      savedImages: note.image_ids,
     });
   };
 
@@ -154,7 +154,7 @@ const NotesPage: React.FC = () => {
         content: editValues.noteContent,
         date: parsedDate ? new Date(parsedDate).toISOString() : now().toISOString(),
       });
-      await applyImageChange('notes', editingNote.ID, editValues.imageChange);
+      await saveImages('notes', editingNote.ID, editValues.images ?? [], editValues.savedImages);
       setEditingNote(null);
       setEditValues({});
       refetch();
@@ -303,7 +303,7 @@ const NotesPage: React.FC = () => {
                         <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
                           {note.content}
                         </Typography>
-                        <ItemImage type="notes" id={note.ID} image={note.image} />
+                        <ItemImages ids={note.image_ids} />
                       </Box>
                       <Box
                         className="edit-actions"

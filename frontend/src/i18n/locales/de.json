@@ -594,12 +594,13 @@
     },
     "photos": {
       "pick": "Aus Immich wählen",
-      "title": "Foto aus Immich wählen",
+      "title": "Fotos aus Immich wählen",
       "contact": "Von diesem Kontakt",
       "latest": "Neueste",
       "none": "Keine Fotos gefunden.",
       "unlinked": "Dieser Kontakt ist mit keiner Immich-Person verknüpft. Verknüpfe ihn zuerst auf der Kontaktseite.",
-      "more": "Mehr laden"
+      "more": "Mehr laden",
+      "add": "Hinzufügen ({{number}})"
     }
   },
   "search": {
@@ -716,10 +717,20 @@
   },
   "itemImage": {
     "alt": "Angehängtes Bild",
-    "attach": "Bild anhängen",
-    "replace": "Bild ersetzen",
+    "attach": "Bilder hinzufügen",
     "remove": "Bild entfernen",
-    "noPreview": "{{name}} (keine Vorschau in diesem Browser, wird beim Speichern umgewandelt)"
+    "noPreview": "{{name}} (keine Vorschau in diesem Browser, wird beim Speichern umgewandelt)",
+    "loadError": "Dieses Bild konnte nicht geladen werden.",
+    "altNumber": "Bild {{number}}",
+    "viewer": "Bildanzeige",
+    "previous": "Vorheriges Bild",
+    "next": "Nächstes Bild",
+    "list": "Angehängte Bilder",
+    "removeNumber": "Bild {{number}} entfernen",
+    "moveEarlier": "Bild {{number}} nach vorne verschieben",
+    "moveLater": "Bild {{number}} nach hinten verschieben",
+    "limit": "Hier sind höchstens {{max}} Bilder möglich.",
+    "dropHint": "Sie können Bilder auch hierher ziehen oder einfügen."
   },
   "settings": {
     "title": "Einstellungen",

@@ -7,12 +7,12 @@ import (
 	"image"
 	"image/jpeg"
 	"meerkat/config"
-	apperrors "meerkat/errors"
 	"meerkat/models"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -60,9 +60,16 @@ func (f itemImageFixture) files(t *testing.T) []string {
 	t.Helper()
 	entries, err := os.ReadDir(f.dir)
 	require.NoError(t, err)
-	names := []string{}
+	all := []string{}
 	for _, entry := range entries {
-		names = append(names, entry.Name())
+		all = append(all, entry.Name())
+	}
+	// Without the thumbnail next to each image; one whose image is gone still shows up.
+	names := []string{}
+	for _, name := range all {
+		if !slices.ContainsFunc(all, func(other string) bool { return models.ImageThumbnailFile(other) == name }) {
+			names = append(names, name)
+		}
 	}
 	return names
 }
@@ -267,22 +274,145 @@ func TestItemImage_ChangesFireTheUpdateWebhook(t *testing.T) {
 	}
 }
 
-func TestItemImage_StaleChangeIsRejectedAndKeepsTheOtherImage(t *testing.T) {
+// addImage uploads an image to path and returns its id.
+func (f itemImageFixture) addImage(t *testing.T, path string) uint {
+	t.Helper()
+	w := doUpload(t, f.router, path, "image", "a.png", encodePNG(t, sidesAndCenterImage(600, 300)))
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	return decodeJSON[ImageAdded](t, w).ID
+}
+
+func TestImages_SeveralPerItemInTheOrderSet(t *testing.T) {
+	for _, tc := range []struct {
+		item string
+		id   func(f itemImageFixture) uint
+	}{
+		{"notes", func(f itemImageFixture) uint { return f.note.ID }},
+		{"activities", func(f itemImageFixture) uint { return f.activity.ID }},
+	} {
+		t.Run(tc.item, func(t *testing.T) {
+			f := setupItemImageFixture(t)
+			item := fmt.Sprintf("/%s/%d", tc.item, tc.id(f))
+			get := func() (ids []uint, first string) {
+				w := doRequest(f.router, http.MethodGet, item, nil, "")
+				require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+				body := decodeJSON[struct {
+					Image    string `json:"image"`
+					ImageIDs []uint `json:"image_ids"`
+				}](t, w)
+				return body.ImageIDs, body.Image
+			}
+			ids, first := get()
+			assert.Equal(t, []uint{}, ids)
+			assert.Empty(t, first)
+
+			a, b, c := f.addImage(t, item+"/images"), f.addImage(t, item+"/images"), f.addImage(t, item+"/images")
+			ids, first = get()
+			assert.Equal(t, []uint{a, b, c}, ids)
+
+			w := doJSON(t, f.router, http.MethodPut, item+"/images", gin.H{"image_ids": []uint{c, a, b}})
+			require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+			ids, moved := get()
+			assert.Equal(t, []uint{c, a, b}, ids)
+			assert.NotEqual(t, first, moved, "image follows the first image")
+
+			// An order that leaves one out, or names one twice, would lose or hide an image.
+			for _, wrong := range [][]uint{{c, a}, {c, a, a}, {c, a, b, 999}} {
+				assert.Equal(t, http.StatusConflict, doJSON(t, f.router, http.MethodPut, item+"/images", gin.H{"image_ids": wrong}).Code)
+			}
+
+			require.Equal(t, http.StatusOK, doRequest(f.router, http.MethodDelete, fmt.Sprintf("/images/%d", c), nil, "").Code)
+			ids, now := get()
+			assert.Equal(t, []uint{a, b}, ids)
+			assert.Equal(t, first, now)
+			assert.Len(t, f.files(t), 2)
+			assert.Equal(t, http.StatusNotFound, doRequest(f.router, http.MethodGet, fmt.Sprintf("/images/%d", c), nil, "").Code)
+
+			// A client that knows one image replaces and removes the first; the rest stays.
+			require.Equal(t, http.StatusOK, doUpload(t, f.router, item+"/image", "image", "n.png", encodePNG(t, sidesAndCenterImage(10, 10))).Code)
+			ids, _ = get()
+			require.Len(t, ids, 2)
+			assert.Equal(t, b, ids[1])
+			require.Equal(t, http.StatusOK, doRequest(f.router, http.MethodDelete, item+"/image", nil, "").Code)
+			ids, last := get()
+			assert.Equal(t, []uint{b}, ids)
+			assert.Equal(t, []string{last}, f.files(t))
+
+			require.Equal(t, http.StatusOK, doRequest(f.router, http.MethodDelete, item, nil, "").Code)
+			assert.Empty(t, f.files(t), "all images go with the item")
+		})
+	}
+}
+
+func TestImages_ListsCarryTheIDs(t *testing.T) {
 	f := setupItemImageFixture(t)
-	// Another request stored its image after this one read the old (empty) filename.
-	require.NoError(t, f.db.Model(&f.note).Update("image", "other_image.jpg").Error)
-	var err error
-	router := routerAs(f.db, f.user.ID, config.Config{})
-	router.POST("/stale", func(c *gin.Context) {
-		err = imageItems[0].setImage(request{c: c, db: f.db, userID: f.user.ID}, f.note.ID, "", "mine_image.jpg")
-	})
+	require.NoError(t, f.db.Model(&f.activity).Association("Contacts").Append(&f.contact))
+	n := f.addImage(t, fmt.Sprintf("/notes/%d/images", f.note.ID))
+	a := f.addImage(t, fmt.Sprintf("/activities/%d/images", f.activity.ID))
 
-	doRequest(router, http.MethodPost, "/stale", nil, "")
+	notes := decodeJSON[ContactNotes](t, doRequest(f.router, http.MethodGet, fmt.Sprintf("/contacts/%d/notes", f.contact.ID), nil, ""))
+	require.Len(t, notes.Notes, 1)
+	assert.Equal(t, []uint{n}, notes.Notes[0].ImageIDs)
+	for _, path := range []string{fmt.Sprintf("/contacts/%d/activities", f.contact.ID), "/activities"} {
+		activities := decodeJSON[ActivityList](t, doRequest(f.router, http.MethodGet, path, nil, ""))
+		require.Len(t, activities.Activities, 1)
+		assert.Equal(t, []uint{a}, activities.Activities[0].ImageIDs, path)
+	}
+}
 
-	var appErr *apperrors.AppError
-	require.ErrorAs(t, err, &appErr)
-	assert.Equal(t, http.StatusConflict, appErr.HTTPStatus)
-	assert.Equal(t, "other_image.jpg", f.noteImage(t), "the other request's image stays referenced")
+func TestImages_ThumbnailIsSmallCachedAndMadeWhenMissing(t *testing.T) {
+	f := setupItemImageFixture(t)
+	id := f.addImage(t, fmt.Sprintf("/notes/%d/images", f.note.ID))
+	file := f.noteImage(t)
+	thumbnail := filepath.Join(f.dir, models.ImageThumbnailFile(file))
+	// An image from before there were thumbnails has none.
+	require.NoError(t, os.Remove(thumbnail))
+
+	for range 2 {
+		w := doRequest(f.router, http.MethodGet, fmt.Sprintf("/images/%d?thumbnail=true", id), nil, "")
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.Contains(t, w.Header().Get("Cache-Control"), "immutable")
+		small, err := jpeg.Decode(w.Body)
+		require.NoError(t, err)
+		assert.Equal(t, image.Pt(480, 240), small.Bounds().Size())
+	}
+	assert.FileExists(t, thumbnail)
+	full, err := jpeg.Decode(doRequest(f.router, http.MethodGet, fmt.Sprintf("/images/%d", id), nil, "").Body)
+	require.NoError(t, err)
+	assert.Equal(t, image.Pt(600, 300), full.Bounds().Size())
+}
+
+func TestImages_FullImageInPlaceOfAThumbnailIsNotCachedForGood(t *testing.T) {
+	f := setupItemImageFixture(t)
+	id := f.addImage(t, fmt.Sprintf("/notes/%d/images", f.note.ID))
+	file := f.noteImage(t)
+	require.NoError(t, os.Remove(filepath.Join(f.dir, models.ImageThumbnailFile(file))))
+	require.NoError(t, os.WriteFile(filepath.Join(f.dir, file), []byte("cannot be decoded"), 0o600))
+
+	w := doRequest(f.router, http.MethodGet, fmt.Sprintf("/images/%d?thumbnail=true", id), nil, "")
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, "cannot be decoded", w.Body.String())
+	assert.Equal(t, "private, no-cache", w.Header().Get("Cache-Control"))
+}
+
+func TestImages_LimitAndOwnership(t *testing.T) {
+	f := setupItemImageFixture(t)
+	path := fmt.Sprintf("/notes/%d/images", f.note.ID)
+	for i := range 20 {
+		require.NoError(t, f.db.Create(&models.Image{UserID: f.user.ID, NoteID: &f.note.ID, Position: i, File: "x.jpg"}).Error)
+	}
+	w := doUpload(t, f.router, path, "image", "a.png", encodePNG(t, sidesAndCenterImage(10, 10)))
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+	assert.Empty(t, f.files(t), "the refused file is removed")
+
+	theirs := models.Image{UserID: f.theirs.UserID, NoteID: &f.theirs.ID, File: "theirs.jpg"}
+	require.NoError(t, f.db.Create(&theirs).Error)
+	require.NoError(t, os.WriteFile(filepath.Join(f.dir, "theirs.jpg"), []byte("x"), 0o600))
+	image := fmt.Sprintf("/images/%d", theirs.ID)
+	assert.Equal(t, http.StatusNotFound, doRequest(f.router, http.MethodGet, image, nil, "").Code)
+	assert.Equal(t, http.StatusNotFound, doRequest(f.router, http.MethodDelete, image, nil, "").Code)
+	assert.Equal(t, http.StatusNotFound, doJSON(t, f.router, http.MethodPut, fmt.Sprintf("/notes/%d/images", f.theirs.ID), gin.H{"image_ids": []uint{theirs.ID}}).Code)
+	assert.Equal(t, []string{"theirs.jpg"}, f.files(t))
 }
 
 // rotatedHEICBase64 is a 40x60 upright picture with a red band at the top,
