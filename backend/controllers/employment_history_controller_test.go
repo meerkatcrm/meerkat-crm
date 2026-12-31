@@ -146,9 +146,16 @@ func TestEndEmploymentHistory_RejectsAlreadyClosedEntry(t *testing.T) {
 }
 
 func TestValidateEmploymentHistoryDates_RejectsFutureEndDate(t *testing.T) {
-	future := strconv.Itoa(time.Now().Year() + 1)
-	assert.NotNil(t, validatePeriodDates("", future, time.Now()))
-	assert.Nil(t, validatePeriodDates("", "2020-01", time.Now()))
+	// A fixed clock: on 31 December, next year is less than maxUTCOffset away and so
+	// not yet in the future, which made this test fail once a year with time.Now().
+	now := time.Date(2026, time.June, 15, 12, 0, 0, 0, time.UTC)
+	assert.NotNil(t, validatePeriodDates("", "2027", now))
+	assert.Nil(t, validatePeriodDates("", "2020-01", now))
+
+	// Late on New Year's Eve it is already next year somewhere, so that year is allowed.
+	newYearsEve := time.Date(2026, time.December, 31, 10, 0, 1, 0, time.UTC)
+	assert.Nil(t, validatePeriodDates("", "2027", newYearsEve))
+	assert.NotNil(t, validatePeriodDates("", "2028", newYearsEve))
 }
 
 func TestEndEmploymentHistory_UsesClientDate(t *testing.T) {
