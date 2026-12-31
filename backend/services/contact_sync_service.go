@@ -570,6 +570,10 @@ type contactSyncRun struct {
 	// Building a card reads the contact's photo off disk and base64-encodes it,
 	// so the change-detection and push phases must not each pay for it.
 	localHashes map[uint]string
+
+	// typedPhones is the user's choice, read before any transaction.
+	typedPhones bool
+	region      string // the default country, read with typedPhones
 }
 
 // localHash returns the contact's canonical vCard hash, building the card at
@@ -579,7 +583,7 @@ func (r *contactSyncRun) localHash(contact *models.Contact) string {
 	if hash, ok := r.localHashes[contact.ID]; ok {
 		return hash
 	}
-	hash := canonicalVCardHash(mcarddav.ContactToVCard(contact, r.cfg.ProfilePhotoDir))
+	hash := canonicalVCardHash(mcarddav.SyncCard(contact, r.cfg.ProfilePhotoDir, r.typedPhones))
 	r.setLocalHash(contact.ID, hash)
 	return hash
 }
@@ -635,7 +639,14 @@ func (s *ContactSyncService) syncConnection(ctx context.Context, db *gorm.DB, cf
 	run := &contactSyncRun{
 		ctx: ctx, db: db, cfg: cfg, clock: clk, conn: conn, client: client,
 		localHashes: map[uint]string{},
+		typedPhones: mcarddav.SyncsTypedPhones(db, conn.UserID),
 	}
+
+	region, err := models.DefaultRegion(db, conn.UserID)
+	if err != nil {
+		return nil, err
+	}
+	run.region = region
 
 	if err := run.loadLocalState(); err != nil {
 		return run, err
@@ -1054,7 +1065,7 @@ func (r *contactSyncRun) pullCreate(obj *remoteObject, link *models.CardDAVConta
 				RemotePath:   obj.Path,
 			}
 		}
-		hash = canonicalVCardHash(mcarddav.ContactToVCard(contact, r.cfg.ProfilePhotoDir))
+		hash = canonicalVCardHash(mcarddav.SyncCard(contact, r.cfg.ProfilePhotoDir, r.typedPhones))
 		link.ContactID = contact.ID
 		link.RemoteETag = obj.ETag
 		link.LocalHash = hash
@@ -1093,7 +1104,7 @@ func (r *contactSyncRun) pullUpdate(obj *remoteObject, link *models.CardDAVConta
 			return err
 		}
 		now := r.clock.Now().UTC()
-		hash = canonicalVCardHash(mcarddav.ContactToVCard(updated, r.cfg.ProfilePhotoDir))
+		hash = canonicalVCardHash(mcarddav.SyncCard(updated, r.cfg.ProfilePhotoDir, r.typedPhones))
 		link.ContactID = updated.ID
 		link.RemoteETag = obj.ETag
 		link.LocalHash = hash
@@ -1125,7 +1136,7 @@ func (r *contactSyncRun) pairFirstTime(obj *remoteObject, link *models.CardDAVCo
 
 	if localWins && r.pushEnabled() {
 		remote, photoData, mediaType, photoURL := mcarddav.VCardToContact(obj.Card, nil)
-		changed := keepMissingValues(contact, remote)
+		changed := keepMissingValues(contact, remote, r.region)
 		// The push writes the card from the local contact alone. What the card
 		// has that no column holds (its unmapped properties, the details kept in
 		// VCardExtra.Originals) and its picture would be gone from the server.
@@ -1165,7 +1176,7 @@ func (r *contactSyncRun) pairFirstTime(obj *remoteObject, link *models.CardDAVCo
 	local.SocialProfiles = slices.Clone(contact.SocialProfiles)
 	local.Circles = slices.Clone(contact.Circles)
 	kept := false
-	if !r.pullUpdate(obj, link, contact, func(updated *models.Contact) { kept = keepMissingValues(updated, &local) }) {
+	if !r.pullUpdate(obj, link, contact, func(updated *models.Contact) { kept = keepMissingValues(updated, &local, r.region) }) {
 		return
 	}
 	if kept && r.pushEnabled() {
@@ -1176,7 +1187,7 @@ func (r *contactSyncRun) pairFirstTime(obj *remoteObject, link *models.CardDAVCo
 // keepMissingValues completes dst with what only src has, in the fields a vCard
 // describes (see clearVCardOwnedFields), and reports whether it added anything.
 // dst's own values stay first, so its primary email, phone and address remain.
-func keepMissingValues(dst, src *models.Contact) bool {
+func keepMissingValues(dst, src *models.Contact, region string) bool {
 	added := false
 	scalar := func(d *string, s string) {
 		if strings.TrimSpace(*d) == "" && strings.TrimSpace(s) != "" {
@@ -1215,7 +1226,7 @@ func keepMissingValues(dst, src *models.Contact) bool {
 
 	lower := func(v string) string { return strings.ToLower(strings.TrimSpace(v)) }
 	emails := unionBy(contactEmails(dst), contactEmails(src), func(e models.ContactEmail) string { return lower(e.Value) })
-	phones := unionBy(contactPhones(dst), contactPhones(src), func(p models.ContactPhone) string { return normalizePhoneForComparison(p.Value) })
+	phones := unionBy(contactPhones(dst), contactPhones(src), phoneEntryKey(region))
 	addresses := unionBy(contactAddresses(dst), contactAddresses(src), func(a models.ContactAddress) string { return lower(models.FormatAddress(a)) })
 	urls := unionBy(dst.URLs, src.URLs, func(u models.ContactURL) string { return strings.TrimSpace(u.Value) })
 	impps := unionBy(dst.IMPPs, src.IMPPs, func(i models.ContactIMPP) string { return lower(i.Type + ":" + i.Value) })
@@ -1452,7 +1463,7 @@ func (r *contactSyncRun) localChanged(contact *models.Contact, link *models.Card
 // pushContact PUTs the contact's vCard to the server and records the new
 // link state. isCreation only affects which stat is bumped.
 func (r *contactSyncRun) pushContact(contact *models.Contact, link *models.CardDAVContactLink, isCreation bool) {
-	card := mcarddav.ContactToVCard(contact, r.cfg.ProfilePhotoDir)
+	card := mcarddav.SyncCard(contact, r.cfg.ProfilePhotoDir, r.typedPhones)
 
 	putObj, err := r.client.PutAddressObject(r.ctx, link.RemotePath, card, nil)
 	if err != nil {

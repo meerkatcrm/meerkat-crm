@@ -762,6 +762,16 @@
     "dropHint": "您也可以将图片拖放或粘贴到此处。"
   },
   "settings": {
+    "phones": {
+      "title": "电话号码",
+      "defaultCountry": "默认国家/地区",
+      "defaultCountryHint": "用于不带“+”的号码。已保存的号码将在下次保存联系人时标准化。",
+      "none": "无",
+      "sync": "同步发送的号码",
+      "syncHint": "适用于 CardDAV。",
+      "normalized": "标准格式 (+33612345678)",
+      "typed": "按输入原样"
+    },
     "title": "设置",
     "self": {
       "title": "我",

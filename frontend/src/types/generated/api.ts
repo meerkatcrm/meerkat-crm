@@ -2064,6 +2064,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/phone-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set how phone numbers are read and synced
+         * @description default_country is the country of a number written without "+"; empty leaves such a number as typed. With sync_typed, CardDAV sends numbers as typed instead of normalized. Numbers already saved are normalized when their contact is next saved.
+         */
+        patch: operations["update-phone-settings"];
+        trace?: never;
+    };
     "/users/self-contact": {
         parameters: {
             query?: never;
@@ -2760,7 +2780,12 @@ export interface components {
             total: number;
         };
         ContactPhone: {
+            /** @description value, spaced for reading */
+            readonly display?: string;
             type?: string;
+            /** @description The text value was derived from */
+            typed?: string;
+            /** @description In E.164 form when it can be derived, else as typed */
             value: string;
         };
         ContactSaved: {
@@ -2802,6 +2827,7 @@ export interface components {
             created_at: string;
             custom_field_names: string[];
             date_format: string;
+            default_country: string;
             /** @description The server refuses uploads and password changes in demo mode */
             demo_mode: boolean;
             email: string;
@@ -2816,6 +2842,9 @@ export interface components {
             language: string;
             /** @description Whether the MCP endpoint answers the user's API tokens */
             mcp_enabled: boolean;
+            /** @description The codes default_country can be */
+            phone_countries: string[];
+            phone_sync_typed: boolean;
             /**
              * Format: int64
              * @description The contact marked as the user themself
@@ -3584,6 +3613,18 @@ export interface components {
             enabled: boolean;
             /** @description Only with enabled */
             provider_name?: string;
+        };
+        PhoneSettings: {
+            /** @description Two-letter country code, or empty for none */
+            default_country: string;
+            sync_typed: boolean;
+        };
+        PhoneSettingsBody: {
+            /** @description Two-letter country code, or empty for none */
+            default_country: string;
+            sync_typed: boolean;
+        } & {
+            [key: string]: unknown;
         };
         ProfileImageInputBody: {
             /** @description The part to use; the centre of the image when missing */
@@ -9189,6 +9230,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CurrentUser"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "update-phone-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneSettingsBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneSettings"];
                 };
             };
             /** @description Error */

@@ -383,7 +383,9 @@ func (m *ImportSessionManager) Confirm(db *gorm.DB, userID uint, req models.Impo
 				parsed := preview.ParsedContact
 				if !isVCFImport {
 					_, labels := buildContactFromRow(userID, sessionData.session.Headers, sessionData.rows[preview.RowIndex], sessionData.session.Mappings)
-					KeepCSVUnlistedValues(&existing, incoming, labels)
+					// Unreadable, numbers are compared as typed.
+					region, _ := models.DefaultRegion(tx, userID)
+					KeepCSVUnlistedValues(&existing, incoming, labels, region)
 				}
 				if !isVCFImport && len(incoming.Addresses) > 0 {
 					parsed = maps.Clone(parsed)

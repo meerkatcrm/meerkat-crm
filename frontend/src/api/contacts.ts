@@ -6,7 +6,8 @@ type Schemas = components['schemas'];
 type ApiContact = Schemas['Contact'];
 
 // The server returns every part of a value; only a request may leave some out.
-export type ContactValue = Required<Schemas['ContactEmail']>;
+// display is set by the server on a phone number.
+export type ContactValue = Required<Schemas['ContactEmail']> & { display?: string };
 export type ContactAddress = Required<Schemas['ContactAddress']>;
 
 type Identity = 'ID' | 'firstname' | 'lastname';

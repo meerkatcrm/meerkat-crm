@@ -7,6 +7,7 @@ import (
 	apperrors "meerkat/errors"
 	"meerkat/middleware"
 	"meerkat/models"
+	"meerkat/phone"
 	"meerkat/services"
 	"net/http"
 	"slices"
@@ -77,6 +78,11 @@ func RegisterUserSettingsOperations(a huma.API) {
 		Description: "While on, a deceased contact is not in the address book the user's devices sync, and a device that has it removes it at its next sync. The contact stays in Meerkat.",
 	}, updateCardDAVDeceased)
 	api.Register(a, huma.Operation{
+		OperationID: "update-phone-settings", Method: http.MethodPatch, Path: "/users/phone-settings",
+		Summary: "Set how phone numbers are read and synced", Tags: tags,
+		Description: "default_country is the country of a number written without \"+\"; empty leaves such a number as typed. With sync_typed, CardDAV sends numbers as typed instead of normalized. Numbers already saved are normalized when their contact is next saved.",
+	}, updatePhoneSettings)
+	api.Register(a, huma.Operation{
 		OperationID: "set-self-contact", Method: http.MethodPut, Path: "/users/self-contact",
 		Summary: "Mark a contact as the user themself", Tags: tags,
 		Description: "There is one such contact at most: marking one takes the mark off any other.",
@@ -118,6 +124,9 @@ type CurrentUser struct {
 	SelfContactID          *uint     `json:"self_contact_id" nullable:"true" doc:"The contact marked as the user themself"`
 	MCPEnabled             bool      `json:"mcp_enabled" doc:"Whether the MCP endpoint answers the user's API tokens"`
 	CardDAVHideDeceased    bool      `json:"carddav_hide_deceased" doc:"Whether the built-in CardDAV server leaves deceased contacts out"`
+	DefaultCountry         string    `json:"default_country"`
+	PhoneSyncTyped         bool      `json:"phone_sync_typed"`
+	PhoneCountries         []string  `json:"phone_countries" nullable:"false" doc:"The codes default_country can be"`
 	DemoMode               bool      `json:"demo_mode" doc:"The server refuses uploads and password changes in demo mode"`
 }
 
@@ -149,6 +158,7 @@ func getCurrentUser(ctx context.Context, _ *struct{}) (*out[CurrentUser], error)
 		CustomFieldNames: mapSlice(user.CustomFieldNames, same), EnabledContactFields: user.EnabledContactFields,
 		HideEmptyContactFields: user.HideEmptyContactFields, HiddenContactTabs: mapSlice(user.HiddenContactTabs, same),
 		SelfContactID: user.SelfContactID, MCPEnabled: user.MCPEnabled, CardDAVHideDeceased: user.CardDAVHideDeceased,
+		DefaultCountry: user.DefaultCountry, PhoneSyncTyped: user.PhoneSyncTyped, PhoneCountries: phone.Regions(),
 		DemoMode: r.cfg().DemoMode,
 	}), nil
 }
@@ -431,6 +441,58 @@ func updateCardDAVDeceased(ctx context.Context, in *struct{ Body CardDAVDeceased
 		return nil, err
 	}
 	return respond(CardDAVDeceasedSaved{HideDeceased: in.Body.HideDeceased}), nil
+}
+
+// PhoneSettings is how the user's phone numbers are read and synced.
+type PhoneSettings struct {
+	DefaultCountry string `json:"default_country" validate:"max=2" maxLength:"2" doc:"Two-letter country code, or empty for none"`
+	SyncTyped      bool   `json:"sync_typed"`
+}
+
+// PhoneSettingsBody is the request body that sets PhoneSettings.
+type PhoneSettingsBody struct {
+	api.AcceptUnknownFields
+	PhoneSettings
+}
+
+func (b *PhoneSettingsBody) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {
+	return api.ValidateBody(prefix, b)
+}
+
+func updatePhoneSettings(ctx context.Context, in *struct{ Body PhoneSettingsBody }) (*out[PhoneSettings], error) {
+	r, err := requestOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	s := in.Body.PhoneSettings
+	if s.DefaultCountry != "" && !phone.IsRegion(s.DefaultCountry) {
+		return nil, apperrors.ErrInvalidInput("default_country", "unknown country code")
+	}
+	user, err := currentUser(r)
+	if err != nil {
+		return nil, err
+	}
+	// Both or neither: a retry would not see the choice as changed and renew the ETags.
+	err = r.db.Transaction(func(tx *gorm.DB) error {
+		own := r
+		own.db = tx
+		if err := updateOwnColumns(own, map[string]any{"default_country": s.DefaultCountry, "phone_sync_typed": s.SyncTyped}); err != nil {
+			return err
+		}
+		if user.PhoneSyncTyped == s.SyncTyped {
+			return nil
+		}
+		// The cards change without the contacts changing, so their ETags must.
+		if err := tx.Model(&models.Contact{}).Where("user_id = ? AND phone != ''", r.userID).
+			UpdateColumn("etag", gorm.Expr("'e-' || id || '-' || ?", time.Now().UnixNano())).Error; err != nil {
+			return apperrors.ErrDatabase("update contacts").WithError(err)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return respond(s), nil
 }
 
 // SelfContactBody is the request body that marks a contact as the user themself.

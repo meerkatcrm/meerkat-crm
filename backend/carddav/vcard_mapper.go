@@ -26,6 +26,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/nfnt/resize"
 	"golang.org/x/image/webp"
+	"gorm.io/gorm"
 )
 
 // for unmapped vCard properties
@@ -73,6 +74,33 @@ func ResourceName(contact *models.Contact) string {
 		return contact.VCardUID
 	}
 	return fmt.Sprintf("%d", contact.ID)
+}
+
+// SyncsTypedPhones reports whether the user asked CardDAV for numbers as typed. db must
+// not be the outer handle of an open transaction: it would wait for its own connection.
+func SyncsTypedPhones(db *gorm.DB, userID uint) bool {
+	var user models.User
+	err := db.Session(&gorm.Session{NewDB: true}).Select("phone_sync_typed").
+		Where("id = ?", userID).Limit(1).Find(&user).Error
+	if err != nil {
+		logger.Error().Err(err).Uint("user_id", userID).Msg("read phone sync setting")
+	}
+	return user.PhoneSyncTyped
+}
+
+// SyncCard is the card CardDAV sends: ContactToVCard, with the numbers as typed if asked.
+func SyncCard(contact *models.Contact, photoDir string, typedPhones bool) vcard.Card {
+	if typedPhones {
+		typed := *contact
+		typed.Phones = slices.Clone(contact.Phones)
+		for i, p := range typed.Phones {
+			if p.Typed != "" {
+				typed.Phones[i].Value = p.Typed
+			}
+		}
+		contact = &typed
+	}
+	return ContactToVCard(contact, photoDir)
 }
 
 // ContactToVCard converts a Contact to a vCard 3.0 card.
@@ -165,7 +193,11 @@ func ContactToVCard(contact *models.Contact, photoDir string) vcard.Card {
 		if p.Value == "" {
 			continue
 		}
-		addValueField(card, vcard.FieldTelephone, p.Value, p.Type, nextGroup, originals)
+		// The card the number was read from may hold the text it was derived from.
+		original := originals.take(vcard.FieldTelephone, func(f vcard.Field) bool {
+			return (f.Value == p.Value || f.Value == p.Typed) && sameType(typeFromField(&f), p.Type)
+		})
+		addWithOriginal(card, vcard.FieldTelephone, &vcard.Field{Value: p.Value}, p.Type, nextGroup, original)
 	}
 
 	// ADR (address) - structured: POBox;Extended;Street;Locality;Region;Postal;Country

@@ -2,6 +2,7 @@ package services
 
 import (
 	"meerkat/models"
+	"meerkat/phone"
 	"testing"
 )
 
@@ -39,8 +40,8 @@ func TestPhoneComparisonReadsDigitsOfAnyScript(t *testing.T) {
 		{"𝟎𝟗𝟘𝟡", "0909"},             // mathematical: runs of ten without a gap between them
 		{"abc", ""},
 	} {
-		if got := normalizePhoneForComparison(tt.value); got != tt.want {
-			t.Errorf("normalizePhoneForComparison(%q) = %q, want %q", tt.value, got, tt.want)
+		if got := phone.Digits(tt.value); got != tt.want {
+			t.Errorf("phone.Digits(%q) = %q, want %q", tt.value, got, tt.want)
 		}
 	}
 }

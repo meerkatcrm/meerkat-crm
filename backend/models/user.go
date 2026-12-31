@@ -13,6 +13,8 @@ type User struct {
 	Password                 string     `validate:"required,min=8,strong_password"`
 	Email                    string     `gorm:"uniqueIndex:idx_users_email,where:email <> ''" validate:"required,email"` // empty for OIDC accounts whose provider sends none
 	Language                 string     `gorm:"default:'en'" json:"language" validate:"omitempty,oneof=en de it es fr zh"`
+	DefaultCountry           string     `gorm:"not null;default:''" json:"default_country"`
+	PhoneSyncTyped           bool       `gorm:"not null;default:false" json:"phone_sync_typed"`
 	DateFormat               string     `gorm:"default:'eu'" json:"date_format" validate:"omitempty,oneof=eu us iso"`
 	IsAdmin                  bool       `gorm:"default:false" json:"is_admin"`
 	PasswordResetTokenHash   *string    `gorm:"column:password_reset_token_hash"`

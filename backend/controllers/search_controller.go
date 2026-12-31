@@ -273,6 +273,7 @@ func contactTexts(c models.Contact) []contactText {
 	}
 	for _, p := range c.Phones {
 		add("phones", p.Value)
+		add("phones", p.Typed)
 	}
 	add("organization", c.Organization)
 	add("job_title", c.JobTitle)

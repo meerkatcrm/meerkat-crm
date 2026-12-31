@@ -19,7 +19,10 @@ type ContactEmail struct {
 // ContactPhone is a single typed phone number (vCard TEL).
 type ContactPhone struct {
 	Type  string `json:"type" required:"false" validate:"max=30"`
-	Value string `json:"value" validate:"required,phone"`
+	Value string `json:"value" validate:"required,phone" doc:"In E.164 form when it can be derived, else as typed"`
+	Typed string `json:"typed,omitempty" validate:"omitempty,phone" doc:"The text value was derived from"`
+	// Filled on the way out only.
+	Display string `json:"display,omitempty" readOnly:"true" doc:"value, spaced for reading"`
 }
 
 // ContactURL is a single typed website URL (vCard URL).
@@ -186,6 +189,9 @@ func FormatAddress(a ContactAddress) string {
 func (c *Contact) BeforeSave(tx *gorm.DB) error {
 	if len(c.Emails) > 0 {
 		c.Email = c.Emails[0].Value
+	}
+	if err := c.settlePhones(tx); err != nil {
+		return err
 	}
 	if len(c.Phones) > 0 {
 		c.Phone = c.Phones[0].Value

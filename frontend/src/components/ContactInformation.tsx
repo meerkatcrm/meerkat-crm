@@ -231,8 +231,8 @@ export default function ContactInformation({
             <Typography key={i} variant="body2">
               {href ? (
                 // The padding gives a finger a target of 24px, the least WCAG asks for.
-                <Link href={href} underline="hover" sx={{ display: 'inline-block', py: 0.25 }}>{r.value}</Link>
-              ) : r.value}
+                <Link href={href} underline="hover" sx={{ display: 'inline-block', py: 0.25 }}>{r.display || r.value}</Link>
+              ) : r.display || r.value}
               {r.type ? ` (${t(`contacts.types.${r.type}`, r.type)})` : ''}
             </Typography>
           );

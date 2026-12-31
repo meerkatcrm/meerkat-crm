@@ -26,6 +26,7 @@ import Link from '@mui/material/Link';
 import { changePassword } from './api/auth';
 import { isDemoMode } from './auth';
 import { updateLanguage, updateDateFormat } from './api/users';
+import PhoneSettings from './components/PhoneSettings';
 import { ThemePreference, useThemePreference } from './AppThemeProvider';
 import { DateFormat, useDateFormat } from './DateFormatProvider';
 
@@ -144,6 +145,15 @@ export default function SettingsPage() {
             }}>
             {t('settings.language.description')}
           </Typography>
+        </CardContent>
+      </Card>
+
+      <Card sx={{ mb: 2 }}>
+        <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
+          <Typography variant="subtitle1" sx={{ fontWeight: 500, mb: 1.5 }}>
+            {t('settings.phones.title')}
+          </Typography>
+          <PhoneSettings />
         </CardContent>
       </Card>
 

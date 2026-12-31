@@ -6,6 +6,7 @@ import (
 	"maps"
 	"meerkat/carddav"
 	"meerkat/models"
+	phonenumber "meerkat/phone"
 	"slices"
 	"sort"
 	"strconv"
@@ -300,7 +301,11 @@ func MergeContacts(db *gorm.DB, userID, targetID, sourceID uint, resolutions map
 		if err != nil {
 			return err
 		}
-		result.DiscardedPhoto = applyMergedFields(target, source, resolutions)
+		region, err := models.DefaultRegion(tx, userID)
+		if err != nil {
+			return err
+		}
+		result.DiscardedPhoto = applyMergedFields(target, source, resolutions, region)
 		if err := tx.Scopes(models.OmitImmichLink).Save(target).Error; err != nil {
 			return err
 		}
@@ -365,7 +370,7 @@ func loadMergePair(db *gorm.DB, userID, targetID, sourceID uint) (*models.Contac
 
 // applyMergedFields writes the merged field values into target and returns a
 // contact holding only the photo that lost out (zero value if none did).
-func applyMergedFields(target, source *models.Contact, resolutions map[string]string) models.Contact {
+func applyMergedFields(target, source *models.Contact, resolutions map[string]string, region string) models.Contact {
 	pickSource := func(key string) bool { return resolutions[key] == MergeResolutionSource }
 
 	for _, f := range mergeScalarFields {
@@ -393,7 +398,7 @@ func applyMergedFields(target, source *models.Contact, resolutions map[string]st
 	}
 
 	target.Emails = unionBy(contactEmails(target), contactEmails(source), func(e models.ContactEmail) string { return emailKey(e.Value) })
-	target.Phones = unionBy(contactPhones(target), contactPhones(source), func(p models.ContactPhone) string { return normalizePhoneForComparison(p.Value) })
+	target.Phones = unionBy(contactPhones(target), contactPhones(source), phoneEntryKey(region))
 	target.Addresses = unionBy(contactAddresses(target), contactAddresses(source), func(a models.ContactAddress) string {
 		return strings.ToLower(models.FormatAddress(a))
 	})
@@ -728,7 +733,7 @@ func emailKey(email string) string {
 }
 
 func phoneKey(phone string) string {
-	digits := normalizePhoneForComparison(phone)
+	digits := phonenumber.Digits(phone)
 	if len(digits) < minPhoneMatchDigits {
 		return ""
 	}

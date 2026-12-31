@@ -680,7 +680,8 @@ func (b *Backend) contactToAddressObject(ctx context.Context, contact *models.Co
 	uid := ResourceName(contact)
 
 	// Generate vCard
-	card := ContactToVCard(contact, photoDir)
+	// ponytail: one query per card, memoize per request if a large listing shows it.
+	card := SyncCard(contact, photoDir, SyncsTypedPhones(b.getDB(ctx), contact.UserID))
 
 	return &carddav.AddressObject{
 		Path:    "/carddav/addressbooks/" + username + "/contacts/" + uid + ".vcf",
