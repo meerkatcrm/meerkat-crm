@@ -60,7 +60,10 @@ export default function ContactRow({
   );
 
   const value = (kind: 'phones' | 'emails', hrefOf: (v: string) => string | undefined) => {
-    const values = (contact[kind] ?? []).map(v => v.value);
+    let values = (contact[kind] ?? []).map(v => v.value);
+    // A contact may hold only the single value, without a list entry
+    const single = kind === 'phones' ? contact.phone : contact.email;
+    if (values.length === 0 && single) values = [single];
     const shown = matchedValue(values, searchTerm);
     if (!shown) return null;
     const href = hrefOf(shown);

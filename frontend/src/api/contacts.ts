@@ -60,7 +60,7 @@ export async function getContacts(
   if (includeArchived) queryParams.append('include_archived', 'true');
   if (archived !== undefined) queryParams.append('archived', archived.toString());
 
-  queryParams.append('fields', 'ID,firstname,lastname,nickname,circles,photo_thumbnail,archived,organization,email,phones,emails,updated_at');
+  queryParams.append('fields', 'ID,firstname,lastname,nickname,circles,photo_thumbnail,archived,organization,email,phone,phones,emails,updated_at');
 
   return apiJson(`/contacts?${queryParams.toString()}`);
 }
