@@ -170,8 +170,8 @@ test('opening a contact carries its place in the list for previous / next', () =
   expect(state.listNav.params).not.toHaveProperty('page');
 });
 
-test('a random order gives no previous / next', () => {
-  localStorage.setItem('contacts-sort-option', 'random-asc');
+test.each(['random-asc', 'updated_at-desc'])('the order %s gives no previous / next', (option) => {
+  localStorage.setItem('contacts-sort-option', option);
   mockList([contact(1, 'Ann')]);
   render(
     <DateFormatProvider><SnackbarProvider>
