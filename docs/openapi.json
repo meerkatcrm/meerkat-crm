@@ -7095,12 +7095,28 @@
             }
           },
           {
-            "description": "Only contacts in this circle",
-            "explode": false,
+            "description": "Only contacts in these circles; repeat for several",
+            "explode": true,
             "in": "query",
             "name": "circle",
             "schema": {
-              "description": "Only contacts in this circle",
+              "description": "Only contacts in these circles; repeat for several",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "any (default) or all",
+            "explode": false,
+            "in": "query",
+            "name": "circle_match",
+            "schema": {
+              "description": "any (default) or all",
               "type": "string"
             }
           },
@@ -7125,12 +7141,12 @@
             }
           },
           {
-            "description": "firstname, lastname, id (default) or random",
+            "description": "firstname, lastname, updated_at, id (default) or random",
             "explode": false,
             "in": "query",
             "name": "sort",
             "schema": {
-              "description": "firstname, lastname, id (default) or random",
+              "description": "firstname, lastname, updated_at, id (default) or random",
               "type": "string"
             }
           },

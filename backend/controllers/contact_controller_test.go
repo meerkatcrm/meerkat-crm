@@ -1221,6 +1221,7 @@ func TestToContact_ReturnsEverySelectableField(t *testing.T) {
 		"urls":            []map[string]string{{"value": "https://example.com"}},
 		"impps":           []map[string]string{{"value": "@a"}},
 		"social_profiles": []map[string]string{{"value": "https://example.com/a"}},
+		"UpdatedAt":       "2026-01-01T00:00:00Z",
 	}
 	for _, field := range contactSelectableFields {
 		if _, ok := value[field]; !ok {
@@ -1236,6 +1237,9 @@ func TestToContact_ReturnsEverySelectableField(t *testing.T) {
 	output, err := json.Marshal(toContact(contact))
 	require.NoError(t, err)
 	for _, field := range contactSelectableFields {
+		if field == "updated_at" {
+			field = "UpdatedAt" // the column name differs from the JSON key
+		}
 		got := string(jsonField(t, output, field))
 		assert.NotContains(t, []string{"", `""`, "null", "false", "0", "[]", "{}"}, got, "%s is not returned", field)
 	}
@@ -1300,4 +1304,93 @@ func TestContact_SocialProfilesAreSavedAndReturned(t *testing.T) {
 		"social_profiles": []map[string]string{{"type": "github", "value": "javascript:alert(1)"}},
 	})
 	assert.Equal(t, http.StatusBadRequest, w.Code)
+}
+
+func TestGetContactsSortByUpdatedAt(t *testing.T) {
+	db, router := setupRouter()
+	var user models.User
+	db.First(&user)
+	mountContacts(router)
+
+	day := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	var ids []uint
+	// The second contact is the latest; the other two share a date.
+	for _, at := range []time.Time{day, day.AddDate(0, 0, 1), day} {
+		ct := models.Contact{UserID: user.ID, Firstname: "Sam"}
+		require.NoError(t, db.Create(&ct).Error)
+		require.NoError(t, db.Model(&ct).UpdateColumn("updated_at", at).Error)
+		ids = append(ids, ct.ID)
+	}
+
+	list := func(query string) (got []uint, updated []time.Time) {
+		req, _ := http.NewRequest("GET", "/contacts?"+query, nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		require.Equal(t, http.StatusOK, w.Code)
+		var body struct {
+			Contacts []struct {
+				ID        uint
+				UpdatedAt time.Time
+			} `json:"contacts"`
+		}
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+		for _, c := range body.Contacts {
+			got = append(got, c.ID)
+			updated = append(updated, c.UpdatedAt)
+		}
+		return got, updated
+	}
+
+	desc, _ := list("sort=updated_at&order=desc")
+	assert.Equal(t, []uint{ids[1], ids[2], ids[0]}, desc)
+	asc, _ := list("sort=updated_at&order=asc")
+	assert.Equal(t, []uint{ids[0], ids[2], ids[1]}, asc)
+
+	_, updated := list("fields=ID,updated_at&sort=updated_at&order=desc")
+	require.Len(t, updated, 3)
+	assert.True(t, updated[0].Equal(day.AddDate(0, 0, 1)), "got %s", updated[0])
+}
+
+func TestGetContactsByCircles(t *testing.T) {
+	db, router := setupRouter()
+	var user models.User
+	db.First(&user)
+	mountContacts(router)
+
+	var ids []uint
+	for _, circles := range [][]string{{"A"}, {"B"}, {"A", "B"}, {"Smith, family"}, nil} {
+		ct := models.Contact{UserID: user.ID, Firstname: "Sam", Circles: circles}
+		require.NoError(t, db.Create(&ct).Error)
+		ids = append(ids, ct.ID)
+	}
+	a, b, ab, smith, none := ids[0], ids[1], ids[2], ids[3], ids[4]
+
+	for query, want := range map[string][]uint{
+		"circle=A":                           {a, ab},
+		"circle=A&circle=B":                  {a, b, ab},
+		"circle=A&circle=B&circle_match=any": {a, b, ab},
+		"circle=A&circle=B&circle_match=all": {ab},
+		"circle=A&circle=A&circle_match=all": {a, ab},
+		"circle=Smith%2C%20family":           {smith},
+		"circle=Smith%2C%20family&circle=A":  {a, ab, smith},
+		"":                                   {a, b, ab, smith, none},
+		"circle=":                            {a, b, ab, smith, none},
+		"circle=B&circle=&circle_match=all":  {b, ab},
+	} {
+		req, _ := http.NewRequest("GET", "/contacts?"+query, nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		require.Equal(t, http.StatusOK, w.Code, query)
+		var body struct {
+			Contacts []struct{ ID uint } `json:"contacts"`
+			Total    int                 `json:"total"`
+		}
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+		var got []uint
+		for _, c := range body.Contacts {
+			got = append(got, c.ID)
+		}
+		assert.ElementsMatch(t, want, got, query)
+		assert.Equal(t, len(want), body.Total, query)
+	}
 }
