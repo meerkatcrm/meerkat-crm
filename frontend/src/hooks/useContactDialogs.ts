@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { createNote } from '../api/notes';
-import { createActivity } from '../api/activities';
+import { createActivity, addContactToActivities } from '../api/activities';
 import { uploadItemImage } from '../api/itemImages';
 import { handleError, ErrorNotifier } from '../utils/errorHandler';
 
@@ -58,12 +58,26 @@ export function useContactDialogs(
     }
   };
 
+  const handleAddToActivities = async (activityIds: number[]) => {
+    if (!contactId) return;
+
+    try {
+      await addContactToActivities(contactId, activityIds);
+      await onRefresh();
+    } catch (err) {
+      // The dialog shows why, next to what was chosen; it needs the error itself for that.
+      handleError(err, { operation: 'adding contact to activities' });
+      throw err;
+    }
+  };
+
   return {
     noteDialogOpen,
     activityDialogOpen,
     setNoteDialogOpen,
     setActivityDialogOpen,
     handleSaveNote,
-    handleSaveActivity
+    handleSaveActivity,
+    handleAddToActivities
   };
 }

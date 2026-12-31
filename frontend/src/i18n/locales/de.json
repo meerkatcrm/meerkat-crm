@@ -460,7 +460,16 @@
     "save": "Speichern",
     "required": "Titel und Datum sind erforderlich",
     "dateError": "Ungültiges Datumsformat. Überprüfen Sie Ihre Datumsformat-Einstellung.",
-    "saveError": "Aktivität konnte nicht gespeichert werden"
+    "saveError": "Aktivität konnte nicht gespeichert werden",
+    "newOrExisting": "Neue oder bestehende Aktivität",
+    "newActivity": "Neue Aktivität",
+    "existingActivities": "Bestehende Aktivitäten",
+    "activities": "Aktivitäten",
+    "existingHint": "Der Kontakt wird zu jeder ausgewählten Aktivität hinzugefügt.",
+    "alreadyInActivity": "Bereits hinzugefügt",
+    "addToExisting": "Hinzufügen",
+    "addToExistingError": "Der Kontakt konnte nicht zu den Aktivitäten hinzugefügt werden",
+    "loadExistingError": "Aktivitäten konnten nicht geladen werden"
   },
   "activities": {
     "title": "Aktivitäten",

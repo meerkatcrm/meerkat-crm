@@ -57,6 +57,17 @@ export async function getContactActivities(
   return apiJson(`/contacts/${contactId}/activities`);
 }
 
+// Add a contact to existing activities, keeping those who already took part
+export async function addContactToActivities(
+  contactId: string | number,
+  activityIds: number[]
+): Promise<void> {
+  await apiJson(`/contacts/${contactId}/activities`, {
+    method: 'POST',
+    body: JSON.stringify({ activity_ids: activityIds }),
+  });
+}
+
 // Get single activity
 export async function getActivity(
   id: string | number

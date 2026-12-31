@@ -460,7 +460,16 @@
     "save": "Save",
     "required": "Title and date are required",
     "dateError": "Invalid date format. Check your date format setting.",
-    "saveError": "Failed to save activity"
+    "saveError": "Failed to save activity",
+    "newOrExisting": "New or existing activity",
+    "newActivity": "New activity",
+    "existingActivities": "Existing activities",
+    "activities": "Activities",
+    "existingHint": "The contact is added to every activity you choose.",
+    "alreadyInActivity": "Already added",
+    "addToExisting": "Add",
+    "addToExistingError": "Failed to add the contact to the activities",
+    "loadExistingError": "Failed to load activities"
   },
   "activities": {
     "title": "Activities",

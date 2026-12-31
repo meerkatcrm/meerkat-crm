@@ -232,6 +232,7 @@ Creating a contact with these fields, `PUT /contacts/:id`, importing, or a CardD
 | `PUT` | `/activities/:id` | Update an activity. `end_date` is replaced like the other fields: leaving it out removes it |
 | `DELETE` | `/activities/:id` | Delete an activity |
 | `GET` | `/contacts/:id/activities` | List activities for a contact |
+| `POST` | `/contacts/:id/activities` | Add the contact to existing activities, `{"activity_ids": [1, 2]}` (at most 100). Those who already took part stay, and so does everything else about the activities, except `UpdatedAt` of those the contact joins. Changes all of them or, on an error, none |
 
 ### Reminders
 

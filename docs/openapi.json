@@ -1358,6 +1358,26 @@
         ],
         "type": "object"
       },
+      "ContactActivitiesInputBody": {
+        "additionalProperties": true,
+        "properties": {
+          "activity_ids": {
+            "description": "The activities the contact took part in too",
+            "items": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "activity_ids"
+        ],
+        "type": "object"
+      },
       "ContactAddress": {
         "additionalProperties": false,
         "properties": {
@@ -8128,6 +8148,58 @@
           }
         },
         "summary": "List the activities a contact took part in",
+        "tags": [
+          "activities"
+        ]
+      },
+      "post": {
+        "description": "The contact joins those who already took part; of the activities themselves only UpdatedAt changes. An activity the contact is already in stays as it is. All of them are changed or, on an error, none.",
+        "operationId": "add-contact-to-activities",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactActivitiesInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Add a contact to existing activities",
         "tags": [
           "activities"
         ]

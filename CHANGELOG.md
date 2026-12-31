@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Social profiles** ([#443](https://github.com/meerkatcrm/meerkat-crm/issues/443)): LinkedIn,
   GitHub and other profiles are a contact field of their own. You can edit, search and export them,
   and they sync with your phone and CardDAV server.
+- **Add a contact to an existing activity** ([#459](https://github.com/meerkatcrm/meerkat-crm/issues/459)):
+  pick it on the contact's page instead of entering it again.
 
 ### Changed
 
