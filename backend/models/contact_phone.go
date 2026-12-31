@@ -55,12 +55,20 @@ func settlePhones(phones, stored []ContactPhone, region string) []ContactPhone {
 
 func (c *Contact) settlePhones(tx *gorm.DB) error {
 	// A write of single columns (archiving) does not save the phones: leave them as stored.
-	if _, columns := tx.Statement.Dest.(map[string]interface{}); columns || len(c.Phones) == 0 {
+	if _, columns := tx.Statement.Dest.(map[string]interface{}); columns || (len(c.Phones) == 0 && c.Phone == "") {
 		return nil
 	}
 	region, err := DefaultRegion(tx, c.UserID)
 	if err != nil {
 		return err
+	}
+	// A client may send the scalar alone: converted, it becomes an entry that keeps its text.
+	if len(c.Phones) == 0 {
+		if e := phone.E164(c.Phone, region); e != "" && e != c.Phone {
+			c.Phones = []ContactPhone{{Value: c.Phone}}
+		} else {
+			return nil
+		}
 	}
 	var stored Contact
 	if c.ID != 0 {

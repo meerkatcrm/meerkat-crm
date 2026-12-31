@@ -92,3 +92,22 @@ func TestArchiveAnswersTheStoredNumbers(t *testing.T) {
 		assert.Contains(t, w.Body.String(), `"value":"06 98 76 54 32"`, action)
 	}
 }
+
+// A client that sends the scalar phone alone gets it normalized too.
+func TestScalarPhoneAloneIsNormalized(t *testing.T) {
+	db, router := setupRouter()
+	mountContacts(router)
+	var user models.User
+	require.NoError(t, db.First(&user).Error)
+	require.NoError(t, db.Model(&user).Update("default_country", "FR").Error)
+
+	c := models.Contact{UserID: user.ID, Firstname: "Scalar", Phone: "06 12 34 56 78"}
+	require.NoError(t, db.Create(&c).Error)
+	assert.Equal(t, "+33612345678", c.Phone)
+	assert.Equal(t, []models.ContactPhone{{Value: "+33612345678", Typed: "06 12 34 56 78"}}, c.Phones)
+
+	odd := models.Contact{UserID: user.ID, Firstname: "Odd", Phone: "12-34"}
+	require.NoError(t, db.Create(&odd).Error)
+	assert.Equal(t, "12-34", odd.Phone)
+	assert.Empty(t, odd.Phones)
+}

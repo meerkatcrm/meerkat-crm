@@ -36,3 +36,21 @@ test('each choice saves both settings', async () => {
   fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'As typed' }));
   await waitFor(() => expect(api.updatePhoneSettings).toHaveBeenLastCalledWith({ default_country: 'FR', sync_typed: true }));
 });
+
+test('a failed save shows what the server holds, not an older snapshot', async () => {
+  api.getCurrentUser
+    .mockResolvedValueOnce({ default_country: '', phone_sync_typed: false, phone_countries: ['FR'] })
+    .mockResolvedValue({ default_country: '', phone_sync_typed: true, phone_countries: ['FR'] });
+  api.updatePhoneSettings.mockRejectedValue(new Error('nope'));
+  render(
+    <I18nextProvider i18n={i18n}>
+      <SnackbarProvider>
+        <PhoneSettings />
+      </SnackbarProvider>
+    </I18nextProvider>
+  );
+
+  fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Default country' }));
+  fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'France' }));
+  await waitFor(() => expect(screen.getByRole('combobox', { name: 'Numbers sent by sync' })).toHaveTextContent('As typed'));
+});

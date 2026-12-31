@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MenuItem, Stack, TextField } from '@mui/material';
 import { getCurrentUser } from '../api/admin';
@@ -16,7 +16,8 @@ export default function PhoneSettings() {
   const [settings, setSettings] = useState<{ default_country: string; sync_typed: boolean } | null>(null);
   const [countries, setCountries] = useState<{ code: string; name: string }[]>([]);
 
-  useEffect(() => {
+  // What the server holds, so a failed save never shows an older choice.
+  const load = useCallback(() => {
     getCurrentUser()
       .then((user) => {
         const names = new Intl.DisplayNames([i18n.language], { type: 'region' });
@@ -30,14 +31,15 @@ export default function PhoneSettings() {
       .catch((err) => showError(getErrorMessage(err)));
   }, [showError, i18n.language]);
 
+  useEffect(load, [load]);
+
   const save = async (next: NonNullable<typeof settings>) => {
-    const previous = settings;
     setSettings(next);
     try {
       await updatePhoneSettings(next);
     } catch (err) {
-      setSettings(previous);
       showError(getErrorMessage(err));
+      load();
     }
   };
 
