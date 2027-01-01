@@ -310,6 +310,9 @@ func (m *ImportSessionManager) Confirm(db *gorm.DB, userID uint, req models.Impo
 	isVCFImport := sessionData.importType == "vcf"
 
 	txErr := db.Transaction(func(tx *gorm.DB) error {
+		// Unreadable, numbers are compared as typed.
+		region, _ := models.DefaultRegion(tx, userID)
+
 		for _, preview := range sessionData.session.PreviewRows {
 			action := actionMap[preview.RowIndex]
 			if action == "" {
@@ -383,8 +386,6 @@ func (m *ImportSessionManager) Confirm(db *gorm.DB, userID uint, req models.Impo
 				parsed := preview.ParsedContact
 				if !isVCFImport {
 					_, labels := buildContactFromRow(userID, sessionData.session.Headers, sessionData.rows[preview.RowIndex], sessionData.session.Mappings)
-					// Unreadable, numbers are compared as typed.
-					region, _ := models.DefaultRegion(tx, userID)
 					KeepCSVUnlistedValues(&existing, incoming, labels, region)
 				}
 				if !isVCFImport && len(incoming.Addresses) > 0 {

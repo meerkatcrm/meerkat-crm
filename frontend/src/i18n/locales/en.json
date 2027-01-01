@@ -765,7 +765,7 @@
     "phones": {
       "title": "Phone numbers",
       "defaultCountry": "Default country",
-      "defaultCountryHint": "Used for numbers written without \"+\". Saved numbers are normalized when their contact is next saved.",
+      "defaultCountryHint": "Used for numbers written without \"+\". Saved numbers are normalized when their contact is next saved. A foreign number without \"+\" may get the wrong prefix.",
       "none": "None",
       "sync": "Numbers sent by sync",
       "syncHint": "Applies to CardDAV.",

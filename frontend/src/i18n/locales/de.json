@@ -765,7 +765,7 @@
     "phones": {
       "title": "Telefonnummern",
       "defaultCountry": "Standardland",
-      "defaultCountryHint": "Für Nummern ohne „+“. Gespeicherte Nummern werden beim nächsten Speichern des Kontakts vereinheitlicht.",
+      "defaultCountryHint": "Für Nummern ohne „+“. Gespeicherte Nummern werden beim nächsten Speichern des Kontakts vereinheitlicht. Eine ausländische Nummer ohne „+“ kann die falsche Vorwahl erhalten.",
       "none": "Keines",
       "sync": "Per Synchronisation gesendete Nummern",
       "syncHint": "Gilt für CardDAV.",

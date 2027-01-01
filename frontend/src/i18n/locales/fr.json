@@ -765,7 +765,7 @@
     "phones": {
       "title": "Numéros de téléphone",
       "defaultCountry": "Pays par défaut",
-      "defaultCountryHint": "Pour les numéros écrits sans « + ». Les numéros enregistrés sont normalisés au prochain enregistrement du contact.",
+      "defaultCountryHint": "Pour les numéros écrits sans « + ». Les numéros enregistrés sont normalisés au prochain enregistrement du contact. Un numéro étranger sans « + » peut recevoir le mauvais indicatif.",
       "none": "Aucun",
       "sync": "Numéros envoyés par la synchro",
       "syncHint": "Concerne CardDAV.",

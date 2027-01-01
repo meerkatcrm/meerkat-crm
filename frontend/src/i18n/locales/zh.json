@@ -765,7 +765,7 @@
     "phones": {
       "title": "电话号码",
       "defaultCountry": "默认国家/地区",
-      "defaultCountryHint": "用于不带“+”的号码。已保存的号码将在下次保存联系人时标准化。",
+      "defaultCountryHint": "用于不带“+”的号码。已保存的号码将在下次保存联系人时标准化。不带“+”的外国号码可能会加上错误的区号。",
       "none": "无",
       "sync": "同步发送的号码",
       "syncHint": "适用于 CardDAV。",

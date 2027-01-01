@@ -765,7 +765,7 @@
     "phones": {
       "title": "Números de teléfono",
       "defaultCountry": "País predeterminado",
-      "defaultCountryHint": "Para números sin «+». Los números guardados se normalizan la próxima vez que se guarde el contacto.",
+      "defaultCountryHint": "Para números sin «+». Los números guardados se normalizan la próxima vez que se guarde el contacto. Un número extranjero sin «+» puede recibir el prefijo equivocado.",
       "none": "Ninguno",
       "sync": "Números enviados al sincronizar",
       "syncHint": "Se aplica a CardDAV.",
