@@ -34,6 +34,8 @@ const (
 	photoDir    contextKey = "photoDir"
 	// circleFilterKey holds the request's *lazyCircleFilter
 	circleFilterKey contextKey = "circleFilter"
+	// typedPhonesKey holds the request's *lazyTypedPhones
+	typedPhonesKey contextKey = "typedPhones"
 	// putReplacedKey holds a *bool that PutAddressObject sets when it replaced a contact
 	putReplacedKey contextKey = "putReplaced"
 	// deleteIfMatchKey holds the If-Match header of a DELETE, which go-webdav
@@ -671,6 +673,15 @@ func (b *Backend) getCircleFilter(ctx context.Context, userID uint) (*circleFilt
 	return loadCircleFilter(b.getDB(ctx), userID)
 }
 
+// syncsTypedPhones is SyncsTypedPhones, read once per request: a listing builds every card.
+func (b *Backend) syncsTypedPhones(ctx context.Context, userID uint) bool {
+	if lazy, ok := ctx.Value(typedPhonesKey).(*lazyTypedPhones); ok {
+		lazy.once.Do(func() { lazy.typed = SyncsTypedPhones(b.getDB(ctx), userID) })
+		return lazy.typed
+	}
+	return SyncsTypedPhones(b.getDB(ctx), userID)
+}
+
 // contactToAddressObject converts a Contact to a CardDAV AddressObject
 func (b *Backend) contactToAddressObject(ctx context.Context, contact *models.Contact) *carddav.AddressObject {
 	username := b.getUsername(ctx)
@@ -680,7 +691,7 @@ func (b *Backend) contactToAddressObject(ctx context.Context, contact *models.Co
 	uid := ResourceName(contact)
 
 	// Generate vCard
-	card := ContactToVCard(contact, photoDir)
+	card := SyncCard(contact, photoDir, b.syncsTypedPhones(ctx, contact.UserID))
 
 	return &carddav.AddressObject{
 		Path:    "/carddav/addressbooks/" + username + "/contacts/" + uid + ".vcf",

@@ -221,7 +221,7 @@ func TestMCPFullArchivesAndEmptiesFields(t *testing.T) {
 	}
 	assert.Equal(t, "Anna Meyer", shown["name"])
 	assert.Equal(t, "At school", shown["how_we_met"], "the other fields stay")
-	assert.Equal(t, []any{"+49 30 1234567"}, shown["phones"])
+	assert.Equal(t, []any{"+49301234567"}, shown["phones"])
 	var saved models.Contact
 	require.NoError(t, m.db.First(&saved, anna.ID).Error)
 	assert.Empty(t, saved.Nickname)

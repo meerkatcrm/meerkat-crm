@@ -640,6 +640,9 @@ func (m *MonicaImportManager) Confirm(db *gorm.DB, userID uint, req models.Monic
 	var avatarTasks []avatarTask
 
 	txErr := db.Transaction(func(tx *gorm.DB) error {
+		// Unreadable, numbers are compared as typed.
+		region, _ := models.DefaultRegion(tx, s.userID)
+
 		// Pass 1: contacts (same skip/add/update semantics as CSV/VCF import).
 		for rowIdx := range previews {
 			preview := &previews[rowIdx]
@@ -696,7 +699,7 @@ func (m *MonicaImportManager) Confirm(db *gorm.DB, userID uint, req models.Monic
 				incoming := contactData.Contact
 				// Monica's record is its own view of the person: a phone number
 				// it does not have was not removed there, so the contact keeps it.
-				KeepUnlistedValues(&existing, &incoming)
+				KeepUnlistedValues(&existing, &incoming, region)
 				MergeImportedContact(&existing, &incoming)
 				// Custom fields are additive: never overwrite values the user
 				// already maintains in Meerkat.

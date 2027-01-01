@@ -286,7 +286,7 @@ func TestKeepUnlistedValuesThenMergeLosesNothing(t *testing.T) {
 		Circles:   []string{"friends", "Work"},
 	}
 
-	KeepUnlistedValues(&existing, &incoming)
+	KeepUnlistedValues(&existing, &incoming, "")
 	MergeImportedContact(&existing, &incoming)
 
 	require.Len(t, existing.Emails, 1, "the same address in another case is one address")

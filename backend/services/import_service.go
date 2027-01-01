@@ -10,6 +10,7 @@ import (
 	"meerkat/carddav"
 	"meerkat/middleware"
 	"meerkat/models"
+	phonenumber "meerkat/phone"
 	"regexp"
 	"slices"
 	"strconv"
@@ -612,12 +613,14 @@ func DetectDuplicate(db *gorm.DB, userID uint, firstname, lastname, email, phone
 	// Priority 3: Phone match (if phone provided)
 	// Normalize phone numbers for comparison (strip non-digits)
 	if phone != "" {
-		normalizedPhone := normalizePhoneForComparison(phone)
+		// An unreadable setting only leaves national numbers compared as typed.
+		region, _ := models.DefaultRegion(db, userID)
+		normalizedPhone := phonenumber.Key(phone, region)
 		if len(normalizedPhone) >= 5 { // Only match if we have enough digits
 			var contacts []models.Contact
 			if err := db.Where("user_id = ? AND phone != ''", userID).Find(&contacts).Error; err == nil {
 				for _, c := range contacts {
-					if normalizePhoneForComparison(c.Phone) == normalizedPhone {
+					if phonenumber.Key(c.Phone, region) == normalizedPhone {
 						return &models.DuplicateMatch{
 							ExistingContactID: c.ID,
 							ExistingFirstname: c.Firstname,
@@ -656,6 +659,7 @@ type DuplicateIndex struct {
 	byEmail  map[string]*models.Contact
 	byName   map[string]*models.Contact
 	byPhone  map[string]*models.Contact
+	region   string // the user's default country
 }
 
 func nameKey(firstname, lastname string) string {
@@ -669,6 +673,11 @@ func NewDuplicateIndex(db *gorm.DB, userID uint) (*DuplicateIndex, error) {
 		byName:  map[string]*models.Contact{},
 		byPhone: map[string]*models.Contact{},
 	}
+	region, err := models.DefaultRegion(db, userID)
+	if err != nil {
+		return nil, err
+	}
+	idx.region = region
 	// Ordered by id so the lowest-id contact wins a key, matching the
 	// ORDER BY id that GORM's First() applies in DetectDuplicate.
 	if err := db.Where("user_id = ?", userID).Order("id").Find(&idx.contacts).Error; err != nil {
@@ -688,7 +697,7 @@ func NewDuplicateIndex(db *gorm.DB, userID uint) (*DuplicateIndex, error) {
 			put(idx.byName, nameKey(c.Firstname, c.Lastname), c)
 		}
 		if c.Phone != "" {
-			if normalized := normalizePhoneForComparison(c.Phone); len(normalized) >= 5 {
+			if normalized := phonenumber.Key(c.Phone, idx.region); len(normalized) >= 5 {
 				put(idx.byPhone, normalized, c)
 			}
 		}
@@ -709,7 +718,7 @@ func (idx *DuplicateIndex) Detect(firstname, lastname, email, phone string) *mod
 		}
 	}
 	if phone != "" {
-		normalized := normalizePhoneForComparison(phone)
+		normalized := phonenumber.Key(phone, idx.region)
 		if len(normalized) >= 5 {
 			if c, found := idx.byPhone[normalized]; found {
 				return newDuplicateMatch(c, "phone")
@@ -1122,13 +1131,13 @@ func MergeImportedContact(existing *models.Contact, incoming *models.Contact) {
 // replaces each list, loses nothing. It is for a source that holds its own view of
 // a person (Monica), where a value missing from the record does not mean that the
 // user removed it. The record's values come first and stay the primary ones.
-func KeepUnlistedValues(existing, incoming *models.Contact) {
+func KeepUnlistedValues(existing, incoming *models.Contact, region string) {
 	lower := func(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
 	if len(incoming.Emails) > 0 {
 		incoming.Emails = unionBy(incoming.Emails, contactEmails(existing), func(e models.ContactEmail) string { return lower(e.Value) })
 	}
 	if len(incoming.Phones) > 0 {
-		incoming.Phones = unionBy(incoming.Phones, contactPhones(existing), func(p models.ContactPhone) string { return normalizePhoneForComparison(p.Value) })
+		incoming.Phones = unionBy(incoming.Phones, contactPhones(existing), phoneEntryKey(region))
 	}
 	if len(incoming.Addresses) > 0 {
 		incoming.Addresses = unionBy(incoming.Addresses, contactAddresses(existing), func(a models.ContactAddress) string { return lower(models.FormatAddress(a)) })
@@ -1151,12 +1160,12 @@ func KeepUnlistedValues(existing, incoming *models.Contact) {
 // contact already has, so that MergeImportedContact, which replaces each list, loses
 // nothing. A CSV row holds only the columns the file has; a vCard is complete, and
 // its lists replace the contact's as they are. labels come from building incoming.
-func KeepCSVUnlistedValues(existing, incoming *models.Contact, labels csvRowLabels) {
+func KeepCSVUnlistedValues(existing, incoming *models.Contact, labels csvRowLabels, region string) {
 	value := strings.TrimSpace
 	lower := func(s string) string { return strings.ToLower(value(s)) }
 	incoming.Emails = withUnlisted(incoming.Emails, existing.Emails, func(e models.ContactEmail) string { return lower(e.Value) },
 		labels.emails, keepType[models.ContactEmail](func(v *models.ContactEmail) *string { return &v.Type }))
-	incoming.Phones = withUnlisted(incoming.Phones, existing.Phones, func(p models.ContactPhone) string { return normalizePhoneForComparison(p.Value) },
+	incoming.Phones = withUnlisted(incoming.Phones, existing.Phones, phoneEntryKey(region),
 		labels.phones, keepType[models.ContactPhone](func(v *models.ContactPhone) *string { return &v.Type }))
 	// A URL's path is case-sensitive, and a handle is another one on another service (its type).
 	incoming.URLs = withUnlisted(incoming.URLs, existing.URLs, func(u models.ContactURL) string { return value(u.Value) },
@@ -1290,8 +1299,13 @@ func CreateMergeNote(db *gorm.DB, userID uint, contactID uint, original *models.
 		"note":                {"Note", original.Note},
 	}
 
+	// Another spelling of the number is no change. Unreadable, it is compared as typed.
+	region, _ := models.DefaultRegion(db, userID)
 	for field, info := range fieldLabels {
 		newVal := GetStringField(newValues, field)
+		if field == "phone" && phonenumber.Key(newVal, region) == phonenumber.Key(info.original, region) {
+			continue
+		}
 		if newVal != "" && info.original != newVal {
 			if info.original != "" {
 				changes = append(changes, fmt.Sprintf("- %s: %s → %s", info.label, info.original, newVal))

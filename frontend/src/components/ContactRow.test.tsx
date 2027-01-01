@@ -81,3 +81,8 @@ test('a circle chip carries the colour of its circle', () => {
   expect(screen.getByRole('button', { name: 'Family' }).querySelector('.MuiChip-icon')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Work' }).querySelector('.MuiChip-icon')).not.toBeInTheDocument();
 });
+
+test('a row shows a phone number spaced as the server gives it', () => {
+  renderRow({ contact: { ...ann, phones: [{ ...value('+33612345678'), display: '+33 6 12 34 56 78' }] } as never });
+  expect(screen.getByText('+33 6 12 34 56 78')).toBeInTheDocument();
+});

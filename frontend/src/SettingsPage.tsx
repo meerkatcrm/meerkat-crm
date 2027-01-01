@@ -17,6 +17,7 @@ import {
 } from '@mui/material';
 import { SelectChangeEvent } from '@mui/material/Select';
 import LanguageIcon from '@mui/icons-material/Language';
+import PhoneIcon from '@mui/icons-material/Phone';
 import LockResetIcon from '@mui/icons-material/LockReset';
 import DarkModeIcon from '@mui/icons-material/DarkMode';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
@@ -26,6 +27,7 @@ import Link from '@mui/material/Link';
 import { changePassword } from './api/auth';
 import { isDemoMode } from './auth';
 import { updateLanguage, updateDateFormat } from './api/users';
+import PhoneSettings from './components/PhoneSettings';
 import { ThemePreference, useThemePreference } from './AppThemeProvider';
 import { DateFormat, useDateFormat } from './DateFormatProvider';
 
@@ -144,6 +146,19 @@ export default function SettingsPage() {
             }}>
             {t('settings.language.description')}
           </Typography>
+        </CardContent>
+      </Card>
+
+      <Card sx={{ mb: 2 }}>
+        <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
+            <PhoneIcon sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} />
+            <Typography variant="subtitle1" sx={{ fontWeight: 500 }}>
+              {t('settings.phones.title')}
+            </Typography>
+          </Box>
+          <Divider sx={{ mb: 1.5 }} />
+          <PhoneSettings />
         </CardContent>
       </Card>
 

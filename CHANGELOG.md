@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - **Richer contacts list**: filter by several circles, sort by last update or last name, and pick
   a compact view.
+- **Phone numbers in a standard form**: saved numbers take the international format, so two
+  spellings count as one. The settings have a default country and the format CardDAV sends.
 - **Circles page** ([#186](https://github.com/meerkatcrm/meerkat-crm/issues/186)): see all your
   circles and their contacts in one place, give a circle a colour and a description, rename or
   delete it, and create one before it has any contacts.
@@ -25,6 +27,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- **Phone numbers in API and CardDAV**: `value` and `phone` can come back different from what was
+  sent, and CardDAV sends the normalized number once a contact is saved again.
 - **Select contacts by their avatar**: the list shows 25 per page.
 - **Copies made before an upgrade expire**: the database copies in `pre-upgrade/` are deleted after
   30 days, once an upgrade has succeeded. They used to keep deleted contacts and accounts for much

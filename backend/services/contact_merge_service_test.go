@@ -213,7 +213,7 @@ func TestMergeContacts(t *testing.T) {
 		{Type: "work", Value: "anna@work.example"},
 	}, merged.Emails)
 	assert.Equal(t, "anna@example.com", merged.Email)
-	assert.Equal(t, "+49 171 1234567", merged.Phone)
+	assert.Equal(t, "+491711234567", merged.Phone)
 
 	// Source is gone.
 	assert.ErrorIs(t, db.First(&models.Contact{}, source.ID).Error, gorm.ErrRecordNotFound)

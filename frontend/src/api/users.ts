@@ -115,6 +115,14 @@ export async function updateMcpEnabled(enabled: boolean): Promise<boolean> {
   return data?.mcp_enabled ?? enabled;
 }
 
+export async function updatePhoneSettings(settings: { default_country: string; sync_typed: boolean }): Promise<void> {
+  await apiJson('/users/phone-settings', {
+    method: 'PATCH',
+    body: JSON.stringify(settings),
+    errorMessage: 'Unable to update the phone number settings.',
+  });
+}
+
 export async function updateCardDavHideDeceased(hide: boolean): Promise<boolean> {
   const data = await apiJson<Schemas['CardDAVDeceasedSaved'] | undefined>('/users/carddav-deceased', {
     method: 'PATCH',

@@ -10,6 +10,7 @@ import (
 	"meerkat/logger"
 	"meerkat/middleware"
 	"meerkat/models"
+	"meerkat/phone"
 	"meerkat/services"
 	"net/http"
 	"os"
@@ -237,7 +238,10 @@ func toContact(c models.Contact) Contact {
 		Prefix: c.Prefix, MiddleName: c.MiddleName, Suffix: c.Suffix,
 		Gender: c.Gender, Pronouns: c.Pronouns,
 		Email: c.Email, Phone: c.Phone, Address: c.Address,
-		Emails: mapSlice(c.Emails, same), Phones: mapSlice(c.Phones, same), Addresses: mapSlice(c.Addresses, same),
+		Emails: mapSlice(c.Emails, same), Phones: mapSlice(c.Phones, func(p models.ContactPhone) models.ContactPhone {
+			p.Display = phone.Display(p.Value)
+			return p
+		}), Addresses: mapSlice(c.Addresses, same),
 		URLs: mapSlice(c.URLs, same), IMPPs: mapSlice(c.IMPPs, same), SocialProfiles: mapSlice(c.SocialProfiles, same),
 		Birthday: c.Birthday, IsDeceased: c.IsDeceased, DeceasedDate: c.DeceasedDate,
 		Photo: c.Photo, PhotoThumbnail: models.ThumbnailURL(c.ID, c.PhotoThumbnailFile), ImmichPersonID: c.ImmichPersonID,
@@ -441,15 +445,39 @@ func applyContactSearch(query *gorm.DB, userID uint, searchTerm, match string, a
 		// The other text is only in the index, in one column
 		relationshipMatch += " OR contacts.id IN (SELECT rowid FROM contacts_fts WHERE " + likeAny("details") + ")"
 	}
+	const jsonTyped = "json_extract(json_each.value, '$.typed')"
+	phoneCond := likeAny(jsonValue, jsonTyped)
+	if phoneLike.MatchString(searchTerm) {
+		// A number is found however it is spaced, and a whole one however it is spelled.
+		// An unreadable setting only leaves national numbers compared as typed.
+		region, _ := models.DefaultRegion(query, userID)
+		digits := searchArg(unspaced.Replace(phone.SearchTerm(searchTerm, region))).Value
+		phoneCond += " OR " + unspacedSQL(jsonValue) + ` LIKE @digits ESCAPE '\'` +
+			" OR " + unspacedSQL(jsonTyped) + ` LIKE @digits ESCAPE '\'`
+		args = append(args, sql.Named("digits", digits))
+	}
 	return query.Where(
 		likeAny("firstname", "lastname", "nickname",
 			"(firstname || ' ' || lastname)", "(nickname || ' ' || lastname)",
 			"email", "phone")+
 			" OR (json_valid(emails) AND EXISTS (SELECT 1 FROM json_each(contacts.emails) WHERE "+likeAny(jsonValue)+"))"+
-			" OR (json_valid(phones) AND EXISTS (SELECT 1 FROM json_each(contacts.phones) WHERE "+likeAny(jsonValue)+"))"+
+			" OR (json_valid(phones) AND EXISTS (SELECT 1 FROM json_each(contacts.phones) WHERE "+phoneCond+"))"+
 			" OR "+relationshipMatch,
 		args...,
 	)
+}
+
+// spacing is what people put between the digits of a phone number.
+var spacing = []string{" ", "-", ".", "/", "(", ")"}
+
+var unspaced = strings.NewReplacer(" ", "", "-", "", ".", "", "/", "", "(", "", ")", "")
+
+// unspacedSQL is the SQL counterpart of unspaced.
+func unspacedSQL(expr string) string {
+	for _, s := range spacing {
+		expr = "replace(" + expr + ", '" + s + "', '')"
+	}
+	return expr
 }
 
 // orderContactHits orders a query filtered by applyContactSearch: contacts that are not

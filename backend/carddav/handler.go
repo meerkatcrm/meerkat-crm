@@ -46,6 +46,12 @@ type lazyCircleFilter struct {
 	err    error
 }
 
+// lazyTypedPhones caches SyncsTypedPhones for one request, as lazyCircleFilter does.
+type lazyTypedPhones struct {
+	once  sync.Once
+	typed bool
+}
+
 // GinHandler returns a Gin handler function that wraps the CardDAV handler
 func (h *Handler) GinHandler() gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -56,6 +62,7 @@ func (h *Handler) GinHandler() gin.HandlerFunc {
 		// Set in request context for the backend
 		ctx := ContextWithUser(c.Request.Context(), userID.(uint), username.(string), h.db, h.photoDir)
 		ctx = context.WithValue(ctx, circleFilterKey, &lazyCircleFilter{})
+		ctx = context.WithValue(ctx, typedPhonesKey, &lazyTypedPhones{})
 		c.Request = c.Request.WithContext(ctx)
 
 		// Handle principals endpoint specially for proper discovery

@@ -762,6 +762,16 @@
     "dropHint": "Puoi anche trascinare o incollare qui le immagini."
   },
   "settings": {
+    "phones": {
+      "title": "Numeri di telefono",
+      "defaultCountry": "Paese predefinito",
+      "defaultCountryHint": "Per i numeri senza «+». I numeri salvati vengono normalizzati al prossimo salvataggio del contatto. Un numero estero senza «+» può ricevere il prefisso sbagliato.",
+      "none": "Nessuno",
+      "sync": "Numeri inviati dalla sincronizzazione",
+      "syncHint": "Vale per CardDAV.",
+      "normalized": "Normalizzati (+33612345678)",
+      "typed": "Come digitati"
+    },
     "title": "Impostazioni",
     "self": {
       "title": "Io",

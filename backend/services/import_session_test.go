@@ -216,8 +216,8 @@ func TestVCFImport_V21KeepsFields(t *testing.T) {
 
 	var stored models.Contact
 	require.NoError(t, db.Where("user_id = ?", userID).First(&stored).Error)
-	assert.Equal(t, "+49 170 1234567", stored.Phone)
-	assert.Equal(t, []models.ContactPhone{{Type: "cell", Value: "+49 170 1234567"}}, stored.Phones)
+	assert.Equal(t, "+491701234567", stored.Phone)
+	assert.Equal(t, []models.ContactPhone{{Type: "cell", Value: "+491701234567", Typed: "+49 170 1234567"}}, stored.Phones)
 	assert.Equal(t, "jane@example.com", stored.Email)
 	assert.Equal(t, []models.ContactEmail{{Type: "home", Value: "jane@example.com"}}, stored.Emails)
 
@@ -1054,14 +1054,14 @@ func TestImportSession_CSVUpdateKeepsEmailsAndPhonesTheFileLacks(t *testing.T) {
 	assert.Equal(t, "work", stored.Emails[0].Type, "a value the contact has keeps its type when the row has no label")
 
 	labelled := models.Contact{Emails: []models.ContactEmail{{Type: "home", Value: "m.huber@example.org"}}}
-	KeepCSVUnlistedValues(&existing, &labelled, csvRowLabels{emails: []bool{true}})
+	KeepCSVUnlistedValues(&existing, &labelled, csvRowLabels{emails: []bool{true}}, "")
 	assert.Equal(t, "home", labelled.Emails[0].Type, "a label the row has wins, also when it equals the default type")
 
 	untyped := models.Contact{Emails: []models.ContactEmail{{Value: "m.huber@example.org"}}}
 	unlabelled := models.Contact{Emails: []models.ContactEmail{{Type: "home", Value: "m.huber@example.org"}}}
-	KeepCSVUnlistedValues(&untyped, &unlabelled, csvRowLabels{emails: []bool{false}})
+	KeepCSVUnlistedValues(&untyped, &unlabelled, csvRowLabels{emails: []bool{false}}, "")
 	assert.Equal(t, "home", unlabelled.Emails[0].Type, "a contact's empty type does not replace the default one")
-	assert.Equal(t, []string{"+49 30 555", "+49 761 123456", "+49 761 999"}, phoneValues(stored.Phones))
+	assert.Equal(t, []string{"+4930555", "+49761123456", "+49761999"}, phoneValues(stored.Phones))
 	assert.Len(t, stored.URLs, 2)
 }
 

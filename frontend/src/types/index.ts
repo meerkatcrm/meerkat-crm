@@ -25,6 +25,9 @@ export interface User {
   mcp_enabled?: boolean;
   // Whether the built-in CardDAV server leaves deceased contacts out. Off by default.
   carddav_hide_deceased?: boolean;
+  default_country?: string;
+  phone_sync_typed?: boolean;
+  phone_countries?: string[];
 }
 
 /**

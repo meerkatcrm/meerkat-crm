@@ -1860,10 +1860,20 @@
       "ContactPhone": {
         "additionalProperties": false,
         "properties": {
+          "display": {
+            "description": "value, spaced for reading",
+            "readOnly": true,
+            "type": "string"
+          },
           "type": {
             "type": "string"
           },
+          "typed": {
+            "description": "The text value was derived from",
+            "type": "string"
+          },
           "value": {
+            "description": "In E.164 form when it can be derived, else as typed",
             "type": "string"
           }
         },
@@ -1994,6 +2004,9 @@
           "date_format": {
             "type": "string"
           },
+          "default_country": {
+            "type": "string"
+          },
           "demo_mode": {
             "description": "The server refuses uploads and password changes in demo mode",
             "type": "boolean"
@@ -2036,6 +2049,16 @@
             "description": "Whether the MCP endpoint answers the user's API tokens",
             "type": "boolean"
           },
+          "phone_countries": {
+            "description": "The codes default_country can be",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "phone_sync_typed": {
+            "type": "boolean"
+          },
           "self_contact_id": {
             "description": "The contact marked as the user themself",
             "format": "int64",
@@ -2069,6 +2092,9 @@
           "self_contact_id",
           "mcp_enabled",
           "carddav_hide_deceased",
+          "default_country",
+          "phone_sync_typed",
+          "phone_countries",
           "demo_mode"
         ],
         "type": "object"
@@ -4458,6 +4484,42 @@
         },
         "required": [
           "enabled"
+        ],
+        "type": "object"
+      },
+      "PhoneSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "default_country": {
+            "description": "Two-letter country code, or empty for none",
+            "maxLength": 2,
+            "type": "string"
+          },
+          "sync_typed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "default_country",
+          "sync_typed"
+        ],
+        "type": "object"
+      },
+      "PhoneSettingsBody": {
+        "additionalProperties": true,
+        "properties": {
+          "default_country": {
+            "description": "Two-letter country code, or empty for none",
+            "maxLength": 2,
+            "type": "string"
+          },
+          "sync_typed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "default_country",
+          "sync_typed"
         ],
         "type": "object"
       },
@@ -13046,6 +13108,48 @@
           }
         },
         "summary": "Get the signed-in user and their preferences",
+        "tags": [
+          "user settings"
+        ]
+      }
+    },
+    "/users/phone-settings": {
+      "patch": {
+        "description": "default_country is the country of a number written without \"+\"; empty leaves such a number as typed. With sync_typed, CardDAV sends numbers as typed instead of normalized. Numbers already saved are normalized when their contact is next saved.",
+        "operationId": "update-phone-settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneSettingsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhoneSettings"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Set how phone numbers are read and synced",
         "tags": [
           "user settings"
         ]
