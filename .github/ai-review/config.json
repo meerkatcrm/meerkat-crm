@@ -1,6 +1,6 @@
 {
-  "models": ["z-ai/glm-5.4", "z-ai/glm-5.3"],
-  "provider_quantizations": ["fp8", "fp16", "bf16", "fp32"],
+  "models": ["moonshotai/kimi-k3.2-flash", "mistralai/mistral-5-flash"],
+  "provider_quantizations": ["fp8", "fp16", "bf16", "fp32", "unknown"],
   "reasoning_effort": "high",
   "max_output_tokens": 64000,
   "request_timeout_seconds": 600,
