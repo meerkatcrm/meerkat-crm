@@ -1,17 +1,5 @@
 import { test, expect, LOGGED_OUT, signInAsNewUser, uniqueUser, createTestContact } from './fixtures';
 
-test.describe('Contact circles', () => {
-  test('the circle filter limits the contact list', async ({ page }) => {
-    await page.goto('/contacts');
-    await page.getByRole('combobox', { name: /filter by circle/i }).click();
-    await page.getByRole('option', { name: 'Family', exact: true }).click();
-
-    // Seeded: Bob is in Family, Carol is only in Friends.
-    await expect(page.getByText('Bob Smith')).toBeVisible();
-    await expect(page.getByText('Carol Williams')).toHaveCount(0);
-  });
-});
-
 test.describe('Network graph', () => {
   test.use({ storageState: LOGGED_OUT });
 

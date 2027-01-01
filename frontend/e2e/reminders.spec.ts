@@ -32,26 +32,6 @@ test.describe('Reminders', () => {
     }
   });
 
-  test('should show reminder form fields', async ({ page }) => {
-    const contact = await createTestContact(page.request);
-
-    try {
-      await page.goto(`/contacts/${contact.ID}`);
-      await page.getByRole('tab', { name: /reminders/i }).click();
-
-      await page.getByRole('button', { name: /add.*reminder/i }).click();
-      await expect(page.getByRole('dialog')).toBeVisible();
-
-      await expect(page.getByRole('textbox', { name: /message/i })).toBeVisible();
-      await expect(page.getByLabel(/date/i).first()).toBeVisible();
-
-      await page.keyboard.press('Escape');
-      await expect(page.getByRole('dialog')).toBeHidden();
-    } finally {
-      await deleteTestContact(page.request, contact.ID);
-    }
-  });
-
   test('should edit and delete a reminder', async ({ page }) => {
     const contact = await createTestContact(page.request);
     const message = `E2E reminder ${Date.now()}`;

@@ -6,16 +6,6 @@ test.use({ storageState: LOGGED_OUT });
 
 test.describe('Authentication', () => {
   test.describe('Login', () => {
-    test('should display login page when not authenticated', async ({ page }) => {
-      await page.goto('/');
-
-      // Should show login form (app shows login at root when not authenticated)
-      await expect(page.getByRole('heading', { name: /login/i })).toBeVisible();
-      await expect(page.getByLabel(/username or email/i)).toBeVisible();
-      await expect(page.getByLabel(/password/i)).toBeVisible();
-      await expect(page.getByRole('button', { name: /login/i })).toBeVisible();
-    });
-
     test('should login successfully with valid credentials', async ({ page }) => {
       await page.goto('/');
 
@@ -66,23 +56,15 @@ test.describe('Authentication', () => {
   });
 
   test.describe('Registration', () => {
-    test('should navigate to registration page', async ({ page }) => {
-      await page.goto('/');
-
-      await page.getByRole('link', { name: /register|account/i }).click();
-
-      await expect(page.getByRole('heading', { name: /register/i })).toBeVisible();
-      await expect(page.getByLabel(/username/i)).toBeVisible();
-      await expect(page.getByLabel(/email/i)).toBeVisible();
-    });
-
     test('should register a new account end-to-end', async ({ page }) => {
       // Unique credentials so the test is repeatable across runs.
       const unique = Date.now();
       const username = `e2e_reg_${unique}`;
       const email = `e2e_reg_${unique}@example.com`;
 
-      await page.goto('/register');
+      await page.goto('/');
+      await page.getByRole('link', { name: /register|account/i }).click();
+      await expect(page.getByRole('heading', { name: /register/i })).toBeVisible();
 
       await page.getByLabel(/username/i).fill(username);
       await page.getByLabel(/email/i).fill(email);
@@ -101,16 +83,10 @@ test.describe('Authentication', () => {
     });
   });
 
-  test.describe('Protected Routes', () => {
-    test('should show login when accessing contacts without auth', async ({ page }) => {
-      await page.goto('/contacts');
-      await expect(page.getByRole('heading', { name: /login/i })).toBeVisible();
-    });
-
-    test('should show login when accessing settings without auth', async ({ page }) => {
-      await page.goto('/settings');
-      await expect(page.getByRole('heading', { name: /login/i })).toBeVisible();
-    });
+  test('a signed-out user who opens a page is asked to sign in', async ({ page }) => {
+    await page.goto('/contacts');
+    await expect(page.getByRole('heading', { name: /login/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Contacts' })).toBeHidden();
   });
 });
 

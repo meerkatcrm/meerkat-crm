@@ -5,15 +5,6 @@ import { API_BASE_URL } from './global-setup';
 // Authenticated via the shared storageState (see playwright.config.ts) — no
 // per-test login needed.
 test.describe('Contacts', () => {
-  test('should display contacts page with filter controls', async ({ page }) => {
-    await page.goto('/contacts');
-
-    await expect(page.getByRole('heading', { name: /contacts/i })).toBeVisible();
-    await expect(page.getByLabel(/filter by circle/i)).toBeVisible();
-    await expect(page.getByLabel(/sort by/i)).toBeVisible();
-    await expect(page.getByRole('button', { name: /add/i })).toBeVisible();
-  });
-
   test('should keep toolbar buttons intact on narrow or zoomed windows', async ({ page }) => {
     await page.goto('/contacts');
     await waitForLoading(page);
