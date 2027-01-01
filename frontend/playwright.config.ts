@@ -36,8 +36,9 @@ export default defineConfig({
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:7300',
     
-    // Collect trace when retrying the failed test
-    trace: 'on-first-retry',
+    // Trace the first run of each test and keep it if that run fails: a flaky test then
+    // leaves the trace of the attempt that failed, not of the retry that passed.
+    trace: 'retain-on-first-failure',
     
     screenshot: 'only-on-failure',
     video: 'on-first-retry',
