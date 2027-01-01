@@ -40,10 +40,10 @@ test.describe('Contacts', () => {
     await waitForLoading(page);
 
     await searchContact(page, 'Alice');
-    await expect(page.getByText('Alice Johnson')).toBeVisible();
+    await expect(page.getByRole('link', { name: /Alice Johnson/ })).toBeVisible();
 
     await searchContact(page, 'Bob');
-    await expect(page.getByText('Bob Smith')).toBeVisible();
+    await expect(page.getByRole('link', { name: /Bob Smith/ })).toBeVisible();
   });
 
   test('should navigate to contact detail', async ({ page }) => {
@@ -51,7 +51,7 @@ test.describe('Contacts', () => {
     await waitForLoading(page);
 
     await searchContact(page, 'Alice');
-    await page.getByText('Alice Johnson').click();
+    await page.getByRole('link', { name: /Alice Johnson/ }).click();
 
     await expect(page).toHaveURL(/\/contacts\/\d+/);
     await expect(page.getByText('alice@example.com')).toBeVisible();

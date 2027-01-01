@@ -45,6 +45,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   this happened in time zones ahead of UTC.
 - **Contacts deleted in Meerkat stayed in Apple Contacts**: they now disappear there with the next
   sync.
+- **Search box keeps what you type**: text typed while the results of the previous search were still
+  opening was erased.
 - **Lists in Apple Contacts no longer become contacts**: they are kept for your devices, but not
   shown as people in Meerkat.
 - **Sync keeps more contact details**: company cards, cards without a name, custom labels, repeated

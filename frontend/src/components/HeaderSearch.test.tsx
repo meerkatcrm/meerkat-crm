@@ -1,6 +1,7 @@
+import { lazy, Suspense } from 'react';
 import { test, expect, vi, afterEach, beforeEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { act, render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { I18nextProvider } from 'react-i18next';
 import i18n from '../i18n/config';
 import { DateFormatProvider } from '../DateFormatProvider';
@@ -39,15 +40,20 @@ function Where() {
   return <div data-testid="where">{location.pathname + location.search}</div>;
 }
 
-function renderSearch() {
+function renderSearch(searchPage = <Where />) {
   render(
     <I18nextProvider i18n={i18n}>
       <DateFormatProvider>
         <MemoryRouter>
           <HeaderSearch />
-          <Routes>
-            <Route path="*" element={<Where />} />
-          </Routes>
+          <Link to="/notes">Elsewhere</Link>
+          {/* On the page already, so a navigation waits for the next page instead of showing a fallback */}
+          <Suspense>
+            <Routes>
+              <Route path="/search" element={searchPage} />
+              <Route path="*" element={<Where />} />
+            </Routes>
+          </Suspense>
         </MemoryRouter>
       </DateFormatProvider>
     </I18nextProvider>
@@ -106,6 +112,33 @@ test('Enter opens the page of all results', async () => {
   fireEvent.keyDown(input, { key: 'Enter' });
 
   expect(where()).toBe('/search?q=zoe+m%C3%BCller');
+});
+
+test('text typed while the results page still loads is kept', async () => {
+  let loaded: (page: { default: typeof Where }) => void = () => {};
+  const SlowPage = lazy(() => new Promise<{ default: typeof Where }>((resolve) => (loaded = resolve)));
+  const input = renderSearch(<SlowPage />);
+  type(input, 'zoe');
+  fireEvent.keyDown(input, { key: 'Enter' });
+  type(input, 'ben');
+  await act(async () => loaded({ default: Where }));
+
+  expect(where()).toBe('/search?q=zoe');
+  expect(input.value).toBe('ben');
+});
+
+test('leaving the page by a link empties the box, also after a search for the same text', () => {
+  const input = renderSearch();
+  for (let i = 0; i < 2; i++) {
+    type(input, 'zoe');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(where()).toBe('/search?q=zoe');
+  }
+  type(input, 'ben');
+  fireEvent.click(screen.getByText('Elsewhere'));
+
+  expect(where()).toBe('/notes');
+  expect(input.value).toBe('');
 });
 
 test('says when nothing was found', async () => {

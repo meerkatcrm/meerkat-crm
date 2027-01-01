@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Autocomplete, IconButton, InputAdornment, ListSubheader, TextField, Typography } from '@mui/material';
@@ -29,10 +29,13 @@ export default function HeaderSearch() {
   // Cleared at once, searched after a pause
   const { data, loading } = useSearch(term.length < MIN_SEARCH_CHARS ? '' : debounced, { limit: LIMITS.contacts });
 
-  // A quick jump, not a filter of the page: leaving the page discards it
+  // A quick jump, not a filter of the page: leaving the page discards it. `open` empties the box
+  // itself, and its page can arrive later: text typed in the meantime is the next search.
+  const opening = useRef(false);
   useEffect(() => {
-    setQuery('');
-  }, [location.pathname, location.search]);
+    if (!opening.current) setQuery('');
+    opening.current = false;
+  }, [location.key]);
 
   const options: Option[] = [];
   if (data) {
@@ -41,6 +44,7 @@ export default function HeaderSearch() {
   }
 
   const open = (path: string) => {
+    opening.current = true;
     navigate(path);
     setQuery('');
   };

@@ -63,13 +63,14 @@ export async function waitForLoading(page: Page): Promise<void> {
 }
 
 /**
- * Submits a search in the header, which opens the page of all results. It doesn't
- * wait for them, so follow it with an auto-waiting assertion on the contact you expect.
+ * Submits a search in the header and waits for the page of all results. The page before it
+ * can show the same names, so look for a result only after this.
  */
 export async function searchContact(page: Page, query: string): Promise<void> {
-  const searchInput = page.locator('input[placeholder*="earch"]').first();
+  const searchInput = page.getByPlaceholder('Search contacts, notes, activities');
   await searchInput.fill(query);
   await searchInput.press('Enter');
+  await expect(page.getByRole('heading', { name: `Search results for “${query}”` })).toBeVisible();
 }
 
 // ---------------------------------------------------------------------------
