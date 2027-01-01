@@ -24,7 +24,11 @@ func settlePhones(phones, stored []ContactPhone, region string) []ContactPhone {
 	out := make([]ContactPhone, 0, len(phones))
 	for _, p := range phones {
 		p.Display = ""
-		if e := phone.E164(p.Value, region); e != "" && e != p.Value {
+		// The stored text sent back (a card in "as typed" mode) keeps its number, even
+		// if the default country no longer reads it.
+		if i := slices.IndexFunc(stored, func(s ContactPhone) bool { return s.Typed != "" && s.Typed == p.Value }); i >= 0 {
+			p.Value, p.Typed = stored[i].Value, stored[i].Typed
+		} else if e := phone.E164(p.Value, region); e != "" && e != p.Value {
 			p.Value, p.Typed = e, p.Value
 		} else if phone.E164(p.Typed, region) != p.Value || p.Value == "" {
 			p.Typed = ""

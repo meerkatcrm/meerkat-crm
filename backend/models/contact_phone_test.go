@@ -50,3 +50,11 @@ func TestSettlePhonesPrefersTheSameLabel(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 }
+
+func TestSettlePhonesKeepsNumberWhenCountryChanges(t *testing.T) {
+	stored := []ContactPhone{{Value: "+41795551234", Typed: "079 555 12 34"}}
+	for _, region := range []string{"US", ""} {
+		got := settlePhones([]ContactPhone{{Value: "079 555 12 34"}}, stored, region)
+		assert.Equal(t, stored, got, region)
+	}
+}
