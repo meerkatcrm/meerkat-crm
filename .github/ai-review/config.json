@@ -13,6 +13,25 @@
   "linked_context": [
     ["backend/controllers/contact_controller.go", "frontend/src/ContactDetailPage.tsx"]
   ],
+  "architecture": {
+    "principles_path": "docs/development/principles.md",
+    "min_code_lines": 500,
+    "trigger_categories": ["dependencies", "deployment", "migrations"],
+    "hidden_categories": ["tests", "translations", "generated", "docs", "ci"],
+    "categories": {
+      "tests": ["*_test.go", "*.test.ts", "*.test.tsx", "frontend/e2e/*", "*/testdata/*"],
+      "translations": ["frontend/src/i18n/locales/*", "backend/i18n/locales/*"],
+      "generated": ["docs/openapi.json", "frontend/src/types/generated/*", "frontend/yarn.lock", "backend/go.sum", "*.snap"],
+      "migrations": ["backend/database/migrations/*"],
+      "dependencies": ["backend/go.mod", "frontend/package.json"],
+      "deployment": ["*Dockerfile*", "docker-compose*", "docker/*", ".env.example"],
+      "ci": [".github/*", ".claude/*"],
+      "docs": ["docs/*", "*.md"]
+    },
+    "max_diff_chars": 250000,
+    "max_tree_chars": 40000,
+    "max_listed_files": 300
+  },
   "max_inline_comments": 25,
   "status_context": "ai-review",
   "trigger_label": "ai-review",

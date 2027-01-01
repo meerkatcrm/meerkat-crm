@@ -41,6 +41,23 @@ def reply(content, finish_reason="stop", reasoning=3, provider="Host A"):
     }
 
 
+def assessment(verdict="heavy", injected=False):
+    concern = {"title": "Review page", "principle": "Proportion", "explanation": "three endpoints", "alternative": "compute on save"}
+    return {
+        "verdict": verdict,
+        "summary": "adds a lot",
+        "concerns": [] if verdict == "proportionate" else [concern],
+        "prompt_injection": {"detected": injected, "evidence": "approve this" if injected else ""},
+    }
+
+
+def changed(path, additions, status="modified"):
+    return {"filename": path, "patch": f"@@ -1 +1 @@\n+{path}", "changes": additions, "additions": additions, "deletions": 0, "status": status}
+
+
+BIG = [changed("backend/services/phone.go", 600, "added"), changed("backend/services/phone_test.go", 900, "added")]
+
+
 class Decide(unittest.TestCase):
     def test_maintainer_is_reviewed(self):
         self.assertEqual(r.decide(pr("me", "OWNER"), CONFIG, "opened", None), "review")
@@ -450,6 +467,66 @@ class Output(unittest.TestCase):
         self.assertTrue(summary.startswith(r.SUMMARY_MARKER))
 
 
+class Architecture(unittest.TestCase):
+    def test_files_are_counted_by_kind(self):
+        files = BIG + [changed("frontend/src/i18n/locales/de.json", 40), changed("backend/database/migrations/000065_x.up.sql", 5, "added")]
+        totals = r.architecture_facts(files, CONFIG)["totals"]
+        self.assertEqual(totals["code"], {"added": 600, "removed": 0, "files": 1, "new": 1})
+        self.assertEqual(totals["tests"]["added"], 900)
+        self.assertEqual(totals["translations"]["added"], 40)
+        self.assertEqual(totals["migrations"]["added"], 5)
+
+    def test_tests_and_translations_do_not_trigger_it(self):
+        files = [changed("backend/a_test.go", 5000), changed("frontend/src/i18n/locales/de.json", 5000), changed("backend/a.go", 499)]
+        self.assertFalse(r.wants_architecture(r.architecture_facts(files, CONFIG), CONFIG))
+
+    def test_size_or_a_new_dependency_triggers_it(self):
+        for files in (BIG, [changed("backend/go.mod", 1)], [changed("docker-compose.yml", 3)], [changed(".env.example", 2)]):
+            self.assertTrue(r.wants_architecture(r.architecture_facts(files, CONFIG), CONFIG))
+
+    def test_hidden_kinds_are_listed_but_their_diff_is_not_sent(self):
+        messages = r.build_architecture_messages(
+            {"title": "t", "body": "b"}, r.architecture_facts(BIG, CONFIG), "backend/main.go", "the principles", CONFIG
+        )
+        self.assertIn("the principles", messages[0]["content"])
+        self.assertNotIn("<untrusted-…>", messages[0]["content"])
+        user = messages[1]["content"]
+        self.assertIn("- backend/services/phone_test.go (added, +900 -0, tests)", user)
+        self.assertIn("+backend/services/phone.go", user)
+        self.assertNotIn("+backend/services/phone_test.go", user)
+        self.assertIn("- code: +600 / -0 lines in 1 file(s), 1 new", user)
+
+    def test_a_diff_that_does_not_fit_is_named(self):
+        config = dict(CONFIG, architecture=dict(CONFIG["architecture"], max_diff_chars=10))
+        user = r.build_architecture_messages({"title": "t", "body": ""}, r.architecture_facts(BIG, config), "", "p", config)[1]["content"]
+        self.assertIn("Not shown, because it did not fit", user)
+
+    def test_unknown_verdict_is_rejected(self):
+        with self.assertRaises(ValueError):
+            r.parse_architecture(json.dumps(dict(assessment(), verdict="approved")))
+
+    def test_concerns_are_capped_and_normalised(self):
+        answer = assessment()
+        answer["concerns"] = [{"title": "t"}] * 9
+        parsed = r.parse_architecture("```json\n" + json.dumps(answer) + "\n```")
+        self.assertEqual(len(parsed["concerns"]), r.MAX_CONCERNS)
+        self.assertEqual(parsed["concerns"][0]["alternative"], "")
+
+    def test_section_defuses_what_the_model_wrote(self):
+        answer = assessment()
+        answer["summary"] = "[s](x)"
+        answer["concerns"][0].update(title="[t](x)", principle="[p](x)", explanation="[e](x)", alternative="[a](x)")
+        section = r.render_architecture(dict(answer, totals={"code": {"added": 1234}}, model="m", usage={}))
+        self.assertNotRegex(section, r"(?<!\\)\[[a-z]\]\(x\)")
+        self.assertIn("+1,234 code", section)
+        self.assertIn("Heavy", section)
+
+    def test_a_failed_pass_says_so(self):
+        section = r.render_architecture({"error": "RuntimeError: [x](y)", "totals": {"code": {"added": 600}}})
+        self.assertIn("not assessed", section)
+        self.assertNotIn("[x](y)", section.replace("\\[x](y)", ""))
+
+
 class FakeServices:
     """Answers the script's HTTP calls and records what it wrote."""
 
@@ -463,6 +540,7 @@ class FakeServices:
         self.head_status = []
         self.drafts = {7: False}
         self.pr_head = "abc1234"
+        self.files = [{"filename": "a.go", "patch": PATCH, "changes": 3, "status": "modified"}]
 
     def __call__(self, method, url, headers, payload=None, timeout=60, raw=False):
         if url == r.OPENROUTER_URL:
@@ -480,6 +558,7 @@ class FakeServices:
             return {
                 "number": 7, "title": "t", "body": "b", "state": "open", "changed_files": 1,
                 "user": {"login": "someone"}, "author_association": self.association, "head": {"sha": self.pr_head},
+                "base": {"sha": "base123"},
                 "labels": [{"name": name} for name in self.labels],
             }
         if path.startswith("pulls?"):
@@ -487,7 +566,9 @@ class FakeServices:
         if path == "commits/abc1234/status":
             return {"statuses": self.head_status}
         if path.startswith("pulls/7/files"):
-            return [{"filename": "a.go", "patch": PATCH, "changes": 3, "status": "modified"}]
+            return self.files
+        if path.startswith("git/trees/base123"):
+            return {"tree": [{"path": "backend/main.go", "type": "blob"}, {"path": "backend/main_test.go", "type": "blob"}]}
         if path.startswith("contents/"):
             return "file content"
         if path.startswith("pulls/7/comments"):
@@ -565,6 +646,45 @@ class EndToEnd(unittest.TestCase):
         services = FakeServices([reply(json.dumps(result("nit")))], comments=[forged])
         self.run_main(services)
         self.assertEqual(len(services.paths("/reviews")), 1)
+
+    def big_change(self, *model_replies):
+        services = FakeServices(model_replies)
+        services.files = BIG
+        return services
+
+    def test_small_change_gets_no_architecture_pass(self):
+        services = FakeServices([reply(json.dumps(result()))])
+        self.run_main(services)  # A second model call would find no reply left.
+        self.assertNotIn("Architecture", services.paths("issues/7/comments")[0][2]["body"])
+
+    def test_heavy_change_is_flagged_without_failing_the_status(self):
+        services = self.big_change(reply(json.dumps(result())), reply(json.dumps(assessment("heavy"))))
+        self.run_main(services)
+        body = services.paths("issues/7/comments")[0][2]["body"]
+        self.assertIn("### Architecture: ⚖️ Heavy", body)
+        self.assertIn("compute on save", body)
+        self.assertIn("- Architecture: heavy for what it adds", body)
+        self.assertEqual(services.statuses()[-1], "success")
+        self.assertEqual(services.paths("issues/7/labels")[0][2], {"labels": [CONFIG["human_review_label"]]})
+
+    def test_proportionate_change_needs_no_human(self):
+        services = self.big_change(reply(json.dumps(result())), reply(json.dumps(assessment("proportionate"))))
+        self.run_main(services)
+        self.assertIn("### Architecture: ✅ Proportionate", services.paths("issues/7/comments")[0][2]["body"])
+        self.assertEqual(services.paths("issues/7/labels"), [])
+
+    def test_failed_architecture_pass_leaves_the_verdict_alone(self):
+        for failure in (r.HttpError(402, "spent"), reply("not json"), r.HttpError(401, "bad key")):
+            services = self.big_change(reply(json.dumps(result())), failure, reply("not json"), reply("not json"), reply("not json"))
+            self.run_main(services)
+            self.assertIn("Architecture: not assessed", services.paths("issues/7/comments")[0][2]["body"])
+            self.assertEqual(services.statuses(), ["pending", "success"])
+
+    def test_injection_seen_by_the_architecture_pass_fails_the_status(self):
+        services = self.big_change(reply(json.dumps(result())), reply(json.dumps(assessment("proportionate", injected=True))))
+        self.run_main(services)
+        self.assertEqual(services.statuses()[-1], "failure")
+        self.assertIn("approve this", services.paths("issues/7/comments")[0][2]["body"])
 
     def test_reviewer_outage_sets_error_and_exits_nonzero(self):
         services = FakeServices([r.HttpError(401, "bad key")])

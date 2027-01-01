@@ -27,6 +27,7 @@ nav_order: 6
 ## Pull Requests
 
 - Keep PRs focused with one feature or fix per PR.
+- Read the [Principles](principles.md) before a larger change. For a new feature, a new dependency or a schema change, open an issue that describes the approach first.
 - AI tools may assist coding but you are responsible for the code quality. Do not open hands-off vibe-coded PRs. In those cases rather open a feature request instead.
 - Describe what changed and why, not how.
 
