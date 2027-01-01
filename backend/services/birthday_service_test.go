@@ -245,3 +245,28 @@ func TestGetUpcomingBirthdays_CircleFilter(t *testing.T) {
 		})
 	}
 }
+
+// A birthday on 29 February falls on 28 February in a year without one, as it does for
+// birthday reminders and in the calendar feed.
+func TestDaysUntilBirthday_LeapDay(t *testing.T) {
+	tests := []struct {
+		today string
+		want  int
+	}{
+		{"2027-02-27", 1},
+		{"2027-02-28", 0},
+		{"2027-03-01", 365}, // 29 February 2028
+		{"2028-02-28", 1},
+		{"2028-02-29", 0},
+		{"2028-03-01", 364}, // 28 February 2029
+	}
+	for _, tt := range tests {
+		t.Run(tt.today, func(t *testing.T) {
+			now, err := time.Parse(time.DateOnly, tt.today)
+			require.NoError(t, err)
+			for _, birthday := range []string{"1996-02-29", "--02-29"} {
+				assert.Equal(t, tt.want, DaysUntilBirthday(birthday, now), birthday)
+			}
+		})
+	}
+}

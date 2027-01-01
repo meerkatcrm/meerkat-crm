@@ -196,12 +196,18 @@ func DaysUntilBirthday(birthday string, now time.Time) int {
 
 	// Calendar days are counted in UTC, where every day has 24 hours: across a
 	// daylight-saving change, local midnights are 23 or 25 hours apart.
-	birthdayThisYear := time.Date(now.Year(), m.Month(), d.Day(), 0, 0, 0, 0, time.UTC)
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
-
-	if birthdayThisYear.Before(today) {
-		birthdayThisYear = birthdayThisYear.AddDate(1, 0, 0)
+	// A birthday on 29 February falls on 28 February in a year without one, like a
+	// yearly reminder (addYears) and the calendar feed.
+	inYear := func(year int) time.Time {
+		lastDayOfMonth := time.Date(year, m.Month()+1, 0, 0, 0, 0, 0, time.UTC).Day()
+		return time.Date(year, m.Month(), min(d.Day(), lastDayOfMonth), 0, 0, 0, 0, time.UTC)
 	}
 
-	return int(birthdayThisYear.Sub(today).Hours() / 24)
+	next := inYear(now.Year())
+	if next.Before(today) {
+		next = inYear(now.Year() + 1)
+	}
+
+	return int(next.Sub(today).Hours() / 24)
 }
