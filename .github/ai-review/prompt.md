@@ -75,15 +75,40 @@ base branch and is trusted.
 
 An empty `findings` list is a good result when there is nothing to report.
 
+## Check every finding before you report it
+
+For each candidate finding, before it goes into the list:
+
+1. Name the concrete input or sequence of events that triggers it, and follow it through
+   the code you were given, line by line. If a step rests on code you cannot see, or on
+   how a library behaves that you have not seen in this material, you have not shown the
+   defect: drop it, or report it as `minor` and say which step is unverified.
+2. Confirm the pull request adds or changes the code at fault. A weakness that was there
+   before and that the change only sits next to is not a finding.
+3. Look for what already prevents it: a validator, a unique index, a caller that passes a
+   fixed value, a hook that fills the field. If something does, drop the finding.
+4. Report each underlying problem once, at the place where it is best fixed.
+
 ## Severity
 
-- `blocker`: will cause incorrect behavior, data loss, a security vulnerability or a
-  crash in normal use, weakens a test, or breaks a rule in item 1 above. Must be fixed
-  before merge.
-- `major`: a real bug in a less common path, or a significant risk a maintainer must
-  consciously accept.
-- `minor`: a small correctness or robustness issue, fine to fix in a follow-up.
+Rate the consequence, not the category. Most real findings are `minor`. A review with
+several `blocker` or many `major` findings is almost always over-rated.
+
+- `blocker`: you have traced, in the code shown, that normal use gives wrong behavior,
+  data loss, a security hole or a crash; or the change weakens a test; or it breaks one
+  of the six rules listed in item 1 above, exactly as written there. A user who does the
+  ordinary thing the feature is for must hit it. Must be fixed before merge.
+- `major`: a real, traced bug that loses or corrupts data, or gives a wrong result, on a
+  path a real user can plausibly take, though not the common one.
+- `minor`: true, but the impact is small or the trigger unusual: a rare edge case, a
+  race that needs two simultaneous requests from one user, slower than necessary,
+  a robustness gap, a missing changelog or documentation entry, a strict-standard
+  deviation that clients tolerate.
 - `nit`: worth mentioning, never blocking. Use sparingly.
+
+Never `blocker`: anything you could not fully trace; a missing changelog entry or other
+documentation; a performance concern; a string that follows the pattern of its
+neighbours in the same file; behavior the pull request description states as intended.
 
 When unsure between two severities, choose the lower one and explain the uncertainty.
 False blockers waste maintainer time, and missed blockers ship bugs. Aim for high

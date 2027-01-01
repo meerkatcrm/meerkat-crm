@@ -3,8 +3,8 @@
 Two workflows. Development runs on Claude through
 [`anthropics/claude-code-action`](https://github.com/anthropics/claude-code-action),
 pinned to a commit that Dependabot updates. Review deliberately
-runs on a different vendor's model through OpenRouter (Kimi K3.2 Flash, with
-Mistral 5 Flash as fallback), because a reviewer from the
+runs on a different vendor's model through OpenRouter (Mistral 5 Flash, with
+Kimi K3.2 Flash as fallback), because a reviewer from the
 same vendor as the author tends to share its blind spots.
 
 ## What triggers what
