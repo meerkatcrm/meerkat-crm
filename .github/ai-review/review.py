@@ -528,10 +528,17 @@ def architecture_facts(files, config):
 
 
 def wants_architecture(facts, config):
-    """Small changes that add no dependency, migration or deployment change are not assessed."""
+    """Small changes that touch no dependency, migration or deployment file are not assessed.
+
+    A removal counts for those files too: deleting a `.down.sql` or a documented variable
+    is as much a decision as adding one.
+    """
     settings = config["architecture"]
-    added = lambda kind: facts["totals"].get(kind, {}).get("added", 0)
-    return added("code") >= settings["min_code_lines"] or any(added(kind) for kind in settings["trigger_categories"])
+    totals = facts["totals"]
+    touched = lambda kind: totals.get(kind, {}).get("added", 0) + totals.get(kind, {}).get("removed", 0)
+    return totals.get("code", {}).get("added", 0) >= settings["min_code_lines"] or any(
+        touched(kind) for kind in settings["trigger_categories"]
+    )
 
 
 def describe_totals(totals):
@@ -553,7 +560,11 @@ def repository_paths(github, pr, config):
         entry["path"] for entry in tree
         if entry.get("type") == "blob" and categorise(entry["path"], config) not in settings["hidden_categories"]
     ]
-    return "\n".join(paths)[: settings["max_tree_chars"]]
+    text = "\n".join(paths)
+    if len(text) > settings["max_tree_chars"]:
+        # Say so, or a file past the cut looks as if it did not exist.
+        text = text[: settings["max_tree_chars"]].rsplit("\n", 1)[0] + "\n… cut off here; the repository has more files than listed"
+    return text
 
 
 def build_architecture_messages(pr, facts, tree, principles, config):
@@ -574,11 +585,14 @@ def build_architecture_messages(pr, facts, tree, principles, config):
             continue
         diff_parts.append(entry)
         size += len(entry)
+    if len(listing) > settings["max_listed_files"]:
+        further = len(listing) - settings["max_listed_files"]
+        listing = listing[: settings["max_listed_files"]] + [f"… and {further} further files not listed; the counts above include them"]
     description = (pr.get("body") or "(none)")[: config["max_description_chars"]]
     user = (
         f"<{tag}>\nTitle: {pr['title']}\n\nDescription:\n{description}\n</{tag}>\n\n"
         f"Measured facts. Lines added / removed, by kind of file:\n{describe_totals(facts['totals'])}\n\n"
-        f"Files changed:\n<{tag}>\n" + "\n".join(listing[: settings["max_listed_files"]]) + f"\n</{tag}>\n\n"
+        f"Files changed:\n<{tag}>\n" + "\n".join(listing) + f"\n</{tag}>\n\n"
         f"Diff of the files that are shown:\n<{tag}>\n{''.join(diff_parts)}</{tag}>\n\n"
         + (f"Not shown, because it did not fit:\n<{tag}>\n" + "\n".join(left_out) + f"\n</{tag}>\n\n" if left_out else "")
         + f"Application code paths in the repository before this change:\n{tree}"
@@ -745,9 +759,10 @@ def render_architecture(architecture):
         if concern["alternative"].strip():
             text += f"\n\nLeaner alternative: {neutralise(concern['alternative'].strip())}"
         parts.append(text)
+    shallow = " The host did no reasoning, so this assessment is shallower than usual." if architecture["usage"].get("no_reasoning") else ""
     parts.append(
         f"<sub>Lines: {sizes}. Weighed against docs/development/principles.md by "
-        f"{usage_note(architecture['model'], architecture['usage'])}. Advisory: it never changes the status.</sub>"
+        f"{usage_note(architecture['model'], architecture['usage'])}.{shallow} Advisory: it never changes the status.</sub>"
     )
     return "\n\n".join(parts)
 

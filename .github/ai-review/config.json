@@ -51,6 +51,7 @@
   "human_review_paths": [
     ".github/*",
     ".claude/*",
+    "docs/development/principles.md",
     "*CODEOWNERS",
     "LICENSE*",
     "*Dockerfile*",

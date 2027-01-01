@@ -484,6 +484,31 @@ class Architecture(unittest.TestCase):
         for files in (BIG, [changed("backend/go.mod", 1)], [changed("docker-compose.yml", 3)], [changed(".env.example", 2)]):
             self.assertTrue(r.wants_architecture(r.architecture_facts(files, CONFIG), CONFIG))
 
+    def test_a_removal_in_a_sensitive_kind_triggers_it(self):
+        removed = dict(changed("backend/database/migrations/000065_x.down.sql", 0, "removed"), deletions=4)
+        self.assertTrue(r.wants_architecture(r.architecture_facts([removed], CONFIG), CONFIG))
+        refactor = dict(changed("backend/a.go", 0), deletions=5000)
+        self.assertFalse(r.wants_architecture(r.architecture_facts([refactor], CONFIG), CONFIG))
+
+    def test_a_cut_file_list_or_tree_says_so(self):
+        config = dict(CONFIG, architecture=dict(CONFIG["architecture"], max_listed_files=1, max_tree_chars=20))
+        user = r.build_architecture_messages({"title": "t", "body": ""}, r.architecture_facts(BIG, config), "", "p", config)[1]["content"]
+        self.assertIn("… and 1 further files not listed", user)
+        self.assertNotIn("- backend/services/phone_test.go", user)
+        tree = [{"path": f"backend/file{n}.go", "type": "blob"} for n in range(5)]
+        with mock.patch.object(r.GitHub, "call", return_value={"tree": tree}):
+            paths = r.repository_paths(r.GitHub("t", "o/n"), {"base": {"sha": "b"}}, config)
+        self.assertEqual(paths.split("\n")[0], "backend/file0.go")
+        self.assertIn("cut off here", paths)
+
+    def test_footer_says_when_the_host_did_no_reasoning(self):
+        section = r.render_architecture(dict(assessment(), totals={}, model="m", usage={"no_reasoning": True}))
+        self.assertIn("did no reasoning", section)
+
+    def test_a_change_to_the_principles_needs_a_human(self):
+        files = [{"filename": "docs/development/principles.md"}]
+        self.assertTrue(r.human_review_reasons(result(), files, [], CONFIG))
+
     def test_hidden_kinds_are_listed_but_their_diff_is_not_sent(self):
         messages = r.build_architecture_messages(
             {"title": "t", "body": "b"}, r.architecture_facts(BIG, CONFIG), "backend/main.go", "the principles", CONFIG
