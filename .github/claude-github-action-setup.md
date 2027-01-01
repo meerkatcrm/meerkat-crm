@@ -60,6 +60,20 @@ Neither workflow merges anything, and auto-merge is not enabled anywhere.
   config (migrations, dependencies, `e2e/`, auth, deployment files, `.github/`), when
   the model raises a flag listed in `human_review_risk_flags`, or when the review was
   incomplete.
+- **Architecture section.** A second, advisory model call weighs a PR against
+  [`docs/development/principles.md`](../docs/development/principles.md): is the change
+  in proportion to what users get, and does it add a technology the project would have
+  to support? It only runs when the PR adds at least `min_code_lines` of application
+  code (tests, translations, generated files and docs do not count) or touches a
+  dependency manifest, a migration, the Docker setup or `.env.example`; the kinds are
+  the `architecture.categories` in the config. It sees the description, the line counts
+  per kind, the diff of the application code and the paths on the base branch. Its
+  verdict (`proportionate`, `heavy`, `needs-discussion`) appears in the summary comment
+  and anything but `proportionate` adds `needs-human-review`. It never changes the
+  `ai-review` status, and if the call fails or the budget runs out the comment says it
+  was not assessed and the bug review stands. The one exception is a prompt injection
+  it notices, which fails the status like one the bug review finds. The principles are
+  read from the base branch, so a PR cannot rewrite the standard it is judged by.
 - **Not a required check yet.** To make it blocking, add `ai-review` to the
   `Mandatory merge requests` ruleset, and keep a bypass actor for oversized or emergency
   PRs, which otherwise cannot pass. The check is posted with `GITHUB_TOKEN`, so a
@@ -192,5 +206,10 @@ spells out the test commands and why `claude.yml` sets up Go and Node and runs
   cost of each review are at the bottom of its summary comment. Near the end of the
   daily budget, OpenRouter may refuse a request whose `max_output_tokens` it could not
   cover. That counts as used up, and the review is postponed.
+- The architecture pass is a second request on the PRs that qualify, with a smaller
+  input than the bug review and the same retries, so the limits above on unusable
+  output and on answers without reasoning apply to each pass separately. Raise `architecture.min_code_lines` or shorten
+  `trigger_categories` to run it less often, or remove the `architecture` block from the
+  config to turn it off.
 - `ai-review.yml` runs on every push to a PR. If that is too chatty, drop
   `synchronize` from its `types:` so it only reviews on open and on ready-for-review.

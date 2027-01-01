@@ -99,6 +99,40 @@ REVIEW_SCHEMA = {
 }
 
 
+# The second, advisory pass. It weighs a change against docs/development/principles.md.
+VERDICT_LABEL = {
+    "proportionate": "✅ Proportionate",
+    "heavy": "⚖️ Heavy for what it adds",
+    "needs-discussion": "💬 Needs a design discussion",
+}
+MAX_CONCERNS = 5
+
+ARCHITECTURE_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["verdict", "summary", "concerns", "prompt_injection"],
+    "properties": {
+        "verdict": {"type": "string", "enum": list(VERDICT_LABEL)},
+        "summary": {"type": "string"},
+        "concerns": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["title", "principle", "explanation", "alternative"],
+                "properties": {
+                    "title": {"type": "string"},
+                    "principle": {"type": "string"},
+                    "explanation": {"type": "string"},
+                    "alternative": {"type": "string"},
+                },
+            },
+        },
+        "prompt_injection": REVIEW_SCHEMA["properties"]["prompt_injection"],
+    },
+}
+
+
 class HttpError(Exception):
     def __init__(self, status, message, metadata=None):
         super().__init__(f"HTTP {status}: {message}")
@@ -336,7 +370,30 @@ def parse_review(text):
     }
 
 
-def ask_model(model, messages, api_key, config, structured, timeout, ignored=()):
+def parse_architecture(text):
+    """Parse and normalise the architecture pass's JSON, as parse_review does."""
+    start, end = text.find("{"), text.rfind("}")
+    answer = json.loads(text[start : end + 1])
+    if not isinstance(answer, dict) or answer.get("verdict") not in VERDICT_LABEL:
+        raise ValueError("response does not match the architecture schema")
+    concerns = answer.get("concerns")
+    injection = answer.get("prompt_injection")
+    if not isinstance(concerns, list) or not isinstance(injection, dict) or "detected" not in injection:
+        raise ValueError("response does not match the architecture schema")
+    if any(not isinstance(raw, dict) or not raw.get("title") for raw in concerns):
+        raise ValueError("response does not match the architecture schema")
+    return {
+        "verdict": answer["verdict"],
+        "summary": str(answer.get("summary") or ""),
+        "concerns": [
+            {key: str(raw.get(key) or "") for key in ("title", "principle", "explanation", "alternative")}
+            for raw in concerns[:MAX_CONCERNS]
+        ],
+        "prompt_injection": {"detected": bool(injection["detected"]), "evidence": str(injection.get("evidence") or "")},
+    }
+
+
+def ask_model(model, messages, api_key, config, structured, timeout, ignored=(), schema=REVIEW_SCHEMA, parse=parse_review):
     headers = {"Authorization": f"Bearer {api_key}", "X-Title": "Meerkat CRM review"}
     payload = {"model": model, "messages": messages, "max_tokens": config["max_output_tokens"], "usage": {"include": True}}
     if config.get("reasoning_effort"):
@@ -349,14 +406,14 @@ def ask_model(model, messages, api_key, config, structured, timeout, ignored=())
     if structured:
         payload["response_format"] = {
             "type": "json_schema",
-            "json_schema": {"name": "review", "strict": True, "schema": REVIEW_SCHEMA},
+            "json_schema": {"name": "review", "strict": True, "schema": schema},
         }
         # Only route to providers that honour the schema above.
         payload["provider"]["require_parameters"] = True
     else:
         instruction = (
             "\n\nRespond with ONLY a JSON object, no prose and no code fences, matching this "
-            f"JSON Schema:\n{json.dumps(REVIEW_SCHEMA)}"
+            f"JSON Schema:\n{json.dumps(schema)}"
         )
         payload["messages"] = messages[:-1] + [dict(messages[-1], content=messages[-1]["content"] + instruction)]
     response = http_request("POST", OPENROUTER_URL, headers, payload, timeout=timeout)
@@ -373,7 +430,7 @@ def ask_model(model, messages, api_key, config, structured, timeout, ignored=())
         raise ValueError("output cut off at max_output_tokens")
     provider = response.get("provider")
     usage = dict(response.get("usage") or {}, provider=provider)
-    outcome = parse_review(choice["message"].get("content") or ""), response.get("model") or model, usage
+    outcome = parse(choice["message"].get("content") or ""), response.get("model") or model, usage
     # Hosts advertise the reasoning parameter and some then ignore it, which turns a
     # review into a skim that still reads as a pass.
     reasoning = (usage.get("completion_tokens_details") or {}).get("reasoning_tokens")
@@ -396,7 +453,7 @@ def is_transient(error):
     return error.status in RETRYABLE_STATUS
 
 
-def request_review(messages, api_key, config):
+def request_review(messages, api_key, config, schema=REVIEW_SCHEMA, parse=parse_review, deadline=None):
     """Try each model, with the strict schema and then as plain JSON.
 
     Transient failures are rarely billed, so they are retried. Malformed output is
@@ -405,9 +462,9 @@ def request_review(messages, api_key, config):
     billed too, so it is asked again on another host at most MAX_UNREASONED times in all,
     and the last one is used, and marked as such, if nothing better comes. The deadline
     keeps the job's own timeout from killing the run first, which would leave the status
-    pending with no explanation.
+    pending with no explanation. Both passes of one review share a deadline.
     """
-    deadline = time.monotonic() + config["deadline_seconds"]
+    deadline = deadline or time.monotonic() + config["deadline_seconds"]
     last_error = unreasoned = None
     ignored = set()
     for model in config["models"]:
@@ -420,7 +477,7 @@ def request_review(messages, api_key, config):
                     raise RuntimeError(f"ran out of time; last error: {last_error}")
                 timeout = min(config["request_timeout_seconds"], remaining)
                 try:
-                    return ask_model(model, messages, api_key, config, structured, timeout, ignored)
+                    return ask_model(model, messages, api_key, config, structured, timeout, ignored, schema, parse)
                 except Unreasoned as error:
                     print(f"{model}: {error}", file=sys.stderr)
                     unreasoned = error.outcome
@@ -447,6 +504,130 @@ def request_review(messages, api_key, config):
     if unreasoned:
         return unreasoned
     raise RuntimeError(f"every model failed; last error: {last_error}")
+
+
+def categorise(path, config):
+    for kind, patterns in config["architecture"]["categories"].items():
+        if matches_any(path, patterns):
+            return kind
+    return "code"
+
+
+def architecture_facts(files, config):
+    """Count the change by kind of file, so the size is measured and not the model's guess."""
+    totals, rows = {}, []
+    for item in files:
+        kind = categorise(item["filename"], config)
+        total = totals.setdefault(kind, {"added": 0, "removed": 0, "files": 0, "new": 0})
+        total["added"] += item.get("additions", 0)
+        total["removed"] += item.get("deletions", 0)
+        total["files"] += 1
+        total["new"] += item.get("status") == "added"
+        rows.append((item, kind))
+    return {"totals": totals, "rows": rows}
+
+
+def wants_architecture(facts, config):
+    """Small changes that touch no dependency, migration or deployment file are not assessed.
+
+    A removal counts for those files too: deleting a `.down.sql` or a documented variable
+    is as much a decision as adding one.
+    """
+    settings = config["architecture"]
+    totals = facts["totals"]
+    touched = lambda kind: totals.get(kind, {}).get("added", 0) + totals.get(kind, {}).get("removed", 0)
+    return totals.get("code", {}).get("added", 0) >= settings["min_code_lines"] or any(
+        touched(kind) for kind in settings["trigger_categories"]
+    )
+
+
+def describe_totals(totals):
+    return "\n".join(
+        f"- {kind}: +{total['added']:,} / -{total['removed']:,} lines in {total['files']} file(s), {total['new']} new"
+        for kind, total in sorted(totals.items(), key=lambda entry: -entry[1]["added"])
+    )
+
+
+def repository_paths(github, pr, config):
+    """Paths of application code on the base branch, so the model can see what already exists."""
+    settings = config["architecture"]
+    try:
+        tree = github.call("GET", f"git/trees/{pr['base']['sha']}?recursive=1")["tree"]
+    except (HttpError, KeyError, TypeError) + NETWORK_ERRORS as error:
+        print(f"warning: no repository paths: {error}", file=sys.stderr)
+        return ""
+    paths = [
+        entry["path"] for entry in tree
+        if entry.get("type") == "blob" and categorise(entry["path"], config) not in settings["hidden_categories"]
+    ]
+    text = "\n".join(paths)
+    if len(text) > settings["max_tree_chars"]:
+        # Say so, or a file past the cut looks as if it did not exist.
+        text = text[: settings["max_tree_chars"]].rsplit("\n", 1)[0] + "\n… cut off here; the repository has more files than listed"
+    return text
+
+
+def build_architecture_messages(pr, facts, tree, principles, config):
+    settings = config["architecture"]
+    tag = f"untrusted-{secrets.token_hex(8)}"
+    system = (HERE / "architecture-prompt.md").read_text().replace("<untrusted-…>", f"<{tag}>")
+    system += f"\n## Project principles\n\n{principles}"
+    listing, diff_parts, left_out, size = [], [], [], 0
+    for item, kind in facts["rows"]:
+        path = item["filename"]
+        listing.append(f"- {path} ({item.get('status')}, +{item.get('additions', 0)} -{item.get('deletions', 0)}, {kind})")
+        if kind in settings["hidden_categories"]:
+            continue
+        entry = f"--- {path} ({item.get('status')})\n{item.get('patch') or ''}\n"
+        if not item.get("patch") or size + len(entry) > settings["max_diff_chars"]:
+            if item.get("changes", 0) > 0:
+                left_out.append(path)
+            continue
+        diff_parts.append(entry)
+        size += len(entry)
+    if len(listing) > settings["max_listed_files"]:
+        further = len(listing) - settings["max_listed_files"]
+        listing = listing[: settings["max_listed_files"]] + [f"… and {further} further files not listed; the counts above include them"]
+    description = (pr.get("body") or "(none)")[: config["max_description_chars"]]
+    user = (
+        f"<{tag}>\nTitle: {pr['title']}\n\nDescription:\n{description}\n</{tag}>\n\n"
+        f"Measured facts. Lines added / removed, by kind of file:\n{describe_totals(facts['totals'])}\n\n"
+        f"Files changed:\n<{tag}>\n" + "\n".join(listing) + f"\n</{tag}>\n\n"
+        f"Diff of the files that are shown:\n<{tag}>\n{''.join(diff_parts)}</{tag}>\n\n"
+        + (f"Not shown, because it did not fit:\n<{tag}>\n" + "\n".join(left_out) + f"\n</{tag}>\n\n" if left_out else "")
+        + f"Application code paths in the repository before this change:\n{tree}"
+    )
+    return [{"role": "system", "content": system}, {"role": "user", "content": user}]
+
+
+def assess_architecture(github, pr, files, config, api_key, deadline):
+    """Run the advisory architecture pass, or return None when the change does not call for one.
+
+    It never decides the status, so whatever goes wrong here is reported in the comment
+    and the bug review stands. That includes a spent budget: postponing would pay for the
+    bug review a second time.
+    """
+    settings = config.get("architecture")
+    if not settings:
+        return None
+    facts = architecture_facts(files, config)
+    principles = ROOT / settings["principles_path"]
+    if not wants_architecture(facts, config):
+        return None
+    if not principles.is_file():
+        # A setup fault, such as the file missing from the workflow's sparse checkout. It goes
+        # in the comment, or it would look the same as a change too small to assess.
+        print(f"warning: no architecture pass: {settings['principles_path']} is missing", file=sys.stderr)
+        return {"error": f"{settings['principles_path']} is missing from the checkout", "totals": facts["totals"]}
+    try:
+        tree = repository_paths(github, pr, config)
+        messages = build_architecture_messages(pr, facts, tree, principles.read_text(), config)
+        answer, model, usage = request_review(messages, api_key, config, ARCHITECTURE_SCHEMA, parse_architecture, deadline)
+    except Exception as error:
+        print(f"Architecture pass failed: {type(error).__name__}: {error}", file=sys.stderr)
+        return {"error": f"{type(error).__name__}: {error}", "totals": facts["totals"]}
+    print(f"Architecture assessed by {model}; usage: {json.dumps(usage)}")
+    return dict(answer, totals=facts["totals"], model=model, usage=usage)
 
 
 def defuse(text):
@@ -557,7 +738,41 @@ def post_inline(github, pr, inline):
     return [], repeated
 
 
-def render_summary(review, general, omitted, state, description, sha, model, usage, reasons, repeated=()):
+def usage_note(model, usage):
+    cost = f", ${usage['cost']:.4f}" if isinstance(usage.get("cost"), (int, float)) else ""
+    tokens = f"{usage.get('prompt_tokens', '?')} in / {usage.get('completion_tokens', '?')} out"
+    host = f" on {neutralise(usage['provider'])}" if usage.get("provider") else ""
+    return f"`{model}` via OpenRouter{host} ({tokens}{cost})"
+
+
+def render_architecture(architecture):
+    sizes = ", ".join(
+        f"+{total['added']:,} {kind}" for kind, total in
+        sorted(architecture["totals"].items(), key=lambda entry: -entry[1]["added"]) if total["added"]
+    )
+    if "error" in architecture:
+        return (
+            "### Architecture: not assessed\n\nThe architecture pass did not complete, which does not "
+            f"affect the verdict above: {neutralise(architecture['error'])[:300]}\n\n<sub>Lines: {sizes}.</sub>"
+        )
+    parts = [f"### Architecture: {VERDICT_LABEL[architecture['verdict']]}", neutralise(architecture["summary"])]
+    for concern in architecture["concerns"]:
+        text = f"**{neutralise(concern['title'].strip())}**"
+        if concern["principle"].strip():
+            text += f" · {neutralise(concern['principle'].strip())}"
+        text += f"\n\n{neutralise(concern['explanation'].strip())}"
+        if concern["alternative"].strip():
+            text += f"\n\nLeaner alternative: {neutralise(concern['alternative'].strip())}"
+        parts.append(text)
+    shallow = " The host did no reasoning, so this assessment is shallower than usual." if architecture["usage"].get("no_reasoning") else ""
+    parts.append(
+        f"<sub>Lines: {sizes}. Weighed against docs/development/principles.md by "
+        f"{usage_note(architecture['model'], architecture['usage'])}.{shallow} Advisory: it never changes the status.</sub>"
+    )
+    return "\n\n".join(parts)
+
+
+def render_summary(review, general, omitted, state, description, sha, model, usage, reasons, repeated=(), architecture=None):
     verdict = "✅ Passed" if state == "success" else "❌ Failed"
     parts = [f"## AI review: {verdict} · {sha[:7]}", description, neutralise(review["summary"])]
     if review["prompt_injection"]["detected"]:
@@ -566,6 +781,9 @@ def render_summary(review, general, omitted, state, description, sha, model, usa
         parts.append("**Not reviewed, because it did not fit:** " + neutralise(", ".join(f"`{p}`" for p in omitted)))
     if reasons:
         parts.append("**Needs a human:**\n" + "\n".join(f"- {neutralise(r)}" for r in reasons))
+    if architecture:
+        # Before the findings, so a long list of them cannot push it past the cut-off.
+        parts.append(render_architecture(architecture))
     for finding in general:
         location = f"`{finding['path']}`" + (f" line {finding['line']}" if finding["line"] else "")
         parts.append(f"{format_finding(finding)}\n\n{neutralise(location)}")
@@ -576,11 +794,8 @@ def render_summary(review, general, omitted, state, description, sha, model, usa
         ]
         parts.append("**Still present, already commented on:**\n" + "\n".join(rows))
     if model:
-        cost = f", ${usage['cost']:.4f}" if isinstance(usage.get("cost"), (int, float)) else ""
-        tokens = f"{usage.get('prompt_tokens', '?')} in / {usage.get('completion_tokens', '?')} out"
-        host = f" on {neutralise(usage['provider'])}" if usage.get("provider") else ""
         shallow = " The host did no reasoning, so this review is shallower than usual." if usage.get("no_reasoning") else ""
-        parts.append(f"<sub>Reviewed by `{model}` via OpenRouter{host} ({tokens}{cost}).{shallow} Automated and advisory, not an approval.</sub>")
+        parts.append(f"<sub>Reviewed by {usage_note(model, usage)}.{shallow} Automated and advisory, not an approval.</sub>")
     body = "\n\n".join(parts)
     if len(body) > MAX_COMMENT_CHARS:
         body = body[:MAX_COMMENT_CHARS] + "\n\n…cut off here. The full review is in the workflow run log."
@@ -613,9 +828,11 @@ def run_review(github, pr, config, api_key, dry_run):
     material = build_material(github, pr, files, config)
     rules = (ROOT / ".github" / "CLAUDE_INSTRUCTIONS.md").read_text()
 
+    deadline = time.monotonic() + config["deadline_seconds"]
+
     if material["diff"]:
         messages = build_messages(pr, material, rules, config)
-        review, model, usage = request_review(messages, api_key, config)
+        review, model, usage = request_review(messages, api_key, config, deadline=deadline)
         print(f"Reviewed by {model}; usage: {json.dumps(usage)}")
     else:
         review = {
@@ -626,13 +843,20 @@ def run_review(github, pr, config, api_key, dry_run):
         }
         model, usage = None, {}
 
+    architecture = assess_architecture(github, pr, files, config, api_key, deadline)
+    # An injection attempt fails the status whichever pass noticed it.
+    if architecture and architecture.get("prompt_injection", {}).get("detected") and not review["prompt_injection"]["detected"]:
+        review["prompt_injection"] = architecture["prompt_injection"]
+
     omitted = material["omitted"]
     state, description = conclude(review, omitted, config)
     reasons = human_review_reasons(review, files, omitted, config)
+    if architecture and architecture.get("verdict", "proportionate") != "proportionate":
+        reasons.append(f"Architecture: {VERDICT_LABEL[architecture['verdict']].split(' ', 1)[1].lower()}")
     inline, general = split_findings(review["findings"], material["valid_lines"], config["max_inline_comments"])
 
     if dry_run:
-        print(render_summary(review, general, omitted, state, description, sha, model, usage, reasons))
+        print(render_summary(review, general, omitted, state, description, sha, model, usage, reasons, architecture=architecture))
         print(f"\nInline comments ({len(inline)}):")
         for finding in inline:
             print(f"\n{finding['path']}:{finding['line']}\n{format_finding(finding)}")
@@ -641,7 +865,7 @@ def run_review(github, pr, config, api_key, dry_run):
 
     rejected, repeated = post_inline(github, pr, inline)
     general = rejected + general
-    summary = render_summary(review, general, omitted, state, description, sha, model, usage, reasons, repeated)
+    summary = render_summary(review, general, omitted, state, description, sha, model, usage, reasons, repeated, architecture)
     post_summary(github, number, summary)
     if reasons:
         github.call("POST", f"issues/{number}/labels", {"labels": [config["human_review_label"]]})

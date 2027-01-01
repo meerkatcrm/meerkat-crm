@@ -80,6 +80,7 @@ jobs:
           sparse-checkout: |
             .github/ai-review
             .github/CLAUDE_INSTRUCTIONS.md
+            docs/development/principles.md
           sparse-checkout-cone-mode: false
 
       - name: Run review
