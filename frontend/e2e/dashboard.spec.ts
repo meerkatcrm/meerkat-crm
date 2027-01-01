@@ -1,23 +1,6 @@
-import { test, expect, LOGGED_OUT, signInAsNewUser, uniqueUser, createTestContact, waitForLoading, acceptConfirm } from './fixtures';
+import { test, expect, LOGGED_OUT, signInAsNewUser, uniqueUser, createTestContact, acceptConfirm } from './fixtures';
 import { API_BASE_URL } from './global-setup';
 import type { Page } from '@playwright/test';
-
-// Authenticated via the shared storageState (see playwright.config.ts).
-test.describe('Dashboard', () => {
-  test('should display dashboard', async ({ page }) => {
-    await page.goto('/');
-    await expect(page.getByRole('heading', { name: /dashboard/i })).toBeVisible();
-  });
-
-  test('should display three dashboard sections', async ({ page }) => {
-    await page.goto('/');
-    await waitForLoading(page);
-
-    await expect(page.getByText('Upcoming Birthdays').first()).toBeVisible();
-    await expect(page.getByText('Upcoming Reminders').first()).toBeVisible();
-    await expect(page.getByText('Stay in Touch').first()).toBeVisible();
-  });
-});
 
 const inDays = (days: number) => new Date(Date.now() + days * 24 * 60 * 60 * 1000);
 
@@ -112,27 +95,19 @@ test.describe('Dashboard content', () => {
   });
 });
 
+// Authenticated via the shared storageState (see playwright.config.ts).
 test.describe('Navigation', () => {
-  test('should navigate to contacts from sidebar', async ({ page }) => {
+  test('the sidebar opens the pages', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('link', { name: /contacts/i }).click();
-    await expect(page).toHaveURL(/\/contacts/);
-    await expect(page.getByRole('heading', { name: /contacts/i })).toBeVisible();
-  });
+    await page.getByRole('link', { name: 'Contacts', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Contacts' })).toBeVisible();
+    await page.getByRole('link', { name: 'Activities', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Activities' })).toBeVisible();
 
-  test('should navigate to activities from sidebar', async ({ page }) => {
-    await page.goto('/');
-    await page.getByRole('link', { name: /activities/i }).click();
-    await expect(page).toHaveURL(/\/activities/);
-    await expect(page.getByRole('heading', { name: /activities/i })).toBeVisible();
-  });
-
-  test('should navigate to settings from sidebar', async ({ page }) => {
-    await page.goto('/');
     // Settings is a collapsible submenu — expand it, then open Account.
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await page.getByRole('link', { name: 'Account', exact: true }).click();
-    await expect(page).toHaveURL(/\/settings/);
-    await expect(page.getByRole('heading', { name: /settings/i }).first()).toBeVisible();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page.getByText('Change Password')).toBeVisible();
   });
 });

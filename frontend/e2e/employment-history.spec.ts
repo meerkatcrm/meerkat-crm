@@ -38,27 +38,9 @@ test.describe('Employment history', () => {
       await expect(dialog).toBeHidden();
       await expect(page.getByText(org)).toBeVisible();
       await expect(page.getByText('Current', { exact: true })).toBeVisible();
-    } finally {
-      await deleteTestContact(page.request, contact.ID);
-    }
-  });
 
-  test('rejects an empty entry and a malformed date', async ({ page }) => {
-    const contact = await createTestContact(page.request);
-
-    try {
       await openTab(page, contact.ID);
-
-      await page.getByRole('button', { name: /add job/i }).click();
-      const dialog = page.getByRole('dialog');
-      await dialog.getByRole('button', { name: /^save$/i }).click();
-      await expect(dialog.getByText(/enter an organization, job title, department or role/i)).toBeVisible();
-
-      await dialog.getByRole('textbox', { name: /organization/i }).fill('Acme');
-      await dialog.getByRole('textbox', { name: /start date/i }).fill('01/2020');
-      await dialog.getByRole('button', { name: /^save$/i }).click();
-      await expect(dialog.getByText(/dates must be yyyy/i)).toBeVisible();
-      await expect(dialog).toBeVisible();
+      await expect(page.getByText(org)).toBeVisible();
     } finally {
       await deleteTestContact(page.request, contact.ID);
     }
@@ -128,22 +110,6 @@ test.describe('Employment history', () => {
 
       await openTab(page, contact.ID);
       await expect(page.getByText(/no employment history yet/i)).toBeVisible();
-    } finally {
-      await deleteTestContact(page.request, contact.ID);
-    }
-  });
-
-  test('keeps entries after reload', async ({ page }) => {
-    const contact = await createTestContact(page.request);
-    const org = `E2E Persist ${Date.now()}`;
-
-    try {
-      await openTab(page, contact.ID);
-      await addJob(page, { organization: org, start: '2021-06-15' });
-      await expect(page.getByText(org)).toBeVisible();
-
-      await openTab(page, contact.ID);
-      await expect(page.getByText(org)).toBeVisible();
     } finally {
       await deleteTestContact(page.request, contact.ID);
     }

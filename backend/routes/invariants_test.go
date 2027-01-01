@@ -501,6 +501,48 @@ func TestInvariants_NoMutatingRouteChangesAnotherUsersRows(t *testing.T) {
 	assert.Greater(t, walked, 60, "the walk must see the real route table")
 }
 
+// The walk above aims path and body at B at once, so a route with an id in its path answers 404
+// for the path and its body is never looked at. Here the path names A's own row and only the
+// body or the query names B's.
+func TestInvariants_OwnPathWithAnotherUsersIDIsRefused(t *testing.T) {
+	e := newIsolationEnv(t)
+	own := models.Contact{UserID: e.a.ID, Firstname: "Own"}
+	require.NoError(t, e.db.Create(&own).Error)
+	relationship := models.Relationship{UserID: e.a.ID, ContactID: own.ID, Name: "Own", Type: "Friend"}
+	require.NoError(t, e.db.Create(&relationship).Error)
+	before := e.snapshot(t)
+
+	theirs := e.ids["contacts"]
+	contact := fmt.Sprintf("/api/v1/contacts/%d", own.ID)
+	related := map[string]any{"name": "x", "type": "Friend", "related_contact_id": theirs}
+	date := time.Now().UTC().Format(time.RFC3339)
+	for _, probe := range []struct {
+		method, path string
+		body         map[string]any
+	}{
+		{"GET", fmt.Sprintf("%s/merge-preview?source_id=%d", contact, theirs), nil},
+		{"POST", contact + "/merge", map[string]any{"source_id": theirs}},
+		{"POST", contact + "/relationships", related},
+		{"PUT", fmt.Sprintf("%s/relationships/%d", contact, relationship.ID), related},
+		{"POST", "/api/v1/contacts/duplicates/dismiss", map[string]any{"contact_a_id": own.ID, "contact_b_id": theirs}},
+		{"POST", "/api/v1/activities", map[string]any{"title": "x", "date": date, "contact_ids": []uint{own.ID, theirs}}},
+		{"POST", "/api/v1/notes", map[string]any{"content": "x", "date": date, "contact_id": theirs}},
+	} {
+		w := request(e.router, probe.method, probe.path, func(r *http.Request) {
+			if probe.body != nil {
+				data, err := json.Marshal(probe.body)
+				require.NoError(t, err)
+				r.Body = io.NopCloser(bytes.NewReader(data))
+				r.Header.Set("Content-Type", "application/json")
+			}
+			r.Header.Set("Authorization", "Bearer "+e.token)
+		})
+		assert.Equal(t, http.StatusNotFound, w.Code, "%s %s: %s", probe.method, probe.path, w.Body.String())
+		assert.False(t, showsSecret(w.Body.String()), "%s %s shows B's data to A", probe.method, probe.path)
+		assert.Equal(t, before, e.snapshot(t), "%s %s changed B's rows or linked to them", probe.method, probe.path)
+	}
+}
+
 // rowsOutsideBWithSecret returns "table: row" for every row, outside the ones the snapshot
 // holds, that has the marker in any column.
 func (e *isolationEnv) rowsOutsideBWithSecret(t *testing.T) []string {
