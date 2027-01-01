@@ -52,7 +52,7 @@ IN_FLIGHT_LIMIT_SOURCE = "openrouter_in_flight_budget"
 POSTPONED_DESCRIPTION = "Postponed: OpenRouter budget used up. Resumes automatically after the reset."
 # Leaves room inside the catch-up job's 60 minutes for one more review, which can take
 # up to deadline_seconds, and for posting its result.
-CATCH_UP_SECONDS = 40 * 60
+CATCH_UP_SECONDS = 30 * 60
 NETWORK_ERRORS = (OSError, http.client.HTTPException)
 # GitHub rejects comment bodies over 65536 characters.
 MAX_COMMENT_CHARS = 60000

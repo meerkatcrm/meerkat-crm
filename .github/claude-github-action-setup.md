@@ -3,8 +3,8 @@
 Two workflows. Development runs on Claude through
 [`anthropics/claude-code-action`](https://github.com/anthropics/claude-code-action),
 pinned to a commit that Dependabot updates. Review deliberately
-runs on a different vendor's model through OpenRouter (GLM-5.4, with GLM-5.3
-as fallback), because a reviewer from the
+runs on a different vendor's model through OpenRouter (Mistral 5 Flash, with
+Kimi K3.2 Flash as fallback), because a reviewer from the
 same vendor as the author tends to share its blind spots.
 
 ## What triggers what
@@ -196,8 +196,8 @@ spells out the test commands and why `claude.yml` sets up Go and Node and runs
   choice then fallback, the `reasoning_effort`, and the limits on how much of a PR is
   sent. Check IDs against <https://openrouter.ai/models>; changing model is a one-line
   edit. `provider_quantizations` keeps reviews off heavily quantized hosts; adding `fp4`
-  makes them cheaper, and `unknown` adds the hosts that declare nothing, but quality
-  may then vary between runs. A host that answers without reasoning, although
+  makes them cheaper, but quality may then vary between runs. `unknown` is in the list
+  because the hosts of the current models declare nothing, so without it no host is left. A host that answers without reasoning, although
   `reasoning_effort` is set, is asked again elsewhere, at most twice per review; the
   host is named at the bottom of the summary comment, which also says so if no host
   reasoned. `linked_context` lists files that must stay in step: when a PR changes one
