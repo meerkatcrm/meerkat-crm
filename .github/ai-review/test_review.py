@@ -509,6 +509,12 @@ class Architecture(unittest.TestCase):
         files = [{"filename": "docs/development/principles.md"}]
         self.assertTrue(r.human_review_reasons(result(), files, [], CONFIG))
 
+    def test_a_missing_principles_file_is_reported_in_the_log(self):
+        config = dict(CONFIG, architecture=dict(CONFIG["architecture"], principles_path="docs/missing.md"))
+        with mock.patch("sys.stderr") as stderr:
+            self.assertIsNone(r.assess_architecture(None, {}, BIG, config, "k", 0))
+        self.assertIn("docs/missing.md is missing", "".join(call.args[0] for call in stderr.write.call_args_list))
+
     def test_hidden_kinds_are_listed_but_their_diff_is_not_sent(self):
         messages = r.build_architecture_messages(
             {"title": "t", "body": "b"}, r.architecture_facts(BIG, CONFIG), "backend/main.go", "the principles", CONFIG

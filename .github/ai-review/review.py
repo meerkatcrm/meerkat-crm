@@ -612,7 +612,11 @@ def assess_architecture(github, pr, files, config, api_key, deadline):
         return None
     facts = architecture_facts(files, config)
     principles = ROOT / settings["principles_path"]
-    if not wants_architecture(facts, config) or not principles.is_file():
+    if not wants_architecture(facts, config):
+        return None
+    if not principles.is_file():
+        # A setup fault, such as the file missing from the workflow's sparse checkout.
+        print(f"warning: no architecture pass: {settings['principles_path']} is missing", file=sys.stderr)
         return None
     try:
         tree = repository_paths(github, pr, config)
