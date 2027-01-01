@@ -5,7 +5,7 @@ import { test, expect, LOGGED_OUT, signInAsNewUser, uniqueUser, searchContact, l
 test.describe('Multi-user isolation', () => {
   test.use({ storageState: LOGGED_OUT });
 
-  test('a user finds nothing of another user, in lists, search or by address', async ({ page }) => {
+  test('a user finds nothing of another user, in lists, search or by address @002-US1', async ({ page }) => {
     const owner = await loginAsNewUser(uniqueUser('e2e_owner'));
     const contact = await createTestContact(owner, { firstname: 'Private', lastname: 'Person' });
     await owner.dispose();

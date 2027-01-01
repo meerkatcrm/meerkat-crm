@@ -20,7 +20,7 @@ async function stored(page: Page, contactId: number) {
 }
 
 test.describe('Inline contact editing', () => {
-  test('adds, changes and removes an email', async ({ page }) => {
+  test('adds, changes and removes an email @003-US3', async ({ page }) => {
     const contact = await createTestContact(page.request);
 
     try {
@@ -54,7 +54,7 @@ test.describe('Inline contact editing', () => {
     }
   });
 
-  test('saving a phone keeps the emails already stored', async ({ page }) => {
+  test('saving a phone keeps the emails already stored @003-US3', async ({ page }) => {
     const contact = await createTestContact(page.request, {
       emails: [{ type: 'home', value: 'kept@example.com' }],
     });
@@ -78,7 +78,7 @@ test.describe('Inline contact editing', () => {
     }
   });
 
-  test('saves every part of an address', async ({ page }) => {
+  test('saves every part of an address @003-US3', async ({ page }) => {
     const contact = await createTestContact(page.request);
 
     try {
@@ -107,7 +107,7 @@ test.describe('Inline contact editing', () => {
     }
   });
 
-  test('rejects an invalid birthday, then saves a valid one', async ({ page }) => {
+  test('rejects an invalid birthday, then saves a valid one @003-US3', async ({ page }) => {
     const contact = await createTestContact(page.request);
 
     try {
@@ -134,7 +134,7 @@ test.describe('Inline contact editing', () => {
     }
   });
 
-  test('cancelling an edit discards the change', async ({ page }) => {
+  test('cancelling an edit discards the change @003-US3', async ({ page }) => {
     const contact = await createTestContact(page.request, {
       emails: [{ type: 'home', value: 'unchanged@example.com' }],
     });

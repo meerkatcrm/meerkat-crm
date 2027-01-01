@@ -3,7 +3,7 @@ import { test, expect, LOGGED_OUT } from './fixtures';
 import { API_BASE_URL } from './global-setup';
 
 test.describe('API tokens', () => {
-  test('a created token works until it is revoked', async ({ page }) => {
+  test('a created token works until it is revoked @012-US1', async ({ page }) => {
     const name = `E2E token ${Date.now()}`;
 
     await page.goto('/settings/integrations');

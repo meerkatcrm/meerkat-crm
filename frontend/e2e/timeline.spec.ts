@@ -5,7 +5,7 @@ import { API_BASE_URL } from './global-setup';
 // Notes and activities both render in the contact's Timeline tab. Each test
 // uses a throwaway contact and cleans it up (which cascades the note/activity).
 test.describe('Timeline', () => {
-  test('should add a note to a contact', async ({ page }) => {
+  test('should add a note to a contact @005-US1', async ({ page }) => {
     const contact = await createTestContact(page.request);
     const noteContent = `E2E note ${Date.now()}`;
 
@@ -30,7 +30,7 @@ test.describe('Timeline', () => {
     }
   });
 
-  test('should add an activity to a contact', async ({ page }) => {
+  test('should add an activity to a contact @005-US2', async ({ page }) => {
     const contact = await createTestContact(page.request);
     const activityTitle = `E2E activity ${Date.now()}`;
 
@@ -54,7 +54,7 @@ test.describe('Timeline', () => {
     }
   });
 
-  test('should add a contact to several existing activities', async ({ page }) => {
+  test('should add a contact to several existing activities @005-US2', async ({ page }) => {
     const host = await createTestContact(page.request);
     const guest = await createTestContact(page.request);
     const stamp = Date.now();
@@ -93,7 +93,7 @@ test.describe('Timeline', () => {
     }
   });
 
-  test('should keep several images on a note, in order', async ({ page }) => {
+  test('should keep several images on a note, in order @005-US3', async ({ page }) => {
     const contact = await createTestContact(page.request);
     const content = `E2E photos ${Date.now()}`;
     const image = async (name: string, color: string) => ({ name, mimeType: 'image/png', buffer: await solidPng(page, color) });
@@ -147,7 +147,7 @@ test.describe('Timeline', () => {
     }
   });
 
-  test('should edit and delete a note from the timeline', async ({ page }) => {
+  test('should edit and delete a note from the timeline @005-US1', async ({ page }) => {
     const contact = await createTestContact(page.request);
     const content = `E2E timeline note ${Date.now()}`;
     const created = await page.request.post(`${API_BASE_URL}/contacts/${contact.ID}/notes`, {
@@ -179,7 +179,7 @@ test.describe('Timeline', () => {
     }
   });
 
-  test('should edit and delete an activity from the timeline', async ({ page }) => {
+  test('should edit and delete an activity from the timeline @005-US2', async ({ page }) => {
     const contact = await createTestContact(page.request);
     const title = `E2E timeline activity ${Date.now()}`;
     const created = await page.request.post(`${API_BASE_URL}/activities`, {

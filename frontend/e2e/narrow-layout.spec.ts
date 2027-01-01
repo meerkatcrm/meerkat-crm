@@ -14,7 +14,7 @@ for (const language of ['en', 'de']) {
     });
 
     for (const width of WIDTHS) {
-      test(`pages do not scroll sideways at ${width} px`, async ({ page }) => {
+      test(`pages do not scroll sideways at ${width} px @015-US2`, async ({ page }) => {
         await page.setViewportSize({ width, height: 800 });
 
         const contact = await createTestContact(page.request);
@@ -37,13 +37,13 @@ for (const language of ['en', 'de']) {
   });
 }
 
-test('the logout button keeps its accessible name at phone width', async ({ page }) => {
+test('the logout button keeps its accessible name at phone width @015-US2', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto('/settings');
   await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible();
 });
 
-test('the import dialog does not scroll sideways at phone width', async ({ page }) => {
+test('the import dialog does not scroll sideways at phone width @015-US2', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto('/contacts');
   // At phone width the secondary actions are in the More actions menu.
@@ -55,7 +55,7 @@ test('the import dialog does not scroll sideways at phone width', async ({ page 
   expect(overflow).toBe(0);
 });
 
-test('the sort order is not cut off at phone width', async ({ page }) => {
+test('the sort order is not cut off at phone width @015-US2', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('i18nextLng', 'de'));
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto('/contacts');

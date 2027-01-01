@@ -15,7 +15,7 @@ nav_order: 6
 ## Development Workflow
 
 1. Make your changes with tests.
-2. Run `go test ./...` (backend) and the Playwright E2E suite (frontend)
+2. Run `make precommit` and the Playwright E2E suite. A new feature also needs a [use case](testing.md#use-cases).
 3. Open a pull request against `main`.
 
 ## Code Style

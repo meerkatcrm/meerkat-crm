@@ -3,7 +3,7 @@ import { test, expect, LOGGED_OUT, signInAsNewUser, uniqueUser, createTestContac
 test.use({ storageState: LOGGED_OUT });
 
 test.describe('Gifts', () => {
-  test('a gift idea is kept and then marked as given', async ({ page }) => {
+  test('a gift idea is kept and then marked as given @005-US6', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_gift'));
     const contact = await createTestContact(page.request, { firstname: 'Gina', lastname: 'Gifted' });
 

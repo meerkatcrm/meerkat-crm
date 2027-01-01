@@ -2,7 +2,7 @@ import { test, expect, createTestContact, deleteTestContact, itemWithButton, LOG
 import { API_BASE_URL } from './global-setup';
 
 test.describe('Merge duplicates', () => {
-  test('merging combines the data and removes one contact', async ({ page }) => {
+  test('merging combines the data and removes one contact @003-US13', async ({ page }) => {
     const firstname = `E2EFixtureMerge${Date.now()}`;
     const first = await createTestContact(page.request, { firstname, lastname: 'Twin' });
     const second = await createTestContact(page.request, { firstname, lastname: 'Twin' });
@@ -43,7 +43,7 @@ test.describe('Merge duplicates', () => {
 test.describe('Not a duplicate', () => {
   test.use({ storageState: LOGGED_OUT });
 
-  test('contacts marked as different people are not offered again', async ({ page }) => {
+  test('contacts marked as different people are not offered again @003-US14', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_dupes'));
     for (let i = 0; i < 2; i++) await createTestContact(page.request, { firstname: 'Dana', lastname: 'Double' });
 

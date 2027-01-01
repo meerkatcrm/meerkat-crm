@@ -6,7 +6,7 @@ import { test, expect, LOGGED_OUT, signInAsNewUser, uniqueUser, acceptConfirm } 
 test.use({ storageState: LOGGED_OUT });
 
 test.describe('Standalone notes page', () => {
-  test('creates, edits and deletes a note', async ({ page }) => {
+  test('creates, edits and deletes a note @005-US4', async ({ page }) => {
     const content = `E2E standalone note ${Date.now()}`;
     const edited = `${content} edited`;
 
@@ -41,7 +41,7 @@ test.describe('Standalone notes page', () => {
 });
 
 test.describe('Standalone activities page', () => {
-  test('creates, edits and deletes an activity', async ({ page }) => {
+  test('creates, edits and deletes an activity @005-US2', async ({ page }) => {
     const title = `E2E standalone activity ${Date.now()}`;
     const edited = `${title} edited`;
 

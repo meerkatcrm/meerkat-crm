@@ -5,7 +5,7 @@ import { API_BASE_URL } from './global-setup';
 // Authenticated via the shared storageState (see playwright.config.ts) — no
 // per-test login needed.
 test.describe('Contacts', () => {
-  test('should keep toolbar buttons intact on narrow or zoomed windows', async ({ page }) => {
+  test('should keep toolbar buttons intact on narrow or zoomed windows @015-US2', async ({ page }) => {
     await page.goto('/contacts');
     await waitForLoading(page);
     const buttons = [/find duplicates/i, /^import$/i, /add contact/i].map((name) =>
@@ -26,7 +26,7 @@ test.describe('Contacts', () => {
     }
   });
 
-  test('should find seeded contacts via search', async ({ page }) => {
+  test('should find seeded contacts via search @003-US2', async ({ page }) => {
     await page.goto('/contacts');
     await waitForLoading(page);
 
@@ -37,7 +37,7 @@ test.describe('Contacts', () => {
     await expect(page.getByRole('link', { name: /Bob Smith/ })).toBeVisible();
   });
 
-  test('should navigate to contact detail', async ({ page }) => {
+  test('should navigate to contact detail @003-US2', async ({ page }) => {
     await page.goto('/contacts');
     await waitForLoading(page);
 
@@ -48,7 +48,7 @@ test.describe('Contacts', () => {
     await expect(page.getByText('alice@example.com')).toBeVisible();
   });
 
-  test('should create a new contact', async ({ page }) => {
+  test('should create a new contact @003-US1', async ({ page }) => {
     // Unique name per run so repeated runs don't accumulate duplicates.
     const firstname = `E2EFixture${Date.now()}`;
     const lastname = 'Contact';
@@ -72,7 +72,7 @@ test.describe('Contacts', () => {
     }
   });
 
-  test('should edit a contact name', async ({ page }) => {
+  test('should edit a contact name @003-US3', async ({ page }) => {
     const contact = await createTestContact(page.request, { lastname: 'Before' });
 
     try {
@@ -96,7 +96,7 @@ test.describe('Contacts', () => {
 
   // Guards commit 348a46f: a column the detail page doesn't read comes back as a
   // zero value, overwrites local state, and the next save persists the wipe.
-  test('should keep deceased status when a later save edits another field', async ({ page }) => {
+  test('should keep deceased status when a later save edits another field @003-US3', async ({ page }) => {
     const contact = await createTestContact(page.request, {
       lastname: 'Before',
       is_deceased: true,
@@ -127,7 +127,7 @@ test.describe('Contacts', () => {
     }
   });
 
-  test('should delete a contact from the detail page', async ({ page }) => {
+  test('should delete a contact from the detail page @003-US4', async ({ page }) => {
     const contact = await createTestContact(page.request, { lastname: 'ToDelete' });
 
     await page.goto(`/contacts/${contact.ID}`);
@@ -146,7 +146,7 @@ test.describe('Contacts', () => {
     expect(lookup.status()).toBe(404);
   });
 
-  test('should keep circle filters on reload and bulk edit the matches', async ({ page }) => {
+  test('should keep circle filters on reload and bulk edit the matches @003-US8 @003-US9', async ({ page }) => {
     // Circles of its own, so the parallel tests' contacts stay out of the results.
     const run = Date.now();
     const [first, second, added] = ['A', 'B', 'C'].map((letter) => `E2E ${letter} ${run}`);
@@ -208,7 +208,7 @@ test.describe('Contacts', () => {
 test.describe('Archive', () => {
   test.use({ storageState: LOGGED_OUT });
 
-  test('an archived contact leaves the list, and can be brought back', async ({ page }) => {
+  test('an archived contact leaves the list, and can be brought back @003-US7', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_archive'));
     await createTestContact(page.request, { firstname: 'Archie', lastname: 'Ved' });
     await createTestContact(page.request, { firstname: 'Stay', lastname: 'Here' });

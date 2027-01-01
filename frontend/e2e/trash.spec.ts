@@ -4,7 +4,7 @@ import { API_BASE_URL } from './global-setup';
 test.use({ storageState: LOGGED_OUT });
 
 test.describe('Trash', () => {
-  test('a deleted contact can be restored with its notes', async ({ page }) => {
+  test('a deleted contact can be restored with its notes @003-US5', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_trash'));
     const contact = await createTestContact(page.request, { firstname: 'Tess', lastname: 'Trashed' });
     const note = await page.request.post(`${API_BASE_URL}/contacts/${contact.ID}/notes`, {

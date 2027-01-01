@@ -4,7 +4,7 @@ import { API_BASE_URL } from './global-setup';
 test.use({ storageState: LOGGED_OUT });
 
 test.describe('Search', () => {
-  test('finds a word in contacts, notes, activities and gifts, and opens the result', async ({ page }) => {
+  test('finds a word in contacts, notes, activities and gifts, and opens the result @008-US1', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_search'));
     const contact = await createTestContact(page.request, { firstname: 'Marta', lastname: 'Kite' });
     const date = new Date().toISOString();

@@ -11,7 +11,7 @@ async function readResetToken(email: string): Promise<string> {
 }
 
 test.describe('Password reset', () => {
-  test('a mailed token sets a new password', async ({ page }) => {
+  test('a mailed token sets a new password @001-US4', async ({ page }) => {
     const user = uniqueUser('e2e_reset');
     const context = await loginAsNewUser(user);
     await context.dispose();

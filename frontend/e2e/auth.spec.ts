@@ -6,7 +6,7 @@ test.use({ storageState: LOGGED_OUT });
 
 test.describe('Authentication', () => {
   test.describe('Login', () => {
-    test('should login successfully with valid credentials', async ({ page }) => {
+    test('should login successfully with valid credentials @001-US2', async ({ page }) => {
       await page.goto('/');
 
       await page.getByLabel(/username or email/i).fill(TEST_USER.username);
@@ -17,7 +17,7 @@ test.describe('Authentication', () => {
       await expect(page.getByRole('heading', { name: /dashboard/i })).toBeVisible({ timeout: 10000 });
     });
 
-    test('should show error with invalid credentials', async ({ page }) => {
+    test('should show error with invalid credentials @001-US2', async ({ page }) => {
       await page.goto('/');
 
       await page.getByLabel(/username or email/i).fill('wronguser');
@@ -27,7 +27,7 @@ test.describe('Authentication', () => {
       await expect(page.getByText(/invalid|incorrect|failed/i)).toBeVisible({ timeout: 5000 });
     });
 
-    test('should stay on login page with empty credentials', async ({ page }) => {
+    test('should stay on login page with empty credentials @001-US2', async ({ page }) => {
       const loginRequests: string[] = [];
       page.on('request', (request) => {
         if (request.method() === 'POST' && request.url().endsWith('/login')) {
@@ -45,7 +45,7 @@ test.describe('Authentication', () => {
   });
 
   test.describe('Logout', () => {
-    test('should logout successfully', async ({ page }) => {
+    test('should logout successfully @001-US3', async ({ page }) => {
       await loginUser(page);
 
       await page.getByRole('button', { name: /logout/i }).click();
@@ -56,7 +56,7 @@ test.describe('Authentication', () => {
   });
 
   test.describe('Registration', () => {
-    test('should register a new account end-to-end', async ({ page }) => {
+    test('should register a new account end-to-end @001-US1', async ({ page }) => {
       // Unique credentials so the test is repeatable across runs.
       const unique = Date.now();
       const username = `e2e_reg_${unique}`;
@@ -83,7 +83,7 @@ test.describe('Authentication', () => {
     });
   });
 
-  test('a signed-out user who opens a page is asked to sign in', async ({ page }) => {
+  test('a signed-out user who opens a page is asked to sign in @001-US7', async ({ page }) => {
     await page.goto('/contacts');
     await expect(page.getByRole('heading', { name: /login/i })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Contacts' })).toBeHidden();
@@ -91,7 +91,7 @@ test.describe('Authentication', () => {
 });
 
 test.describe('Device sign-in for native apps', () => {
-  test('a signed-out user lands on the approval page after login, and the app gets its token once', async ({ page, request }) => {
+  test('a signed-out user lands on the approval page after login, and the app gets its token once @001-US8', async ({ page, request }) => {
     const started = await (await request.post('/api/v1/device-auth', { data: { name: 'E2E phone' } })).json();
 
     const link = new URL(started.verification_uri_complete);
