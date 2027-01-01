@@ -615,9 +615,10 @@ def assess_architecture(github, pr, files, config, api_key, deadline):
     if not wants_architecture(facts, config):
         return None
     if not principles.is_file():
-        # A setup fault, such as the file missing from the workflow's sparse checkout.
+        # A setup fault, such as the file missing from the workflow's sparse checkout. It goes
+        # in the comment, or it would look the same as a change too small to assess.
         print(f"warning: no architecture pass: {settings['principles_path']} is missing", file=sys.stderr)
-        return None
+        return {"error": f"{settings['principles_path']} is missing from the checkout", "totals": facts["totals"]}
     try:
         tree = repository_paths(github, pr, config)
         messages = build_architecture_messages(pr, facts, tree, principles.read_text(), config)

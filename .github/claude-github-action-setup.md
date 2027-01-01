@@ -206,8 +206,9 @@ spells out the test commands and why `claude.yml` sets up Go and Node and runs
   cost of each review are at the bottom of its summary comment. Near the end of the
   daily budget, OpenRouter may refuse a request whose `max_output_tokens` it could not
   cover. That counts as used up, and the review is postponed.
-- The architecture pass is a second call on the PRs that qualify, with a smaller input
-  than the bug review. Raise `architecture.min_code_lines` or shorten
+- The architecture pass is a second request on the PRs that qualify, with a smaller
+  input than the bug review and the same retries, so the limits above on unusable
+  output and on answers without reasoning apply to each pass separately. Raise `architecture.min_code_lines` or shorten
   `trigger_categories` to run it less often, or remove the `architecture` block from the
   config to turn it off.
 - `ai-review.yml` runs on every push to a PR. If that is too chatty, drop
