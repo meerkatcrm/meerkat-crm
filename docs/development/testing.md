@@ -39,23 +39,15 @@ Test files sit next to the code they cover as `*.test.ts(x)` in `frontend/src/` 
 
 ### E2E Tests
 
-#### Setup
-
-```sh
-cd frontend
-yarn playwright install  # install browsers (first time only)
-```
-
-The E2E tests expect the full application running on `http://localhost:7300`. `global-setup.ts` seeds a test user before the suite runs.
-
 #### Running E2E Tests
 
 ```sh
-yarn test:e2e           # headless
-yarn test:e2e:headed    # with browser visible
-yarn test:e2e:ui        # Playwright UI mode
-yarn test:e2e:debug     # debug mode
+cd frontend && yarn playwright install chromium   # first time only
+make test-e2e                                     # build, start a fresh stack on free ports, test, clean up
+make test-e2e ARGS="search.spec.ts"               # one file; ARGS go to Playwright
 ```
+
+To keep a stack running while you write tests, see [README-developer.md](https://github.com/meerkatcrm/meerkat-crm/blob/main/README-developer.md). The suite creates and deletes data: never point it at a database you need.
 
 #### Writing E2E Tests
 
