@@ -1,4 +1,4 @@
-import { test, expect, createTestContact, deleteTestContact, itemWithButton } from './fixtures';
+import { test, expect, createTestContact, deleteTestContact, itemWithButton, LOGGED_OUT, signInAsNewUser, uniqueUser } from './fixtures';
 import { API_BASE_URL } from './global-setup';
 
 test.describe('Merge duplicates', () => {
@@ -37,5 +37,20 @@ test.describe('Merge duplicates', () => {
       await deleteTestContact(page.request, first.ID);
       await deleteTestContact(page.request, second.ID);
     }
+  });
+});
+
+test.describe('Not a duplicate', () => {
+  test.use({ storageState: LOGGED_OUT });
+
+  test('contacts marked as different people are not offered again', async ({ page }) => {
+    await signInAsNewUser(page, uniqueUser('e2e_dupes'));
+    for (let i = 0; i < 2; i++) await createTestContact(page.request, { firstname: 'Dana', lastname: 'Double' });
+
+    await page.goto('/contacts/duplicates');
+    await page.getByRole('button', { name: 'Not a duplicate' }).click();
+    await expect(page.getByText('No duplicate contacts found.')).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('No duplicate contacts found.')).toBeVisible();
   });
 });

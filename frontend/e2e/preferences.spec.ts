@@ -37,4 +37,24 @@ test.describe('Preferences', () => {
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Einstellungen' })).toBeVisible();
   });
+
+  test('the theme choice is applied and survives a reload', async ({ page }) => {
+    await signInAsNewUser(page, uniqueUser('e2e_theme'));
+    await page.goto('/settings');
+    const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const choose = async (theme: string) => {
+      await page.getByRole('combobox', { name: 'Theme' }).click();
+      await page.getByRole('option', { name: theme }).click();
+    };
+
+    await choose('Light mode');
+    const light = await background();
+    await choose('Dark mode');
+    await expect.poll(background).not.toBe(light);
+    const dark = await background();
+
+    await page.reload();
+    await expect(page.getByRole('combobox', { name: 'Theme' })).toBeVisible();
+    expect(await background()).toBe(dark);
+  });
 });

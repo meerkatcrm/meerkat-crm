@@ -1,7 +1,5 @@
 import { test as setup, expect } from '@playwright/test';
-import { TEST_USER } from './global-setup';
-
-export const STORAGE_STATE = 'playwright/.auth/user.json';
+import { STORAGE_STATE, TEST_USER } from './global-setup';
 
 setup('authenticate', async ({ page }) => {
   await page.goto('/');

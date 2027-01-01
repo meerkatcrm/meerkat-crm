@@ -1,35 +1,13 @@
-import { request } from '@playwright/test';
-import { test, expect, LOGGED_OUT, loginAsNewUser, loginUser, uniqueUser } from './fixtures';
-
-// docker-compose.test.yml sends mail to Mailpit, which exposes it over HTTP.
-const MAILPIT_URL = process.env.MAILPIT_URL ?? 'http://localhost:8025';
+import { test, expect, LOGGED_OUT, loginAsNewUser, loginUser, readMail, uniqueUser } from './fixtures';
 
 test.use({ storageState: LOGGED_OUT });
 
 async function readResetToken(email: string): Promise<string> {
-  const mailpit = await request.newContext();
-  try {
-    let messageId = '';
-    await expect
-      .poll(
-        async () => {
-          const search = await mailpit.get(`${MAILPIT_URL}/api/v1/search`, {
-            params: { query: `to:"${email}"` },
-          });
-          messageId = (await search.json()).messages?.[0]?.ID ?? '';
-          return messageId;
-        },
-        { timeout: 15000 }
-      )
-      .not.toBe('');
-    const message = await (await mailpit.get(`${MAILPIT_URL}/api/v1/message/${messageId}`)).json();
-    // The token sits on its own line, and base64url can start or end with a dash.
-    const token = String(message.Text).match(/^\s*([A-Za-z0-9_-]{20,})\s*$/m)?.[1];
-    expect(token, `no token in mail: ${message.Text}`).toBeTruthy();
-    return token as string;
-  } finally {
-    await mailpit.dispose();
-  }
+  const text = await readMail(email);
+  // The token sits on its own line, and base64url can start or end with a dash.
+  const token = text.match(/^\s*([A-Za-z0-9_-]{20,})\s*$/m)?.[1];
+  expect(token, `no token in mail: ${text}`).toBeTruthy();
+  return token as string;
 }
 
 test.describe('Password reset', () => {

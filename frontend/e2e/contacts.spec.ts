@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { waitForLoading, searchContact, createTestContact, deleteTestContact, acceptConfirm } from './fixtures';
+import { waitForLoading, searchContact, createTestContact, deleteTestContact, acceptConfirm, LOGGED_OUT, signInAsNewUser, uniqueUser } from './fixtures';
 import { API_BASE_URL } from './global-setup';
 
 // Authenticated via the shared storageState (see playwright.config.ts) — no
@@ -202,5 +202,33 @@ test.describe('Contacts', () => {
     } finally {
       for (const contact of contacts) await deleteTestContact(page.request, contact.ID);
     }
+  });
+});
+
+test.describe('Archive', () => {
+  test.use({ storageState: LOGGED_OUT });
+
+  test('an archived contact leaves the list, and can be brought back', async ({ page }) => {
+    await signInAsNewUser(page, uniqueUser('e2e_archive'));
+    await createTestContact(page.request, { firstname: 'Archie', lastname: 'Ved' });
+    await createTestContact(page.request, { firstname: 'Stay', lastname: 'Here' });
+    const archie = page.getByRole('link', { name: 'Archie Ved' });
+
+    await page.goto('/contacts');
+    await archie.click();
+    await page.getByRole('button', { name: 'Archive', exact: true }).click();
+    await acceptConfirm(page, /archive this contact/i, 'Archive');
+    await expect(page.getByText('Archived', { exact: true })).toBeVisible();
+
+    await page.goto('/contacts');
+    await expect(page.getByRole('link', { name: 'Stay Here' })).toBeVisible();
+    await expect(archie).toBeHidden();
+    await page.getByLabel('Show archived').click();
+    await archie.click();
+    await page.getByRole('button', { name: 'Unarchive' }).click();
+    await expect(page.getByText('Archived', { exact: true })).toBeHidden();
+
+    await page.goto('/contacts');
+    await expect(archie).toBeVisible();
   });
 });
