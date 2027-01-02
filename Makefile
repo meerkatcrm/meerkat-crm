@@ -1,4 +1,4 @@
-.PHONY: help install format format-check lint typecheck test vulncheck precommit build openapi stage-doctor stage-up stage-https stage-seed stage-logs stage-down stage-reset
+.PHONY: help install format format-check lint typecheck test test-e2e vulncheck precommit build openapi stage-doctor stage-up stage-https stage-seed stage-logs stage-down stage-reset
 
 YARN ?= corepack yarn
 # Base for format-check: only files changed since it are checked, so legacy
@@ -31,6 +31,9 @@ typecheck: ## TypeScript type check
 test: ## Backend and frontend unit tests
 	cd backend && go test ./...
 	cd frontend && $(YARN) test
+
+test-e2e: ## E2E tests against a fresh Docker stack on free ports; ARGS go to Playwright
+	./frontend/scripts/e2e.sh $(ARGS)
 
 openapi: ## Regenerate docs/openapi.json and the frontend's API types from the huma operations
 	cd backend && go run ./cmd/openapi ../docs/openapi.json

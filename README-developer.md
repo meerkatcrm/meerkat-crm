@@ -52,9 +52,8 @@
 
 **E2E Testing (Playwright)**
 - End-to-end tests use Playwright against a real backend running in Docker; test files live in [frontend/e2e](frontend/e2e).
-- Start the test stack: `docker compose -f docker-compose.test.yml up -d --build`
-- Run tests: `cd frontend && npm run test:e2e` (or `test:e2e:ui` for interactive mode)
-- Stop and clean up: `docker compose -f docker-compose.test.yml down -v`
+- `make test-e2e` builds this checkout's image, starts a fresh stack on free ports, runs the suite and removes the stack. `ARGS` go to Playwright: `make test-e2e ARGS="search.spec.ts --repeat-each=20"`.
+- To keep a stack while you write tests: `docker compose -f docker-compose.test.yml up -d --build --wait`, then `cd frontend && yarn test:e2e` (or `test:e2e:ui` for interactive mode), then `docker compose -f docker-compose.test.yml down -v`. `E2E_PORT` and `E2E_MAILPIT_PORT` change its ports; give Playwright the same ones in `PLAYWRIGHT_BASE_URL` and `MAILPIT_URL`.
 - The suite seeds and deletes data on whatever it points at, so never run it against a dev database. It targets `http://localhost:7300` unless `PLAYWRIGHT_BASE_URL` says otherwise, and the dev server uses that port too: check that the test stack is what's listening there.
 - The suite expects a fresh stack. Users created by the registration and isolation specs are not removed, and the first account registered on a stack becomes its admin, so run `down -v` before a new run.
 - The stack also runs Mailpit, which captures outgoing mail, and a static `fixtures` server standing in for a remote calendar feed, a Monica API and an Immich server. Its files are in [frontend/e2e/fixture-server](frontend/e2e/fixture-server).
