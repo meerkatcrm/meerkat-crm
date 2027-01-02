@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
-import { createTestContact, deleteTestContact, itemWithButton } from './fixtures';
-import { API_BASE_URL } from './global-setup';
+import { createTestContact, deleteTestContact, itemWithButton, LOGGED_OUT, readMail, signInAsNewUser, uniqueUser } from './fixtures';
+import { API_BASE_URL, STORAGE_STATE } from './global-setup';
 
 // Authenticated via the shared storageState (see playwright.config.ts).
 // Each test runs against its own throwaway contact
@@ -119,4 +119,38 @@ test.describe('Reminders', () => {
       }
     });
   }
+});
+
+test.describe('Reminder e-mail', () => {
+  test.use({ storageState: LOGGED_OUT });
+
+  test('a reminder that is due arrives by e-mail', async ({ page, browser }) => {
+    const user = uniqueUser('e2e_mail');
+    await signInAsNewUser(page, user);
+    const contact = await createTestContact(page.request, { firstname: 'Mailed', lastname: 'Person' });
+
+    await page.goto(`/contacts/${contact.ID}`);
+    await page.getByRole('tab', { name: /reminders/i }).click();
+    await page.getByRole('button', { name: /add.*reminder/i }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('textbox', { name: /message/i }).fill('Call about the boat');
+    // Today in UTC, the time zone of the server's reminders.
+    const [year, month, day] = new Date().toISOString().slice(0, 10).split('-');
+    await dialog.getByRole('textbox', { name: /date/i }).fill(`${day}.${month}.${year}`);
+    await expect(dialog.getByRole('checkbox', { name: 'Send email notification' })).toBeChecked();
+    await dialog.getByRole('button', { name: /save|create/i }).click();
+    await expect(dialog).toBeHidden();
+
+    // The server sends once a day; an admin can send at once.
+    const admin = await browser.newContext({ storageState: STORAGE_STATE });
+    const adminPage = await admin.newPage();
+    await adminPage.goto('/users');
+    await adminPage.getByRole('button', { name: 'Send Reminder Emails' }).click();
+    await expect(adminPage.getByText('Reminder emails sent successfully')).toBeVisible({ timeout: 15000 });
+    await admin.close();
+
+    const mail = await readMail(user.email);
+    expect(mail).toContain('Call about the boat');
+    expect(mail).toContain('Mailed Person');
+  });
 });

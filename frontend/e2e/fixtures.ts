@@ -143,6 +143,32 @@ export async function loginAsNewUser(user: UserCredentials): Promise<APIRequestC
   return context;
 }
 
+// docker-compose.test.yml sends mail to Mailpit, which exposes it over HTTP.
+const MAILPIT_URL = process.env.MAILPIT_URL ?? 'http://localhost:8025';
+
+/** Waits for a mail to this address and returns the text of the newest one. */
+export async function readMail(email: string): Promise<string> {
+  const mailpit = await playwrightRequest.newContext();
+  try {
+    let messageId = '';
+    await expect
+      .poll(
+        async () => {
+          const search = await mailpit.get(`${MAILPIT_URL}/api/v1/search`, {
+            params: { query: `to:"${email}"` },
+          });
+          messageId = (await search.json()).messages?.[0]?.ID ?? '';
+          return messageId;
+        },
+        { message: `no mail to ${email}`, timeout: 15000 }
+      )
+      .not.toBe('');
+    return String((await (await mailpit.get(`${MAILPIT_URL}/api/v1/message/${messageId}`)).json()).Text);
+  } finally {
+    await mailpit.dispose();
+  }
+}
+
 let uniqueCounter = 0;
 
 /**
