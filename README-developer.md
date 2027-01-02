@@ -59,6 +59,7 @@
 - The suite expects a fresh stack. Users created by the registration and isolation specs are not removed, and the first account registered on a stack becomes its admin, so run `down -v` before a new run.
 - The stack also runs Mailpit, which captures outgoing mail, and a static `fixtures` server standing in for a remote calendar feed, a Monica API and an Immich server. Its files are in [frontend/e2e/fixture-server](frontend/e2e/fixture-server).
 - Tests run automatically in CI on push/PR to main via [.github/workflows/e2e-tests.yml](.github/workflows/e2e-tests.yml).
+- CI retries a failed test once and stays green if it then passes. The run shows a notice with the name of such a flaky test, and its trace is in the `playwright-report` artifact. Treat it as a bug: the cause can be in the app.
 
 **Vulnerability checks**
 - [govulncheck.yml](.github/workflows/govulncheck.yml) checks the Go code (`make vulncheck` locally) on pull requests and every day. [image-scan.yml](.github/workflows/image-scan.yml) scans the Docker image with Trivy: a fresh build on pull requests that change it, the published `latest` every week.

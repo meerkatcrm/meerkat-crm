@@ -24,18 +24,21 @@ export default defineConfig({
   // cap workers on CI to keep SQLite write contention predictable.
   workers: process.env.CI ? 2 : undefined,
 
-  // Reporter to use
+  // On CI, `github` marks each failed attempt on the line that failed and names the flaky
+  // tests (passed on the retry) in a notice: without it a green run hides them.
   reporter: [
     ['html', { open: 'never' }],
-    ['list']
+    ['list'],
+    ...(process.env.CI ? [['github'] as const] : []),
   ],
   
   // Shared settings for all projects
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:7300',
     
-    // Collect trace when retrying the failed test
-    trace: 'on-first-retry',
+    // Trace the first run of each test and keep it if that run fails: a flaky test then
+    // leaves the trace of the attempt that failed, not of the retry that passed.
+    trace: 'retain-on-first-failure',
     
     screenshot: 'only-on-failure',
     video: 'on-first-retry',
