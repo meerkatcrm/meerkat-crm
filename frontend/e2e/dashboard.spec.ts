@@ -17,7 +17,7 @@ async function addReminder(page: Page, contactId: number, message: string, recur
 test.describe('Dashboard content', () => {
   test.use({ storageState: LOGGED_OUT });
 
-  test('a new user sees an empty message in each section', async ({ page }) => {
+  test('a new user sees an empty message in each section @007-US1', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_dash_empty'));
     await page.goto('/');
     await expect(page.getByText('No upcoming birthdays')).toBeVisible();
@@ -25,7 +25,7 @@ test.describe('Dashboard content', () => {
     await expect(page.getByText('No contacts available')).toBeVisible();
   });
 
-  test('shows upcoming birthdays and contacts, each linking to the contact', async ({ page }) => {
+  test('shows upcoming birthdays and contacts, each linking to the contact @007-US1', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_dash_birthday'));
     const date = inDays(3).toISOString().slice(5, 10);
     const contact = await createTestContact(page.request, {
@@ -47,7 +47,7 @@ test.describe('Dashboard content', () => {
     await expect(page).toHaveURL(new RegExp(`/contacts/${contact.ID}$`));
   });
 
-  test('completing a one-time reminder removes it', async ({ page }) => {
+  test('completing a one-time reminder removes it @006-US2', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_dash_complete'));
     const contact = await createTestContact(page.request, { firstname: 'Reminded', lastname: 'Person' });
     await addReminder(page, contact.ID, 'E2E dashboard once', 'once');
@@ -63,7 +63,7 @@ test.describe('Dashboard content', () => {
     expect(completions.completions ?? completions).toHaveLength(1);
   });
 
-  test('skipping a recurring reminder reschedules it without recording a completion', async ({ page }) => {
+  test('skipping a recurring reminder reschedules it without recording a completion @006-US2', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_dash_skip'));
     const contact = await createTestContact(page.request, { firstname: 'Skipped', lastname: 'Person' });
     const reminder = await addReminder(page, contact.ID, 'E2E dashboard monthly', 'monthly');
@@ -84,7 +84,7 @@ test.describe('Dashboard content', () => {
     expect(completions.completions ?? completions).toHaveLength(0);
   });
 
-  test('selecting a reminder opens its contact', async ({ page }) => {
+  test('selecting a reminder opens its contact @007-US1', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_dash_open'));
     const contact = await createTestContact(page.request, { firstname: 'Opened', lastname: 'Person' });
     await addReminder(page, contact.ID, 'E2E dashboard open', 'once');
@@ -97,7 +97,7 @@ test.describe('Dashboard content', () => {
 
 // Authenticated via the shared storageState (see playwright.config.ts).
 test.describe('Navigation', () => {
-  test('the sidebar opens the pages', async ({ page }) => {
+  test('the sidebar opens the pages @015-US1', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('link', { name: 'Contacts', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Contacts' })).toBeVisible();

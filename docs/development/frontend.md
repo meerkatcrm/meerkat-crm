@@ -60,4 +60,4 @@ All user-facing strings must be translated. Add keys to both `src/i18n/locales/e
 
 ## Testing
 
-The frontend is tested via Playwright E2E tests against a running application. See [Testing](testing.md).
+Vitest covers components and hooks, Playwright covers what people do in the running app. See [Testing](testing.md).

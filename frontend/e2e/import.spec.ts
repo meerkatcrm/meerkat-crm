@@ -21,7 +21,7 @@ async function chooseFile(page: Page, name: string, mimeType: string, content: s
 }
 
 test.describe('Import dialog', () => {
-  test('imports a vCard, then updates that contact from a second file', async ({ page }) => {
+  test('imports a vCard, then updates that contact from a second file @010-US1', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_import_vcf'));
 
     let dialog = await openImport(page);
@@ -47,7 +47,7 @@ test.describe('Import dialog', () => {
     expect(stored.phones.map((p: { value: string }) => p.value)).toContain('+1 555-0200');
   });
 
-  test('a skipped duplicate changes nothing', async ({ page }) => {
+  test('a skipped duplicate changes nothing @010-US1', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_import_skip'));
 
     let dialog = await openImport(page);
@@ -70,7 +70,7 @@ test.describe('Import dialog', () => {
     expect(stored.phones.map((p: { value: string }) => p.value)).toEqual(['+1 555-0100']);
   });
 
-  test('imports a CSV through the column mapping step', async ({ page }) => {
+  test('imports a CSV through the column mapping step @010-US2', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_import_csv'));
 
     const dialog = await openImport(page);
@@ -90,7 +90,7 @@ test.describe('Import dialog', () => {
     expect(stored.emails.map((e: { value: string }) => e.value)).toEqual(['csv@example.com']);
   });
 
-  test('refuses a file that is neither CSV nor vCard', async ({ page }) => {
+  test('refuses a file that is neither CSV nor vCard @010-US1 @010-US2', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_import_bad'));
 
     const dialog = await openImport(page);

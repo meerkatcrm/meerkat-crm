@@ -5,7 +5,7 @@ import { API_BASE_URL, STORAGE_STATE } from './global-setup';
 // Authenticated via the shared storageState (see playwright.config.ts).
 // Each test runs against its own throwaway contact
 test.describe('Reminders', () => {
-  test('should create a reminder from a contact detail page', async ({ page }) => {
+  test('should create a reminder from a contact detail page @006-US1', async ({ page }) => {
     const contact = await createTestContact(page.request);
 
     try {
@@ -32,7 +32,7 @@ test.describe('Reminders', () => {
     }
   });
 
-  test('should edit and delete a reminder', async ({ page }) => {
+  test('should edit and delete a reminder @006-US1', async ({ page }) => {
     const contact = await createTestContact(page.request);
     const message = `E2E reminder ${Date.now()}`;
     const created = await page.request.post(`${API_BASE_URL}/contacts/${contact.ID}/reminders`, {
@@ -66,7 +66,7 @@ test.describe('Reminders', () => {
   });
 
   for (const fromCompletion of [true, false]) {
-    test(`completing a monthly reminder with reoccur_from_completion=${fromCompletion} moves it to the next occurrence`, async ({ page }) => {
+    test(`completing a monthly reminder with reoccur_from_completion=${fromCompletion} moves it to the next occurrence @006-US2`, async ({ page }) => {
       const contact = await createTestContact(page.request);
       const message = `E2E recurring ${Date.now()}`;
       const remindAt = new Date('2026-01-15T09:00:00Z');
@@ -124,7 +124,7 @@ test.describe('Reminders', () => {
 test.describe('Reminder e-mail', () => {
   test.use({ storageState: LOGGED_OUT });
 
-  test('a reminder that is due arrives by e-mail', async ({ page, browser }) => {
+  test('a reminder that is due arrives by e-mail @006-US3', async ({ page, browser }) => {
     const user = uniqueUser('e2e_mail');
     await signInAsNewUser(page, user);
     const contact = await createTestContact(page.request, { firstname: 'Mailed', lastname: 'Person' });

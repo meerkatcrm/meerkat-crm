@@ -5,7 +5,7 @@ import { API_BASE_URL, TEST_USER } from './global-setup';
 // The first account registered on a stack becomes its admin, and global setup
 // registers the seeded user first on the fresh stack the suite expects.
 test.describe('Admin users', () => {
-  test('an admin can see and delete a user', async ({ page }) => {
+  test('an admin can see and delete a user @014-US1', async ({ page }) => {
     const user = uniqueUser('e2e_admin_target');
     const context = await loginAsNewUser(user);
     await context.dispose();

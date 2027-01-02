@@ -5,7 +5,7 @@ import { test, expect, LOGGED_OUT, signInAsNewUser, uniqueUser, createTestContac
 test.use({ storageState: LOGGED_OUT });
 
 test.describe('Preferences', () => {
-  test('the date format preference changes dates and survives a reload', async ({ page }) => {
+  test('the date format preference changes dates and survives a reload @013-US1', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_datefmt'));
     const contact = await createTestContact(page.request, { birthday: '1990-03-15' });
 
@@ -26,7 +26,7 @@ test.describe('Preferences', () => {
     await expect(page.getByText(/1990-03-15/)).toBeVisible();
   });
 
-  test('switching language changes the text and survives a reload', async ({ page }) => {
+  test('switching language changes the text and survives a reload @013-US2', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_lang'));
 
     await page.goto('/settings');
@@ -38,7 +38,7 @@ test.describe('Preferences', () => {
     await expect(page.getByRole('heading', { name: 'Einstellungen' })).toBeVisible();
   });
 
-  test('the theme choice is applied and survives a reload', async ({ page }) => {
+  test('the theme choice is applied and survives a reload @013-US3', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_theme'));
     await page.goto('/settings');
     const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);

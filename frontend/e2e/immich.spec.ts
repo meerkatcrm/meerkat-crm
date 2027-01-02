@@ -6,7 +6,7 @@ import { API_BASE_URL } from './global-setup';
 test.use({ storageState: LOGGED_OUT });
 
 test.describe('Immich', () => {
-  test('a sync links a contact to its person and brings the photo and the birthday', async ({ page }) => {
+  test('a sync links a contact to its person and brings the photo and the birthday @011-US5', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_immich'));
     const created = await page.request.post(`${API_BASE_URL}/contacts`, { data: { firstname: 'Ida', lastname: 'Immich' } });
     const contact = (await created.json()).contact;
@@ -35,7 +35,7 @@ test.describe('Immich', () => {
     await expect(dialog.getByRole('button', { name: 'Ida Immich' })).toBeVisible();
   });
 
-  test('an address that is not an Immich server is refused', async ({ page }) => {
+  test('an address that is not an Immich server is refused @011-US5', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_immich_bad'));
 
     await page.goto('/settings/integrations');

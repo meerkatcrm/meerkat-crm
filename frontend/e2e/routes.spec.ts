@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures';
 
 for (const route of ['/', '/contacts', '/contacts/duplicates', '/contacts/trash', '/circles', '/search?q=alice', '/notes', '/activities', '/settings', '/settings/contacts', '/settings/integrations', '/settings/import-export', '/network', '/users', '/backups']) {
-  test(`route ${route} renders without page or CSP errors`, async ({ page }) => {
+  test(`route ${route} renders without page or CSP errors @015-US1`, async ({ page }) => {
     const problems: string[] = [];
     page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
     page.on('console', (m) => {

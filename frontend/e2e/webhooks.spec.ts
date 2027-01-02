@@ -4,7 +4,7 @@ import { API_BASE_URL } from './global-setup';
 test.use({ storageState: LOGGED_OUT });
 
 test.describe('Webhooks', () => {
-  test('creates a webhook, sends a test and shows the delivery', async ({ page }) => {
+  test('creates a webhook, sends a test and shows the delivery @012-US2', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_webhook'));
     const name = `E2E hook ${Date.now()}`;
 

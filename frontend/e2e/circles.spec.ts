@@ -3,7 +3,7 @@ import { test, expect, LOGGED_OUT, signInAsNewUser, uniqueUser, createTestContac
 test.use({ storageState: LOGGED_OUT });
 
 test.describe('Circles', () => {
-  test('a circle is created, filled, renamed and deleted, and its contacts stay', async ({ page }) => {
+  test('a circle is created, filled, renamed and deleted, and its contacts stay @004-US1 @004-US2', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_circles'));
     await createTestContact(page.request, { firstname: 'Cleo', lastname: 'Climber' });
 

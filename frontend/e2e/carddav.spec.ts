@@ -5,7 +5,7 @@ const basicAuth = (password: string) =>
   `Basic ${Buffer.from(`${TEST_USER.username}:${password}`).toString('base64')}`;
 
 test.describe('CardDAV', () => {
-  test('well-known discovery redirects to the CardDAV root', async ({ page }) => {
+  test('well-known discovery redirects to the CardDAV root @011-US1', async ({ page }) => {
     const response = await page.request.get(`${APP_ORIGIN}/.well-known/carddav`, { maxRedirects: 0 });
     expect(response.status()).toBeGreaterThanOrEqual(301);
     expect(response.status()).toBeLessThanOrEqual(308);
@@ -14,7 +14,7 @@ test.describe('CardDAV', () => {
     expect(response.headers()['location']).toBe('/carddav/');
   });
 
-  test('PROPFIND needs valid credentials and then lists the principal', async ({ page }) => {
+  test('PROPFIND needs valid credentials and then lists the principal @011-US1', async ({ page }) => {
     const propfind = (authorization: string) =>
       page.request.fetch(`${APP_ORIGIN}/carddav/`, {
         method: 'PROPFIND',

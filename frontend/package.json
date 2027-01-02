@@ -32,7 +32,8 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:headed": "playwright test --headed",
-    "test:e2e:debug": "playwright test --debug"
+    "test:e2e:debug": "playwright test --debug",
+    "use-cases": "playwright test --list --reporter=./e2e/use-case-report.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.57.0",

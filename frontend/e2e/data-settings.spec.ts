@@ -5,7 +5,7 @@ import { API_BASE_URL } from './global-setup';
 test.use({ storageState: LOGGED_OUT });
 
 test.describe('Contact field settings', () => {
-  test('a disabled field disappears from contacts but keeps its data', async ({ page }) => {
+  test('a disabled field disappears from contacts but keeps its data @013-US4', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_fields'));
     const contact = await createTestContact(page.request, { birthday: '1990-03-15' });
 
@@ -29,7 +29,7 @@ test.describe('Contact field settings', () => {
     expect(stored.birthday).toBe('1990-03-15');
   });
 
-  test('hiding empty fields keeps them one click away', async ({ page }) => {
+  test('hiding empty fields keeps them one click away @013-US4', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_hideempty'));
     const contact = await createTestContact(page.request, {
       emails: [{ type: 'home', value: 'filled@example.com' }],
@@ -51,7 +51,7 @@ test.describe('Contact field settings', () => {
 });
 
 test.describe('Custom fields', () => {
-  test('a defined field can be ordered, filled in on a contact, and removed', async ({ page }) => {
+  test('a defined field can be ordered, filled in on a contact, and removed @013-US5', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_custom'));
     const contact = await createTestContact(page.request);
 

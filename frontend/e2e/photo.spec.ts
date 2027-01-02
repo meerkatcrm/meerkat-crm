@@ -2,7 +2,7 @@ import { test, expect, createTestContact, deleteTestContact, acceptConfirm, soli
 import { API_BASE_URL } from './global-setup';
 
 test.describe('Profile photo', () => {
-  test('an uploaded photo is still shown after a reload', async ({ page }) => {
+  test('an uploaded photo is still shown after a reload @003-US10', async ({ page }) => {
     const contact = await createTestContact(page.request);
 
     try {
@@ -32,7 +32,7 @@ test.describe('Profile photo', () => {
     }
   });
 
-  test('a contact has several photos, one of them the profile picture', async ({ page }) => {
+  test('a contact has several photos, one of them the profile picture @003-US10', async ({ page }) => {
     const contact = await createTestContact(page.request);
     const image = async (color: string) => ({ name: 'p.png', mimeType: 'image/png', buffer: await solidPng(page, color) });
 

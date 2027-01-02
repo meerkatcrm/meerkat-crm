@@ -25,7 +25,7 @@ test.describe('Employment history', () => {
     return dialog;
   }
 
-  test('adds a current job and shows it with the Current chip', async ({ page }) => {
+  test('adds a current job and shows it with the Current chip @003-US11', async ({ page }) => {
     const contact = await createTestContact(page.request);
     const org = `E2E Org ${Date.now()}`;
 
@@ -46,7 +46,7 @@ test.describe('Employment history', () => {
     }
   });
 
-  test('edits an entry', async ({ page }) => {
+  test('edits an entry @003-US11', async ({ page }) => {
     const contact = await createTestContact(page.request);
     const org = `E2E Edit ${Date.now()}`;
 
@@ -70,7 +70,7 @@ test.describe('Employment history', () => {
     }
   });
 
-  test('ends a current job', async ({ page }) => {
+  test('ends a current job @003-US11', async ({ page }) => {
     const contact = await createTestContact(page.request);
     const org = `E2E End ${Date.now()}`;
 
@@ -93,7 +93,7 @@ test.describe('Employment history', () => {
     }
   });
 
-  test('deletes an entry', async ({ page }) => {
+  test('deletes an entry @003-US11', async ({ page }) => {
     const contact = await createTestContact(page.request);
     const org = `E2E Del ${Date.now()}`;
 

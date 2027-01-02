@@ -21,12 +21,17 @@ format-check: ## Fail if Go files changed since BASE are not gofmt-clean
 	bad=$$([ -z "$$files" ] || gofmt -l $$files); \
 	if [ -n "$$bad" ]; then echo "Not gofmt-clean:"; echo "$$bad"; exit 1; fi
 
-lint: ## go vet + eslint
+.PHONY: use-cases
+use-cases: ## Which E2E tests cover which use case; fails when they and the catalogue do not agree
+	@cd frontend && npx playwright test --list --reporter=./e2e/use-case-report.ts
+
+lint: use-cases ## go vet + eslint + use case check
 	cd backend && go vet ./...
 	cd frontend && npx eslint --max-warnings=0 src
 
 typecheck: ## TypeScript type check
 	cd frontend && npx tsc --noEmit
+	cd frontend && npx tsc -p tsconfig.node.json --noEmit
 
 test: ## Backend and frontend unit tests
 	cd backend && go test ./...

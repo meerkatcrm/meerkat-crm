@@ -3,7 +3,7 @@ import { test, expect, LOGGED_OUT, loginUser, signInAsNewUser, uniqueUser } from
 test.use({ storageState: LOGGED_OUT });
 
 test.describe('Password change', () => {
-  test('the new password signs in, the old one does not', async ({ page }) => {
+  test('the new password signs in, the old one does not @001-US5', async ({ page }) => {
     const user = uniqueUser('e2e_pw');
     const newPassword = 'NewE2ePass456!';
     await signInAsNewUser(page, user);

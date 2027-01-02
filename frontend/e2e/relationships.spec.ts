@@ -5,7 +5,7 @@ import { API_BASE_URL } from './global-setup';
 // Relationships live on a tab inside the contact information card. Each test
 // uses a throwaway contact and cleans it up afterwards.
 test.describe('Relationships', () => {
-  test('should add a manual relationship to a contact', async ({ page }) => {
+  test('should add a manual relationship to a contact @003-US12', async ({ page }) => {
     const contact = await createTestContact(page.request);
     const relName = `E2E Rel ${Date.now()}`;
 
@@ -40,7 +40,7 @@ test.describe('Relationships', () => {
     }
   });
 
-  test('should edit and delete a relationship', async ({ page }) => {
+  test('should edit and delete a relationship @003-US12', async ({ page }) => {
     const contact = await createTestContact(page.request);
     const name = `E2E Rel ${Date.now()}`;
     const created = await page.request.post(`${API_BASE_URL}/contacts/${contact.ID}/relationships`, {

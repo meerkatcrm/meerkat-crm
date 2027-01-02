@@ -3,7 +3,7 @@ import { test, expect, LOGGED_OUT, signInAsNewUser, uniqueUser, createTestContac
 test.describe('Network graph', () => {
   test.use({ storageState: LOGGED_OUT });
 
-  test('shows the graph for a user with contacts, and a message without', async ({ page }) => {
+  test('shows the graph for a user with contacts, and a message without @009-US1', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_network'));
     await page.goto('/network');
     await expect(page.getByRole('alert')).toBeVisible();

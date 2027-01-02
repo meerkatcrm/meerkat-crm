@@ -12,7 +12,7 @@ for (const timezoneId of ['Europe/Berlin', 'America/Los_Angeles', 'Australia/Syd
   test.describe(`Birthday reminders in ${timezoneId}`, () => {
     test.use({ timezoneId });
 
-    test('toggles on, follows a birthday change, and toggles off', async ({ page }) => {
+    test('toggles on, follows a birthday change, and toggles off @006-US4', async ({ page }) => {
       const contact = await createTestContact(page.request, { birthday: '1990-03-15' });
       const reminderSwitch = page.getByRole('switch', { name: 'Birthday reminder' });
 

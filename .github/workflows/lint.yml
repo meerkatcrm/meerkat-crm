@@ -59,6 +59,17 @@ jobs:
         working-directory: frontend
         run: npx tsc --noEmit
 
+      - name: Type check of the E2E tests
+        working-directory: frontend
+        run: npx tsc -p tsconfig.node.json --noEmit
+
+      # The report goes to the job summary, and to the log when the check fails.
+      - name: Use cases and E2E tests agree
+        working-directory: frontend
+        run: |
+          set -o pipefail
+          yarn --silent use-cases | tee -a "$GITHUB_STEP_SUMMARY"
+
   format:
     permissions:
       contents: read

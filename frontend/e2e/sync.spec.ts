@@ -22,7 +22,7 @@ async function addCalendar(page: Page, name: string, url: string) {
 }
 
 test.describe('Calendar sync', () => {
-  test('imports events as activities, without duplicates on a second sync', async ({ page }) => {
+  test('imports events as activities, without duplicates on a second sync @011-US3', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_calendar'));
     await page.goto('/settings/integrations');
 
@@ -37,7 +37,7 @@ test.describe('Calendar sync', () => {
     await expect(page.getByText('E2E fixture meeting')).toHaveCount(1);
   });
 
-  test('refuses a URL without a calendar and says why; a calendar can be deleted', async ({ page }) => {
+  test('refuses a URL without a calendar and says why; a calendar can be deleted @011-US3', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_calendar_bad'));
     await page.goto('/settings/integrations');
 
@@ -62,7 +62,7 @@ test.describe('Calendar sync', () => {
 });
 
 test.describe('Contact sync and the phone sync filter', () => {
-  test('a connected server only hands over the contacts its filter allows', async ({ page }) => {
+  test('a connected server only hands over the contacts its filter allows @011-US2', async ({ page }) => {
     // The remote account: two contacts, and a filter that lets one of them through.
     const remote = uniqueUser('e2e_dav_remote');
     await signInAsNewUser(page, remote);

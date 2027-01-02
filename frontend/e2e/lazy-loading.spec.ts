@@ -3,7 +3,7 @@ import { test, expect } from './fixtures';
 // Pages load on demand. After a release, a tab left open can ask for a page file
 // that no longer exists, which the app recovers from by reloading once.
 test.describe('Lazy-loaded pages', () => {
-  test('reloads and shows the page when its file is stale', async ({ page }) => {
+  test('reloads and shows the page when its file is stale @015-US3', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: /dashboard/i })).toBeVisible();
 
@@ -22,7 +22,7 @@ test.describe('Lazy-loaded pages', () => {
     expect(blocked).toBeGreaterThan(1);
   });
 
-  test('does not reload in a loop when the file stays missing', async ({ page }) => {
+  test('does not reload in a loop when the file stays missing @015-US3', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: /dashboard/i })).toBeVisible();
     await page.route('**/static/ContactsPage-*.js', (route) => route.abort());

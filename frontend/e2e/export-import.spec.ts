@@ -2,7 +2,7 @@ import { test, expect, loginAsNewUser, uniqueUser } from './fixtures';
 import { API_BASE_URL } from './global-setup';
 
 test.describe('Export and import', () => {
-  test('a vCard export imports into a clean user with the same data', async () => {
+  test('a vCard export imports into a clean user with the same data @010-US1 @010-US4', async () => {
     const owner = await loginAsNewUser(uniqueUser('e2e_export'));
     const clean = await loginAsNewUser(uniqueUser('e2e_import'));
 

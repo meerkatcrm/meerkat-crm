@@ -7,7 +7,7 @@ test.use({ storageState: LOGGED_OUT });
 const MONICA_TIMEOUT = 40000;
 
 test.describe('Monica import', () => {
-  test('imports contacts and their notes, activities and reminders', async ({ page }) => {
+  test('imports contacts and their notes, activities and reminders @010-US3', async ({ page }) => {
     test.slow();
     await signInAsNewUser(page, uniqueUser('e2e_monica'));
 
@@ -41,7 +41,7 @@ test.describe('Monica import', () => {
     await expect(page.getByText('E2E Monica reminder')).toBeVisible();
   });
 
-  test('shows an error and stays on the first step when the URL is not a Monica API', async ({ page }) => {
+  test('shows an error and stays on the first step when the URL is not a Monica API @010-US3', async ({ page }) => {
     await signInAsNewUser(page, uniqueUser('e2e_monica_bad'));
 
     await page.goto('/settings/import-export');
